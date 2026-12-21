@@ -1,0 +1,549 @@
+// Pantallas: título, tutorial, pausa, fin, sala con compañero y aviso de la app.
+import { CONFIG } from './config.js';
+import * as net from './net.js';
+import { G, nuevaPartida, iniciarOleada, pausar, seguir, salir, actualizarHud } from './game.js';
+import { aim, pedirPermisoSensores, iniciarPunteria } from './aim.js';
+import { iniciarCamara, camara } from './camera.js';
+import { settings, guardar, record } from './settings.js';
+import { initAudio, setSonido, suspender, reanudar } from './audio.js';
+import * as H from './hud.js';
+import * as Co from './coop.js';
+import * as Lobby from './lobby.js';
+import { t, texto, setLang, getLang, availableLangs, applyDom, onLang } from './i18n.js';
+import { esVertical, cambiarOrientacion, cambiarMano, alRotar } from './orientacion.js';
+
+const $ = (id) => document.getElementById(id);
+const PANTALLAS = ['pTitulo', 'pTutorial', 'pPausa', 'pFin', 'pNombre', 'pSala', 'pApp'];
+let actual = 'pTitulo';
+let modoNombre = 'crear'; // 'crear' | 'unirse'
+let codigoInvitacion = null;
+let appPausada = false;
+
+export function mostrar(id) {
+  for (const p of PANTALLAS) $(p).hidden = p !== id;
+  actual = id;
+  const enJuego = id === null;
+  H.mostrarHud(enJuego || id === 'pPausa' || id === 'pApp' || id === 'pFin');
+  document.body.classList.toggle('jugando', enJuego);
+  if (id === 'pTitulo') $('recordTexto').textContent = String(record());
+  if (id) {
+    const f = $(id).querySelector('.btn.primario:not([disabled]), input');
+    if (f && f.tagName !== 'INPUT' && window.matchMedia && window.matchMedia('(pointer: fine)').matches) f.focus({ preventScroll: true });
+  }
+}
+
+// ------------------------------------------------------------ ajustes
+const OPCIONES = [
+  { k: 'sonido', t: 'ajustes.sonido' },
+  { k: 'vibracion', t: 'ajustes.vibracion' },
+  { k: 'sacudir', t: 'ajustes.sacudir' },
+];
+
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function pintarAjustes() {
+  document.querySelectorAll('[data-ajustes]').forEach((cont) => {
+    cont.innerHTML = '';
+    for (const o of OPCIONES) {
+      const lab = document.createElement('label');
+      lab.className = 'opcion';
+      lab.innerHTML = `<span>${esc(t(o.t))}</span><input type="checkbox" ${settings[o.k] ? 'checked' : ''}>`;
+      lab.querySelector('input').addEventListener('change', (e) => {
+        settings[o.k] = e.target.checked;
+        guardar();
+        if (o.k === 'sonido') { initAudio(); setSonido(settings.sonido); }
+        pintarAjustes();
+      });
+      cont.appendChild(lab);
+    }
+    const lab = document.createElement('label');
+    lab.className = 'opcion';
+    const sensT = esc(t('ajustes.sens'));
+    lab.innerHTML = `<span>${sensT}</span><input type="range" min="0.4" max="2.2" step="0.1" value="${settings.sens}" aria-label="${sensT}">`;
+    lab.querySelector('input').addEventListener('change', (e) => {
+      settings.sens = parseFloat(e.target.value) || 1;
+      guardar();
+      pintarAjustes();
+    });
+    cont.appendChild(lab);
+    // Orientación y mano dominante (se aplican al instante)
+    const selector = (clave, valor, opciones, alCambiar) => {
+      const l = document.createElement('label');
+      l.className = 'opcion';
+      const tt = esc(t(clave));
+      const ops = opciones.map(([v, k]) => `<option value="${v}"${v === valor ? ' selected' : ''}>${esc(t(k))}</option>`).join('');
+      l.innerHTML = `<span>${tt}</span><select aria-label="${tt}">${ops}</select>`;
+      l.querySelector('select').addEventListener('change', (e) => { alCambiar(e.target.value); guardar(); pintarAjustes(); });
+      cont.appendChild(l);
+    };
+    selector('ajustes.orientacion', settings.orientacion, [['vertical', 'ajustes.vertical'], ['horizontal', 'ajustes.horizontal'], ['auto', 'ajustes.automatica']], cambiarOrientacion);
+    selector('ajustes.mano', settings.mano, [['der', 'ajustes.manoDer'], ['izq', 'ajustes.manoIzq']], cambiarMano);
+    // Idioma
+    const li = document.createElement('label');
+    li.className = 'opcion';
+    const idT = esc(t('ajustes.idioma'));
+    const ops = availableLangs.map((l) => `<option value="${esc(l.code)}"${l.code === getLang() ? ' selected' : ''}>${esc(l.nombre)}</option>`).join('');
+    li.innerHTML = `<span>${idT}</span><select aria-label="${idT}">${ops}</select>`;
+    li.querySelector('select').addEventListener('change', (e) => { setLang(e.target.value); });
+    cont.appendChild(li);
+  });
+}
+
+// ------------------------------------------------------------ inicio de partida
+function prepararSensores() {
+  // Debe correr dentro del toque del usuario (iOS / permisos de cámara)
+  initAudio();
+  pedirPermisoSensores();
+  iniciarPunteria();
+  const p = iniciarCamara($('cam'));
+  p.then((ok) => {
+    if (!ok && camara.error) H.avisoGlobal(t('juego.sinCamara'), 4200);
+  });
+}
+
+function avisarPunteria() {
+  setTimeout(() => {
+    if (G.estado !== 'juego' || aim.giro) return;
+    const fino = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+    H.hudAviso(t(fino ? 'juego.ayudaRaton' : 'juego.ayudaTactil'), 4500);
+  }, 1700);
+}
+
+function empezarSolo() {
+  Co.cerrar();
+  G.red = null;
+  nuevaPartida(false);
+  mostrar(null);
+  iniciarOleada(1);
+  avisarPunteria();
+}
+
+function conTutorial(fn) {
+  if (settings.tutorialVisto) { fn(); return; }
+  tutorial(fn);
+}
+
+// ------------------------------------------------------------ tutorial
+// Claves tut.<n>.t (título) y tut.<n>.x (texto) en www/i18n/*.js. En horizontal la
+// primera tarjeta usa tut.1.tH / tut.1.xH. Los dibujos se hacen en canvas (sin imágenes
+// externas), en espejo para zurdos, y cambian si el celular está vertical u horizontal.
+const PASOS = [
+  { t: 'tut.1.t', x: 'tut.1.x', tH: 'tut.1.tH', xH: 'tut.1.xH' },
+  { t: 'tut.2.t', x: 'tut.2.x' },
+  { t: 'tut.3.t', x: 'tut.3.x' },
+];
+let repintarTut = null;
+const PIEL = '#c99a72', PIEL_OSC = '#a87b56';
+
+function textoMano(k) {
+  const zurdo = settings.mano === 'izq';
+  return {
+    mano: t(zurdo ? 'tut.manoIzq' : 'tut.manoDer'),
+    pulgar: t(zurdo ? 'tut.pulgarIzq' : 'tut.pulgarDer'),
+    otro: t(zurdo ? 'tut.pulgarDer' : 'tut.pulgarIzq'),
+    k,
+  };
+}
+
+// Celular de frente. (cx, cy) centro; w × h tamaño; con mira, zombi y botones en pantalla.
+function telefono(g, cx, cy, w, h, prim) {
+  const x = cx - w / 2, y = cy - h / 2;
+  g.fillStyle = '#20262a'; g.strokeStyle = '#8a9499'; g.lineWidth = 2.5;
+  roundRect(g, x, y, w, h, Math.min(w, h) * 0.16); g.fill(); g.stroke();
+  g.fillStyle = '#2d3a3f'; roundRect(g, x + 4, y + 5, w - 8, h - 10, 6); g.fill();
+  // zombi en la pantalla
+  const zs = Math.min(w, h) * 0.2, zx = cx, zy = y + h * (w < h ? 0.38 : 0.46);
+  g.fillStyle = '#4d6b4a';
+  g.beginPath(); g.arc(zx, zy - zs * 0.9, zs * 0.34, 0, 6.28); g.fill();
+  roundRect(g, zx - zs * 0.4, zy - zs * 0.55, zs * 0.8, zs * 1.2, zs * 0.2); g.fill();
+  // mira
+  g.strokeStyle = '#fff'; g.lineWidth = 1.3; g.beginPath(); g.arc(zx, zy - zs * 0.5, 5, 0, 6.28); g.stroke();
+  // botones: disparar (lado de la mano) y apuntar (otro lado)
+  const r = Math.min(w, h) * 0.13;
+  g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(x + r + 8, y + h - r - 9, r * 0.8, 0, 6.28); g.fill();
+  g.fillStyle = prim; g.beginPath(); g.arc(x + w - r - 8, y + h - r - 9, r, 0, 6.28); g.fill();
+  return { x, y, w, h, fx: x + w - r - 8, fy: y + h - r - 9, r };
+}
+
+// Mano que agarra el celular vertical desde abajo a la derecha, pulgar sobre DISPARAR.
+function manoVertical(g, p) {
+  g.fillStyle = PIEL_OSC;
+  for (let k = 0; k < 3; k++) roundRect(g, p.x - 7, p.y + p.h * 0.52 + k * 13, 12, 11, 5), g.fill(); // dedos por el borde
+  g.fillStyle = PIEL;
+  g.beginPath(); g.ellipse(p.x + p.w * 0.8, p.y + p.h + 12, p.w * 0.42, 22, -0.35, 0, 6.28); g.fill(); // palma
+  roundRect(g, p.x + p.w * 0.55, p.y + p.h + 18, p.w * 0.62, 40, 12); g.fill(); // muñeca
+  g.beginPath(); g.ellipse(p.fx + 6, p.fy + 8, 8, 15, -0.55, 0, 6.28); g.fill(); // pulgar
+}
+
+function flecha(g, x0, y0, x1, y1, color, ancho) {
+  const a = Math.atan2(y1 - y0, x1 - x0), L = 8;
+  g.strokeStyle = color; g.lineWidth = ancho || 3.5; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1);
+  g.moveTo(x1 - Math.cos(a - 0.5) * L, y1 - Math.sin(a - 0.5) * L); g.lineTo(x1, y1);
+  g.lineTo(x1 - Math.cos(a + 0.5) * L, y1 - Math.sin(a + 0.5) * L); g.stroke();
+}
+
+// Arco con punta de flecha al final (de a0 a a1).
+function arcoFlecha(g, cx, cy, r, a0, a1, color) {
+  g.strokeStyle = color; g.lineWidth = 4; g.lineCap = 'round';
+  g.beginPath(); g.arc(cx, cy, r, a0, a1, a1 < a0); g.stroke();
+  const s = a1 < a0 ? -1 : 1;
+  const x = cx + Math.cos(a1) * r, y = cy + Math.sin(a1) * r;
+  const tx = -Math.sin(a1) * s, ty = Math.cos(a1) * s;
+  flecha(g, x - tx * 6, y - ty * 6, x + tx * 2, y + ty * 2, color, 4);
+}
+
+// Vista de costado: ojo -> pantalla del celular -> cámara de atrás -> zombi al frente.
+function vistaLado(g, x, y, prim) {
+  g.fillStyle = '#e8e6df'; g.beginPath(); g.ellipse(x, y, 8, 5, 0, 0, 6.28); g.fill();
+  g.fillStyle = '#20262a'; g.beginPath(); g.arc(x + 1, y, 2.6, 0, 6.28); g.fill();
+  g.setLineDash([3, 4]); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(x + 12, y); g.lineTo(x + 34, y); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#8a9499'; roundRect(g, x + 36, y - 30, 7, 60, 3); g.fill(); // celular de canto
+  g.fillStyle = '#ffcf4a'; g.beginPath(); g.arc(x + 45, y - 20, 2.6, 0, 6.28); g.fill(); // cámara
+  flecha(g, x + 50, y - 20, x + 84, y - 20, prim, 3);
+  g.fillStyle = '#4d6b4a';
+  g.beginPath(); g.arc(x + 98, y - 30, 7, 0, 6.28); g.fill();
+  roundRect(g, x + 90, y - 22, 16, 34, 5); g.fill();
+}
+
+function dibujarTut(i) {
+  const c = $('tutDibujo'), g = c.getContext('2d');
+  if (!g) return;
+  const W = 320, Hh = 180;
+  g.setTransform(c.width / W, 0, 0, c.height / Hh, 0, 0);
+  g.clearRect(0, 0, W, Hh);
+  g.fillStyle = '#0d1012'; g.fillRect(0, 0, W, Hh);
+  const prim = CONFIG.colorPrimario || '#e23b2e';
+  const vert = settings.orientacion === 'vertical' || (settings.orientacion === 'auto' && esVertical());
+  g.save();
+  if (settings.mano === 'izq') { g.translate(W, 0); g.scale(-1, 1); } // zurdo: en espejo
+  if (vert) {
+    if (i === 0) {
+      const p = telefono(g, 104, 74, 58, 112, prim);
+      manoVertical(g, p);
+      vistaLado(g, 190, 96, prim);
+    } else if (i === 1) {
+      const p = telefono(g, 160, 72, 58, 112, prim);
+      manoVertical(g, p);
+      arcoFlecha(g, 160, 76, 72, Math.PI * 0.86, Math.PI * 1.14, prim);
+      arcoFlecha(g, 160, 76, 72, -Math.PI * 0.14, Math.PI * 0.14, prim);
+      flecha(g, 262, 68, 262, 40, prim, 3); flecha(g, 262, 88, 262, 116, prim, 3);
+    } else {
+      const p = telefono(g, 140, 72, 58, 112, prim);
+      manoVertical(g, p);
+      flecha(g, p.x + p.w + 22, p.y + p.h * 0.45, p.x + p.w + 22, p.y + p.h + 4, '#ffcf4a', 4); // deslizar abajo
+      g.strokeStyle = '#ffcf4a'; g.lineWidth = 2.5; g.lineCap = 'round'; // sacudir
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(p.x + p.w / 2, p.y - 2, 12 + k * 7, Math.PI * 1.15, Math.PI * 1.35); g.stroke(); g.beginPath(); g.arc(p.x + p.w / 2, p.y - 2, 12 + k * 7, Math.PI * 1.65, Math.PI * 1.85); g.stroke(); }
+    }
+  } else {
+    // horizontal: celular de lado con las dos manos
+    const cx = i === 0 ? 92 : 160;
+    const p = telefono(g, cx, 88, i === 0 ? 128 : 150, 72, prim);
+    g.fillStyle = PIEL;
+    roundRect(g, p.x - 22, p.y + 8, 32, 62, 14); g.fill();
+    roundRect(g, p.x + p.w - 10, p.y + 8, 32, 62, 14); g.fill();
+    g.beginPath(); g.ellipse(p.fx + 5, p.fy + 5, 9, 15, -0.6, 0, 6.28); g.fill();
+    if (i === 0) vistaLado(g, 200, 96, prim);
+    if (i === 1) {
+      g.strokeStyle = prim; g.lineWidth = 4; g.lineCap = 'round';
+      g.beginPath(); g.arc(160, 88, 112, Math.PI * 1.15, Math.PI * 1.35); g.stroke();
+      g.beginPath(); g.arc(160, 88, 112, -Math.PI * 0.35, -Math.PI * 0.15); g.stroke();
+    }
+    if (i === 2) flecha(g, p.x + p.w + 34, p.y + 6, p.x + p.w + 34, p.y + p.h - 4, '#ffcf4a', 4);
+  }
+  g.restore();
+}
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+function tutorial(fin) {
+  let i = 0;
+  const pintar = () => {
+    const vert = settings.orientacion === 'vertical' || (settings.orientacion === 'auto' && esVertical());
+    const P = PASOS[i];
+    texto($('tutPaso'), 'tut.paso', { i: i + 1, n: PASOS.length });
+    texto($('tutTitulo'), () => t(!vert && P.tH ? P.tH : P.t, textoMano()));
+    texto($('tutTexto'), () => t(!vert && P.xH ? P.xH : P.x, textoMano()));
+    texto($('tutSiguiente'), i === PASOS.length - 1 ? 'tut.aJugar' : 'tut.siguiente');
+    dibujarTut(i);
+  };
+  const terminar = () => {
+    settings.tutorialVisto = true; guardar();
+    repintarTut = null;
+    $('tutSiguiente').onclick = null; $('tutSaltar').onclick = null;
+    fin();
+  };
+  $('tutSiguiente').onclick = () => { if (i < PASOS.length - 1) { i++; pintar(); } else terminar(); };
+  $('tutSaltar').onclick = terminar;
+  repintarTut = pintar;
+  pintar();
+  mostrar('pTutorial');
+}
+
+// ------------------------------------------------------------ pausa / fin / app
+export function alternarPausa() {
+  if (G.estado === 'juego') {
+    if (pausar()) { mostrar('pPausa'); suspender(); }
+  } else if (G.estado === 'pausa' && actual === 'pPausa') {
+    seguir(); reanudar(); mostrar(null);
+  }
+}
+
+function alFin(st) {
+  const titulo = Lobby.tituloFin(st); // modos multijugador: victoria, marcador, anfitrión salió…
+  if (titulo) texto($('finTitulo'), () => Lobby.tituloFin(st));
+  else texto($('finTitulo'), st.coop ? 'fin.cayeronDos' : 'fin.alcanzaron');
+  Lobby.fin(st);
+  $('finPuntos').textContent = String(st.coop ? st.equipo : st.puntos);
+  texto($('finPuntos').previousElementSibling, st.coop ? 'fin.equipo' : 'fin.puntos');
+  $('finOleada').textContent = String(st.oleada);
+  $('finRecord').textContent = String(st.record);
+  $('finNuevo').hidden = !st.nuevo;
+  texto($('btnInvitarFin'), Co.conectado() ? 'fin.volverSala' : 'fin.invitar');
+  setTimeout(() => { if (G.estado === 'fin') mostrar('pFin'); }, 900);
+}
+
+function mostrarApp(def) {
+  texto($('appTitulo'), 'app.titulo');
+  texto($('appTexto'), () => {
+    const nombres = G.inv.filter((w) => w.def.soloApp).map((w) => w.def.nombre.toLowerCase());
+    return t('app.texto', { arma: def ? def.nombre : t('arma.esta'), lista: unir(nombres) });
+  });
+  appPausada = !G.coop && pausar();
+  mostrar('pApp');
+}
+function unir(a) { return a.length <= 1 ? (a[0] || '') : t('lista.y', { a: a.slice(0, -1).join(', '), b: a[a.length - 1] }); }
+function cerrarApp() {
+  if (G.estado === 'pausa' && appPausada) { seguir(); }
+  appPausada = false;
+  if (G.estado === 'juego' || G.estado === 'pausa') mostrar(null);
+  else if (G.estado === 'fin') mostrar('pFin');
+  else mostrar('pTitulo');
+}
+
+// ------------------------------------------------------------ coop
+function pedirNombre(modo, codigo) {
+  modoNombre = modo;
+  codigoInvitacion = codigo || null;
+  texto($('nombreTitulo'), modo === 'unirse' ? 'nombre.unirseTitulo' : 'nombre.crearTitulo');
+  texto($('nombreTexto'), modo === 'unirse' ? 'nombre.unirseTexto' : 'nombre.crearTexto', { codigo });
+  texto($('btnNombreOk'), modo === 'unirse' ? 'nombre.entrar' : 'nombre.crear');
+  $('btnNombreOk').disabled = false;
+  texto($('nombreError'), () => '');
+  $('inNombre').value = settings.nombre || '';
+  Lobby.formulario(modo); // al crear: modo de juego, mixto y máximo de jugadores
+  mostrar('pNombre');
+}
+
+// En el idioma por defecto se muestra el mensaje de net.js tal cual; en otros, se traduce por código.
+function mensajeError(e) {
+  if (e && e.code && getLang() !== 'es' && t('red.error.' + e.code) !== 'red.error.' + e.code) return t('red.error.' + e.code);
+  if (getLang() !== 'es' && e && e.message) return t('red.error');
+  return (e && e.message && !/^[A-Za-z]+Error/.test(e.message)) ? e.message : t('red.error');
+}
+
+async function enviarNombre(ev) {
+  ev.preventDefault();
+  const defecto = t('nombre.defecto');
+  const nombre = ($('inNombre').value || '').trim().slice(0, 14) || defecto;
+  settings.nombre = nombre === defecto ? '' : nombre; guardar();
+  const boton = $('btnNombreOk');
+  boton.disabled = true;
+  texto($('nombreError'), () => '');
+  if (modoNombre === 'unirse') prepararSensores();
+  else initAudio();
+  texto(boton, modoNombre === 'unirse' ? 'nombre.entrando' : 'nombre.creando');
+  try {
+    if (modoNombre === 'unirse') {
+      await Co.unirse(codigoInvitacion, nombre);
+      salaInvitado();
+    } else {
+      const code = await Co.crear(nombre, Lobby.opciones());
+      salaAnfitrion(code);
+    }
+  } catch (e) {
+    texto($('nombreError'), () => mensajeError(e));
+    boton.disabled = false;
+    texto(boton, 'nombre.reintentar');
+  }
+}
+
+// txt: clave de i18n o función que arma el texto (se repinta si cambia el idioma).
+let ultimoEstado = null;
+function estadoSala(txt, clase, params) {
+  ultimoEstado = [txt, clase, params];
+  if (typeof txt !== 'function') { const k = txt; txt = t(k, params); } else txt = txt();
+  const p = $('salaEstado');
+  p.className = 'estado' + (clase ? ' ' + clase : '');
+  p.innerHTML = '<span class="girando"></span>';
+  p.appendChild(document.createTextNode(txt));
+}
+
+function salaAnfitrion(code) {
+  $('salaCodigo').textContent = code;
+  $('btnWhatsapp').hidden = false; $('btnCopiar').hidden = false; $('btnEmpezar').hidden = false;
+  texto($('btnSalaCancelar'), 'sala.cancelar');
+  if (Co.conectado()) {
+    estadoSala('sala.estaEnSala', 'ok', { jugador: Co.coop.comp.nombre });
+    $('btnEmpezar').disabled = false;
+  } else {
+    estadoSala('sala.esperando');
+    $('btnEmpezar').disabled = true;
+  }
+  Lobby.pintarSala();
+  mostrar('pSala');
+}
+
+function salaInvitado() {
+  $('salaCodigo').textContent = Co.coop.codigo;
+  $('btnWhatsapp').hidden = true; $('btnCopiar').hidden = true; $('btnEmpezar').hidden = true;
+  texto($('btnSalaCancelar'), 'sala.salir');
+  estadoSala(() => t('sala.conectado', { jugador: Co.coop.comp.nombre || t('sala.tuCompanero') }), 'ok');
+  Lobby.pintarSala();
+  mostrar('pSala');
+}
+
+async function copiarEnlace() {
+  const url = Co.enlace();
+  let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {
+    const t = document.createElement('textarea');
+    t.value = url; document.body.appendChild(t); t.select();
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    t.remove();
+  }
+  H.avisoGlobal(ok ? t('sala.copiado') : t('sala.copiaEste', { url }), ok ? 2600 : 6000);
+}
+
+function abrirWhatsapp() {
+  const url = Co.urlWhatsapp();
+  const w = window.open(url, '_blank', 'noopener');
+  if (!w) location.href = url;
+}
+
+function salirAlMenu() {
+  Co.cerrar();
+  G.red = null;
+  salir();
+  limpiarUrl();
+  mostrar('pTitulo');
+}
+
+function limpiarUrl() {
+  if (/[?&]sala=/.test(location.search)) {
+    const u = new URL(location.href);
+    u.searchParams.delete('sala');
+    history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+  }
+}
+
+// ------------------------------------------------------------ init
+export function iniciarPantallas() {
+  const nombre = CONFIG.nombre || '';
+  $('tituloNombre').textContent = nombre;
+  texto($('tituloLema'), () => (CONFIG.lema ? t('marca.lema', { lema: CONFIG.lema }) : ''));
+  $('pieVersion').textContent = CONFIG.version ? `v${CONFIG.version}` : '';
+  const url = `https://play.google.com/store/apps/details?id=${encodeURIComponent(CONFIG.appId || '')}`;
+  $('btnDescargar').href = url;
+  if (!G.app) {
+    const p = document.createElement('a');
+    p.className = 'btn texto';
+    p.href = url; p.target = '_blank'; p.rel = 'noopener';
+    texto(p, 'titulo.masArmas');
+    $('btnCoop').after(p);
+  }
+  pintarAjustes();
+  applyDom(document);
+  onLang(alCambiarIdioma);
+  alRotar(() => { if (repintarTut) repintarTut(); });
+
+  G.ui = { fin: alFin, app: mostrarApp };
+
+  $('btnSolo').addEventListener('click', () => { prepararSensores(); conTutorial(empezarSolo); });
+  $('btnCoop').addEventListener('click', () => pedirNombre('crear'));
+  $('formNombre').addEventListener('submit', enviarNombre);
+  $('btnNombreVolver').addEventListener('click', () => { Co.cerrar(); limpiarUrl(); mostrar('pTitulo'); });
+  $('btnWhatsapp').addEventListener('click', abrirWhatsapp);
+  $('btnCopiar').addEventListener('click', copiarEnlace);
+  $('btnEmpezar').addEventListener('click', () => {
+    if (!Co.conectado()) { estadoSala('sala.aunNoEntra'); return; }
+    prepararSensores();
+    const go = () => { Co.empezar(); };
+    conTutorial(go);
+  });
+  $('btnSalaCancelar').addEventListener('click', salirAlMenu);
+  $('btnSeguir').addEventListener('click', () => { seguir(); reanudar(); mostrar(null); });
+  $('btnSalir').addEventListener('click', salirAlMenu);
+  $('btnOtraVez').addEventListener('click', () => {
+    if (Co.conectado()) { volverSala(); return; }
+    Co.cerrar();
+    prepararSensores();
+    empezarSolo();
+  });
+  $('btnInvitarFin').addEventListener('click', () => {
+    if (Co.conectado()) { volverSala(); return; }
+    salir();
+    pedirNombre('crear');
+  });
+  $('btnMenuFin').addEventListener('click', salirAlMenu);
+  $('btnAppCerrar').addEventListener('click', cerrarApp);
+  $('btnDescargar').addEventListener('click', () => setTimeout(cerrarApp, 300));
+
+  Co.coop.alUnirse = (n) => {
+    if (actual === 'pSala' && Co.coop.host) {
+      estadoSala('sala.entro', 'ok', { jugador: n });
+      $('btnEmpezar').disabled = false;
+      H.avisoGlobal(t('sala.seUnio', { jugador: n }), 2000);
+    } else if (actual === 'pSala') salaInvitado();
+  };
+  Co.coop.alSalir = (n) => {
+    if (actual === 'pSala') {
+      estadoSala(() => t('sala.salio', { jugador: n || t('sala.tuCompaneroMay') }));
+      if (Co.coop.host) $('btnEmpezar').disabled = !Co.conectado();
+    }
+  };
+  Co.coop.alSala = () => {
+    if (actual !== 'pSala') return;
+    Lobby.pintarSala();
+    if (Co.coop.host) $('btnEmpezar').disabled = !Co.conectado();
+  };
+  Co.coop.alAnfitrionSalio = (enJuego) => {
+    if (enJuego) H.avisoGlobal(t('fin.anfitrionSalio'), 4000);
+    else if (actual === 'pSala') { estadoSala('sala.cerrada', 'error'); texto($('btnSalaCancelar'), 'sala.volverMenu'); }
+  };
+  Co.coop.alError = (e) => { H.avisoGlobal(mensajeError(e), 3600); };
+  Co.coop.alEmpezar = () => { mostrar(null); avisarPunteria(); };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (G.estado === 'juego') { pausar(); mostrar('pPausa'); }
+      suspender();
+    } else if (G.estado !== 'pausa') reanudar();
+  });
+
+  // ¿Llegó con invitación?
+  const sala = net.roomFromUrl();
+  if (sala) pedirNombre('unirse', sala);
+  else mostrar('pTitulo');
+}
+
+// Al cambiar de idioma: ajustes, HUD y textos que no se repintan solos.
+function alCambiarIdioma() {
+  pintarAjustes();
+  H.resetHud();
+  if (G.estado === 'juego' || G.estado === 'pausa' || G.estado === 'fin') actualizarHud();
+  if (ultimoEstado) estadoSala(...ultimoEstado);
+  if (repintarTut) repintarTut();
+}
+
+function volverSala() {
+  Co.volverASala();
+  salir();
+  if (Co.coop.host) salaAnfitrion(Co.coop.codigo);
+  else salaInvitado();
+}
+
+export { actualizarHud };

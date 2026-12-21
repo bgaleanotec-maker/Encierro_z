@@ -1,0 +1,17 @@
+{
+  "name": "survivor-senalizacion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor propio de señalización PeerJS (opcional, NO desplegado).",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "peer": "^1.0.2"
+  }
+}

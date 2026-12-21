@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c0e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="Disparos en primera persona sobre tu propia cámara. Juega solo o con alguien por un enlace.">
+<title>Cargando…</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<video id="cam" muted playsinline autoplay aria-hidden="true"></video>
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="tinte" aria-hidden="true"></div>
+<div id="vineta" aria-hidden="true"></div>
+<div id="dolor" aria-hidden="true"></div>
+<div id="toque" aria-hidden="true"></div>
+
+<!-- HUD de juego -->
+<div id="hud" hidden>
+  <div class="hud-tl">
+    <button id="btnPausa" class="btn-icono" aria-label="Pausar" data-i18n-aria="hud.pausar"><span class="pausa-ico"></span></button>
+    <div class="vida" aria-label="Vida" data-i18n-aria="hud.vida">
+      <div class="vida-barra"><i id="vidaRelleno"></i></div>
+      <span id="vidaTexto">100</span>
+    </div>
+    <div class="puntos"><span id="puntosTexto">0</span><b id="comboTexto"></b></div>
+  </div>
+
+  <div id="barraArmas" class="hud-tc" role="toolbar" aria-label="Armas" data-i18n-aria="hud.armas"></div>
+
+  <div class="hud-tr">
+    <div class="oleada"><span id="oleadaTexto"></span><small id="quedanTexto"></small></div>
+    <div id="companero" class="companero" hidden>
+      <div class="comp-fila"><span class="comp-punto" id="compPunto"></span><b id="compNombre"></b><small id="compEstado"></small></div>
+      <div class="vida-barra peque"><i id="compVida"></i></div>
+      <small id="compBajas"></small>
+    </div>
+    <div id="equipoPuntos" class="equipo" hidden></div>
+  </div>
+
+  <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+  <div id="banner" class="banner" aria-live="polite"><b id="bannerTitulo"></b><span id="bannerSub"></span></div>
+  <div id="alerta" class="alerta" role="alert"></div>
+  <div id="caido" class="caido" hidden><b data-i18n="hud.caido">Caíste</b><span data-i18n="hud.caidoSub">Vuelves en la próxima oleada si tu compañero resiste.</span></div>
+
+  <button id="btnApuntar" class="btn-control apuntar" aria-label="Apuntar (mantén)" data-i18n-aria="hud.apuntarAria"><span class="mira-ico"></span><small data-i18n="hud.apuntar">APUNTAR</small></button>
+  <button id="btnAyuda" class="btn-ayuda" hidden data-i18n="hud.ayuda">¡Ayuda!</button>
+
+  <div class="hud-br">
+    <div class="municion" aria-live="off">
+      <span id="armaNombre"></span>
+      <div><b id="cargadorTexto">12</b><span id="reservaTexto">/ ∞</span></div>
+    </div>
+    <button id="btnRecargar" class="btn-control recargar" aria-label="Recargar" data-i18n-aria="hud.recargar"><span class="recarga-ico"></span></button>
+    <button id="btnDisparar" class="btn-control disparar" aria-label="Disparar" data-i18n-aria="hud.dispararAria"><span class="gatillo-ico"></span><small data-i18n="hud.disparar">DISPARAR</small></button>
+  </div>
+</div>
+
+<!-- Pantallas -->
+<section id="pTitulo" class="pantalla titulo">
+  <div class="titulo-marca">
+    <h1 id="tituloNombre"></h1>
+    <p id="tituloLema" class="lema"></p>
+  </div>
+  <div class="titulo-acciones">
+    <button id="btnSolo" class="btn primario grande" data-i18n="titulo.solo">Jugar solo</button>
+    <button id="btnCoop" class="btn secundario grande" data-i18n="titulo.coop">Jugar con alguien</button>
+    <p class="record"><span data-i18n="titulo.record">Récord:</span> <b id="recordTexto">0</b></p>
+  </div>
+  <details class="ajustes" id="ajustesTitulo">
+    <summary data-i18n="titulo.ajustes">Ajustes</summary>
+    <div class="ajustes-cuerpo" data-ajustes></div>
+  </details>
+  <p class="pie" id="pieVersion"></p>
+</section>
+
+<section id="pTutorial" class="pantalla tutorial" hidden>
+  <div class="tarjeta">
+    <canvas id="tutDibujo" width="640" height="360" aria-hidden="true"></canvas>
+    <p class="paso" id="tutPaso"></p>
+    <h2 id="tutTitulo"></h2>
+    <p id="tutTexto"></p>
+    <div class="fila">
+      <button id="tutSaltar" class="btn texto" data-i18n="tut.saltar">Saltar</button>
+      <button id="tutSiguiente" class="btn primario"></button>
+    </div>
+  </div>
+</section>
+
+<section id="pPausa" class="pantalla menu" hidden>
+  <div class="tarjeta">
+    <h2 data-i18n="pausa.titulo">Pausa</h2>
+    <button id="btnSeguir" class="btn primario grande" data-i18n="pausa.seguir">Seguir jugando</button>
+    <div class="ajustes-cuerpo" data-ajustes></div>
+    <button id="btnSalir" class="btn texto" data-i18n="pausa.salir">Salir al menú</button>
+  </div>
+</section>
+
+<section id="pFin" class="pantalla menu" hidden>
+  <div class="tarjeta">
+    <h2 id="finTitulo"></h2>
+    <div class="stats">
+      <div><small></small><b id="finPuntos">0</b></div>
+      <div><small data-i18n="fin.oleada">Oleada</small><b id="finOleada">1</b></div>
+      <div><small data-i18n="fin.record">Récord</small><b id="finRecord">0</b></div>
+    </div>
+    <p id="finNuevo" class="nuevo" hidden data-i18n="fin.nuevo">¡Nuevo récord!</p>
+    <button id="btnOtraVez" class="btn primario grande" data-i18n="fin.otraVez">Otra vez</button>
+    <button id="btnInvitarFin" class="btn secundario"></button>
+    <button id="btnMenuFin" class="btn texto" data-i18n="fin.menu">Menú</button>
+  </div>
+</section>
+
+<section id="pNombre" class="pantalla menu" hidden>
+  <form class="tarjeta" id="formNombre" autocomplete="off">
+    <h2 id="nombreTitulo"></h2>
+    <p id="nombreTexto"></p>
+    <label for="inNombre" data-i18n="nombre.label">Tu nombre</label>
+    <input id="inNombre" maxlength="14" placeholder="Jugador" data-i18n-placeholder="nombre.defecto" enterkeyhint="go">
+    <p id="nombreError" class="error" role="alert"></p>
+    <button id="btnNombreOk" type="submit" class="btn primario grande"></button>
+    <button id="btnNombreVolver" type="button" class="btn texto" data-i18n="nombre.volver">Volver</button>
+  </form>
+</section>
+
+<section id="pSala" class="pantalla menu" hidden>
+  <div class="tarjeta">
+    <h2 data-i18n="sala.titulo">Tu sala</h2>
+    <p class="codigo-label" data-i18n="sala.codigo">Código</p>
+    <p class="codigo" id="salaCodigo">····</p>
+    <button id="btnWhatsapp" class="btn whatsapp grande" data-i18n="sala.whatsapp">Invitar por WhatsApp</button>
+    <button id="btnCopiar" class="btn secundario" data-i18n="sala.copiar">Copiar enlace</button>
+    <p class="estado" id="salaEstado" role="status"><span class="girando"></span></p>
+    <button id="btnEmpezar" class="btn primario grande" disabled data-i18n="sala.empezar">Empezar</button>
+    <button id="btnSalaCancelar" class="btn texto"></button>
+  </div>
+</section>
+
+<section id="pApp" class="pantalla menu" hidden>
+  <div class="tarjeta">
+    <h2 id="appTitulo"></h2>
+    <p id="appTexto"></p>
+    <a id="btnDescargar" class="btn primario grande" target="_blank" rel="noopener" data-i18n="app.descargar">Descargar la app</a>
+    <button id="btnAppCerrar" class="btn texto" data-i18n="app.ahoraNo">Ahora no</button>
+  </div>
+</section>
+
+<div id="girar" class="girar" role="status" aria-live="polite"><div class="girar-ico" aria-hidden="true"></div><p id="girarTexto"></p></div>
+<div id="avisoGlobal" class="aviso global" role="status" aria-live="polite"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

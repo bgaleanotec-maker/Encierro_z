@@ -1,0 +1,23 @@
+{
+  "name": "survivor",
+  "version": "1.0.0",
+  "description": "Juego de disparos en realidad aumentada (cámara + giroscopio) para Android, con Capacitor.",
+  "scripts": {
+    "marca": "node scripts/marca.mjs",
+    "iconos": "python3 scripts/iconos.py",
+    "sync": "npm run marca && npx cap sync android",
+    "android": "npm run sync && npx cap open android",
+    "apk:debug": "npm run sync && cd android && ./gradlew assembleDebug",
+    "aab:release": "npm run sync && cd android && ./gradlew bundleRelease"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "peerjs": "^1.5.5"
+  },
+  "private": true
+}

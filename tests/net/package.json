@@ -1,0 +1,13 @@
+{
+  "name": "survivor-pruebas-red",
+  "private": true,
+  "type": "module",
+  "description": "Pruebas de www/js/net.js. node-datachannel solo da WebRTC a Node para probar PeerJS sin navegador.",
+  "scripts": {
+    "test": "node test-node.mjs",
+    "test:navegador": "node test-local.mjs"
+  },
+  "devDependencies": {
+    "node-datachannel": "^0.32.0"
+  }
+}

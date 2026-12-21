@@ -1,0 +1,284 @@
+// Efectos: partículas en el mundo (sangre estilizada, polvo, chispas) y capas de pantalla
+// (marcas de impacto, pulso de baja, viñeta e indicador de dirección del daño, textos flotantes).
+// Todo con pools de tamaño fijo para no crear objetos en cada cuadro.
+import { proyectar, cam } from './world.js';
+import { wrap } from './aim.js';
+import { vaciarHapticos } from './fx-haptics.js';
+
+// ------------------------------------------------------------------ partículas del mundo
+const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4;
+const MAXP = 300;
+const P = [];
+for (let i = 0; i < MAXP; i++) P.push({ vivo: false, k: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, vida: 1, tam: 0.03, c: 0 });
+let cursor = 0;
+const tmp = { x: 0, y: 0, d: 0, s: 0 };
+const tmp2 = { x: 0, y: 0, d: 0, s: 0 };
+const SUELO = -1.6;
+
+function nueva(k, x, y, z, vida, tam) {
+  const p = P[cursor]; cursor = (cursor + 1) % MAXP;
+  p.vivo = true; p.k = k; p.x = x; p.y = y; p.z = z; p.t = 0; p.vida = vida; p.tam = tam;
+  p.vx = 0; p.vy = 0; p.vz = 0; p.c = Math.random();
+  return p;
+}
+
+// Sangre al impactar (x,y,z en el mundo; nx,nz dirección del disparo). cabeza = estallido mayor.
+export function sangre(x, y, z, n, nx, nz, cabeza) {
+  const k = cabeza ? 1.5 : 1;
+  for (let i = 0; i < n; i++) {
+    const p = nueva(GOTA, x, y, z, 0.35 + Math.random() * 0.45, 0.012 + Math.random() * 0.022);
+    const sp = (1 + Math.random() * 2.6) * k;
+    p.vx = nx * sp * 0.7 + (Math.random() - 0.5) * 2.4 * k;
+    p.vz = nz * sp * 0.7 + (Math.random() - 0.5) * 2.4 * k;
+    p.vy = Math.random() * 2.6 * k - 0.3;
+  }
+  const nn = cabeza ? 4 : 2;
+  for (let i = 0; i < nn; i++) {
+    const p = nueva(NIEBLA, x + (Math.random() - 0.5) * 0.1, y + (Math.random() - 0.5) * 0.1, z, 0.3 + Math.random() * 0.25, (0.14 + Math.random() * 0.1) * k);
+    p.vx = nx * 0.6 + (Math.random() - 0.5) * 0.5; p.vz = nz * 0.6 + (Math.random() - 0.5) * 0.5; p.vy = 0.2 + Math.random() * 0.3;
+  }
+}
+
+// Impacto de una bala que no dio en nadie (en el suelo).
+export function impactoSuelo(x, y, z) {
+  for (let i = 0; i < 2; i++) {
+    const p = nueva(POLVO, x, y + 0.02, z, 0.5 + Math.random() * 0.4, 0.12 + Math.random() * 0.1);
+    p.vx = (Math.random() - 0.5) * 0.6; p.vz = (Math.random() - 0.5) * 0.6; p.vy = 0.5 + Math.random() * 0.6;
+  }
+  for (let i = 0; i < 4; i++) {
+    const p = nueva(CHISPA, x, y + 0.01, z, 0.12 + Math.random() * 0.12, 0);
+    p.vx = (Math.random() - 0.5) * 5; p.vz = (Math.random() - 0.5) * 5; p.vy = 1.5 + Math.random() * 3;
+  }
+  for (let i = 0; i < 3; i++) {
+    const p = nueva(FRAG, x, y + 0.01, z, 0.45 + Math.random() * 0.3, 0.012 + Math.random() * 0.014);
+    p.vx = (Math.random() - 0.5) * 2.4; p.vz = (Math.random() - 0.5) * 2.4; p.vy = 1.6 + Math.random() * 1.8;
+  }
+}
+
+export function actualizarFx(dt) {
+  for (let i = 0; i < MAXP; i++) {
+    const p = P[i];
+    if (!p.vivo) continue;
+    p.t += dt;
+    if (p.t >= p.vida) { p.vivo = false; continue; }
+    if (p.k === NIEBLA || p.k === POLVO) {
+      p.tam += dt * (p.k === POLVO ? 0.35 : 0.45);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.vx *= 0.92; p.vy *= 0.92; p.vz *= 0.92;
+      continue;
+    }
+    p.vy -= 9.8 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    if (p.y < SUELO) { p.y = SUELO; p.vy *= -0.25; p.vx *= 0.4; p.vz *= 0.4; if (p.k === CHISPA) p.vivo = false; }
+  }
+}
+
+// sprites (degradados pre-renderizados)
+let sprNiebla = null, sprPolvo = null, sprVineta = null;
+function sprite(r, g, b, a0) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const rg = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  rg.addColorStop(0, `rgba(${r},${g},${b},${a0})`);
+  rg.addColorStop(0.5, `rgba(${r},${g},${b},${a0 * 0.45})`);
+  rg.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  x.fillStyle = rg; x.fillRect(0, 0, 64, 64);
+  return c;
+}
+function sprites() {
+  sprNiebla = sprite(120, 8, 12, 0.9);
+  sprPolvo = sprite(120, 112, 98, 0.75);
+  sprVineta = document.createElement('canvas');
+  sprVineta.width = sprVineta.height = 256;
+  const x = sprVineta.getContext('2d');
+  const rg = x.createRadialGradient(128, 128, 60, 128, 128, 182);
+  rg.addColorStop(0, 'rgba(160,0,0,0)'); rg.addColorStop(0.55, 'rgba(150,0,0,0.35)'); rg.addColorStop(1, 'rgba(110,0,0,0.9)');
+  x.fillStyle = rg; x.fillRect(0, 0, 256, 256);
+}
+
+export function dibujarFx(ctx) {
+  if (!sprNiebla) sprites();
+  for (let i = 0; i < MAXP; i++) {
+    const p = P[i];
+    if (!p.vivo || p.k === CHISPA) continue;
+    if (!proyectar(p.x, p.y, p.z, tmp, 0.3)) continue;
+    const k = 1 - p.t / p.vida;
+    if (p.k === NIEBLA || p.k === POLVO) {
+      const r = Math.max(2, p.tam * tmp.s);
+      ctx.globalAlpha = (p.k === NIEBLA ? 0.55 : 0.4) * k;
+      ctx.drawImage(p.k === NIEBLA ? sprNiebla : sprPolvo, tmp.x - r, tmp.y - r, r * 2, r * 2);
+    } else if (p.k === GOTA) {
+      const r = Math.max(1.1, p.tam * tmp.s);
+      ctx.globalAlpha = Math.min(1, k * 1.6);
+      const col = p.c < 0.5 ? '#6a070b' : '#8c0d12';
+      if (proyectar(p.x - p.vx * 0.025, p.y - p.vy * 0.025, p.z - p.vz * 0.025, tmp2, 0.3)) {
+        ctx.strokeStyle = col; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(tmp2.x, tmp2.y); ctx.lineTo(tmp.x, tmp.y); ctx.stroke();
+      } else {
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(tmp.x, tmp.y, r, 0, 6.2832); ctx.fill();
+      }
+    } else {
+      const r = Math.max(1, p.tam * tmp.s);
+      ctx.globalAlpha = Math.min(1, k * 2);
+      ctx.fillStyle = '#2a2620';
+      ctx.fillRect(tmp.x - r, tmp.y - r, r * 2, r * 2);
+    }
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < MAXP; i++) {
+    const p = P[i];
+    if (!p.vivo || p.k !== CHISPA) continue;
+    if (!proyectar(p.x, p.y, p.z, tmp, 0.3)) continue;
+    if (!proyectar(p.x - p.vx * 0.03, p.y - p.vy * 0.03, p.z - p.vz * 0.03, tmp2, 0.3)) continue;
+    ctx.globalAlpha = 1 - p.t / p.vida;
+    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = Math.max(1, 0.012 * tmp.s);
+    ctx.beginPath(); ctx.moveTo(tmp2.x, tmp2.y); ctx.lineTo(tmp.x, tmp.y); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+
+export function limpiarFx() {
+  for (let i = 0; i < MAXP; i++) P[i].vivo = false;
+  for (let i = 0; i < MAXT; i++) T[i].vivo = false;
+  for (let i = 0; i < MAXD; i++) DIR[i].t = 9;
+  marca.t = 9; pulso = 0;
+}
+
+// ------------------------------------------------------------------ capas de pantalla
+// Marca de impacto en la mira: cabeza = dorado; baja = rojo con anillo que se expande.
+const marca = { t: 9, cabeza: false, murio: false };
+export function marcaImpacto(cabeza, murio) {
+  // una baja o un tiro a la cabeza no se pisan con un impacto normal del mismo disparo
+  if (marca.t < 0.03 && (marca.murio || marca.cabeza) && !murio && !cabeza) return;
+  marca.t = 0; marca.cabeza = cabeza; marca.murio = murio;
+}
+
+// Daño recibido desde una dirección del mundo (yaw del atacante) y viñeta roja.
+const MAXD = 4;
+const DIR = [];
+for (let i = 0; i < MAXD; i++) DIR.push({ yaw: 0, t: 9, f: 1 });
+let dc = 0, pulso = 0;
+export function danoDesde(yawMundo, fuerza) {
+  const d = DIR[dc]; dc = (dc + 1) % MAXD;
+  d.yaw = yawMundo; d.t = 0; d.f = fuerza || 1;
+  pulsoDano(0.8 * (fuerza || 1));
+}
+export function pulsoDano(v) { pulso = Math.min(1, Math.max(pulso, v)); }
+
+// Textos flotantes "+150"
+const MAXT = 10;
+const T = [];
+for (let i = 0; i < MAXT; i++) T.push({ vivo: false, x: 0, y: 0, t: 0, txt: '', color: '#fff', vx: 0 });
+let tc = 0;
+
+export function textoFlotante(x, y, txt, color) {
+  const t = T[tc]; tc = (tc + 1) % MAXT;
+  t.vivo = true; t.x = x; t.y = y; t.t = 0; t.txt = txt; t.color = color || '#fff'; t.vx = (Math.random() - 0.5) * 40;
+}
+
+function trazarX(ctx, cx, cy, a1, a2) {
+  ctx.beginPath();
+  ctx.moveTo(cx - a1, cy - a1); ctx.lineTo(cx - a2, cy - a2);
+  ctx.moveTo(cx + a1, cy - a1); ctx.lineTo(cx + a2, cy - a2);
+  ctx.moveTo(cx - a1, cy + a1); ctx.lineTo(cx - a2, cy + a2);
+  ctx.moveTo(cx + a1, cy + a1); ctx.lineTo(cx + a2, cy + a2);
+  ctx.stroke();
+}
+
+function dibujarMarca(ctx, dt, escala) {
+  if (marca.t > 0.5) return;
+  marca.t += dt;
+  const k = marca.t;
+  const cx = cam.W / 2, cy = cam.H / 2;
+  const color = marca.cabeza ? '255,207,74' : marca.murio ? '255,59,48' : '255,255,255';
+  const vida = marca.murio ? 0.32 : 0.18;
+  if (k < vida) {
+    const s = (1 + (1 - k / vida) * 0.5) * escala;
+    const a1 = 8 * s, a2 = (marca.cabeza ? 20 : 16) * s;
+    ctx.globalAlpha = 1 - k / vida;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 4.5 * escala;
+    trazarX(ctx, cx, cy, a1, a2);
+    ctx.strokeStyle = `rgb(${color})`; ctx.lineWidth = 2.5 * escala;
+    trazarX(ctx, cx, cy, a1, a2);
+  }
+  if (marca.murio || marca.cabeza) {
+    const q = Math.min(1, k / 0.35);
+    ctx.globalAlpha = (1 - q) * 0.9;
+    ctx.strokeStyle = `rgb(${color})`;
+    ctx.lineWidth = (3 - q * 2) * escala;
+    ctx.beginPath(); ctx.arc(cx, cy, (14 + q * 34) * escala, 0, 6.2832); ctx.stroke();
+    if (marca.cabeza) {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * 6.2832 + 0.39;
+        const r0 = (22 + q * 30) * escala, r1 = r0 + 9 * escala * (1 - q);
+        ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function dibujarDano(ctx, dt) {
+  const W = cam.W, H = cam.H;
+  if (pulso > 0.01) {
+    if (!sprVineta) sprites();
+    ctx.globalAlpha = Math.min(1, pulso);
+    ctx.drawImage(sprVineta, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+    pulso = Math.max(0, pulso - dt * 1.8);
+  }
+  const R = Math.min(W, H) * 0.3;
+  for (let i = 0; i < MAXD; i++) {
+    const d = DIR[i];
+    if (d.t > 1.3) continue;
+    d.t += dt;
+    const k = 1 - d.t / 1.3;
+    const ang = wrap(d.yaw - cam.yaw) - Math.PI / 2;
+    ctx.globalAlpha = Math.min(1, k * 1.6) * 0.85;
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = 'rgba(120,0,0,0.6)'; ctx.lineWidth = 16;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, R, ang - 0.28, ang + 0.28); ctx.stroke();
+    ctx.strokeStyle = '#ff2a22'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, R, ang - 0.24, ang + 0.24); ctx.stroke();
+    const px = W / 2 + Math.cos(ang) * (R + 14), py = H / 2 + Math.sin(ang) * (R + 14);
+    ctx.fillStyle = '#ff2a22';
+    ctx.beginPath();
+    ctx.moveTo(px + Math.cos(ang) * 12, py + Math.sin(ang) * 12);
+    ctx.lineTo(px + Math.cos(ang + 1.57) * 9, py + Math.sin(ang + 1.57) * 9);
+    ctx.lineTo(px - Math.cos(ang + 1.57) * 9, py - Math.sin(ang + 1.57) * 9);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Dibuja textos y capas de pantalla (al final del cuadro, encima de todo) y manda la vibración del cuadro.
+export function dibujarTextos(ctx, dt, escala) {
+  dibujarDano(ctx, dt);
+  dibujarMarca(ctx, dt, escala);
+  ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < MAXT; i++) {
+    const t = T[i];
+    if (!t.vivo) continue;
+    t.t += dt;
+    if (t.t > 1.0) { t.vivo = false; continue; }
+    const pop = t.t < 0.12 ? 0.6 + (t.t / 0.12) * 0.6 : 1.2 - Math.min(0.2, (t.t - 0.12) * 1.2);
+    const y = t.y - (t.t * 70 - t.t * t.t * 20) * escala;
+    const x = t.x + t.vx * t.t * escala;
+    ctx.font = `800 ${Math.round(24 * escala * pop)}px system-ui, sans-serif`;
+    ctx.globalAlpha = t.t < 0.7 ? 1 : 1 - (t.t - 0.7) / 0.3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 4 * escala;
+    ctx.strokeText(t.txt, x, y);
+    ctx.fillStyle = t.color;
+    ctx.fillText(t.txt, x, y);
+  }
+  ctx.globalAlpha = 1;
+  vaciarHapticos();
+}

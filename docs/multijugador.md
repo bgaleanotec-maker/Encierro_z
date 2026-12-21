@@ -1,0 +1,100 @@
+# Multijugador (2 a 8 jugadores)
+
+## Cómo funciona
+1. El anfitrión crea una sala con un código de 5 letras (ej. `K7QXM`).
+2. Comparte el enlace por WhatsApp (`https://wa.me/?text=...`). El enlace es `CONFIG.webUrl/?sala=CODIGO`.
+3. Cada amigo lo abre en el navegador del celular, sin instalar nada, y entra a la sala.
+4. **Topología en estrella:** cada invitado se conecta directo (WebRTC) solo con el anfitrión, y el anfitrión reenvía
+   los mensajes a los demás. Si el anfitrión se va, la partida termina para todos. Si un invitado quiere su propia partida, descarga la app.
+
+Código: `www/js/net.js`. Usa PeerJS (`www/vendor/peerjs.min.js`, licencia MIT), que se carga solo cuando hace falta.
+
+- Máximo 8 jugadores (anfitrión + 7). `createRoom({name, max})` acepta de 2 a 8; por defecto `CONFIG.maxJugadores` o 8.
+  El que sobra ve "La sala está llena (máximo 8)." (código `sala-llena`).
+- `session.setLocked(true)` (anfitrión) cierra la sala al empezar la partida: quien llegue ve "La partida ya empezó."
+  (código `partida-empezada`). `setLocked(false)` la vuelve a abrir.
+- Carga del anfitrión: con 8 jugadores a ~10 mensajes/s cada uno, recibe ~70 msg/s y reenvía ~490 entregas/s
+  (cada mensaje a 6 invitados). Los mensajes viajan como texto JSON y se serializan una sola vez por difusión.
+  Mantén los mensajes pequeños (estado resumido, no el mundo completo).
+- Si la sala no existe o el anfitrión se fue: "No encontramos esa sala. Pide un enlace nuevo." (en ~5–10 s).
+- Cada 3 s los celulares se avisan que siguen ahí; 8 s sin noticias = ese jugador salió (`peer-leave`; si es el anfitrión, `host-left`).
+  Si un jugador se va a WhatsApp y el navegador duerme la pestaña, también cuenta como salida: debe volver a abrir el enlace.
+
+## Qué datos viajan
+- **Entre cada invitado y el anfitrión (directo, cifrado por WebRTC):** el nombre del jugador y el estado del juego (posiciones, disparos, zombis).
+- **Servidor de señalización (PeerJS):** solo presenta a cada invitado con el anfitrión. Ve la IP de cada uno y el id aleatorio de la sala (`co-cumpliasoft-encierroz-K7QXM`). No ve la partida.
+- **Servidores STUN/TURN:** STUN (Google) solo le dice a cada celular su IP pública. Si la red no permite conexión directa (algunas redes móviles), el tráfico pasa por un TURN; sigue cifrado.
+- **La cámara nunca sale del celular.** El video se usa solo en el propio teléfono; no se envía a nadie.
+
+## Límites del servidor gratuito de PeerJS
+Hoy `CONFIG.peer` es `null`: se usa el servidor público de PeerJS (0.peerjs.com) y su TURN gratuito.
+Sirve para probar y para los 12 probadores, pero **no tiene garantía de servicio (sin SLA)**: puede caerse, saturarse o cambiar.
+Con salas de 8 el anfitrión mantiene 7 conexiones; en redes móviles varias pasarán por TURN, y el TURN gratuito de PeerJS es lento y limitado.
+**Para el lanzamiento con salas de 8, recomendado:** monta un servidor propio (carpeta `server/`, no desplegada) y un TURN propio, y cambia:
+
+```js
+peer: {
+  host: 'senal.tu-dominio.com', port: 443, path: '/', secure: true, key: 'tu-clave',
+  iceServers: [{ urls: 'turn:turn.tu-dominio.com:3478', username: 'usuario', credential: 'clave' }] // opcional
+}
+```
+Si `iceServers` está definido, reemplaza al TURN gratuito de PeerJS (el STUN de Google se mantiene siempre).
+TURN barato: coturn en una VM pequeña, o un servicio TURN con capa gratuita. Usa credenciales temporales si el servicio lo permite.
+
+## Cómo probar
+- **Varias pestañas, sin internet:** abre `.../?net=local` en varias pestañas del mismo navegador. Usa BroadcastChannel en vez de PeerJS.
+- **Pruebas automáticas (Node, sin navegador):**
+  ```bash
+  cd server && npm install && cd ../tests/net && npm install
+  node test-node.mjs          # pareja, sala de 4 y de 8 (local + PeerJS real contra server/ en 127.0.0.1)
+  node test-node.mjs --local  # solo el transporte local
+  ```
+- **En navegador (Chromium de Playwright):** `node tests/net/test-local.mjs` (requiere `npx playwright install chromium`).
+- **Real, con dos celulares:** publica `www/` en HTTPS, crea la sala en un celular con datos móviles y únete desde otro en WiFi.
+  Prueba también con la app Android (origen `https://localhost`) como anfitrión.
+
+## Interfaz para el juego
+`createRoom({name, max})` / `joinRoom(code, {name})` devuelven una sesión:
+
+| Miembro | Qué hace |
+|---|---|
+| `code`, `isHost`, `myId`, `max` | Código de sala, si soy anfitrión, mi id estable en la sesión (`'host'` para el anfitrión, `'j1'`, `'j2'`… para invitados), máximo de jugadores. |
+| `players()` | `[{id, name, isHost}]` de todos, incluido yo, en orden de llegada. |
+| `send(obj)` | A todos los demás (un invitado lo manda al anfitrión y este lo reenvía con el remitente original). |
+| `sendTo(id, obj)` | A un solo jugador (entre invitados pasa por el anfitrión). |
+| `setLocked(bool)` | Solo anfitrión: rechaza o vuelve a aceptar ingresos. |
+| `on(evento, fn)` / `off` / `close()` | Eventos y cierre. |
+
+Eventos: `peer-join {id, name}`, `peer-leave {id, name}`, `message (obj, fromId)`, `error` (Error con `code`),
+`host-left {id, name}` (solo invitados: el anfitrión se fue; antes llegan `peer-leave` de los demás y del anfitrión).
+Al entrar, el invitado recibe un `peer-join` por cada jugador que ya estaba (incluido el anfitrión).
+Los eventos que llegan antes de suscribirse se guardan y se entregan al suscribirse.
+
+`whatsappUrl(code, playerName, text?)`: `text` opcional (traducido) con `{nombre}`, `{juego}` y `{link}`;
+si no trae `{link}`, el enlace se agrega al final. Sin `text` usa el mensaje en español de siempre.
+
+## Modos de juego (2 a 8 jugadores)
+El anfitrión elige el modo al crear la sala (y lo puede cambiar en la sala de espera): `www/js/lobby.js`.
+Cada jugador está en su propio lugar y ve su propia cámara; lo compartido es un mundo virtual.
+
+| Modo | Archivo | Resumen |
+|---|---|---|
+| Liberar zonas | `www/js/modos/zonas.js` | Cooperativo. Zonas Casa → Calle → Mercado → Hospital → Estación. Cada zona pide un cupo de bajas del equipo: `round((6 + 4·(n−1)) · (0.6 + 0.4·jugadores))`. Cada quien pelea con sus zombis; el anfitrión cuenta y abre la siguiente zona (3 s de pausa). Quien cae vuelve cuando el equipo suma 5 bajas o al liberar la zona. Si caen todos, fin. Al liberar las 5: victoria. |
+| Todos contra todos | `www/js/modos/versus.js` | Arena virtual de 13 m de radio; se sale en un círculo de 10 m mirando al centro. Gana el primero en 15 bajas o el que más tenga a los 5 min. Reaparición a los 3 s con 1,6 s de invulnerabilidad. |
+| Equipos | `www/js/modos/versus.js` | Azul contra rojo, repartidos en orden de llegada (alternando). Sin fuego amigo. Gana el equipo que llegue a 25. |
+| Mixto (opción) | | En los modos versus también salen zombis (en cada celular, atacan a ese jugador). |
+
+Los invitados que juegan desde el navegador tienen pistola y escopeta; rifle y magnum siguen pidiendo la app (`G.app`, `weapons.js`).
+
+**Moverse de lado (versus):** botones ◀ ▶ propios del modo (mantener = caminar, toque corto = esquive), teclas A/D (Z/X esquive).
+Para otros controles (p. ej. deslizar en `input.js`): `import { mover, esquivar } from './modos/versus.js'` — `mover(-1|0|1)`, `esquivar(-1|1)`.
+
+### Mensajes de juego (dentro de `send`/`sendTo`)
+- Sala: `{t:'sala', modo, mixto, max, listos}` (anfitrión) · `{t:'listo', v}` · `{t:'start', modo, mixto, wave, q | equipos, salidas, colores, limite, tiempo}` · `{t:'ping'}` (¡Ayuda!).
+- Zonas: `{t:'state', hp, kills, score, alive, weapon}` (4/s) · `{t:'kill'}` · `{t:'down'}` · anfitrión: `{t:'zona', n, k, q}`, `{t:'zona-ok', n}`, `{t:'zona-start', n, q}`, `{t:'revive', id}`, `{t:'victoria'}` · `{t:'end'}`.
+- Versus: `{t:'ps', x, z, a, p, hp, v, i, s}` (8/s; los avatares se interpolan) · `{t:'hit', d, h}` por `sendTo` al herido (decide quien dispara) ·
+  `{t:'frag', by, v, k}` (lo manda quien muere; `k` evita contarlo dos veces) · anfitrión: `{t:'vfin', razon, tabla}`.
+- Si un invitado sale, desaparece de la lista y la partida sigue (en zonas, si queda uno solo, sigue con oleadas normales).
+  Si el anfitrión sale, la partida termina para todos con el mensaje "El anfitrión salió. La partida terminó.".
+
+Prueba: `node tests/juego/modos.mjs [zonas|todos|equipos]` (4 páginas en hilos sobre `?net=local`; capturas en `docs/capturas/modo-*.png`).

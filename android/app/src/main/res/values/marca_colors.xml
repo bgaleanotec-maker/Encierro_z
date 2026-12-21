@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERADO desde marca.json con `npm run marca`. No editar a mano. -->
+<resources>
+    <color name="marca_primario">#c8102e</color>
+    <color name="marca_fondo">#0b0b0d</color>
+</resources>

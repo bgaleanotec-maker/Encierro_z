@@ -1,0 +1,95 @@
+// Tabla de armas. Para agregar un arma nueva basta con sumar una entrada aquí
+// (y un modelo en gun.js con el mismo "modelo"; si no existe se usa el de pistola).
+// El nombre visible sale de la clave 'arma.<id>' de www/i18n/*.js; "nombre" aquí es el respaldo.
+import { t, existe } from './i18n.js';
+
+export const WEAPONS = [
+  {
+    id: 'pistola', nombre: 'Pistola', modelo: 'pistola',
+    cargador: 12, dano: 34, perdigones: 1, dispersion: 0.006,
+    automatica: false, cadencia: 0.18, recarga: 1.1,
+    reservaMax: Infinity, reservaInicial: Infinity, reponer: 0,
+    perfora: 1, oleada: 1, soloApp: false,
+    retroceso: 1, sacudida: 3, empuje: 0.05,
+    sonido: { f0: 3800, f1: 500, dur: 0.16, gain: 0.9, golpe: 0.35, tono: 120 },
+    icono: 'M6 6h26l2 2v4H20l-2 2v6h-6l1-6H6z',
+  },
+  {
+    id: 'escopeta', nombre: 'Escopeta', modelo: 'escopeta',
+    cargador: 6, dano: 14, perdigones: 8, dispersion: 0.07,
+    automatica: false, cadencia: 0.7, recarga: 2.0,
+    reservaMax: 36, reservaInicial: 18, reponer: 12,
+    perfora: 1, oleada: 2, soloApp: false,
+    retroceso: 2.2, sacudida: 11, empuje: 0.08,
+    sonido: { f0: 2200, f1: 180, dur: 0.42, gain: 1.0, golpe: 0.9, tono: 70 },
+    icono: 'M2 7h36v3H24v2h-8l-3 6H7l2-6H2z M26 12h10v2H26z',
+  },
+  {
+    id: 'rifle', nombre: 'Rifle', modelo: 'rifle',
+    cargador: 30, dano: 22, perdigones: 1, dispersion: 0.008,
+    automatica: true, cadencia: 0.09, recarga: 1.6,
+    crece: 0.0045, dispersionMax: 0.055,
+    reservaMax: 150, reservaInicial: 90, reponer: 60,
+    perfora: 1, oleada: 3, soloApp: true,
+    retroceso: 0.7, sacudida: 2.5, empuje: 0.03,
+    sonido: { f0: 4200, f1: 420, dur: 0.12, gain: 0.75, golpe: 0.3, tono: 95 },
+    icono: 'M2 8h10V5h8v3h18v3H26l-2 2h-4v6h-5l1-6h-4l-3 3H5l2-3H2z',
+  },
+  {
+    id: 'magnum', nombre: 'Magnum', modelo: 'magnum',
+    cargador: 6, dano: 110, perdigones: 1, dispersion: 0.004,
+    automatica: false, cadencia: 0.5, recarga: 1.8,
+    reservaMax: 30, reservaInicial: 12, reponer: 12,
+    perfora: 2, oleada: 5, soloApp: true,
+    retroceso: 2.6, sacudida: 9, empuje: 0.35,
+    sonido: { f0: 2600, f1: 140, dur: 0.5, gain: 1.0, golpe: 1.0, tono: 55 },
+    icono: 'M4 6h28v4H22a5 5 0 0 1-10 0h-2l-3 10H3l2-10H4z',
+  },
+];
+
+// Nombre visible traducido: def.nombre lee 'arma.<id>' en el idioma actual (respaldo: el nombre fijo).
+for (const def of WEAPONS) {
+  const base = def.nombre;
+  Object.defineProperty(def, 'nombre', {
+    get() { return existe('arma.' + def.id) ? t('arma.' + def.id) : base; },
+    enumerable: true, configurable: true,
+  });
+}
+
+// Multiplicador por tiro a la cabeza.
+export const HEADSHOT = 2.2;
+
+export function esApp() {
+  try {
+    if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' &&
+        window.Capacitor.isNativePlatform()) return true;
+    // Solo para pruebas locales: ?app=1 en localhost simula la app.
+    const h = location.hostname;
+    if ((h === 'localhost' || h === '127.0.0.1') && /[?&]app=1\b/.test(location.search) &&
+        location.protocol === 'http:') return true;
+  } catch (e) { /* nada */ }
+  return false;
+}
+
+// 'ok' | 'oleada' | 'app'
+export function disponibilidad(def, oleada, app) {
+  if (def.soloApp && !app) return 'app';
+  if (oleada < def.oleada) return 'oleada';
+  return 'ok';
+}
+
+export function crearInventario() {
+  return WEAPONS.map(def => ({
+    def,
+    cargador: def.cargador,
+    reserva: def.reservaInicial,
+    bloom: 0,
+  }));
+}
+
+export function reponerMunicion(inv) {
+  for (const w of inv) {
+    if (w.def.reservaMax === Infinity || w.def.reponer <= 0) continue;
+    w.reserva = Math.min(w.def.reservaMax, w.reserva + w.def.reponer);
+  }
+}

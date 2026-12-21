@@ -1,0 +1,1264 @@
+// Arma en primera persona: modelos 3D procedurales (secciones extruidas) con luz por cara,
+// mano con guante, retroceso con resorte, animaciones de corredera / bomba / tambor,
+// recarga por arma, fogonazo, casquillos, humo y trazadoras. Todo dibujado en canvas 2D.
+import { cam } from './world.js';
+import * as S from './audio.js';
+import { haptico } from './fx-haptics.js';
+import { settings } from './settings.js';
+
+// ================================================================ materiales
+function mat(r, g, b, ks, sh, rim, extra) {
+  return Object.assign({ c: [r, g, b], ks, sh, rim }, extra || {});
+}
+const M = {
+  corredera: mat(46, 48, 53, 0.55, 34, 0.22),
+  polimero: mat(40, 41, 44, 0.22, 14, 0.18),
+  polimeroC: mat(54, 55, 58, 0.18, 12, 0.16),
+  acero: mat(58, 61, 68, 0.7, 40, 0.2),
+  pavon: mat(34, 36, 42, 0.75, 46, 0.22),
+  inox: mat(118, 122, 130, 0.8, 48, 0.2),
+  inoxO: mat(86, 90, 96, 0.75, 44, 0.2),
+  madera: mat(118, 66, 34, 0.28, 18, 0.12),
+  maderaO: mat(84, 44, 22, 0.24, 16, 0.1),
+  guante: mat(40, 39, 38, 0.06, 6, 0.04, { amb: 0.12, kd: 0.6, suave: true }),
+  guanteP: mat(50, 48, 46, 0.16, 10, 0.2, { amb: 0.1, kd: 0.65, suave: true }),
+  cuero: mat(30, 29, 28, 0.32, 16, 0.28, { suave: true }),
+  manga: mat(58, 64, 46, 0.03, 6, 0.22, { amb: 0.1, kd: 0.7, suave: true }),
+  mangaO: mat(48, 53, 40, 0.04, 6, 0.26),
+  laton: mat(196, 146, 62, 0.9, 30, 0.2, { suave: true }),
+  rojo: mat(150, 30, 26, 0.35, 20, 0.15, { suave: true }),
+  negro: mat(22, 22, 24, 0.4, 24, 0.16),
+};
+
+// ================================================================ geometría
+function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function add(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function mul(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+function lerp3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
+// Perfiles 2D (a, b) cerrados.
+function rrect(w, h, rTop, rBot, seg) {
+  const p = [];
+  const esq = (cx, cy, r, a0) => {
+    if (r <= 0) { p.push([cx, cy]); return; }
+    for (let i = 0; i <= seg; i++) {
+      const a = a0 + (i / seg) * Math.PI / 2;
+      p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+  };
+  esq(w - rTop, h - rTop, rTop, 0);
+  esq(-w + rTop, h - rTop, rTop, Math.PI / 2);
+  esq(-w + rBot, -h + rBot, rBot, Math.PI);
+  esq(w - rBot, -h + rBot, rBot, Math.PI * 1.5);
+  return p;
+}
+function elipse(rx, ry, n) {
+  const p = [];
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; p.push([Math.cos(a) * rx, Math.sin(a) * ry]); }
+  return p;
+}
+
+// Primitiva: secciones {c, u, v, sx, sy} con el mismo perfil.
+function loft(secs, prof, m, o) {
+  o = o || {};
+  const nS = secs.length, nP = prof.length;
+  const L = new Float32Array((nS * nP + nS) * 3);
+  let k = 0;
+  for (let s = 0; s < nS; s++) {
+    const S0 = secs[s];
+    for (let j = 0; j < nP; j++) {
+      const a = prof[j][0] * S0.sx, b = prof[j][1] * S0.sy;
+      L[k++] = S0.c[0] + S0.u[0] * a + S0.v[0] * b;
+      L[k++] = S0.c[1] + S0.u[1] * a + S0.v[1] * b;
+      L[k++] = S0.c[2] + S0.u[2] * a + S0.v[2] * b;
+    }
+  }
+  for (let s = 0; s < nS; s++) { L[k++] = secs[s].c[0]; L[k++] = secs[s].c[1]; L[k++] = secs[s].c[2]; }
+  const ax = new Float32Array(nS);
+  for (let s = 0; s < nS; s++) ax[s] = secs[s].ax || 0;
+  return { ax, L, nS, nP, m, g: o.g || 0, tapas: o.tapas === undefined ? 3 : o.tapas, decals: o.decals || null, oculto: false, suave: o.suave === undefined ? !!m.suave : o.suave };
+}
+
+// Extrusión recta entre a y b; u define el ancho; secciones [t, sx, sy, du, dv]
+function ext(prof, a, b, u, m, o) {
+  o = o || {};
+  const w = norm(sub(b, a));
+  u = norm(sub(u, mul(w, dot(u, w))));
+  const v = cross(w, u);
+  const ts = o.secs || [[0, 1, 1], [1, 1, 1]];
+  const secs = ts.map(([t, sx, sy, du, dv]) => ({ c: add(add(lerp3(a, b, t), mul(u, du || 0)), mul(v, dv || 0)), u, v, sx, sy }));
+  return loft(secs, prof, m, o);
+}
+
+// Caja redondeada a lo largo de z con biseles en los extremos.
+function caja(x0, x1, y0, y1, z0, z1, m, o) {
+  o = o || {};
+  const w = (x1 - x0) / 2, h = (y1 - y0) / 2;
+  const rt = Math.min(o.r === undefined ? Math.min(w, h) * 0.3 : o.r, w * 0.95, h * 0.95);
+  const rb = Math.min(o.rb === undefined ? rt * 0.5 : o.rb, w * 0.95, h * 0.95);
+  const prof = rrect(w, h, rt, rb, o.seg || 2);
+  const c = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const bv = o.bisel === undefined ? Math.min(0.0025, (z1 - z0) * 0.2) : o.bisel;
+  const kb = o.kb || 0.88;
+  const secs = [];
+  const tramos = o.tramos || 1;
+  if (bv > 0) secs.push([z0, kb]);
+  for (let i = 0; i <= tramos; i++) secs.push([z0 + bv + ((z1 - z0 - 2 * bv) * i) / tramos, 1]);
+  if (bv > 0) secs.push([z1, o.kf || kb]);
+  const S0 = secs.map(([z, k]) => ({ c: [c[0], c[1], z], u: [1, 0, 0], v: [0, 1, 0], sx: k, sy: k }));
+  return loft(S0, prof, m, o);
+}
+
+function tubo(x, y, r, z0, z1, m, o) {
+  o = o || {};
+  const n = o.n || 14;
+  const bv = o.bisel === undefined ? Math.min(r * 0.25, (z1 - z0) * 0.2) : o.bisel;
+  const secs = [];
+  if (bv > 0) secs.push([z0, 0.86]);
+  const tr = o.tramos || 1;
+  for (let i = 0; i <= tr; i++) secs.push([z0 + bv + (z1 - z0 - 2 * bv) * i / tr, 1]);
+  if (bv > 0) secs.push([z1, o.kf || 0.86]);
+  const S0 = secs.map(([z, k]) => ({ c: [x, y, z], u: [1, 0, 0], v: [0, 1, 0], sx: k, sy: k }));
+  if (o.suave === undefined) o.suave = true;
+  return loft(S0, elipse(r, r, n), m, o);
+}
+
+// Tubo curvo por puntos con radios (dedos, guardamonte, mangas).
+function curva(pts, radios, prof, m, o) {
+  o = o || {};
+  const n = pts.length;
+  const secs = [];
+  let uPrev = null;
+  for (let i = 0; i < n; i++) {
+    const t = norm(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]));
+    let u = uPrev || (o.u ? o.u.slice() : (Math.abs(t[1]) < 0.9 ? cross([0, 1, 0], t) : cross([1, 0, 0], t)));
+    u = norm(sub(u, mul(t, dot(u, t))));
+    const v = cross(t, u);
+    uPrev = u;
+    const r = radios[i];
+    secs.push({ c: pts[i], u, v, sx: Array.isArray(r) ? r[0] : r, sy: Array.isArray(r) ? r[1] : r });
+  }
+  if (o.punta) {
+    // remate redondeado (media esfera aproximada)
+    const L0 = secs[n - 1];
+    const t = norm(sub(pts[n - 1], pts[n - 2]));
+    const rr = Math.max(L0.sx, L0.sy);
+    for (const [k, e] of [[0.42, 0.9], [0.75, 0.66], [0.95, 0.3]]) secs.push({ c: add(L0.c, mul(t, rr * k)), u: L0.u, v: L0.v, sx: L0.sx * e, sy: L0.sy * e, ax: Math.sqrt(1 - e * e) });
+  }
+  return loft(secs, prof || elipse(1, 1, o.n || 10), m, o);
+}
+
+// Elipsoide orientado (ejes u, v y su normal con radios).
+function elipsoide(c, u, v, ru, rv, rw, m, o) {
+  o = o || {};
+  const w = norm(cross(u, v));
+  const ns = o.ns || 6;
+  const secs = [];
+  for (let i = 0; i <= ns; i++) {
+    const a = -Math.PI / 2 + (i / ns) * Math.PI;
+    const k = Math.max(0.12, Math.cos(a));
+    secs.push({ c: add(c, mul(w, Math.sin(a) * rw)), u: norm(u), v: norm(v), sx: ru * k, sy: rv * k, ax: Math.sin(a) });
+  }
+  return loft(secs, elipse(1, 1, o.n || 10), m, o);
+}
+
+// Calcomanías: se dibujan tras su pieza si su normal mira a la cámara.
+function lineas(segs, n, color, ancho, luz) { return { k: 'l', P: new Float32Array(segs), n, color, ancho, luz }; }
+function poli(pts, n, color) { return { k: 'p', P: new Float32Array(pts.flat()), n, color }; }
+function punto(p, n, r, color, brillo) { return { k: 'd', P: new Float32Array(p), n, r, color, brillo }; }
+
+// ================================================================ manos con guante
+// Eje de la empuñadura A (arriba) -> B (abajo).
+function manoDerecha(A, B, o) {
+  o = o || {};
+  const d = norm(sub(B, A));
+  const X = [1, 0, 0];
+  let Fp = norm(cross(X, d));
+  if (dot(Fp, [0, 0, 1]) < 0) Fp = mul(Fp, -1);
+  const g = (t, x, f) => add(add(lerp3(A, B, t), mul(X, x)), mul(Fp, f));
+  const gw = o.gw || 0.0146, gf = o.gf || 0.0236; // semiancho y semifondo de la empuñadura
+  const out = { atras: [], palma: [], frente: [] };
+  if (o.gatillo) {
+    const T = o.gatillo;
+    out.atras.push(curva([g(0.06, gw + 0.008, gf * 0.6), add(T, [0.018, 0.003, -0.018]), add(T, [0.011, 0.001, -0.006]), add(T, [0.002, -0.001, 0.0]), add(T, [-0.001, -0.003, 0.002])],
+      [0.0098, 0.0095, 0.009, 0.0082, 0.0078], null, M.guante, { n: 12, punta: true }));
+  }
+  // dorso y palma: masa por la derecha y por detrás de la empuñadura
+  const pf = (t, k, kx) => ({ c: g(t, gw * 0.75, -gf * 0.12), u: X, v: Fp, sx: (gw + 0.011) * k * (kx || 1), sy: (gf + 0.011) * k });
+  out.palma.push(loft([pf(-0.02, 0.35), pf(0.03, 0.78), pf(0.1, 0.96), pf(0.3, 1.04), pf(0.55, 1.05), pf(0.8, 1.0), pf(0.95, 0.86), pf(1.02, 0.5)], elipse(1, 1, 14), M.guante));
+  // dedos medio, anular y meñique: envuelven el frente y asoman por la izquierda
+  const ts = o.dedos || [0.3, 0.52, 0.74];
+  const rs = [0.0106, 0.0101, 0.0089];
+  for (let i = 0; i < ts.length; i++) {
+    const t = ts[i], r = rs[i];
+    const p = [g(t - 0.02, gw + 0.006, gf * 0.15), g(t, gw + 0.004, gf + 0.004), g(t + 0.012, gw * 0.3, gf + 0.0105), g(t + 0.024, -gw * 0.55, gf + 0.008),
+      g(t + 0.036, -gw - 0.008, gf * 0.55), g(t + 0.044, -gw - 0.0085, gf * 0.05), g(t + 0.048, -gw - 0.006, -gf * 0.12)];
+    out.palma.push(curva(p.slice(0, 6), [r * 1.08, r * 1.08, r * 1.02, r, r * 0.97, r * 0.9], null, M.guante, { n: 9, punta: true }));
+  }
+  // base del pulgar (tenar) por la izquierda-atrás
+  const th = (t, k) => ({ c: g(t, -gw * 0.75, -gf * 0.55), u: X, v: Fp, sx: 0.011 * k, sy: 0.016 * k });
+  out.frente.push(loft([th(0.0, 0.4), th(0.06, 0.9), th(0.2, 1.05), th(0.36, 0.9), th(0.46, 0.4)], elipse(1, 1, 14), M.guante));
+  // pulgar a lo largo del armazón
+  const tp = o.pulgar || [[-0.021, 0.006, 0.03], [-0.022, 0.004, 0.052], [-0.021, 0.003, 0.068]];
+  const T0 = g(0.03, -gw * 0.8, -gf * 0.5);
+  out.frente.push(curva([T0, lerp3(T0, add(A, tp[0]), 0.5), add(A, tp[0]), add(A, tp[1]), add(A, tp[2]), add(add(A, tp[2]), [0.0015, -0.0005, 0.006])],
+    [0.0122, 0.0116, 0.0106, 0.0096, 0.0088, 0.0082], null, M.guante, { n: 10, punta: true }));
+  // muñeca, puño del guante y manga hacia la cámara
+  const W0 = g(0.86, gw * 0.6, -gf * 0.5);
+  const dirM = norm(o.brazo || [0.22, -0.42, -0.88]);
+  const W = (k) => add(W0, mul(dirM, k));
+  out.frente.push(curva([g(0.55, gw * 0.6, -gf * 0.3), W0, W(0.04), W(0.075)], [[0.024, 0.028], [0.025, 0.03], [0.026, 0.029], [0.028, 0.031]], null, M.guante, { n: 10 }));
+  out.frente.push(curva([W(0.07), W(0.08), W(0.1), W(0.11)], [[0.03, 0.033], [0.032, 0.035], [0.032, 0.035], [0.031, 0.034]], null, M.cuero, { n: 10 }));
+  out.frente.push(curva([W(0.105), W(0.2), W(0.32), W(0.45)], [[0.036, 0.038], [0.045, 0.046], [0.05, 0.051], [0.055, 0.056]], null, M.manga, { n: 10 }));
+  return out;
+}
+
+// Mano izquierda de apoyo que envuelve un guardamanos / bomba (eje a lo largo de z).
+function manoApoyo(c, r, o) {
+  o = o || {};
+  const out = [];
+  out.push(elipsoide(add(c, [0.006, -r - 0.012, -0.004]), [1, 0, 0], [0, 0, 1], 0.026, 0.045, 0.016, M.guante, { ns: 5, n: 12, g: o.g }));
+  for (let i = 0; i < 4; i++) {
+    const dz = 0.024 - i * 0.017;
+    const rr = [0.0098, 0.0104, 0.0098, 0.0084][i];
+    const p = [add(c, [-0.004, -r - 0.01, dz]), add(c, [-r * 0.9, -r * 0.75, dz]), add(c, [-r - 0.005, -r * 0.1, dz + 0.002]), add(c, [-r * 0.9, r * 0.45, dz + 0.003]), add(c, [-r * 0.55, r * 0.78, dz + 0.003])];
+    out.push(curva(p, [rr, rr, rr * 0.97, rr * 0.92, rr * 0.6], null, M.guante, { n: 9, g: o.g }));
+    out.push(elipsoide(add(c, [-r - 0.007, -r * 0.05, dz + 0.002]), [0, 1, 0], [0, 0, 1], 0.006, 0.0075, 0.005, M.guanteP, { ns: 4, n: 8, g: o.g }));
+  }
+  const W0 = add(c, [0.004, -r - 0.03, -0.03]);
+  const dirB = norm(o.brazo || [-0.35, -0.55, -0.75]);
+  out.push(curva([add(c, [0.004, -r - 0.012, 0]), W0, add(W0, mul(dirB, 0.06))], [[0.024, 0.03], [0.026, 0.031], [0.03, 0.033]], null, M.guante, { n: 9, g: o.g }));
+  out.push(curva([add(W0, mul(dirB, 0.055)), add(W0, mul(dirB, 0.075))], [[0.034, 0.036], [0.034, 0.036]], null, M.cuero, { n: 9, g: o.g }));
+  out.push(curva([add(W0, mul(dirB, 0.075)), add(W0, mul(dirB, 0.2)), add(W0, mul(dirB, 0.4))], [[0.038, 0.04], [0.046, 0.047], [0.055, 0.056]], null, M.manga, { n: 9, g: o.g }));
+  for (const p of out) p.apoyo = true;
+  return out;
+}
+
+// Puño izquierdo que sostiene un objeto (cargador, cartucho, cargador rápido).
+function punoIzq(g) {
+  const out = [];
+  out.push(elipsoide([-0.01, -0.012, -0.004], [1, 0, 0], [0, 1, 0], 0.03, 0.026, 0.022, M.guante, { ns: 5, n: 12, g }));
+  for (let i = 0; i < 4; i++) {
+    const y = 0.006 - i * 0.0125;
+    out.push(curva([[0.006, y, -0.016], [0.02, y, -0.004], [0.017, y - 0.002, 0.01], [0.006, y - 0.003, 0.014]], [0.0094, 0.0094, 0.0088, 0.006], null, M.guante, { n: 9, g }));
+  }
+  out.push(curva([[-0.016, 0.012, -0.006], [-0.006, 0.022, 0.006], [0.006, 0.024, 0.012]], [0.011, 0.0095, 0.0065], null, M.guante, { n: 9, g }));
+  out.push(curva([[-0.02, -0.03, -0.012], [-0.04, -0.08, -0.04], [-0.06, -0.2, -0.08]], [[0.026, 0.028], [0.034, 0.035], [0.045, 0.046]], null, M.manga, { n: 9, g }));
+  return out;
+}
+
+// ================================================================ modelos
+const G_BASE = 0, G_CORR = 1, G_CARG = 2, G_MANOI = 3, G_BOMBA = 4, G_TAMBOR = 5, G_MART = 6, G_GAT = 7;
+const NG = 8;
+
+function pistola() {
+  const P = [];
+  const top = -0.004, bot = -0.032, w = 0.0122;
+  const A = [0, -0.04, 0.032], B = [0, -0.124, -0.004];
+  const mano = manoDerecha(A, B, { gatillo: [0, -0.049, 0.079] });
+  P.push(...mano.atras);
+  P.push(curva([[0, -0.042, 0.081], [0, -0.049, 0.08], [0, -0.056, 0.075]], [[0.0016, 0.0028], [0.0016, 0.003], [0.0016, 0.0026]], rrect(1, 1, 0.3, 0.3, 1), M.polimero, { g: G_GAT }));
+  P.push(ext(rrect(0.0115, 0.017, 0.004, 0.004, 2), lerp3(A, B, 0.15), lerp3(A, B, 1.0), [1, 0, 0], M.pavon, { g: G_CARG }));
+  P.push(ext(rrect(0.0158, 0.0255, 0.007, 0.007, 2), lerp3(A, B, 1.0), lerp3(A, B, 1.075), [1, 0, 0], M.polimero, { g: G_CARG }));
+  P.push(ext(rrect(0.0146, 0.0236, 0.0085, 0.0085, 3), A, B, [1, 0, 0], M.polimero, { secs: [[-0.02, 0.9, 0.9], [0.02, 1, 1], [0.97, 1, 1], [1, 0.96, 0.96]] }));
+  P.push(curva([[0, -0.041, 0.05], [0, -0.056, 0.052], [0, -0.0615, 0.062], [0, -0.0615, 0.098], [0, -0.056, 0.108], [0, -0.042, 0.11]],
+    [0, 0, 0, 0, 0, 0].map(() => [0.0045, 0.0024]), rrect(1, 1, 0.4, 0.4, 1), M.polimero, { u: [1, 0, 0] }));
+  P.push(caja(-0.0108, 0.0108, -0.0425, bot + 0.001, -0.004, 0.186, M.polimero, { r: 0.002, rb: 0.003, tramos: 3,
+    decals: [lineas([-0.011, -0.0375, 0.12, -0.011, -0.0375, 0.18, -0.011, -0.0395, 0.12, -0.011, -0.0395, 0.18], [-1, 0, 0], 'rgba(0,0,0,0.55)', 0.0007, 'rgba(255,255,255,0.08)')] }));
+  P.push(caja(-0.0104, 0.0104, -0.049, -0.037, -0.019, 0.002, M.polimero, { r: 0.004 }));
+  P.push(...mano.palma, ...mano.frente);
+  // corredera
+  const serr = [];
+  for (let i = 0; i < 8; i++) { const z = 0.008 + i * 0.0042; serr.push(-w - 0.0001, bot + 0.004, z, -w - 0.0001, top - 0.005, z); }
+  const serrD = serr.map((v, i) => (i % 3 === 0 ? -v : v));
+  P.push(caja(-w, w, bot, top, 0, 0.19, M.corredera, { r: 0.0042, rb: 0.0012, seg: 3, tramos: 4, g: G_CORR, bisel: 0.0022, kb: 0.9, kf: 0.86,
+    decals: [
+      lineas(serr, [-1, 0, 0], 'rgba(0,0,0,0.7)', 0.0011, 'rgba(255,255,255,0.12)'),
+      lineas(serrD, [1, 0, 0], 'rgba(0,0,0,0.7)', 0.0011, 'rgba(255,255,255,0.12)'),
+      poli([[0.0005, top + 0.0001, 0.06], [w - 0.001, top + 0.0001, 0.06], [w - 0.001, top + 0.0001, 0.108], [0.0005, top + 0.0001, 0.108]], [0, 1, 0], '#0c0c0e'),
+      poli([[0.002, top + 0.00012, 0.064], [w - 0.0025, top + 0.00012, 0.064], [w - 0.0025, top + 0.00012, 0.104], [0.002, top + 0.00012, 0.104]], [0, 1, 0], '#3d3f46'),
+      poli([[w + 0.0001, -0.012, 0.06], [w + 0.0001, top - 0.001, 0.06], [w + 0.0001, top - 0.001, 0.108], [w + 0.0001, -0.012, 0.108]], [1, 0, 0], '#0c0c0e'),
+      lineas([-w * 0.7, top + 0.0001, 0.115, w * 0.7, top + 0.0001, 0.115], [0, 1, 0], 'rgba(0,0,0,0.5)', 0.0006),
+    ] }));
+  // miras
+  P.push(caja(-0.0108, -0.0022, top - 0.001, 0.0034, 0.007, 0.017, M.negro, { r: 0.0012, rb: 0, g: G_CORR, decals: [punto([-0.0064, 0.0003, 0.0069], [0, 0, -1], 0.00125, '#f4f4ea', true)] }));
+  P.push(caja(0.0022, 0.0108, top - 0.001, 0.0034, 0.007, 0.017, M.negro, { r: 0.0012, rb: 0, g: G_CORR, decals: [punto([0.0064, 0.0003, 0.0069], [0, 0, -1], 0.00125, '#f4f4ea', true)] }));
+  P.push(caja(-0.0023, 0.0023, top - 0.001, -0.0021, 0.007, 0.017, M.negro, { r: 0.0004, rb: 0, g: G_CORR }));
+  P.push(caja(-0.0017, 0.0017, top - 0.001, 0.0018, 0.177, 0.1835, M.negro, { r: 0.0007, rb: 0, g: G_CORR, decals: [punto([0, -0.0001, 0.1769], [0, 0, -1], 0.00135, '#ff7a1a', true)] }));
+  return {
+    partes: P, boca: [0, -0.019, 0.192], puerto: [0.006, top, 0.085], pivote: [0, -0.07, 0.0],
+    cadera: [0.088, -0.03, 0.38], ads: [0, 0, 0.36], giro: -0.22, casquillo: 'p9',
+    retro: { p: 3.6, z: 0.42, y: 0.06, r: 1.4 }, flash: 1, mira: 'hierro',
+  };
+}
+
+function escopeta() {
+  const P = [];
+  const A = [0, -0.052, -0.022], B = [0, -0.112, -0.08];
+  const mano = manoDerecha(A, B, { gatillo: [0, -0.054, 0.045], brazo: [0.25, -0.35, -0.9], pulgar: [[-0.019, -0.004, 0.0], [-0.019, -0.006, 0.02], [-0.017, -0.006, 0.033]] });
+  P.push(...mano.atras);
+  P.push(ext(rrect(0.0165, 0.024, 0.009, 0.009, 2), [0, -0.03, 0.005], [0, -0.1, -0.075], [1, 0, 0], M.polimero, { secs: [[0, 1, 1], [1, 1.04, 1.04]] }));
+  P.push(ext(rrect(0.019, 0.034, 0.012, 0.012, 3), [0, -0.075, -0.07], [0, -0.1, -0.42], [1, 0, 0], M.polimero, { secs: [[0, 0.8, 0.7], [0.3, 1, 1], [1, 1.05, 1.3]] }));
+  P.push(curva([[0, -0.045, 0.03], [0, -0.062, 0.034], [0, -0.065, 0.05], [0, -0.062, 0.078], [0, -0.046, 0.085]],
+    [0, 0, 0, 0, 0].map(() => [0.0045, 0.0022]), rrect(1, 1, 0.4, 0.4, 1), M.acero, { u: [1, 0, 0] }));
+  P.push(tubo(0, -0.031, 0.0098, 0.19, 0.66, M.pavon, { tramos: 3 }));
+  const rib = [];
+  for (let z = 0.23; z < 0.7; z += 0.024) rib.push(-0.0031, 0.0008, z, -0.0031, -0.0008, z);
+  P.push(tubo(0, -0.0105, 0.0105, 0.18, 0.72, M.pavon, { tramos: 4, n: 16 }));
+  P.push(caja(-0.003, 0.003, -0.0012, 0.0012, 0.19, 0.715, M.pavon, { r: 0.0006, tramos: 3, decals: [lineas(rib, [-1, 0, 0], 'rgba(0,0,0,0.55)', 0.0012)] }));
+  P.push(caja(-0.0148, 0.0148, -0.046, -0.004, 0, 0.2, M.pavon, { r: 0.007, rb: 0.003, seg: 3, tramos: 3,
+    decals: [
+      poli([[-0.0149, -0.04, 0.045], [-0.0149, -0.04, 0.12], [-0.0149, -0.044, 0.12], [-0.0149, -0.044, 0.045]], [-1, 0, 0], 'rgba(0,0,0,0.35)'),
+      poli([[0.0149, -0.035, 0.08], [0.0149, -0.012, 0.08], [0.0149, -0.012, 0.155], [0.0149, -0.035, 0.155]], [1, 0, 0], '#0b0b0c'),
+      poli([[-0.007, -0.0462, 0.06], [0.007, -0.0462, 0.06], [0.007, -0.0462, 0.17], [-0.007, -0.0462, 0.17]], [0, -1, 0], '#0b0b0c'),
+    ] }));
+  const est = [];
+  for (let i = 0; i < 9; i++) { const z = 0.275 + i * 0.016; est.push(-0.0222, -0.05, z, -0.0222, -0.019, z); }
+  P.push(caja(-0.022, 0.022, -0.054, -0.017, 0.26, 0.43, M.polimeroC, { r: 0.011, rb: 0.009, seg: 3, tramos: 3, g: G_BOMBA, decals: [lineas(est, [-1, 0, 0], 'rgba(0,0,0,0.55)', 0.0024, 'rgba(255,255,255,0.07)')] }));
+  P.push(...manoApoyo([0, -0.035, 0.34], 0.022, { g: G_BOMBA, brazo: [-0.75, -0.4, -0.55] }));
+  P.push(...mano.palma, ...mano.frente);
+  P.push(elipsoide([0, 0.0003, 0.708], [1, 0, 0], [0, 1, 0], 0.0026, 0.0026, 0.0026, M.laton, { ns: 4, n: 10 }));
+  return {
+    partes: P, boca: [0, -0.0105, 0.725], puerto: [0.015, -0.02, 0.12], pivote: [0, -0.06, -0.04],
+    cadera: [0.092, -0.06, 0.38], ads: [0, 0, 0.44], giro: -0.08, casquillo: 'esc',
+    retro: { p: 6, z: 0.9, y: 0.1, r: 2.2 }, flash: 1.7, mira: 'bola',
+  };
+}
+
+function rifle() {
+  const P = [];
+  const A = [0, -0.074, 0.03], B = [0, -0.152, -0.002];
+  const mano = manoDerecha(A, B, { gatillo: [0, -0.083, 0.06], pulgar: [[-0.021, 0.006, 0.024], [-0.023, 0.005, 0.048], [-0.021, 0.004, 0.064]] });
+  P.push(tubo(0, -0.04, 0.0145, -0.25, 0.0, M.polimero, { n: 12 }));
+  P.push(...mano.atras);
+  P.push(ext(rrect(0.0108, 0.031, 0.004, 0.004, 2), [0, -0.068, 0.117], [0, -0.178, 0.137], [1, 0, 0], M.pavon, { g: G_CARG, secs: [[0, 1, 1], [0.5, 1, 1, 0, 0.004], [1, 1, 1, 0, 0.012]],
+    decals: [lineas([-0.0109, -0.1, 0.1, -0.0109, -0.1, 0.14, -0.0109, -0.125, 0.105, -0.0109, -0.125, 0.145, -0.0109, -0.15, 0.11, -0.0109, -0.15, 0.15], [-1, 0, 0], 'rgba(255,255,255,0.06)', 0.002)] }));
+  P.push(ext(rrect(0.0135, 0.019, 0.007, 0.007, 2), A, B, [1, 0, 0], M.polimero, { secs: [[0, 1, 1], [1, 1.05, 1.05]] }));
+  P.push(curva([[0, -0.075, 0.042], [0, -0.09, 0.046], [0, -0.093, 0.06], [0, -0.092, 0.092], [0, -0.076, 0.098]],
+    [0, 0, 0, 0, 0].map(() => [0.0055, 0.002]), rrect(1, 1, 0.4, 0.4, 1), M.pavon, { u: [1, 0, 0] }));
+  P.push(caja(-0.0118, 0.0118, -0.077, -0.05, -0.005, 0.15, M.pavon, { r: 0.002, tramos: 2 }));
+  P.push(caja(-0.0125, 0.0125, -0.053, -0.021, -0.002, 0.19, M.pavon, { r: 0.004, rb: 0.002, tramos: 3,
+    decals: [poli([[0.0126, -0.045, 0.07], [0.0126, -0.03, 0.07], [0.0126, -0.03, 0.135], [0.0126, -0.045, 0.135]], [1, 0, 0], '#08080a'),
+      punto([-0.0126, -0.047, 0.03], [-1, 0, 0], 0.0035, '#2b2d31', false)] }));
+  P.push(caja(-0.017, 0.017, -0.0225, -0.017, -0.016, 0.004, M.pavon, { r: 0.002, g: G_CORR }));
+  const ran = [];
+  for (let i = 0; i < 8; i++) { const z = 0.22 + i * 0.024; ran.push(-0.0192, -0.048, z, -0.0192, -0.048, z + 0.012, -0.0192, -0.03, z, -0.0192, -0.03, z + 0.012); }
+  P.push(caja(-0.019, 0.019, -0.061, -0.018, 0.192, 0.43, M.polimero, { r: 0.008, rb: 0.009, seg: 3, tramos: 3, decals: [lineas(ran, [-1, 0, 0], 'rgba(0,0,0,0.75)', 0.0034, 'rgba(255,255,255,0.06)')] }));
+  const rr = [];
+  for (let z = 0.004; z < 0.42; z += 0.0085) rr.push(-0.0098, -0.0148, z, 0.0098, -0.0148, z);
+  P.push(caja(-0.0104, 0.0104, -0.022, -0.0148, -0.002, 0.425, M.pavon, { r: 0.0016, rb: 0, tramos: 4, decals: [lineas(rr, [0, 1, 0], 'rgba(0,0,0,0.6)', 0.0024)] }));
+  P.push(tubo(0, -0.036, 0.0074, 0.43, 0.59, M.pavon, { n: 12 }));
+  P.push(caja(-0.0085, 0.0085, -0.046, -0.026, 0.47, 0.49, M.pavon, { r: 0.002 }));
+  const boc = [];
+  for (let i = 0; i < 3; i++) { const y = -0.036 + (i - 1) * 0.0046; boc.push(-0.0106, y, 0.6, -0.0106, y, 0.618); }
+  P.push(tubo(0, -0.036, 0.0102, 0.585, 0.625, M.pavon, { n: 12, decals: [lineas(boc, [-1, 0, 0], '#050505', 0.0022)] }));
+  P.push(...manoApoyo([0, -0.04, 0.33], 0.02, { brazo: [-0.75, -0.4, -0.55] }));
+  P.push(...mano.palma, ...mano.frente);
+  P.push(caja(-0.0085, 0.0085, -0.017, -0.0085, 0.085, 0.15, M.pavon, { r: 0.002 }));
+  P.push(tubo(0, 0, 0.0172, 0.075, 0.16, M.pavon, { n: 20, tramos: 2 }));
+  P.push(caja(-0.0045, 0.0045, 0.0165, 0.022, 0.1, 0.125, M.pavon, { r: 0.002 }));
+  P.push(caja(0.016, 0.0215, -0.0045, 0.0045, 0.1, 0.125, M.pavon, { r: 0.002 }));
+  return {
+    partes: P, boca: [0, -0.036, 0.63], puerto: [0.0125, -0.036, 0.1], pivote: [0, -0.08, -0.02],
+    cadera: [0.105, -0.044, 0.42], ads: [0, 0, 0.3], giro: -0.06, casquillo: 'r556',
+    retro: { p: 1.5, z: 0.36, y: 0.04, r: 1.0 }, flash: 1.15, mira: 'punto', tuboMira: { z0: 0.075, z1: 0.16, r: 0.0142 },
+  };
+}
+
+function magnum() {
+  const P = [];
+  const A = [0, -0.046, 0.012], B = [0, -0.128, -0.02];
+  const mano = manoDerecha(A, B, { gatillo: [0, -0.052, 0.058], dedos: [0.33, 0.55, 0.77], pulgar: [[-0.019, -0.012, 0.014], [-0.02, -0.019, 0.027], [-0.018, -0.024, 0.036]] });
+  P.push(...mano.atras);
+  P.push(curva([[0, -0.042, 0.06], [0, -0.05, 0.059], [0, -0.058, 0.053]], [[0.0016, 0.0028], [0.0016, 0.003], [0.0016, 0.0026]], rrect(1, 1, 0.3, 0.3, 1), M.inoxO));
+  const vet = [];
+  for (let i = 0; i < 5; i++) vet.push(-0.0165, -0.06 - i * 0.002, 0.012 - i * 0.004, -0.0165, -0.12 + i * 0.003, -0.02 + i * 0.002);
+  P.push(ext(rrect(0.0162, 0.022, 0.009, 0.011, 3), A, B, [1, 0, 0], M.madera, { secs: [[-0.02, 0.92, 0.92], [0.05, 1, 1], [0.55, 1.06, 1.04, 0, -0.002], [0.97, 1.02, 1.0], [1, 0.9, 0.9]],
+    decals: [lineas(vet, [-1, 0, 0], 'rgba(40,16,6,0.5)', 0.0009)] }));
+  P.push(curva([[0, -0.042, 0.042], [0, -0.06, 0.045], [0, -0.064, 0.06], [0, -0.058, 0.08], [0, -0.042, 0.083]],
+    [0, 0, 0, 0, 0].map(() => [0.0042, 0.0022]), rrect(1, 1, 0.4, 0.4, 1), M.inox, { u: [1, 0, 0] }));
+  P.push(caja(-0.011, 0.011, -0.054, -0.044, 0.03, 0.118, M.inox, { r: 0.003 }));
+  P.push(caja(-0.0118, 0.0118, -0.047, -0.003, 0.111, 0.127, M.inox, { r: 0.004 }));
+  // tambor: estrías y recámaras
+  const fl = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const ca = Math.cos(a), sa = Math.sin(a), r = 0.0199;
+    fl.push(poli([[ca * r - sa * 0.003, -0.026 + sa * r + ca * 0.003, 0.046], [ca * r + sa * 0.003, -0.026 + sa * r - ca * 0.003, 0.046],
+      [ca * r + sa * 0.003, -0.026 + sa * r - ca * 0.003, 0.098], [ca * r - sa * 0.003, -0.026 + sa * r + ca * 0.003, 0.098]], [ca, sa, 0], 'rgba(20,22,26,0.55)'));
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    fl.push(punto([Math.cos(a) * 0.0122, -0.026 + Math.sin(a) * 0.0122, 0.0315], [0, 0, -1], 0.0043, '#c79a45', false));
+    fl.push(punto([Math.cos(a) * 0.0122, -0.026 + Math.sin(a) * 0.0122, 0.03145], [0, 0, -1], 0.0018, '#8a5a2a', false));
+  }
+  P.push(tubo(0, -0.026, 0.0198, 0.032, 0.11, M.inox, { n: 24, g: G_TAMBOR, bisel: 0.003, decals: fl }));
+  P.push(tubo(0, -0.026, 0.006, 0.11, 0.124, M.inoxO, { n: 10, g: G_TAMBOR }));
+  P.push(caja(-0.0142, 0.0142, -0.05, -0.006, 0.0, 0.03, M.inox, { r: 0.005, rb: 0.004 }));
+  P.push(caja(-0.0094, 0.0094, -0.034, -0.012, 0.124, 0.31, M.inox, { r: 0.006, rb: 0.007, tramos: 3 }));
+  P.push(tubo(0, -0.0125, 0.0098, 0.124, 0.312, M.inox, { n: 16, tramos: 3 }));
+  const ven = [];
+  for (let z = 0.14; z < 0.3; z += 0.018) ven.push(-0.0057, -0.0042, z, -0.0057, -0.0018, z + 0.006);
+  P.push(caja(-0.0056, 0.0056, -0.0068, -0.0018, 0.122, 0.305, M.inox, { r: 0.0012, tramos: 2, decals: [lineas(ven, [-1, 0, 0], 'rgba(20,20,24,0.7)', 0.0024)] }));
+  P.push(caja(-0.0088, 0.0088, -0.0085, -0.0025, 0.018, 0.124, M.inox, { r: 0.0035, rb: 0.001, tramos: 2 }));
+  P.push(caja(-0.0018, 0.0018, -0.004, 0.0021, 0.286, 0.298, M.inox, { r: 0.0008, decals: [punto([0, 0, 0.2858], [0, 0, -1], 0.00125, '#ff2d24', true)] }));
+  P.push(caja(-0.0042, 0.0042, -0.022, -0.0045, -0.008, 0.006, M.pavon, { r: 0.002, g: G_MART }));
+  P.push(caja(-0.0064, 0.0064, -0.0075, -0.0042, -0.013, -0.003, M.pavon, { r: 0.001, g: G_MART }));
+  P.push(caja(-0.0078, -0.0019, -0.0028, 0.0028, 0.022, 0.032, M.negro, { r: 0.0007, rb: 0,
+    decals: [lineas([-0.0019, -0.0012, 0.0219, -0.0019, 0.0028, 0.0219], [0, 0, -1], '#e8e8e0', 0.0006)] }));
+  P.push(caja(0.0019, 0.0078, -0.0028, 0.0028, 0.022, 0.032, M.negro, { r: 0.0007, rb: 0,
+    decals: [lineas([0.0019, -0.0012, 0.0219, 0.0019, 0.0028, 0.0219], [0, 0, -1], '#e8e8e0', 0.0006)] }));
+  P.push(caja(-0.002, 0.002, -0.0028, -0.0013, 0.022, 0.032, M.negro, { r: 0.0003, rb: 0 }));
+  P.push(...mano.palma, ...mano.frente);
+  return {
+    partes: P, boca: [0, -0.0125, 0.314], puerto: [0, -0.026, 0.04], pivote: [0, -0.07, -0.01],
+    cadera: [0.088, -0.035, 0.38], ads: [0, 0, 0.34], giro: -0.2, casquillo: null,
+    retro: { p: 8.5, z: 0.9, y: 0.16, r: 3 }, flash: 1.9, mira: 'hierro',
+  };
+}
+
+const FABRICAS = { pistola, escopeta, rifle, magnum };
+const MODELOS = {};
+function modelo(id) {
+  if (!MODELOS[id]) MODELOS[id] = (FABRICAS[id] || pistola)();
+  return MODELOS[id];
+}
+
+export function tieneModelo(id) { return !!FABRICAS[id]; }
+
+// ================================================================ transformaciones
+const GM = new Float64Array(9);
+const GP = new Float64Array(3);
+const GO = new Float64Array(3);
+const GR = [];
+for (let i = 0; i < NG; i++) GR.push({ m: new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]), p: new Float64Array(3), t: new Float64Array(3), vis: true });
+
+function identidad(g) { g.m[0] = 1; g.m[1] = 0; g.m[2] = 0; g.m[3] = 0; g.m[4] = 1; g.m[5] = 0; g.m[6] = 0; g.m[7] = 0; g.m[8] = 1; g.p.fill(0); g.t.fill(0); g.vis = true; }
+function rotEje(m, x, y, z, a) {
+  const c = Math.cos(a), s = Math.sin(a), k = 1 - c;
+  m[0] = c + x * x * k; m[1] = x * y * k - z * s; m[2] = x * z * k + y * s;
+  m[3] = y * x * k + z * s; m[4] = c + y * y * k; m[5] = y * z * k - x * s;
+  m[6] = z * x * k - y * s; m[7] = z * y * k + x * s; m[8] = c + z * z * k;
+}
+// M = Ry(yaw) * Rx(pitch) * Rz(roll); pitch > 0 sube la boca, yaw > 0 la lleva a la derecha, roll > 0 inclina a la derecha.
+function euler(m, pitch, yaw, roll) {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw), cr = Math.cos(roll), sr = Math.sin(roll);
+  const a0 = cr, a1 = sr, a2 = 0;
+  const a3 = -sr * cp, a4 = cr * cp, a5 = sp;
+  const a6 = sr * sp, a7 = -cr * sp, a8 = cp;
+  m[0] = cy * a0 + sy * a6; m[1] = cy * a1 + sy * a7; m[2] = cy * a2 + sy * a8;
+  m[3] = a3; m[4] = a4; m[5] = a5;
+  m[6] = -sy * a0 + cy * a6; m[7] = -sy * a1 + cy * a7; m[8] = -sy * a2 + cy * a8;
+}
+
+const pt = new Float64Array(3);
+function xf(g, x, y, z) {
+  const m = g.m, p = g.p;
+  const dx = x - p[0], dy = y - p[1], dz = z - p[2];
+  const gx = m[0] * dx + m[1] * dy + m[2] * dz + p[0] + g.t[0] - GP[0];
+  const gy = m[3] * dx + m[4] * dy + m[5] * dz + p[1] + g.t[1] - GP[1];
+  const gz = m[6] * dx + m[7] * dy + m[8] * dz + p[2] + g.t[2] - GP[2];
+  pt[0] = GM[0] * gx + GM[1] * gy + GM[2] * gz + GP[0] + GO[0];
+  pt[1] = GM[3] * gx + GM[4] * gy + GM[5] * gz + GP[1] + GO[1];
+  pt[2] = GM[6] * gx + GM[7] * gy + GM[8] * gz + GP[2] + GO[2];
+}
+const nv = new Float64Array(3);
+function xfn(g, x, y, z) {
+  const m = g.m;
+  const gx = m[0] * x + m[1] * y + m[2] * z, gy = m[3] * x + m[4] * y + m[5] * z, gz = m[6] * x + m[7] * y + m[8] * z;
+  nv[0] = GM[0] * gx + GM[1] * gy + GM[2] * gz;
+  nv[1] = GM[3] * gx + GM[4] * gy + GM[5] * gz;
+  nv[2] = GM[6] * gx + GM[7] * gy + GM[8] * gz;
+}
+
+let F = 1, CXs = 0, CYs = 0;
+// Calidad adaptable: si dibujar el arma tarda mucho en el equipo, se quita el sombreado suave.
+let calidad = 1, costo = 0;
+export function calidadArma(v) { if (v === 0 || v === 1) calidad = v; return calidad; }
+function proy(x, y, z, out, i) {
+  const zz = z < 0.02 ? 0.02 : z;
+  out[i] = CXs + (x / zz) * F;
+  out[i + 1] = CYs - (y / zz) * F;
+}
+
+// ================================================================ luz y color
+const LK = norm([-0.42, 0.82, -0.38]);
+const LF = norm([0.75, -0.15, -0.55]);
+let luzFlash = 0, flX = 0, flY = 0, flZ = 0;
+const cache = new Map();
+function col(r, g, b) {
+  r = r < 0 ? 0 : r > 255 ? 255 : r | 0; g = g < 0 ? 0 : g > 255 ? 255 : g | 0; b = b < 0 ? 0 : b > 255 ? 255 : b | 0;
+  const k = (r << 16) | (g << 8) | b;
+  let s = cache.get(k);
+  if (!s) { if (cache.size > 6000) cache.clear(); s = `rgb(${r},${g},${b})`; cache.set(k, s); }
+  return s;
+}
+function sombra(m, nx, ny, nz, px, py, pz, normalizar) {
+  if (normalizar) { const l = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l; }
+  const il = 1 / (Math.hypot(px, py, pz) || 1);
+  const vx = -px * il, vy = -py * il, vz = -pz * il;
+  const dk = Math.max(0, nx * LK[0] + ny * LK[1] + nz * LK[2]);
+  const df = Math.max(0, nx * LF[0] + ny * LF[1] + nz * LF[2]);
+  const amb = 0.2 + 0.22 * (0.5 + 0.5 * ny);
+  const hx = LK[0] + vx, hy = LK[1] + vy, hz = LK[2] + vz;
+  const hl = 1 / (Math.hypot(hx, hy, hz) || 1);
+  const nh = Math.max(0, (nx * hx + ny * hy + nz * hz) * hl);
+  const sp = Math.pow(nh, m.sh) * m.ks;
+  const fr = 1 - Math.max(0, nx * vx + ny * vy + nz * vz);
+  const rim = fr * fr * fr * m.rim;
+  let fl = 0;
+  if (luzFlash > 0) {
+    const lx = flX - px, ly = flY - py, lz = flZ - pz;
+    const ll = 1 / (Math.hypot(lx, ly, lz) || 1);
+    fl = Math.max(0, (nx * lx + ny * ly + nz * lz) * ll) * luzFlash * Math.min(1.6, 0.09 * ll);
+  }
+  const prof = Math.max(0.72, Math.min(1.08, 1.1 - (pz - 0.28) * 0.45));
+  const c = m.c;
+  const kd = (amb + (m.amb || 0) + dk * (m.kd || 0.95)) * prof;
+  return col(
+    c[0] * (kd + df * 0.16) + sp * 255 + rim * 150 + fl * 255,
+    c[1] * (kd + df * 0.19) + sp * 248 + rim * 165 + fl * 160,
+    c[2] * (kd + df * 0.26) + sp * 238 + rim * 185 + fl * 70);
+}
+
+// ================================================================ dibujo de piezas
+const MAXV = 512;
+const VX = new Float64Array(MAXV), VY = new Float64Array(MAXV), VZ = new Float64Array(MAXV), SP = new Float64Array(MAXV * 2);
+const NX = new Float64Array(MAXV), NY = new Float64Array(MAXV), NZ = new Float64Array(MAXV);
+const MAXF = 512;
+const FD = new Float64Array(MAXF), FI = new Int32Array(MAXF), FN = new Float64Array(MAXF * 3), FC = new Float64Array(MAXF * 3), ORD = new Int32Array(MAXF);
+
+function dibujarPieza(ctx, p) {
+  const g = GR[p.g];
+  if (!g.vis || p.oculto) return;
+  const L = p.L, nS = p.nS, nP = p.nP, nv0 = nS * nP, total = nv0 + nS;
+  for (let i = 0; i < total; i++) {
+    xf(g, L[i * 3], L[i * 3 + 1], L[i * 3 + 2]);
+    VX[i] = pt[0]; VY[i] = pt[1]; VZ[i] = pt[2];
+    proy(pt[0], pt[1], pt[2], SP, i * 2);
+  }
+  let nf = 0;
+  for (let s = 0; s < nS - 1; s++) {
+    const ca = nv0 + s, cb = nv0 + s + 1;
+    const mx = (VX[ca] + VX[cb]) * 0.5, my = (VY[ca] + VY[cb]) * 0.5, mz = (VZ[ca] + VZ[cb]) * 0.5;
+    for (let j = 0; j < nP; j++) {
+      const a = s * nP + j, b = s * nP + ((j + 1) % nP), c = (s + 1) * nP + ((j + 1) % nP), d = (s + 1) * nP + j;
+      nf = cara4(a, b, c, d, mx, my, mz, s * nP + j, nf);
+    }
+  }
+  if (p.tapas & 1) nf = tapa(0, nv0, nv0 + 1, nP, -1, nf);
+  if (p.tapas & 2) nf = tapa(nS - 1, nv0 + nS - 1, nv0 + nS - 2, nP, -2, nf);
+  if (p.suave) { dibujarTiras(ctx, p, nf, nS, nP, nv0); if (p.decals) dibujarDecals(ctx, p, g); return; }
+  for (let i = 1; i < nf; i++) {
+    const k = ORD[i], dk = FD[k];
+    let j = i - 1;
+    while (j >= 0 && FD[ORD[j]] < dk) { ORD[j + 1] = ORD[j]; j--; }
+    ORD[j + 1] = k;
+  }
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 0.9;
+  const borde = calidad > 0;
+  for (let q = 0; q < nf; q++) {
+    const k = ORD[q];
+    const id = FI[k];
+    const color = sombra(p.m, FN[k * 3], FN[k * 3 + 1], FN[k * 3 + 2], FC[k * 3], FC[k * 3 + 1], FC[k * 3 + 2]);
+    ctx.fillStyle = color; ctx.strokeStyle = color;
+    ctx.beginPath();
+    if (id >= 0) {
+      const s = (id / nP) | 0, j = id % nP;
+      const a = s * nP + j, b = s * nP + ((j + 1) % nP), c = (s + 1) * nP + ((j + 1) % nP), d = (s + 1) * nP + j;
+      ctx.moveTo(SP[a * 2], SP[a * 2 + 1]); ctx.lineTo(SP[b * 2], SP[b * 2 + 1]);
+      ctx.lineTo(SP[c * 2], SP[c * 2 + 1]); ctx.lineTo(SP[d * 2], SP[d * 2 + 1]);
+    } else {
+      const s = id === -1 ? 0 : nS - 1;
+      for (let j = 0; j < nP; j++) { const v = s * nP + j; if (j === 0) ctx.moveTo(SP[v * 2], SP[v * 2 + 1]); else ctx.lineTo(SP[v * 2], SP[v * 2 + 1]); }
+    }
+    ctx.closePath(); ctx.fill();
+    if (borde) ctx.stroke();
+  }
+  if (p.decals) dibujarDecals(ctx, p, g);
+}
+
+
+// Piezas de sombreado suave: une las caras visibles de cada franja del perfil en una sola
+// tira (muchos menos trazos) y la pinta con un degradado entre las normales de sus bordes.
+const VIS = new Int32Array(MAXV);
+const TJ = new Int32Array(MAXF), TS0 = new Int32Array(MAXF), TS1 = new Int32Array(MAXF), TK = new Int32Array(MAXF), TO = new Int32Array(MAXF);
+const TD = new Float64Array(MAXF);
+function dibujarTiras(ctx, p, nf, nS, nP, nv0) {
+    // normales por vértice (radiales desde el centro de la sección) para sombreado suave
+    for (let s = 0; s < nS; s++) {
+      const c = nv0 + s;
+      const axs = p.ax[s];
+      let tx = 0, ty = 0, tz = 0;
+      if (axs !== 0) {
+        const c0 = nv0 + Math.max(0, s - 1), c1 = nv0 + Math.min(nS - 1, s + 1);
+        tx = VX[c1] - VX[c0]; ty = VY[c1] - VY[c0]; tz = VZ[c1] - VZ[c0];
+        const tl = axs / (Math.hypot(tx, ty, tz) || 1);
+        tx *= tl; ty *= tl; tz *= tl;
+      }
+      const kr = Math.sqrt(Math.max(0, 1 - axs * axs));
+      for (let j = 0; j < nP; j++) {
+        const v = s * nP + j;
+        const x = VX[v] - VX[c], y = VY[v] - VY[c], z = VZ[v] - VZ[c];
+        const l = kr / (Math.hypot(x, y, z) || 1);
+        NX[v] = x * l + tx; NY[v] = y * l + ty; NZ[v] = z * l + tz;
+      }
+    }
+
+  for (let i = 0; i < nS * nP; i++) VIS[i] = -1;
+  let nt = 0;
+  for (let k = 0; k < nf; k++) {
+    if (FI[k] >= 0) VIS[FI[k]] = k;
+    else { TJ[nt] = FI[k]; TK[nt] = k; TD[nt] = FD[k]; TO[nt] = nt; nt++; }
+  }
+  for (let j = 0; j < nP; j++) {
+    let s = 0;
+    while (s < nS - 1) {
+      if (VIS[s * nP + j] < 0) { s++; continue; }
+      const s0 = s;
+      while (s < nS - 1 && VIS[s * nP + j] >= 0) s++;
+      const s1 = s - 1, k = VIS[((s0 + s1) >> 1) * nP + j];
+      TJ[nt] = j; TS0[nt] = s0; TS1[nt] = s1; TK[nt] = k; TD[nt] = FD[k]; TO[nt] = nt; nt++;
+    }
+  }
+  for (let i = 1; i < nt; i++) {
+    const k = TO[i], dk = TD[k];
+    let j = i - 1;
+    while (j >= 0 && TD[TO[j]] < dk) { TO[j + 1] = TO[j]; j--; }
+    TO[j + 1] = k;
+  }
+  const m = p.m;
+  for (let q = 0; q < nt; q++) {
+    const t = TO[q], k = TK[t], j = TJ[t];
+    ctx.beginPath();
+    let color;
+    if (j < 0) {
+      color = sombra(m, FN[k * 3], FN[k * 3 + 1], FN[k * 3 + 2], FC[k * 3], FC[k * 3 + 1], FC[k * 3 + 2]);
+      const s = j === -1 ? 0 : nS - 1;
+      for (let i = 0; i < nP; i++) { const v = s * nP + i; if (i === 0) ctx.moveTo(SP[v * 2], SP[v * 2 + 1]); else ctx.lineTo(SP[v * 2], SP[v * 2 + 1]); }
+    } else {
+      const j1 = (j + 1) % nP, s0 = TS0[t], s1 = TS1[t] + 1;
+      for (let s = s0; s <= s1; s++) { const v = s * nP + j; if (s === s0) ctx.moveTo(SP[v * 2], SP[v * 2 + 1]); else ctx.lineTo(SP[v * 2], SP[v * 2 + 1]); }
+      for (let s = s1; s >= s0; s--) { const v = s * nP + j1; ctx.lineTo(SP[v * 2], SP[v * 2 + 1]); }
+      const sm = (s0 + s1) >> 1, sn = Math.min(s1, sm + 1);
+      const a = sm * nP + j, d = sn * nP + j, b = sm * nP + j1, c = sn * nP + j1;
+      const ax = (SP[a * 2] + SP[d * 2]) * 0.5, ay = (SP[a * 2 + 1] + SP[d * 2 + 1]) * 0.5;
+      const bx = (SP[b * 2] + SP[c * 2]) * 0.5, by = (SP[b * 2 + 1] + SP[c * 2 + 1]) * 0.5;
+      if (calidad > 0 && (bx - ax) * (bx - ax) + (by - ay) * (by - ay) > 16) {
+        const c1 = sombra(m, NX[a] + NX[d], NY[a] + NY[d], NZ[a] + NZ[d], FC[k * 3], FC[k * 3 + 1], FC[k * 3 + 2], true);
+        const c2 = sombra(m, NX[b] + NX[c], NY[b] + NY[c], NZ[b] + NZ[c], FC[k * 3], FC[k * 3 + 1], FC[k * 3 + 2], true);
+        if (c1 !== c2) { color = ctx.createLinearGradient(ax, ay, bx, by); color.addColorStop(0, c1); color.addColorStop(1, c2); } else color = c1;
+      } else color = sombra(m, FN[k * 3], FN[k * 3 + 1], FN[k * 3 + 2], FC[k * 3], FC[k * 3 + 1], FC[k * 3 + 2]);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color; ctx.fill();
+    if (calidad > 0) { ctx.strokeStyle = color; ctx.lineWidth = 0.8; ctx.stroke(); }
+  }
+}
+
+function guardarCara(nf, id, nx, ny, nz, cx, cy, cz) {
+  FI[nf] = id; FD[nf] = cx * cx + cy * cy + cz * cz;
+  FN[nf * 3] = nx; FN[nf * 3 + 1] = ny; FN[nf * 3 + 2] = nz;
+  FC[nf * 3] = cx; FC[nf * 3 + 1] = cy; FC[nf * 3 + 2] = cz;
+  ORD[nf] = nf;
+  return nf + 1;
+}
+
+function cara4(a, b, c, d, mx, my, mz, id, nf) {
+  let nx = 0, ny = 0, nz = 0;
+  nx += (VY[a] - VY[b]) * (VZ[a] + VZ[b]); ny += (VZ[a] - VZ[b]) * (VX[a] + VX[b]); nz += (VX[a] - VX[b]) * (VY[a] + VY[b]);
+  nx += (VY[b] - VY[c]) * (VZ[b] + VZ[c]); ny += (VZ[b] - VZ[c]) * (VX[b] + VX[c]); nz += (VX[b] - VX[c]) * (VY[b] + VY[c]);
+  nx += (VY[c] - VY[d]) * (VZ[c] + VZ[d]); ny += (VZ[c] - VZ[d]) * (VX[c] + VX[d]); nz += (VX[c] - VX[d]) * (VY[c] + VY[d]);
+  nx += (VY[d] - VY[a]) * (VZ[d] + VZ[a]); ny += (VZ[d] - VZ[a]) * (VX[d] + VX[a]); nz += (VX[d] - VX[a]) * (VY[d] + VY[a]);
+  const l = Math.hypot(nx, ny, nz);
+  if (l < 1e-12 || nf >= MAXF) return nf;
+  nx /= l; ny /= l; nz /= l;
+  const cx = (VX[a] + VX[b] + VX[c] + VX[d]) * 0.25, cy = (VY[a] + VY[b] + VY[c] + VY[d]) * 0.25, cz = (VZ[a] + VZ[b] + VZ[c] + VZ[d]) * 0.25;
+  if (nx * (cx - mx) + ny * (cy - my) + nz * (cz - mz) < 0) { nx = -nx; ny = -ny; nz = -nz; }
+  if (nx * cx + ny * cy + nz * cz >= 0) return nf;
+  return guardarCara(nf, id, nx, ny, nz, cx, cy, cz);
+}
+
+function tapa(s, cIdx, vecino, nP, id, nf) {
+  let nx = 0, ny = 0, nz = 0, cx = 0, cy = 0, cz = 0;
+  for (let j = 0; j < nP; j++) {
+    const a = s * nP + j, b = s * nP + ((j + 1) % nP);
+    nx += (VY[a] - VY[b]) * (VZ[a] + VZ[b]); ny += (VZ[a] - VZ[b]) * (VX[a] + VX[b]); nz += (VX[a] - VX[b]) * (VY[a] + VY[b]);
+    cx += VX[a]; cy += VY[a]; cz += VZ[a];
+  }
+  cx /= nP; cy /= nP; cz /= nP;
+  const l = Math.hypot(nx, ny, nz);
+  if (l < 1e-12 || nf >= MAXF) return nf;
+  nx /= l; ny /= l; nz /= l;
+  if (nx * (VX[cIdx] - VX[vecino]) + ny * (VY[cIdx] - VY[vecino]) + nz * (VZ[cIdx] - VZ[vecino]) < 0) { nx = -nx; ny = -ny; nz = -nz; }
+  if (nx * cx + ny * cy + nz * cz >= 0) return nf;
+  return guardarCara(nf, id, nx, ny, nz, cx, cy, cz);
+}
+
+const TMP = new Float64Array(80);
+function dibujarDecals(ctx, p, g) {
+  for (let i = 0; i < p.decals.length; i++) {
+    const d = p.decals[i];
+    xfn(g, d.n[0], d.n[1], d.n[2]);
+    const P = d.P;
+    xf(g, P[0], P[1], P[2]);
+    if (nv[0] * pt[0] + nv[1] * pt[1] + nv[2] * pt[2] >= -1e-6) continue;
+    if (d.k === 'd') {
+      const z = Math.max(0.02, pt[2]);
+      proy(pt[0], pt[1], pt[2], TMP, 0);
+      const r = Math.max(1, (d.r / z) * F);
+      if (d.brillo) {
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = d.color;
+        ctx.beginPath(); ctx.arc(TMP[0], TMP[1], r * 1.9, 0, 6.2832); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = d.color;
+      ctx.beginPath(); ctx.arc(TMP[0], TMP[1], r, 0, 6.2832); ctx.fill();
+      if (d.brillo) {
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.beginPath(); ctx.arc(TMP[0] - r * 0.25, TMP[1] - r * 0.3, r * 0.38, 0, 6.2832); ctx.fill();
+      }
+      continue;
+    }
+    const n = Math.min(38, P.length / 3);
+    const z0 = pt[2];
+    for (let j = 0; j < n; j++) {
+      xf(g, P[j * 3], P[j * 3 + 1], P[j * 3 + 2]);
+      proy(pt[0], pt[1], pt[2], TMP, j * 2);
+    }
+    if (d.k === 'p') {
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      for (let j = 0; j < n; j++) { if (j === 0) ctx.moveTo(TMP[0], TMP[1]); else ctx.lineTo(TMP[j * 2], TMP[j * 2 + 1]); }
+      ctx.closePath(); ctx.fill();
+    } else {
+      const lw = Math.max(0.8, (d.ancho / Math.max(0.05, z0)) * F);
+      if (d.luz) {
+        ctx.strokeStyle = d.luz; ctx.lineWidth = lw * 0.6;
+        ctx.beginPath();
+        for (let j = 0; j + 1 < n; j += 2) { ctx.moveTo(TMP[j * 2] + lw * 0.7, TMP[j * 2 + 1]); ctx.lineTo(TMP[j * 2 + 2] + lw * 0.7, TMP[j * 2 + 3]); }
+        ctx.stroke();
+      }
+      ctx.strokeStyle = d.color; ctx.lineWidth = lw;
+      ctx.beginPath();
+      for (let j = 0; j + 1 < n; j += 2) { ctx.moveTo(TMP[j * 2], TMP[j * 2 + 1]); ctx.lineTo(TMP[j * 2 + 2], TMP[j * 2 + 3]); }
+      ctx.stroke();
+    }
+  }
+}
+
+// ================================================================ estado de animación
+const est = {
+  id: '', t: -1, kickPrev: 0, flashPrev: false, tiro: 9, recPrev: -1,
+  rp: 0, vp: 0, rz: 0, vz: 0, ry: 0, vy: 0, rr: 0, vr: 0,
+  lagX: 0, lagY: 0, bomba: 9, martillo: 1, tambor: 0, tamborObj: 0,
+};
+const pose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
+// Solo para pruebas: desplaza / gira la vista del arma.
+export const vistaDebug = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
+
+// partículas de pantalla: casquillos y humo
+const MAXC = 24;
+const CAS = [];
+for (let i = 0; i < MAXC; i++) CAS.push({ vivo: false, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, t: 0, tipo: 'p9', L: 0.02, D: 0.01 });
+let cc = 0;
+const MAXH = 20;
+const HUMO = [];
+for (let i = 0; i < MAXH; i++) HUMO.push({ vivo: false, x: 0, y: 0, vx: 0, vy: 0, r: 10, t: 0, vida: 1 });
+let hc = 0;
+const traz = { t: 9, x0: 0, y0: 0, x1: 0, y1: 0 };
+
+function casquillo(tipo, x, y, k, dirX) {
+  const c = CAS[cc]; cc = (cc + 1) % MAXC;
+  c.vivo = true; c.x = x; c.y = y; c.t = 0; c.tipo = tipo;
+  c.vx = (0.55 + Math.random() * 0.5) * k * 1.9 * dirX;
+  c.vy = -(0.9 + Math.random() * 0.5) * k * 2.1;
+  c.a = Math.random() * 6.28; c.va = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 14);
+  c.L = tipo === 'esc' ? 0.07 : tipo === 'r556' ? 0.045 : tipo === 'm357' ? 0.033 : 0.019;
+  c.D = tipo === 'esc' ? 0.02 : 0.0096;
+  return c;
+}
+function humo(x, y, r, vx, vy) {
+  const h = HUMO[hc]; hc = (hc + 1) % MAXH;
+  h.vivo = true; h.x = x; h.y = y; h.r = r; h.vx = vx; h.vy = vy; h.t = 0; h.vida = 0.7 + Math.random() * 0.6;
+}
+
+// ================================================================ fogonazo
+let estrella = null, brilloSpr = null;
+function sprites() {
+  brilloSpr = document.createElement('canvas');
+  brilloSpr.width = brilloSpr.height = 128;
+  const g = brilloSpr.getContext('2d');
+  const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(255,240,200,1)'); rg.addColorStop(0.2, 'rgba(255,190,90,0.7)');
+  rg.addColorStop(0.5, 'rgba(255,110,30,0.25)'); rg.addColorStop(1, 'rgba(255,80,0,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  estrella = [];
+  for (let v = 0; v < 4; v++) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const x = c.getContext('2d');
+    const r1 = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    r1.addColorStop(0, 'rgba(255,255,240,1)'); r1.addColorStop(0.15, 'rgba(255,236,170,1)');
+    r1.addColorStop(0.42, 'rgba(255,160,50,0.85)'); r1.addColorStop(0.8, 'rgba(255,90,10,0.25)'); r1.addColorStop(1, 'rgba(255,60,0,0)');
+    x.fillStyle = r1;
+    const puntas = 5 + v;
+    x.beginPath();
+    for (let i = 0; i < puntas * 2; i++) {
+      const a = (i / (puntas * 2)) * Math.PI * 2 + v * 0.3;
+      const r = i % 2 ? 22 + ((i * 7 + v * 3) % 5) * 4 : 70 + ((i * 13 + v * 11) % 7) * 8;
+      x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r);
+    }
+    x.closePath(); x.fill();
+    x.globalCompositeOperation = 'lighter';
+    x.beginPath(); x.arc(128, 128, 38, 0, 6.2832); x.fill();
+    estrella.push(c);
+  }
+}
+
+export const bocaPantalla = { x: 0, y: 0 };
+const puertoP = { x: 0, y: 0 };
+const bocaDir = { x: 0, y: -1 };
+const bp = new Float64Array(2);
+
+function fogonazo(ctx, m, x, y, dirx, diry, a) {
+  if (!estrella) sprites();
+  const base = F * 0.05 * m.flash * (1 - 0.45 * a);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const g = base * 4.2;
+  ctx.globalAlpha = 0.55;
+  ctx.drawImage(brilloSpr, x - g, y - g, g * 2, g * 2);
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(diry, dirx));
+  ctx.globalAlpha = 0.9;
+  const largo = base * (2.2 + Math.random() * 1.2) * (m.mira === 'bola' ? 1.3 : 1);
+  ctx.drawImage(estrella[(Math.random() * 4) | 0], -largo * 0.25, -base * 0.6, largo * 1.4, base * 1.2);
+  ctx.rotate(Math.random() * 6.28);
+  ctx.globalAlpha = 1;
+  const s = base * (0.9 + Math.random() * 0.5);
+  ctx.drawImage(estrella[(Math.random() * 4) | 0], -s, -s, s * 2, s * 2);
+  ctx.restore();
+}
+
+// ================================================================ animación por arma
+function suave(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+function tramo(k, a, b) { return suave((k - a) / (b - a)); }
+function joroba(k, a, b, c, d) { return tramo(k, a, b) * (1 - tramo(k, c, d)); }
+
+// sonidos de mecánica sincronizados con la animación de recarga
+const SONIDOS_REC = {
+  pistola: [[0.16, 'cargadorFuera'], [0.56, 'cargadorDentro'], [0.8, 'corredera']],
+  rifle: [[0.16, 'cargadorFuera'], [0.58, 'cargadorDentro'], [0.82, 'cerrojo']],
+  escopeta: [[0.22, 'cartucho'], [0.4, 'cartucho'], [0.58, 'cartucho'], [0.8, 'bombaAtras'], [0.88, 'bombaAdelante']],
+  magnum: [[0.12, 'tamborAbre'], [0.26, 'casquillos'], [0.52, 'cargadorRapido'], [0.72, 'tamborCierra'], [0.86, 'martillo']],
+};
+
+function poseRecarga(id, k) {
+  const h = joroba(k, 0.02, 0.16, 0.84, 0.98);
+  if (id === 'pistola' || id === 'rifle') {
+    pose.roll += -0.38 * h; pose.pitch += 0.36 * h; pose.x -= 0.03 * h; pose.y += 0.05 * h; pose.z -= 0.03 * h; pose.yaw += -0.1 * h;
+    const gC = GR[G_CARG];
+    const eje = id === 'pistola' ? norm([0, -0.084, -0.036]) : norm([0, -0.98, 0.18]);
+    if (k < 0.36) {
+      const s = tramo(k, 0.12, 0.34);
+      const d = s * s * 0.22;
+      gC.t[0] = eje[0] * d; gC.t[1] = eje[1] * d; gC.t[2] = eje[2] * d - s * 0.01;
+      gC.vis = k < 0.34;
+    } else {
+      const s = 1 - tramo(k, 0.36, 0.56);
+      const d = s * 0.16;
+      gC.t[0] = eje[0] * d - s * 0.03; gC.t[1] = eje[1] * d; gC.t[2] = eje[2] * d;
+      const gm = GR[G_MANOI];
+      gm.vis = k < 0.72;
+      const base = id === 'pistola' ? [0.0, -0.152, -0.016] : [0.0, -0.2, 0.135];
+      const sal = tramo(k, 0.58, 0.72);
+      gm.t[0] = base[0] + eje[0] * d - s * 0.03 - sal * 0.05; gm.t[1] = base[1] + eje[1] * d - sal * 0.12; gm.t[2] = base[2] + eje[2] * d;
+    }
+    const gs = GR[G_CORR];
+    if (id === 'pistola') gs.t[2] = -0.03 * tramo(k, 0.66, 0.74) * (1 - tramo(k, 0.8, 0.83));
+    else gs.t[2] = -0.055 * tramo(k, 0.7, 0.78) * (1 - tramo(k, 0.82, 0.85));
+    pose.y -= 0.006 * joroba(k, 0.55, 0.58, 0.6, 0.66);
+  } else if (id === 'escopeta') {
+    pose.roll += 0.38 * h; pose.pitch += 0.12 * h; pose.x -= 0.035 * h; pose.y += 0.035 * h; pose.yaw -= 0.1 * h;
+    const gm = GR[G_MANOI];
+    const ciclo = [0.15, 0.33, 0.51];
+    let vis = false;
+    for (let i = 0; i < 3; i++) {
+      const c0 = ciclo[i];
+      if (k >= c0 && k < c0 + 0.17) {
+        const s = (k - c0) / 0.17;
+        const entra = tramo(s, 0.1, 0.5), sale = tramo(s, 0.6, 1);
+        gm.t[0] = 0.0; gm.t[1] = -0.105 + entra * 0.045 - sale * 0.05; gm.t[2] = 0.13 + entra * 0.02 - sale * 0.02;
+        vis = true;
+      }
+    }
+    gm.vis = vis;
+    GR[G_BOMBA].t[2] = -0.075 * joroba(k, 0.76, 0.81, 0.85, 0.9);
+  } else if (id === 'magnum') {
+    pose.roll += -0.35 * h; pose.pitch += 0.32 * h; pose.x -= 0.035 * h; pose.y += 0.035 * h; pose.yaw -= 0.08 * h;
+    const abre = joroba(k, 0.06, 0.16, 0.66, 0.74);
+    const gt = GR[G_TAMBOR];
+    rotEje(gt.m, 0, 0, 1, 1.45 * abre);
+    gt.p[0] = -0.0115; gt.p[1] = -0.044; gt.p[2] = 0.07;
+    gt.t[2] = -0.004 * abre;
+    const gm = GR[G_MANOI];
+    gm.vis = k > 0.34 && k < 0.66;
+    if (gm.vis) {
+      const s = 1 - tramo(k, 0.36, 0.52);
+      const sal = tramo(k, 0.56, 0.66);
+      gm.t[0] = -0.045 - s * 0.02 - sal * 0.06; gm.t[1] = -0.04 - s * 0.05 - sal * 0.08; gm.t[2] = -0.02 - s * 0.04;
+    }
+    pose.roll += 0.05 * joroba(k, 0.7, 0.72, 0.74, 0.8);
+  }
+}
+
+// ================================================================ dibujo principal
+// estado: { id, ads 0..1, kick 0..1, recarga -1|0..1, cambio 0..1, t, swayX, swayY, flash }
+export function dibujarArma(ctx, e) {
+  const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+  // Zurdos: el arma (con su mano, casquillos y humo) se dibuja en espejo.
+  const espejo = settings.mano === 'izq';
+  if (espejo) { ctx.save(); ctx.translate(cam.W, 0); ctx.scale(-1, 1); }
+  dibujarArma0(ctx, e, espejo);
+  if (espejo) ctx.restore();
+  if (t0) {
+    costo += ((performance.now() - t0) - costo) * 0.05;
+    if (calidad === 1 && costo > 4.5) calidad = 0;
+    else if (calidad === 0 && costo < 1.2) calidad = 1;
+  }
+}
+
+function dibujarArma0(ctx, e, espejo) {
+  const id = FABRICAS[e.id] ? e.id : 'pistola';
+  const m = modelo(id);
+  // Vertical (celular de pie): el arma se ve más grande, centrada y más abajo, como
+  // si el celular fuera el arma. Apaisado: como antes. En la mira (ADS) ambas coinciden
+  // con el centro de la pantalla.
+  const vert = cam.H > cam.W;
+  F = vert ? Math.min(cam.W * 1.25, cam.H * 0.62) : Math.min(cam.W * 0.9, cam.H * 1.6);
+  CXs = cam.W / 2; CYs = cam.H / 2;
+  let dt = est.t < 0 ? 1 / 60 : e.t - est.t;
+  if (!(dt >= 0)) dt = 0;
+  if (dt > 0.1) dt = 0.1;
+  est.t = e.t;
+  if (est.id !== id) {
+    est.id = id; est.tiro = 9; est.bomba = 9; est.martillo = 1; est.recPrev = -1;
+    est.rp = est.vp = est.rz = est.vz = est.ry = est.vy = est.rr = est.vr = 0;
+  }
+  const a = e.ads;
+  const disparo = (e.kick > est.kickPrev + 0.25) || (e.flash && !est.flashPrev && e.kick > 0.5);
+  est.kickPrev = e.kick; est.flashPrev = e.flash;
+
+  for (let i = 0; i < NG; i++) identidad(GR[i]);
+  GR[G_MANOI].vis = false;
+
+  // ---------------- disparo
+  if (disparo) {
+    est.tiro = 0;
+    const R = m.retro, kA = 1 - 0.4 * a;
+    est.vp += R.p * kA * (0.9 + Math.random() * 0.2);
+    est.vz -= R.z * kA;
+    est.vy += R.y * kA;
+    est.vr += R.r * (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.6);
+    haptico(id);
+    if (id === 'escopeta') est.bomba = 0;
+    if (id === 'magnum') { est.martillo = 0; est.tamborObj += 1; }
+  } else est.tiro += dt;
+  if (est.bomba < 9) {
+    const b0 = est.bomba; est.bomba += dt;
+    if (b0 < 0.2 && est.bomba >= 0.2) S.sfxMecanica('bombaAtras');
+    if (b0 < 0.34 && est.bomba >= 0.34) S.sfxMecanica('bombaAdelante');
+  }
+  if (est.martillo < 1) {
+    const m0 = est.martillo; est.martillo += dt;
+    if (m0 < 0.32 && est.martillo >= 0.32) S.sfxMecanica('martillo');
+  }
+  est.tambor += (est.tamborObj - est.tambor) * Math.min(1, dt * 14);
+
+  // ---------------- resortes del retroceso
+  const nPas = Math.max(1, Math.ceil(dt / 0.008));
+  const h = dt / nPas;
+  for (let i = 0; i < nPas; i++) {
+    est.vp += (-260 * est.rp - 20 * est.vp) * h; est.rp += est.vp * h;
+    est.vz += (-300 * est.rz - 24 * est.vz) * h; est.rz += est.vz * h;
+    est.vy += (-280 * est.ry - 22 * est.vy) * h; est.ry += est.vy * h;
+    est.vr += (-220 * est.rr - 18 * est.vr) * h; est.rr += est.vr * h;
+  }
+  est.lagX += ((espejo ? -e.swayX : e.swayX) - est.lagX) * Math.min(1, dt * 9);
+  est.lagY += (e.swayY - est.lagY) * Math.min(1, dt * 9);
+
+  // ---------------- pose
+  const hip = m.cadera, ads = m.ads;
+  pose.x = hip[0] + (ads[0] - hip[0]) * a;
+  pose.y = hip[1] + (ads[1] - hip[1]) * a;
+  pose.z = hip[2] + (ads[2] - hip[2]) * a;
+  if (vert) {
+    const k = 1 - a;
+    pose.x -= hip[0] * 0.6 * k;   // más al centro
+    pose.y -= 0.075 * k;          // más abajo
+  }
+  pose.pitch = 0; pose.yaw = 0; pose.roll = 0;
+  const t = e.t;
+  const amp = 1 - a * 0.85;
+  const mov = Math.min(1, (Math.abs(est.lagX) + Math.abs(est.lagY)) * 60);
+  pose.y += (Math.sin(t * 1.6) * 0.0016 + Math.abs(Math.sin(t * 5.2)) * 0.003 * mov) * amp;
+  pose.x += (Math.sin(t * 0.8) * 0.0011 + Math.sin(t * 2.6) * 0.0022 * mov) * amp;
+  pose.roll += Math.sin(t * 0.7) * 0.012 * amp - est.lagX * 2.2;
+  pose.yaw += est.lagX * 1.6 * (1 - a * 0.6);
+  pose.pitch += est.lagY * 1.4 * (1 - a * 0.6);
+  pose.x += est.lagX * 0.5 * (1 - a * 0.7);
+  pose.y += est.lagY * 0.4 * (1 - a * 0.7);
+  pose.yaw += (m.giro === undefined ? -0.2 : m.giro) * (1 - a);
+  pose.roll += 0.03 * (1 - a);
+  pose.pitch += est.rp;
+  pose.z += est.rz;
+  pose.y += est.ry;
+  pose.roll += est.rr * (1 - a * 0.5) * 0.12;
+  if (id === 'pistola') {
+    GR[G_CORR].t[2] = est.tiro < 0.12 ? -0.028 * Math.sin(Math.min(1, est.tiro / 0.11) * Math.PI) : 0;
+  } else if (id === 'rifle') {
+    GR[G_CORR].t[2] = est.tiro < 0.07 ? -0.012 * Math.sin(Math.min(1, est.tiro / 0.065) * Math.PI) : 0;
+  }
+  let expulsaEsc = false;
+  if (id === 'escopeta' && est.bomba < 0.5) {
+    const b = est.bomba;
+    const s = tramo(b, 0.12, 0.21) * (1 - tramo(b, 0.27, 0.36));
+    GR[G_BOMBA].t[2] = -0.075 * s;
+    pose.roll += 0.04 * s; pose.pitch -= 0.03 * s;
+    if (b - dt < 0.22 && b >= 0.22) expulsaEsc = true;
+  }
+  if (id === 'magnum') {
+    const gm = GR[G_MART];
+    const k = est.martillo;
+    const amartillado = k < 0.03 ? 1 - k / 0.03 : k < 0.24 ? 0 : tramo(k, 0.24, 0.32);
+    rotEje(gm.m, 1, 0, 0, -0.55 * amartillado);
+    gm.p[1] = -0.022; gm.p[2] = 0.004;
+    const gt = GR[G_TAMBOR];
+    rotEje(gt.m, 0, 0, 1, est.tambor * Math.PI / 3);
+    gt.p[1] = -0.026;
+  }
+  const rec = e.recarga;
+  if (rec >= 0) {
+    poseRecarga(id, Math.min(1, rec));
+    const lista = SONIDOS_REC[id];
+    const r0 = est.recPrev < 0 ? 0 : est.recPrev;
+    for (let i = 0; i < lista.length; i++) {
+      if (r0 < lista[i][0] && rec >= lista[i][0]) {
+        const s = lista[i][1];
+        S.sfxMecanica(s);
+        if (s === 'casquillos') est.expCaer = 6;
+        if (s === 'cargadorDentro' || s === 'tamborCierra' || s === 'corredera' || s === 'cerrojo') haptico('recarga');
+      }
+    }
+  }
+  est.recPrev = rec;
+  if (e.cambio < 1) {
+    const s = 1 - suave(e.cambio);
+    pose.y -= 0.16 * s; pose.pitch -= 0.7 * s; pose.roll += 0.3 * s;
+  }
+
+  pose.x += vistaDebug.x; pose.y += vistaDebug.y; pose.z += vistaDebug.z;
+  pose.pitch += vistaDebug.pitch; pose.yaw += vistaDebug.yaw; pose.roll += vistaDebug.roll;
+  // ---------------- matriz global
+  euler(GM, pose.pitch, pose.yaw, pose.roll);
+  GP[0] = m.pivote[0]; GP[1] = m.pivote[1]; GP[2] = m.pivote[2];
+  GO[0] = pose.x; GO[1] = pose.y; GO[2] = pose.z;
+
+  xf(GR[0], m.boca[0], m.boca[1], m.boca[2]);
+  const bx = pt[0], by = pt[1], bz = pt[2];
+  proy(bx, by, bz, bp, 0);
+  bocaPantalla.x = bp[0]; bocaPantalla.y = bp[1];
+  xf(GR[0], m.boca[0], m.boca[1], m.boca[2] + 0.15);
+  proy(pt[0], pt[1], pt[2], bp, 0);
+  bocaDir.x = bp[0] - bocaPantalla.x; bocaDir.y = bp[1] - bocaPantalla.y;
+  xf(GR[G_CORR], m.puerto[0], m.puerto[1], m.puerto[2]);
+  proy(pt[0], pt[1], pt[2], bp, 0);
+  puertoP.x = bp[0]; puertoP.y = bp[1];
+
+  // ---------------- efectos del disparo
+  if (disparo) {
+    if (m.casquillo && id !== 'escopeta') expulsar(m.casquillo, false);
+    const nh = id === 'escopeta' || id === 'magnum' ? 3 : 1;
+    for (let i = 0; i < nh; i++) {
+      humo(bocaPantalla.x, bocaPantalla.y, F * 0.012 * (1 + i * 0.4), (CXs - bocaPantalla.x) * 0.15 + (Math.random() - 0.5) * 40, -30 - Math.random() * 40);
+    }
+    if (id === 'rifle' || Math.random() < 0.25) {
+      traz.t = 0; traz.x0 = bocaPantalla.x; traz.y0 = bocaPantalla.y;
+      traz.x1 = CXs + (Math.random() - 0.5) * 14; traz.y1 = CYs + (Math.random() - 0.5) * 14;
+    }
+  }
+  if (expulsaEsc) expulsar('esc', false);
+  while (est.expCaer > 0) { est.expCaer--; expulsar('m357', true); }
+
+  luzFlash = e.flash ? 1 : Math.max(0, 1 - est.tiro / 0.06) * 0.5;
+  flX = bx; flY = by + 0.01; flZ = bz;
+
+  // ---------------- trazadora y humo (detrás del arma)
+  if (traz.t < 0.07) {
+    const k = traz.t / 0.07;
+    const a0 = Math.min(1, k * 1.6), a1 = Math.min(1, k * 1.6 + 0.45);
+    const x0 = traz.x0 + (traz.x1 - traz.x0) * a0, y0 = traz.y0 + (traz.y1 - traz.y0) * a0;
+    const x1 = traz.x0 + (traz.x1 - traz.x0) * a1, y1 = traz.y0 + (traz.y1 - traz.y0) * a1;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,170,60,0.35)'; ctx.lineWidth = 7 * (1 - k * 0.6);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,245,210,0.95)'; ctx.lineWidth = 2.2 * (1 - k * 0.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+  traz.t += dt;
+  dibujarHumo(ctx, dt);
+
+  if (e.flash) {
+    if (!brilloSpr) sprites();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.15 * Math.min(1.4, m.flash);
+    const R = Math.max(cam.W, cam.H) * 0.75;
+    ctx.drawImage(brilloSpr, bocaPantalla.x - R, bocaPantalla.y - R, R * 2, R * 2);
+    ctx.restore();
+    fogonazo(ctx, m, bocaPantalla.x, bocaPantalla.y, bocaDir.x, bocaDir.y, a);
+  }
+
+  // ---------------- piezas
+  const partes = m.partes;
+  // la mano de apoyo suelta el arma mientras la izquierda recarga
+  const sinApoyo = rec > 0.08 && rec < 0.92 && (id === 'rifle' || id === 'escopeta');
+  for (let i = 0; i < partes.length; i++) {
+    if (sinApoyo && partes[i].apoyo) continue;
+    dibujarPieza(ctx, partes[i]);
+  }
+  if (GR[G_MANOI].vis) {
+    const P = piezasMano(id);
+    for (let i = 0; i < P.length; i++) dibujarPieza(ctx, P[i]);
+  }
+  if (m.mira === 'punto') dibujarPuntoRojo(ctx, m);
+
+  dibujarCasquillos(ctx, dt);
+  luzFlash = 0;
+}
+
+// Piezas de la mano izquierda durante la recarga (cargador, cartucho, cargador rápido).
+const MANOS = {};
+function piezasMano(id) {
+  if (MANOS[id]) return MANOS[id];
+  const P = [];
+  if (id === 'pistola') {
+    P.push(ext(rrect(0.0115, 0.017, 0.004, 0.004, 2), [0, 0.1, 0.034], [0, 0.0, -0.007], [1, 0, 0], M.pavon));
+    P.push(...punoIzq(G_MANOI));
+  } else if (id === 'rifle') {
+    P.push(ext(rrect(0.0108, 0.031, 0.004, 0.004, 2), [0, 0.12, -0.02], [0, 0, 0], [1, 0, 0], M.pavon));
+    P.push(...punoIzq(G_MANOI));
+  } else if (id === 'escopeta') {
+    P.push(...punoIzq(G_MANOI));
+    P.push(tubo(0.004, 0.022, 0.0098, -0.02, 0.05, M.rojo, { n: 12 }));
+    P.push(tubo(0.004, 0.022, 0.0104, -0.032, -0.02, M.laton, { n: 12 }));
+  } else if (id === 'magnum') {
+    const dec = [];
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; dec.push(punto([Math.cos(a) * 0.0122, 0.0045 + Math.sin(a) * 0.0122, 0.051], [0, 0, 1], 0.0042, '#d4a54e', false)); }
+    P.push(tubo(0, 0.0045, 0.019, 0.02, 0.05, M.negro, { n: 16, decals: dec }));
+    P.push(...punoIzq(G_MANOI));
+  }
+  for (const p of P) p.g = G_MANOI;
+  MANOS[id] = P;
+  return P;
+}
+
+function dibujarPuntoRojo(ctx, m) {
+  const tm = m.tuboMira;
+  const g = GR[0];
+  xfn(g, 0, 0, -1);
+  if (nv[2] > -0.2) return;
+  xf(g, 0, 0, tm.z0); const zr = pt[2]; proy(pt[0], pt[1], pt[2], TMP, 0);
+  xf(g, 0, 0, tm.z1); const zf = pt[2]; proy(pt[0], pt[1], pt[2], TMP, 2);
+  const rr = (tm.r / Math.max(0.02, zr)) * F;
+  const rf = (tm.r / Math.max(0.02, zf)) * F * 0.96;
+  xfn(g, 0, 0, 1);
+  const dx = CXs + (nv[0] / Math.max(0.05, nv[2])) * F, dy = CYs - (nv[1] / Math.max(0.05, nv[2])) * F;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(TMP[0], TMP[1], rr, 0, 6.2832);
+  ctx.clip();
+  // interior oscuro del tubo y lente delantera recortada
+  ctx.fillStyle = 'rgba(10,12,14,0.95)';
+  ctx.fillRect(TMP[0] - rr, TMP[1] - rr, rr * 2, rr * 2);
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf, 0, 6.2832); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(90,180,210,0.10)';
+  ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf, 0, 6.2832); ctx.fill();
+  ctx.strokeStyle = 'rgba(200,240,255,0.22)'; ctx.lineWidth = Math.max(1, rf * 0.05);
+  ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf * 0.8, 3.7, 4.5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf, 0, 6.2832); ctx.clip();
+  const pr = Math.max(2, F * 0.0024);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = 'rgba(255,40,30,0.3)';
+  ctx.beginPath(); ctx.arc(dx, dy, pr * 2.6, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = '#ff3a2a';
+  ctx.beginPath(); ctx.arc(dx, dy, pr, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = 'rgba(255,220,210,0.9)';
+  ctx.beginPath(); ctx.arc(dx, dy, pr * 0.45, 0, 6.2832); ctx.fill();
+  ctx.restore();
+}
+
+// ================================================================ partículas de pantalla
+function expulsar(tipo, caer) {
+  const k = F / 0.42;
+  if (caer) {
+    const c = casquillo(tipo, puertoP.x, puertoP.y, k * 0.4, -0.4 + Math.random() * 0.8);
+    c.vy = Math.random() * k * 0.3; c.vx *= 0.3;
+    S.sfxCasquillo('metal', 0.3 + Math.random() * 0.2);
+    return;
+  }
+  casquillo(tipo, puertoP.x, puertoP.y, k, 1);
+  S.sfxCasquillo(tipo === 'esc' ? 'escopeta' : 'metal');
+}
+function dibujarCasquillos(ctx, dt) {
+  const grav = F * 6.5;
+  for (let i = 0; i < MAXC; i++) {
+    const c = CAS[i];
+    if (!c.vivo) continue;
+    c.t += dt;
+    c.vy += grav * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt;
+    if (c.t > 1.2 || c.y > cam.H + 200) { c.vivo = false; continue; }
+    const s = F / 0.62 * (1 + c.t * 0.5);
+    const L = c.L * s, D = c.D * s;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.a);
+    const esc = c.tipo === 'esc';
+    ctx.fillStyle = esc ? '#9c241d' : '#c69540';
+    ctx.fillRect(-L / 2, -D / 2, L * (esc ? 0.72 : 1), D);
+    if (esc) { ctx.fillStyle = '#c9a050'; ctx.fillRect(L * 0.22, -D / 2, L * 0.28, D); }
+    ctx.fillStyle = esc ? 'rgba(255,160,140,0.35)' : 'rgba(255,240,190,0.7)';
+    ctx.fillRect(-L / 2, -D / 2 + D * 0.15, L * (esc ? 0.95 : 1), D * 0.18);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(-L / 2, D / 2 - D * 0.25, L, D * 0.25);
+    ctx.fillStyle = '#2a1a08';
+    ctx.fillRect(-L / 2, -D * 0.35, Math.max(1, L * 0.05), D * 0.7);
+    ctx.restore();
+  }
+}
+function dibujarHumo(ctx, dt) {
+  for (let i = 0; i < MAXH; i++) {
+    const h = HUMO[i];
+    if (!h.vivo) continue;
+    h.t += dt;
+    if (h.t > h.vida) { h.vivo = false; continue; }
+    h.x += h.vx * dt; h.y += h.vy * dt; h.vx *= 0.97; h.r += dt * F * 0.03;
+    const k = 1 - h.t / h.vida;
+    ctx.fillStyle = 'rgb(170,170,165)';
+    ctx.globalAlpha = 0.16 * k * k;
+    ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = 0.1 * k;
+    ctx.beginPath(); ctx.arc(h.x + h.r * 0.3, h.y - h.r * 0.2, h.r * 0.7, 0, 6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}

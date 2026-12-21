@@ -1,0 +1,16 @@
+// GENERADO desde marca.json con `npm run marca`. No editar a mano: cambia marca.json.
+export const CONFIG = {
+  nombre: "Encierro Z",
+  nombreCorto: "Encierro Z",
+  lema: "Zombis en tu propia casa. Apunta moviendo el celular.",
+  appId: "co.cumpliasoft.encierroz",
+  webUrl: "https://encierroz.example.com",
+  colorPrimario: "#c8102e",
+  colorFondo: "#0b0b0d",
+  desarrollador: "Cumpliasoft S.A.S.",
+  correoSoporte: "soporte@cumpliasoft.example",
+  version: "1.0.0",
+  versionCode: 1,
+  // Servidor de señalización PeerJS. null = servidor público gratuito de PeerJS.
+  peer: null
+};

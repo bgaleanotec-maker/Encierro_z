@@ -1,0 +1,401 @@
+// Sonidos sintetizados con WebAudio (sin archivos externos): disparos por capas con eco,
+// mecánica de recarga, casquillos, gemidos con formantes, impactos y latido con poca vida.
+import { settings } from './settings.js';
+
+let ctx = null;
+let master = null, seco = null, reverb = null, eco = null;
+let noiseBuf = null, crunch = null;
+let groans = 0;
+
+function impulso(seg, caida) {
+  const n = Math.round(ctx.sampleRate * seg);
+  const b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c);
+    let lp = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      lp += ((Math.random() * 2 - 1) - lp) * (0.35 - t * 0.25); // cola más oscura al final
+      d[i] = lp * Math.pow(1 - t, caida) * (i < 40 ? i / 40 : 1);
+    }
+  }
+  return b;
+}
+
+export function initAudio() {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try {
+    ctx = new AC();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.12;
+    master = ctx.createGain();
+    master.gain.value = settings.sonido ? 0.85 : 0;
+    master.connect(comp); comp.connect(ctx.destination);
+    seco = ctx.createGain(); seco.connect(master);
+    // reverberación por convolución con ruido generado
+    reverb = ctx.createConvolver();
+    reverb.buffer = impulso(1.6, 3.2);
+    const wet = ctx.createGain(); wet.gain.value = 0.55;
+    reverb.connect(wet); wet.connect(master);
+    // eco lejano (rebote en edificios)
+    eco = ctx.createDelay(1); eco.delayTime.value = 0.19;
+    const fb = ctx.createGain(); fb.gain.value = 0.28;
+    const ecoLp = ctx.createBiquadFilter(); ecoLp.type = 'lowpass'; ecoLp.frequency.value = 1400;
+    const ecoOut = ctx.createGain(); ecoOut.gain.value = 0.35;
+    eco.connect(ecoLp); ecoLp.connect(fb); fb.connect(eco); ecoLp.connect(ecoOut); ecoOut.connect(master);
+    const len = ctx.sampleRate | 0;
+    noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    // saturación suave para el golpe grave
+    crunch = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; crunch[i] = Math.tanh(x * 2.6); }
+  } catch (e) { ctx = null; }
+}
+
+export function setSonido(on) {
+  if (master) master.gain.setTargetAtTime(on ? 0.85 : 0, ctx.currentTime, 0.02);
+}
+export function suspender() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }
+export function reanudar() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
+
+function ok() { return ctx && settings.sonido && ctx.state === 'running'; }
+function rnd(a, b) { return a + Math.random() * (b - a); }
+
+// Salida con paneo y envíos opcionales a reverberación y eco.
+function salida(pan, rev, ecoK) {
+  let n = seco;
+  if (pan && ctx.createStereoPanner) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-1, Math.min(1, pan));
+    p.connect(seco);
+    n = p;
+  }
+  if (!rev && !ecoK) return n;
+  const g = ctx.createGain();
+  g.connect(n);
+  if (rev) { const r = ctx.createGain(); r.gain.value = rev; g.connect(r); r.connect(reverb); }
+  if (ecoK) { const e = ctx.createGain(); e.gain.value = ecoK; g.connect(e); e.connect(eco); }
+  return g;
+}
+
+function ruido(t, dur, tipo, f0, f1, q, gain, dest, ataque) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter();
+  f.type = tipo; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + (ataque || 0.002));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(dest);
+  src.start(t, Math.random() * 0.6, dur + 0.05);
+}
+
+function tono(t, dur, tipo, f0, f1, gain, dest, saturar) {
+  const o = ctx.createOscillator();
+  o.type = tipo;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  if (saturar) {
+    const ws = ctx.createWaveShaper(); ws.curve = crunch;
+    o.connect(ws); ws.connect(g);
+  } else o.connect(g);
+  g.connect(dest);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+
+// Golpe metálico resonante (clics de mecanismos).
+function clic(t, f, q, gain, dest, dur) {
+  ruido(t, dur || 0.035, 'bandpass', f, f * 0.85, q, gain, dest, 0.0008);
+}
+
+// ------------------------------------------------------------------ disparos
+const RECETAS = {
+  pistola: { click: 0.7, cuerpo: [3600, 600, 0.13, 0.85], grave: [150, 48, 0.16, 0.65], rev: 0.32, eco: 0.25, mec: 'corredera' },
+  escopeta: { click: 0.8, cuerpo: [2400, 160, 0.42, 1.0], grave: [105, 34, 0.34, 1.0], rev: 0.5, eco: 0.45, extra: [900, 120, 0.3, 0.5] },
+  rifle: { click: 0.75, cuerpo: [4600, 700, 0.1, 0.72], grave: [130, 45, 0.12, 0.5], rev: 0.28, eco: 0.22, crack: true },
+  magnum: { click: 0.9, cuerpo: [2800, 150, 0.5, 1.0], grave: [90, 30, 0.42, 1.0], rev: 0.55, eco: 0.5, crack: true, extra: [1200, 140, 0.25, 0.55] },
+};
+
+export function sfxDisparo(def) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const R = RECETAS[def.id];
+  const s = def.sonido;
+  const v = rnd(0.94, 1.06);
+  if (!R) {
+    const d = salida(0, 0.3, 0.2);
+    ruido(t, s.dur, 'lowpass', s.f0, s.f1, 0.8, s.gain, d);
+    if (s.golpe) tono(t, 0.18 + s.golpe * 0.12, 'sine', s.tono * 1.6, s.tono * 0.5, s.golpe * 0.9, d, true);
+    return;
+  }
+  const d = salida(0, R.rev, R.eco);
+  // 1. transitorio (chasquido de la pólvora)
+  ruido(t, 0.012, 'highpass', 6000 * v, 3000, 0.7, R.click, d, 0.0005);
+  tono(t, 0.01, 'square', 3200 * v, 1800, 0.12, d);
+  // 2. cuerpo de ruido filtrado
+  const c = R.cuerpo;
+  ruido(t, c[2], 'lowpass', c[0] * v, c[1], 1.1, c[3], d, 0.001);
+  if (R.extra) ruido(t + 0.004, R.extra[2], 'bandpass', R.extra[0] * v, R.extra[1], 0.9, R.extra[3], d);
+  // 3. golpe grave saturado
+  const g = R.grave;
+  tono(t, g[2], 'sine', g[0] * v, g[1], g[3], d, true);
+  // 4. chasquido supersónico
+  if (R.crack) ruido(t, 0.03, 'bandpass', 2800 * v, 2000, 2.5, 0.45, d, 0.0005);
+  // 5. mecanismo: corredera de pistola o cerrojo de rifle
+  if (def.id === 'pistola') { clic(t + 0.045, 2600, 6, 0.22, seco); clic(t + 0.07, 1700, 5, 0.18, seco); }
+  if (def.id === 'rifle') clic(t + 0.03, 3000, 7, 0.14, seco, 0.025);
+}
+
+export function sfxVacio() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  clic(t, 3400, 9, 0.5, seco, 0.03);
+  clic(t + 0.012, 1800, 6, 0.25, seco, 0.04);
+}
+
+// ------------------------------------------------------------------ mecánica (la anima gun.js)
+let porArma = false;
+export function usarMecanicaArma(v) { porArma = v !== false; }
+
+export function sfxMecanica(nombre) {
+  porArma = true;
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(0.15, 0.08);
+  switch (nombre) {
+    case 'cargadorFuera':
+      clic(t, 1900, 6, 0.45, d); ruido(t + 0.02, 0.09, 'bandpass', 900, 500, 2, 0.25, d);
+      clic(t + 0.32, 700, 3, 0.25, d, 0.06); // cae al suelo
+      break;
+    case 'cargadorDentro':
+      ruido(t, 0.05, 'bandpass', 1200, 900, 3, 0.3, d);
+      clic(t + 0.05, 2800, 8, 0.7, d); clic(t + 0.058, 1500, 5, 0.4, d);
+      break;
+    case 'corredera':
+      ruido(t, 0.07, 'bandpass', 3200, 1800, 3, 0.3, d);
+      clic(t + 0.08, 2400, 7, 0.75, d); clic(t + 0.09, 1300, 4, 0.5, d, 0.05);
+      break;
+    case 'cerrojo':
+      ruido(t, 0.06, 'bandpass', 2600, 1600, 3, 0.3, d);
+      clic(t + 0.07, 2100, 6, 0.8, d); clic(t + 0.08, 1100, 4, 0.5, d, 0.06);
+      break;
+    case 'bombaAtras':
+      ruido(t, 0.09, 'bandpass', 1500, 800, 2.5, 0.4, d);
+      clic(t + 0.09, 1600, 6, 0.6, d, 0.05);
+      break;
+    case 'bombaAdelante':
+      ruido(t, 0.07, 'bandpass', 1700, 1000, 2.5, 0.35, d);
+      clic(t + 0.07, 2200, 7, 0.75, d); tono(t + 0.07, 0.05, 'triangle', 420, 300, 0.08, d);
+      break;
+    case 'cartucho':
+      ruido(t, 0.06, 'bandpass', 1300, 900, 3, 0.25, d);
+      clic(t + 0.06, 2000, 7, 0.5, d, 0.03);
+      break;
+    case 'tamborAbre':
+      clic(t, 2600, 8, 0.4, d); ruido(t + 0.02, 0.12, 'bandpass', 2000, 1200, 4, 0.18, d);
+      break;
+    case 'casquillos':
+      for (let i = 0; i < 6; i++) tintineo(t + 0.15 + Math.random() * 0.35, 0.3, d);
+      break;
+    case 'cargadorRapido':
+      ruido(t, 0.06, 'bandpass', 1100, 700, 3, 0.3, d); clic(t + 0.06, 2300, 7, 0.45, d);
+      break;
+    case 'tamborCierra':
+      clic(t, 2000, 7, 0.75, d, 0.05); clic(t + 0.012, 900, 4, 0.4, d, 0.06);
+      break;
+    case 'martillo':
+      clic(t, 3600, 10, 0.45, d, 0.025); clic(t + 0.03, 2700, 9, 0.35, d, 0.025);
+      break;
+    default:
+      clic(t, 2000, 6, 0.4, d);
+  }
+}
+
+// Fallback si nadie anima la recarga (se mantiene la API anterior).
+export function sfxRecarga(fase) {
+  if (porArma || !ok()) return;
+  sfxMecanica(fase === 0 ? 'cargadorFuera' : 'cargadorDentro');
+}
+
+function tintineo(t, vol, d) {
+  const f = rnd(3800, 6200);
+  for (const [k, a] of [[1, 1], [2.71, 0.5], [4.1, 0.3]]) {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * k;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol * a * 0.12, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + rnd(0.08, 0.18) / k);
+    o.connect(g); g.connect(d); o.start(t); o.stop(t + 0.25);
+  }
+}
+
+// Casquillo que cae al suelo (tipo 'metal' | 'escopeta').
+export function sfxCasquillo(tipo, retraso) {
+  if (!ok()) return;
+  const t = ctx.currentTime + (retraso === undefined ? rnd(0.32, 0.5) : retraso);
+  const d = salida(0.45, 0.05);
+  if (tipo === 'escopeta') {
+    ruido(t, 0.05, 'bandpass', 700, 500, 3, 0.18, d);
+    ruido(t + 0.13, 0.04, 'bandpass', 650, 450, 3, 0.1, d);
+  } else {
+    tintineo(t, 0.55, d);
+    tintineo(t + rnd(0.09, 0.14), 0.3, d);
+    if (Math.random() < 0.6) tintineo(t + rnd(0.2, 0.28), 0.15, d);
+  }
+}
+
+export function sfxCambio() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  ruido(t, 0.12, 'bandpass', 700, 400, 1.5, 0.18, seco, 0.02); // tela / funda
+  clic(t + 0.1, 1800, 6, 0.35, seco);
+  clic(t + 0.16, 2600, 8, 0.3, seco, 0.03);
+}
+
+// ------------------------------------------------------------------ impactos y zombis
+export function sfxImpacto(cabeza, pan) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(pan, 0.05);
+  // golpe en carne: grave apagado
+  tono(t, 0.09, 'sine', 140, 60, 0.35, d);
+  ruido(t, 0.08, 'lowpass', 900, 200, 1.5, 0.35, d);
+  if (cabeza) {
+    ruido(t, 0.05, 'bandpass', 2200, 1400, 3, 0.35, d, 0.0005); // crujido
+    // confirmación metálica tipo "ding"
+    tono(t + 0.01, 0.16, 'triangle', 2350, 2300, 0.09, seco);
+    tono(t + 0.01, 0.12, 'sine', 4700, 4600, 0.03, seco);
+  } else {
+    tono(t, 0.04, 'triangle', 1500, 1300, 0.04, seco);
+  }
+}
+
+const VOCALES = {
+  u: [320, 800, 2300], o: [480, 900, 2500], a: [740, 1150, 2500], e: [550, 1700, 2500],
+};
+const LISTA_V = ['u', 'o', 'a', 'e'];
+
+// Gemido con fuente glotal + 3 formantes que se deslizan entre vocales.
+export function sfxGemido(tipo, pan, vol) {
+  if (!ok() || groans >= 3) return;
+  groans++;
+  const t = ctx.currentTime;
+  const runner = tipo === 'runner', brute = tipo === 'brute';
+  const base = runner ? rnd(150, 210) : brute ? rnd(52, 68) : rnd(82, 112);
+  const dur = (runner ? 0.6 : brute ? 1.5 : 1.2) + Math.random() * 0.5;
+  const v = Math.max(0.02, Math.min(0.55, vol));
+  const o = ctx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(base, t);
+  o.frequency.linearRampToValueAtTime(base * rnd(1.1, 1.35), t + dur * 0.3);
+  o.frequency.exponentialRampToValueAtTime(base * 0.65, t + dur);
+  // temblor irregular de la voz
+  const lfo = ctx.createOscillator(); lfo.frequency.value = rnd(4, 11);
+  const lfoG = ctx.createGain(); lfoG.gain.value = base * (runner ? 0.12 : 0.07);
+  lfo.connect(lfoG); lfoG.connect(o.frequency);
+  // respiración ronca
+  const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+  const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = runner ? 2500 : 1200; nf.Q.value = 0.8;
+  const ng = ctx.createGain(); ng.gain.value = runner ? 0.5 : 0.28;
+  src.connect(nf); nf.connect(ng);
+  const fuente = ctx.createGain(); fuente.gain.value = 1;
+  if (brute) { const ws = ctx.createWaveShaper(); ws.curve = crunch; o.connect(ws); ws.connect(fuente); } else o.connect(fuente);
+  ng.connect(fuente);
+  // formantes
+  const v0 = VOCALES[LISTA_V[(Math.random() * 4) | 0]], v1 = VOCALES[LISTA_V[(Math.random() * 4) | 0]];
+  const esc = runner ? 1.15 : brute ? 0.82 : 1;
+  const sum = ctx.createGain();
+  const ganF = [1, 0.55, 0.22];
+  for (let i = 0; i < 3; i++) {
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = [6, 9, 12][i];
+    f.frequency.setValueAtTime(v0[i] * esc, t);
+    f.frequency.linearRampToValueAtTime(v1[i] * esc, t + dur * 0.7);
+    const g = ctx.createGain(); g.gain.value = ganF[i];
+    fuente.connect(f); f.connect(g); g.connect(sum);
+  }
+  // la distancia apaga los agudos
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900 + 5000 * v;
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(v * 1.6, t + (runner ? 0.05 : 0.18));
+  env.gain.setValueAtTime(v * 1.6, t + dur * 0.55);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  sum.connect(lp); lp.connect(env); env.connect(salida(pan, 0.25));
+  o.start(t); lfo.start(t); src.start(t, Math.random() * 0.5, dur + 0.1);
+  o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+  o.onended = () => { groans = Math.max(0, groans - 1); };
+}
+
+// Pisada pesada del bruto.
+export function sfxPisada(pan, vol) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(pan, 0.15);
+  const v = Math.max(0.05, Math.min(1, vol));
+  tono(t, 0.22, 'sine', 70, 32, 0.6 * v, d, true);
+  ruido(t, 0.14, 'lowpass', 500, 90, 1, 0.35 * v, d);
+}
+
+export function sfxDano() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  tono(t, 0.3, 'sine', 120, 42, 0.85, seco, true);
+  ruido(t, 0.22, 'lowpass', 900, 120, 1, 0.5, seco);
+  ruido(t, 0.12, 'bandpass', 2600, 1500, 2, 0.18, seco); // arañazo
+}
+
+// Latido grave "lub-dub".
+export function sfxLatido(intensidad) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const v = 0.35 + 0.5 * Math.max(0, Math.min(1, intensidad === undefined ? 1 : intensidad));
+  tono(t, 0.16, 'sine', 62, 40, 0.9 * v, seco);
+  tono(t + 0.2, 0.14, 'sine', 56, 38, 0.65 * v, seco);
+}
+
+// Llamar cada cuadro con la vida actual: late más rápido por debajo del 30 %.
+let proxLatido = 0;
+export function latidoSalud(hp, max) {
+  if (!ctx) return;
+  const k = max > 0 ? hp / max : 1;
+  if (hp <= 0 || k >= 0.3) { proxLatido = 0; return; }
+  const now = ctx.currentTime;
+  if (now < proxLatido) return;
+  const urg = 1 - k / 0.3;
+  sfxLatido(urg);
+  proxLatido = now + 0.95 - 0.4 * urg;
+}
+
+export function sfxOleada() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(0, 0.4);
+  tono(t, 1.4, 'sawtooth', 55, 52, 0.18, d);
+  tono(t, 1.4, 'sine', 82, 80, 0.25, d);
+  ruido(t, 1.2, 'bandpass', 300, 120, 2, 0.12, d, 0.2);
+}
+
+export function sfxAviso() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  tono(t, 0.12, 'square', 880, 880, 0.12, seco);
+  tono(t + 0.16, 0.12, 'square', 1175, 1175, 0.12, seco);
+}
+
+// Confirmación de baja.
+export function sfxBaja() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  tono(t, 0.07, 'triangle', 1400, 1900, 0.07, seco);
+  tono(t + 0.06, 0.1, 'triangle', 2100, 2200, 0.05, seco);
+}

@@ -1,0 +1,313 @@
+// Salas de 2 a 8 jugadores: sesión de red, sala de espera y reparto de mensajes a los modos.
+// Modos: 'zonas' (cooperativo: liberar zonas, www/js/modos/zonas.js),
+//        'todos' (todos contra todos) y 'equipos' (www/js/modos/versus.js). 'mixto' = zombis también en versus.
+// Cada jugador está en su propio lugar y ve su propia cámara; el mundo compartido es virtual.
+import * as net from './net.js';
+import { G } from './game.js';
+import * as H from './hud.js';
+import { sfxAviso } from './audio.js';
+import { vibrar } from './settings.js';
+import { t } from './i18n.js';
+import * as Zonas from './modos/zonas.js';
+import * as Versus from './modos/versus.js';
+
+export const MODOS = ['zonas', 'todos', 'equipos'];
+export const MAX_JUGADORES = 8;
+
+function fichaNueva(id, nombre) {
+  return {
+    id, nombre: nombre || '', hp: 100, kills: 0, score: 0, alive: true, caido: false, arma: '',
+    conectado: true, lento: false, visto: performance.now(), listo: false,
+    equipo: 0, frags: 0, muertes: 0,
+    // versus: posición en la arena virtual (x, z en metros), hacia dónde mira (a), objetivo de interpolación
+    x: 0, z: 0, a: 0, p: 0, tx: 0, tz: 0, ta: 0, tp: 0, conPos: false, vivo: true, inv: 0, flash: 0, tiros: 0,
+  };
+}
+const SIN_COMP = Object.assign(fichaNueva('', ''), { conectado: false });
+
+export const coop = {
+  s: null, host: false, nombre: 'Jugador', codigo: '', myId: '',
+  modo: 'zonas', mixto: false, max: MAX_JUGADORES, // opciones de la sala (las decide el anfitrión)
+  modoPartida: '', enPartida: false, listo: false, anfitrionSalio: false,
+  jugadores: new Map(), // los demás (sin mí), en orden de llegada
+  comp: SIN_COMP,       // el primero de los demás (tarjeta de compañero cuando son 2)
+  // ganchos para la interfaz (screens.js / lobby.js)
+  alUnirse: null, alSalir: null, alError: null, alEmpezar: null, alSala: null, alAnfitrionSalio: null,
+};
+
+let intervalo = 0;
+let ultimaAyuda = 0;
+
+export function otros() { return Array.from(coop.jugadores.values()); }
+export function conectados() { return otros().filter((p) => p.conectado); }
+/** Total de jugadores en la sala, contándome. */
+export function total() { return coop.s ? 1 + conectados().length : 1; }
+export function ficha(id) { return coop.jugadores.get(id) || null; }
+export function nombreDe(id) {
+  if (id === coop.myId) return coop.nombre;
+  const p = coop.jugadores.get(id);
+  return p ? p.nombre : t('hud.companero');
+}
+
+function actualizarComp() {
+  const p = otros()[0];
+  coop.comp = p || SIN_COMP;
+}
+
+export async function crear(nombre, opts) {
+  cerrar();
+  const o = opts || {};
+  coop.nombre = nombre;
+  coop.modo = MODOS.includes(o.modo) ? o.modo : 'zonas';
+  coop.mixto = !!o.mixto;
+  coop.max = Math.max(2, Math.min(MAX_JUGADORES, (o.max | 0) || MAX_JUGADORES));
+  coop.s = await net.createRoom({ name: nombre, max: coop.max });
+  coop.host = true;
+  coop.codigo = coop.s.code;
+  coop.myId = coop.s.myId;
+  cablear();
+  return coop.s.code;
+}
+
+export async function unirse(codigo, nombre) {
+  cerrar();
+  coop.nombre = nombre;
+  coop.s = await net.joinRoom(codigo, { name: nombre });
+  coop.host = false;
+  coop.codigo = coop.s.code || codigo;
+  coop.myId = coop.s.myId;
+  coop.max = coop.s.max || MAX_JUGADORES;
+  cablear();
+}
+
+export function enlace() { return coop.codigo ? net.inviteLink(coop.codigo) : ''; }
+export function urlWhatsapp() {
+  const texto = t('invitar.whatsapp', { jugador: coop.nombre || t('invitar.tuPareja'), enlace: enlace() });
+  return net.whatsappUrl(coop.codigo, coop.nombre, texto);
+}
+export function activo() { return !!coop.s; }
+export function conectado() { return !!coop.s && conectados().length > 0; }
+
+export function enviar(m) {
+  if (!coop.s) return;
+  try { coop.s.send(m); } catch (e) { /* la desconexión se detecta aparte */ }
+}
+export function enviarA(id, m) {
+  if (!coop.s || id === coop.myId) return;
+  try { coop.s.sendTo(id, m); } catch (e) { /* nada */ }
+}
+
+// ------------------------------------------------------------ sala de espera
+function mensajeSala() {
+  const listos = {};
+  for (const p of coop.jugadores.values()) listos[p.id] = !!p.listo;
+  return { t: 'sala', modo: coop.modo, mixto: coop.mixto, max: coop.max, listos };
+}
+/** Anfitrión: cambia modo / mixto de la sala y avisa a todos. */
+export function configurar(opts) {
+  if (!coop.host || coop.enPartida) return;
+  if (opts && MODOS.includes(opts.modo)) coop.modo = opts.modo;
+  if (opts && 'mixto' in opts) coop.mixto = !!opts.mixto;
+  enviar(mensajeSala());
+  if (coop.alSala) coop.alSala();
+}
+/** Invitado: marca si está listo. */
+export function ponerListo(v) {
+  coop.listo = !!v;
+  enviar({ t: 'listo', v: coop.listo });
+  if (coop.alSala) coop.alSala();
+}
+/** Equipo de cada jugador (0/1) en orden de llegada, alternando para equilibrar. */
+export function repartoEquipos() {
+  const ids = [];
+  const lista = coop.s ? coop.s.players().map((p) => p.id) : [coop.myId];
+  for (const id of lista) if (!ids.includes(id)) ids.push(id);
+  const r = {};
+  ids.forEach((id, i) => { r[id] = i % 2; });
+  return r;
+}
+/** Para la interfaz: [{id, nombre, host, yo, listo, equipo}] en orden de llegada. */
+export function lista() {
+  if (!coop.s) return [];
+  const eq = repartoEquipos();
+  return coop.s.players().map((p) => {
+    const f = coop.jugadores.get(p.id);
+    const yo = p.id === coop.myId;
+    return {
+      id: p.id, nombre: yo ? coop.nombre : (f ? f.nombre : p.name), host: !!p.isHost, yo,
+      listo: !!p.isHost || (yo ? coop.listo : !!(f && f.listo)), equipo: eq[p.id] || 0,
+    };
+  });
+}
+
+// ------------------------------------------------------------ red
+function cablear() {
+  const s = coop.s;
+  coop.jugadores.clear();
+  actualizarComp();
+  coop.anfitrionSalio = false;
+  coop.enPartida = false;
+  coop.listo = false;
+  s.on('peer-join', (p) => {
+    if (!p || p.id === coop.myId) return;
+    const f = coop.jugadores.get(p.id) || fichaNueva(p.id, p.name);
+    f.nombre = String(p.name || f.nombre || t('hud.companero')).slice(0, 24);
+    f.conectado = true; f.visto = performance.now();
+    coop.jugadores.set(p.id, f);
+    actualizarComp();
+    if (coop.host) enviar(mensajeSala()); // el nuevo recibe modo, mixto y quién está listo
+    if (coop.alUnirse) coop.alUnirse(f.nombre, f.id);
+    if (coop.alSala) coop.alSala();
+  });
+  s.on('peer-leave', (p) => {
+    if (!p) return;
+    if (!coop.host && p.id === 'host') { anfitrionSeFue(); return; }
+    const f = coop.jugadores.get(p.id);
+    if (!f) return;
+    coop.jugadores.delete(p.id);
+    actualizarComp();
+    const nombre = f.nombre || p.name || '';
+    // diferido: si en el mismo instante se va el anfitrión, eso manda (fin de la partida para todos)
+    setTimeout(() => {
+      if (coop.anfitrionSalio || !coop.s) return;
+      if (coop.enPartida) {
+        if (coop.modoPartida === 'zonas') Zonas.alSalirJugador(p.id, nombre);
+        else Versus.alSalirJugador(p.id, nombre);
+      }
+      if (coop.alSalir) coop.alSalir(nombre, p.id);
+      if (coop.alSala) coop.alSala();
+    }, 0);
+  });
+  s.on('host-left', () => anfitrionSeFue());
+  s.on('message', (m, from) => {
+    if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { return; } }
+    if (m && typeof m === 'object' && typeof m.t === 'string') {
+      try { recibir(m, from); } catch (e) { console.error(e); }
+    }
+  });
+  s.on('error', (e) => { if (coop.alError) coop.alError(e); });
+  clearInterval(intervalo);
+  intervalo = setInterval(latido, 125);
+}
+
+function anfitrionSeFue() {
+  if (coop.anfitrionSalio) return;
+  coop.anfitrionSalio = true;
+  coop.jugadores.clear(); actualizarComp();
+  const enJuego = coop.enPartida && (G.estado === 'juego' || G.estado === 'pausa');
+  if (enJuego) {
+    if (coop.modoPartida === 'zonas') Zonas.terminar('anfitrion');
+    else Versus.terminar('anfitrion');
+  }
+  coop.enPartida = false;
+  if (coop.alAnfitrionSalio) coop.alAnfitrionSalio(enJuego);
+}
+
+let pasoLatido = 0;
+function latido() {
+  if (!coop.s) return;
+  const ahora = performance.now();
+  for (const f of coop.jugadores.values()) f.lento = f.conectado && ahora - f.visto > 2500;
+  pasoLatido++;
+  if (!coop.enPartida || (G.estado !== 'juego' && G.estado !== 'pausa')) return;
+  if (coop.modoPartida === 'zonas') { if (pasoLatido % 2 === 0) Zonas.latido(); }
+  else Versus.latido();
+}
+
+function recibir(m, from) {
+  const f = coop.jugadores.get(from);
+  if (f) { f.visto = performance.now(); f.conectado = true; }
+  switch (m.t) {
+    case 'sala':
+      if (coop.host) return;
+      if (MODOS.includes(m.modo)) coop.modo = m.modo;
+      coop.mixto = !!m.mixto;
+      if (m.max) coop.max = m.max | 0;
+      if (m.listos) for (const id in m.listos) { const x = coop.jugadores.get(id); if (x) x.listo = !!m.listos[id]; }
+      if (coop.alSala) coop.alSala();
+      return;
+    case 'listo':
+      if (f) f.listo = !!m.v;
+      if (coop.alSala) coop.alSala();
+      return;
+    case 'start':
+      if (from !== 'host' || coop.host) return;
+      empezarLocal(m);
+      return;
+    case 'ping':
+      if (coop.enPartida && G.estado !== 'titulo') {
+        H.hudAlerta(t('coop.necesitaAyuda', { jugador: f ? f.nombre : t('hud.companero') }));
+        sfxAviso();
+        vibrar([90, 50, 90]);
+      }
+      return;
+  }
+  if (!f || !coop.enPartida) return; // datos de juego de alguien que ya no está o fuera de partida
+  if (coop.modoPartida === 'zonas') Zonas.recibir(m, from, f);
+  else Versus.recibir(m, from, f);
+}
+
+// ------------------------------------------------------------ partida
+function reiniciarFichas() {
+  for (const f of coop.jugadores.values()) {
+    f.hp = 100; f.kills = 0; f.score = 0; f.alive = true; f.caido = false; f.lento = false;
+    f.frags = 0; f.muertes = 0; f.vivo = true; f.conPos = false; f.inv = 0; f.flash = 0;
+  }
+}
+
+function empezarLocal(m) {
+  const modo = MODOS.includes(m.modo) ? m.modo : 'zonas';
+  if (coop.enPartida) { // ya había una partida (p. ej. reinicio): se cierra limpia
+    if (coop.modoPartida === 'zonas') Zonas.limpiar(); else Versus.limpiar();
+  }
+  coop.modoPartida = modo;
+  coop.mixto = !!m.mixto;
+  coop.enPartida = true;
+  reiniciarFichas();
+  if (coop.alEmpezar) coop.alEmpezar(modo);
+  if (modo === 'zonas') Zonas.empezar(m);
+  else Versus.empezar(m);
+}
+
+/** Anfitrión pulsa "Empezar". Devuelve false si aún no hay nadie más en la sala. */
+export function empezar() {
+  if (!coop.host || !coop.s) return false;
+  if (!conectado()) return false;
+  coop.s.setLocked(true);
+  const m = { t: 'start', modo: coop.modo, mixto: coop.mixto, wave: 1 };
+  if (coop.modo === 'zonas') m.q = Zonas.cuota(1, total());
+  else Object.assign(m, Versus.preparar(coop.modo, repartoEquipos()));
+  enviar(m);
+  empezarLocal(m);
+  return true;
+}
+
+/** Al terminar la partida y volver a la sala. */
+export function volverASala() {
+  if (coop.enPartida) { if (coop.modoPartida === 'zonas') Zonas.limpiar(); else Versus.limpiar(); }
+  coop.enPartida = false;
+  coop.modoPartida = '';
+  coop.listo = false;
+  for (const f of coop.jugadores.values()) f.listo = false;
+  if (coop.host && coop.s) { coop.s.setLocked(false); enviar(mensajeSala()); }
+}
+
+export function pedirAyuda() {
+  if (!coop.enPartida) return;
+  const now = performance.now();
+  if (now - ultimaAyuda < 3000) { H.hudAviso(t('coop.yaAvisaste'), 1400); return; }
+  ultimaAyuda = now;
+  enviar({ t: 'ping' });
+  H.hudAviso(t('coop.avisaste'), 1600);
+}
+
+export function cerrar() {
+  clearInterval(intervalo);
+  if (coop.enPartida) {
+    if (coop.modoPartida === 'zonas') Zonas.limpiar(); else Versus.limpiar();
+  }
+  if (coop.s) { try { coop.s.close(); } catch (e) { /* nada */ } }
+  coop.s = null; coop.codigo = ''; coop.myId = '';
+  coop.jugadores.clear(); actualizarComp();
+  coop.enPartida = false; coop.modoPartida = ''; coop.listo = false;
+}

@@ -1,0 +1,28 @@
+# Dependencias
+node_modules/
+
+# Llaves y secretos: NUNCA al repositorio
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+.env
+.env.*
+
+# Android (compilación y configuración local)
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/app/release/
+*.apk
+*.aab
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/

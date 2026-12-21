@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+// Propaga marca.json (ÚNICA fuente de nombre, id y colores) al resto del proyecto.
+// Uso: npm run marca      (idempotente: correrlo dos veces no cambia nada)
+//
+// Escribe:
+//   www/js/config.js                     export const CONFIG = {...} (+ claves extra existentes, p. ej. peer)
+//   www/manifest.webmanifest             nombre, colores e íconos de la PWA
+//   capacitor.config.json                appId, appName, webDir
+//   android/app/src/main/res/values/strings.xml       app_name, title_activity_main, package_name, custom_url_scheme
+//   android/app/src/main/res/values/marca_colors.xml  colores de tema y splash
+//   android/app/src/main/res/values/ic_launcher_background.xml
+//   android/app/build.gradle             applicationId, versionCode, versionName
+//   docs/**/*.tpl.md                     -> docs/**/*.md con {{clave}} reemplazado
+//
+// El namespace/paquete Java de Android NO cambia (co.cumpliasoft.survivor): es interno.
+// Lo que Play usa como identidad es applicationId.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const r = (...p) => path.join(RAIZ, ...p);
+const cambios = [];
+
+function escribir(rel, contenido) {
+  const ruta = r(rel);
+  const previo = fs.existsSync(ruta) ? fs.readFileSync(ruta, 'utf8') : null;
+  if (previo === contenido) return;
+  fs.mkdirSync(path.dirname(ruta), { recursive: true });
+  fs.writeFileSync(ruta, contenido);
+  cambios.push(rel);
+}
+
+function fallar(msg) {
+  console.error(`✖ marca.json: ${msg}`);
+  process.exit(1);
+}
+
+// ---------- 1. Leer y validar ----------
+const marca = JSON.parse(fs.readFileSync(r('marca.json'), 'utf8'));
+for (const k of ['nombre', 'nombreCorto', 'appId', 'version', 'versionCode', 'colorPrimario', 'colorFondo']) {
+  if (marca[k] === undefined || marca[k] === '') fallar(`falta "${k}"`);
+}
+if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(marca.appId)) {
+  fallar(`appId "${marca.appId}" inválido. Use minúsculas, números y _ separados por puntos (ej. co.cumpliasoft.mijuego).`);
+}
+if (!Number.isInteger(marca.versionCode) || marca.versionCode < 1) fallar('versionCode debe ser entero >= 1 y subir en cada publicación');
+if (!/^\d+\.\d+\.\d+$/.test(String(marca.version))) fallar('version debe ser tipo 1.0.0');
+for (const k of ['colorPrimario', 'colorFondo']) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(marca[k])) fallar(`${k} debe ser #RRGGBB`);
+}
+if (marca.nombreCorto.length > 12) {
+  console.warn(`⚠ nombreCorto "${marca.nombreCorto}" tiene ${marca.nombreCorto.length} caracteres; el launcher lo puede cortar (ideal <= 12).`);
+}
+if (marca.nombre.length > 30) fallar('nombre supera 30 caracteres (límite de título en Google Play)');
+
+// ---------- 2. www/js/config.js ----------
+async function configJs() {
+  const rel = 'www/js/config.js';
+  const ruta = r(rel);
+  const extras = []; // [clave, valor, comentarios]
+  if (fs.existsSync(ruta)) {
+    const texto = fs.readFileSync(ruta, 'utf8');
+    let actual = {};
+    try {
+      // Evalúa el módulo actual (como ES module) para leer sus valores.
+      const url = 'data:text/javascript;base64,' + Buffer.from(texto).toString('base64');
+      actual = (await import(url)).CONFIG || {};
+    } catch (e) {
+      console.warn(`⚠ no se pudo leer ${rel} (${e.message}); se regenera solo con marca.json`);
+    }
+    const lineas = texto.split('\n');
+    for (const clave of Object.keys(actual)) {
+      if (clave in marca) continue;
+      // Conserva los comentarios // que estén justo encima de la clave.
+      const i = lineas.findIndex((l) => new RegExp(`^\\s*${clave}\\s*:`).test(l));
+      const comentarios = [];
+      for (let j = i - 1; i > 0 && j >= 0 && /^\s*\/\//.test(lineas[j]); j--) comentarios.unshift(lineas[j].trim());
+      extras.push([clave, actual[clave], comentarios]);
+    }
+  }
+  if (!extras.some(([k]) => k === 'peer')) {
+    extras.push(['peer', null, ['// Servidor de señalización PeerJS. null = servidor público gratuito de PeerJS.']]);
+  }
+  const filas = [];
+  for (const [k, v] of Object.entries(marca)) filas.push({ com: [], txt: `${k}: ${JSON.stringify(v)}` });
+  for (const [k, v, com] of extras) filas.push({ com, txt: `${k}: ${JSON.stringify(v) ?? 'null'}` });
+  const cuerpo = filas
+    .map((f, i) => [...f.com.map((c) => '  ' + c), '  ' + f.txt + (i < filas.length - 1 ? ',' : '')].join('\n'))
+    .join('\n');
+  escribir(
+    rel,
+    `// GENERADO desde marca.json con \`npm run marca\`. No editar a mano: cambia marca.json.\nexport const CONFIG = {\n${cuerpo}\n};\n`
+  );
+}
+await configJs();
+
+// ---------- 3. www/manifest.webmanifest ----------
+escribir(
+  'www/manifest.webmanifest',
+  JSON.stringify(
+    {
+      name: marca.nombre,
+      short_name: marca.nombreCorto,
+      description: marca.lema || '',
+      id: './',
+      start_url: './',
+      scope: './',
+      display: 'fullscreen',
+      orientation: 'landscape',
+      background_color: marca.colorFondo,
+      theme_color: marca.colorFondo,
+      lang: 'es',
+      icons: [
+        { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    null,
+    2
+  ) + '\n'
+);
+
+// ---------- 4. capacitor.config.json ----------
+{
+  const rel = 'capacitor.config.json';
+  const previo = fs.existsSync(r(rel)) ? JSON.parse(fs.readFileSync(r(rel), 'utf8')) : {};
+  const cap = {
+    ...previo,
+    appId: marca.appId,
+    appName: marca.nombre,
+    webDir: 'www',
+    android: {
+      ...(previo.android || {}),
+      backgroundColor: marca.colorFondo,
+      adjustMarginsForEdgeToEdge: 'disable',
+    },
+  };
+  escribir(rel, JSON.stringify(cap, null, 2) + '\n');
+}
+
+// ---------- 5. Android ----------
+const xmlEsc = (s) =>
+  String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '\\"')
+    .replace(/@/g, '\\@')
+    .replace(/\?/g, '\\?');
+
+if (!fs.existsSync(r('android'))) {
+  console.warn('⚠ no existe android/; corre `npx cap add android` y luego `npm run marca`.');
+} else {
+  const RES = 'android/app/src/main/res/values';
+  escribir(
+    `${RES}/strings.xml`,
+    `<?xml version='1.0' encoding='utf-8'?>
+<!-- GENERADO desde marca.json con \`npm run marca\`. No editar a mano. -->
+<resources>
+    <string name="app_name">${xmlEsc(marca.nombreCorto)}</string>
+    <string name="title_activity_main">${xmlEsc(marca.nombre)}</string>
+    <string name="package_name">${marca.appId}</string>
+    <string name="custom_url_scheme">${marca.appId}</string>
+</resources>
+`
+  );
+  escribir(
+    `${RES}/marca_colors.xml`,
+    `<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERADO desde marca.json con \`npm run marca\`. No editar a mano. -->
+<resources>
+    <color name="marca_primario">${marca.colorPrimario}</color>
+    <color name="marca_fondo">${marca.colorFondo}</color>
+</resources>
+`
+  );
+  escribir(
+    `${RES}/ic_launcher_background.xml`,
+    `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">${marca.colorFondo}</color>
+</resources>
+`
+  );
+
+  const relGradle = 'android/app/build.gradle';
+  let g = fs.readFileSync(r(relGradle), 'utf8');
+  const reemplazos = [
+    [/applicationId\s+"[^"]*"/, `applicationId "${marca.appId}"`],
+    [/versionCode\s+\d+/, `versionCode ${marca.versionCode}`],
+    [/versionName\s+"[^"]*"/, `versionName "${marca.version}"`],
+  ];
+  for (const [re, val] of reemplazos) {
+    if (!re.test(g)) fallar(`no encontré ${re} en ${relGradle}`);
+    g = g.replace(re, val);
+  }
+  escribir(relGradle, g);
+}
+
+// ---------- 6. Plantillas de docs: docs/**/X.tpl.md -> docs/**/X.md ----------
+function recorrer(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    return e.isDirectory() ? recorrer(p) : [p];
+  });
+}
+for (const ruta of recorrer(r('docs')).filter((p) => /\.tpl\.[a-z]+$/.test(p))) {
+  const texto = fs.readFileSync(ruta, 'utf8').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => (k in marca ? String(marca[k]) : m));
+  escribir(path.relative(RAIZ, ruta.replace(/\.tpl(\.[a-z]+)$/, '$1')), texto);
+}
+
+console.log(
+  `✔ marca "${marca.nombre}" (${marca.appId} v${marca.version}/${marca.versionCode}) ` +
+    (cambios.length ? `→ actualizados:\n  - ${cambios.join('\n  - ')}` : '→ todo ya estaba al día')
+);
