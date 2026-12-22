@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import * as net from './net.js';
 import { G, nuevaPartida, iniciarOleada, pausar, seguir, salir, actualizarHud } from './game.js';
 import { aim, pedirPermisoSensores, iniciarPunteria } from './aim.js';
-import { iniciarCamara, camara } from './camera.js';
+import { iniciarCamara, camara, detenerCamara, alPerderCamara } from './camera.js';
 import { settings, guardar, record } from './settings.js';
 import { initAudio, setSonido, suspender, reanudar } from './audio.js';
 import * as H from './hud.js';
@@ -12,19 +12,37 @@ import * as Lobby from './lobby.js';
 import { t, texto, setLang, getLang, availableLangs, applyDom, onLang } from './i18n.js';
 import { esVertical, cambiarOrientacion, cambiarMano, alRotar } from './orientacion.js';
 import * as EscUI from './escenarios-ui.js';
+import * as Esc from './escenarios.js';
 import * as TiendaUI from './tienda-ui.js';
 import * as ModosUI from './modos-ui.js';
 import * as Permisos from './crecimiento/permisos.js';
 import { ponerModo as ponerCalidad } from './rendimiento.js';
+import { esInvitadoWeb } from './acceso.js';
+import * as Inv from './invitado.js';
 
 const $ = (id) => document.getElementById(id);
-const PANTALLAS = ['pTitulo', 'pTutorial', 'pPausa', 'pFin', 'pNombre', 'pSala', 'pApp'];
+const PANTALLAS = ['pTitulo', 'pTutorial', 'pPausa', 'pFin', 'pNombre', 'pSala', 'pApp', 'pPresenta'];
 let actual = 'pTitulo';
 let modoNombre = 'crear'; // 'crear' | 'unirse'
 let codigoInvitacion = null;
 let appPausada = false;
+let pedirEnlaceModo = false; // la sala del enlace venció: el botón pide otro enlace por WhatsApp
+// Sin la app (web pública): solo la sala del enlace. Ver acceso.js y docs/v2/invitado.md.
+const INVITADO = esInvitadoWeb();
+let invitadoEntro = false; // el invitado ya entró a una sala (al salir ve la descarga, no la presentación)
+
+/** Para pruebas y otros módulos: ¿esta sesión es un invitado de la web sin la app? */
+export function esInvitado() { return INVITADO; }
+export function pantallaActual() { return actual; }
 
 export function mostrar(id) {
+  // El invitado nunca ve el menú completo: en su lugar, la presentación o la descarga.
+  if (id === 'pTitulo' && INVITADO) {
+    Inv.pintar(invitadoEntro ? 'descarga' : 'landing', { salaViva: Co.salaViva() });
+    id = 'pPresenta';
+  }
+  if (id === 'pTitulo' || id === 'pPresenta') detenerCamara($('cam')); // en el menú la cámara se apaga (batería)
+  if (id === 'pPausa') pintarPausa();
   for (const p of PANTALLAS) $(p).hidden = p !== id;
   actual = id;
   const enJuego = id === null;
@@ -42,6 +60,7 @@ const OPCIONES = [
   { k: 'sonido', t: 'ajustes.sonido' },
   { k: 'vibracion', t: 'ajustes.vibracion' },
   { k: 'sacudir', t: 'ajustes.sacudir' },
+  { k: 'temblor', t: 'ajustes.temblor' },
   { k: 'numerosDano', t: 'ajustes.numerosDano' },
 ];
 
@@ -94,7 +113,27 @@ function pintarAjustes() {
     li.querySelector('select').addEventListener('change', (e) => { setLang(e.target.value); });
     cont.appendChild(li);
     EscUI.ajustes(cont, calibrarDesdeAjustes); // altura del celular y calibrar piso
+    // Cómo jugar (vuelve a ver el tutorial) y la política de privacidad
+    const fila = document.createElement('div');
+    fila.className = 'opcion ajustes-extra';
+    const como = document.createElement('button');
+    como.type = 'button'; como.className = 'btn secundario peque';
+    como.textContent = t('ajustes.comoJugar');
+    como.addEventListener('click', comoJugar);
+    const priv = document.createElement('a');
+    priv.className = 'btn texto peque'; priv.href = 'privacidad.html'; priv.target = '_blank'; priv.rel = 'noopener';
+    priv.textContent = t('priv.enlace');
+    fila.appendChild(como); fila.appendChild(priv);
+    cont.appendChild(fila);
   });
+}
+
+/** "Cómo jugar" (Ajustes y Pausa): repite el tutorial y vuelve a donde estaba. */
+export function comoJugar() {
+  const volver = actual === 'pPausa' ? 'pPausa' : 'pTitulo';
+  const det = $('ajustesTitulo');
+  if (det) det.open = false;
+  tutorial(() => mostrar(volver));
 }
 
 // ------------------------------------------------------------ calibrar piso
@@ -304,6 +343,56 @@ export function alternarPausa() {
   }
 }
 
+// Pausa: botón "Activar cámara" (si está apagada y el escenario la usa) y confirmación de salida del anfitrión.
+let btnCamPausa = null, confirmaSalir = null, pausaPorRed = false, confirmarInicio = false;
+function crearPausa() {
+  const seguirB = $('btnSeguir');
+  if (!btnCamPausa && seguirB && seguirB.after) {
+    btnCamPausa = document.createElement('button');
+    btnCamPausa.id = 'btnCamPausa'; btnCamPausa.type = 'button'; btnCamPausa.className = 'btn secundario';
+    btnCamPausa.hidden = true;
+    btnCamPausa.addEventListener('click', () => { Permisos.activar($('cam')).then(() => pintarPausa()); });
+    seguirB.after(btnCamPausa);
+  }
+  const salirB = $('btnSalir');
+  if (!confirmaSalir && salirB && salirB.after) {
+    confirmaSalir = document.createElement('div');
+    confirmaSalir.id = 'confirmaSalir'; confirmaSalir.className = 'confirma'; confirmaSalir.hidden = true;
+    confirmaSalir.setAttribute('role', 'alertdialog');
+    const p = document.createElement('p');
+    const si = document.createElement('button'); si.type = 'button'; si.className = 'btn peligro';
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'btn secundario';
+    texto(p, 'pausa.confirmarSalir'); texto(si, 'pausa.siSalir'); texto(no, 'pausa.noSalir');
+    si.addEventListener('click', () => { pedirConfirmarSalida(false); salirAlMenu(); });
+    no.addEventListener('click', () => pedirConfirmarSalida(false));
+    confirmaSalir.appendChild(p); confirmaSalir.appendChild(si); confirmaSalir.appendChild(no);
+    confirmaSalir._si = si; confirmaSalir._no = no;
+    salirB.after(confirmaSalir);
+  }
+}
+function pedirConfirmarSalida(on) {
+  if (confirmaSalir) confirmaSalir.hidden = !on;
+  $('btnSalir').hidden = !!on;
+  if (on && confirmaSalir && confirmaSalir._no.focus) try { confirmaSalir._no.focus({ preventScroll: true }); } catch (e) { /* nada */ }
+}
+function pintarPausa() {
+  pedirConfirmarSalida(false);
+  if (!btnCamPausa) return;
+  const usa = Permisos.escenarioQuiereCamara();
+  btnCamPausa.hidden = camara.activa || !usa || camara.error === 'sin-api' || camara.error === 'NotFoundError';
+  texto(btnCamPausa, 'cam.activar');
+}
+/** Para pruebas: la confirmación de salida y el botón de cámara de la pausa. */
+export function _pausa() { return { confirma: confirmaSalir, camara: btnCamPausa }; }
+
+// B1: aviso "Reconectando con el anfitrión…" (invitado)
+function mostrarReconectando(on) {
+  const r = $('reconectando');
+  if (!r) return;
+  r.hidden = !on;
+  if (on) texto($('reconectandoTexto'), 'red.reconectando');
+}
+
 function alFin(st) {
   const titulo = Lobby.tituloFin(st); // modos multijugador: victoria, marcador, anfitrión salió…
   if (titulo) texto($('finTitulo'), () => Lobby.tituloFin(st));
@@ -315,6 +404,15 @@ function alFin(st) {
   $('finRecord').textContent = String(st.record);
   $('finNuevo').hidden = !st.nuevo;
   texto($('btnInvitarFin'), Co.conectado() ? 'fin.volverSala' : 'fin.invitar');
+  if (INVITADO) {
+    // Invitado sin la app: solo "Volver a la sala" (si sigue abierta) y "Descargar la app".
+    const sala = Co.conectado();
+    $('btnInvitarFin').hidden = true;
+    $('btnOtraVez').hidden = !sala;
+    texto($('btnOtraVez'), 'fin.volverSala');
+    texto($('btnMenuFin'), 'app.descargar');
+    $('btnMenuFin').className = sala ? 'btn secundario' : 'btn primario grande';
+  }
   setTimeout(() => { if (G.estado === 'fin') mostrar('pFin'); }, 900);
 }
 
@@ -338,8 +436,10 @@ function cerrarApp() {
 
 // ------------------------------------------------------------ coop
 function pedirNombre(modo, codigo) {
+  if (modo === 'crear' && INVITADO) { mostrar('pTitulo'); return; } // sin la app no se crean salas
   modoNombre = modo;
   codigoInvitacion = codigo || null;
+  pedirEnlaceModo = false;
   texto($('nombreTitulo'), modo === 'unirse' ? 'nombre.unirseTitulo' : 'nombre.crearTitulo');
   texto($('nombreTexto'), modo === 'unirse' ? 'nombre.unirseTexto' : 'nombre.crearTexto', { codigo });
   texto($('btnNombreOk'), modo === 'unirse' ? 'nombre.entrar' : 'nombre.crear');
@@ -357,8 +457,17 @@ function mensajeError(e) {
   return (e && e.message && !/^[A-Za-z]+Error/.test(e.message)) ? e.message : t('red.error');
 }
 
+// D3: la sala del enlace venció. "Pedir otro enlace" abre WhatsApp con un mensaje para quien invitó.
+function pedirOtroEnlace() {
+  const msg = t('nombre.pedirEnlaceTexto');
+  const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  const w = window.open(url, '_blank', 'noopener');
+  if (!w) location.href = url;
+}
+
 async function enviarNombre(ev) {
   ev.preventDefault();
+  if (pedirEnlaceModo) { pedirOtroEnlace(); return; }
   const defecto = t('nombre.defecto');
   const nombre = ($('inNombre').value || '').trim().slice(0, 14) || defecto;
   settings.nombre = nombre === defecto ? '' : nombre; guardar();
@@ -378,9 +487,20 @@ async function enviarNombre(ev) {
       salaAnfitrion(code);
     }
   } catch (e) {
+    const vencida = modoNombre === 'unirse' && e && e.code === 'sala-no-existe';
+    if (INVITADO && modoNombre === 'unirse' && e && (e.code === 'sala-no-existe' || e.code === 'sala-llena')) {
+      // Sin la app y sin una sala a la cual entrar: presentación con el motivo (y pedir otro enlace).
+      Co.cerrar();
+      limpiarUrl();
+      Inv.pintar('landing', { error: mensajeError(e), pedirEnlace: vencida });
+      mostrar('pPresenta');
+      boton.disabled = false;
+      return;
+    }
     texto($('nombreError'), () => mensajeError(e));
     boton.disabled = false;
-    texto(boton, 'nombre.reintentar');
+    pedirEnlaceModo = vencida;
+    texto(boton, vencida ? 'nombre.pedirEnlace' : 'nombre.reintentar');
   }
 }
 
@@ -396,6 +516,8 @@ function estadoSala(txt, clase, params) {
 }
 
 function salaAnfitrion(code) {
+  confirmarInicio = false;
+  texto($('btnEmpezar'), 'sala.empezar');
   $('salaCodigo').textContent = code;
   $('btnWhatsapp').hidden = false; $('btnCopiar').hidden = false; $('btnEmpezar').hidden = false;
   texto($('btnSalaCancelar'), 'sala.cancelar');
@@ -411,6 +533,7 @@ function salaAnfitrion(code) {
 }
 
 function salaInvitado() {
+  invitadoEntro = true;
   $('salaCodigo').textContent = Co.coop.codigo;
   $('btnWhatsapp').hidden = true; $('btnCopiar').hidden = true; $('btnEmpezar').hidden = true;
   texto($('btnSalaCancelar'), 'sala.salir');
@@ -438,6 +561,8 @@ function abrirWhatsapp() {
 }
 
 function salirAlMenu() {
+  mostrarReconectando(false);
+  pausaPorRed = false;
   Co.cerrar();
   G.red = null;
   salir();
@@ -459,15 +584,17 @@ export function iniciarPantallas() {
   $('tituloNombre').textContent = nombre;
   texto($('tituloLema'), () => (CONFIG.lema ? t('marca.lema', { lema: CONFIG.lema }) : ''));
   $('pieVersion').textContent = CONFIG.version ? `v${CONFIG.version}` : '';
-  const url = `https://play.google.com/store/apps/details?id=${encodeURIComponent(CONFIG.appId || '')}`;
-  $('btnDescargar').href = url;
-  if (!G.app) {
+  // Descarga: ficha de Google Play (marca.json > playStoreUrl) o "Muy pronto en Google Play" si está vacía.
+  Inv.ponerBotonPlay($('btnDescargar'), 'app.descargar');
+  if (!G.app && !INVITADO) {
     const p = document.createElement('a');
     p.className = 'btn texto';
-    p.href = url; p.target = '_blank'; p.rel = 'noopener';
-    texto(p, 'titulo.masArmas');
+    Inv.ponerBotonPlay(p, 'titulo.masArmas');
     $('btnCoop').after(p);
   }
+  document.body.classList.toggle('invitado', INVITADO);
+  Inv.iniciar({ volverSala: () => { if (Co.salaViva()) volverSala(); else mostrar('pTitulo'); }, pedirEnlace: pedirOtroEnlace });
+  crearPausa();
   pintarAjustes();
   EscUI.iniciarTitulo();
   applyDom(document);
@@ -475,14 +602,21 @@ export function iniciarPantallas() {
   alRotar(() => { if (repintarTut) repintarTut(); });
 
   G.ui = { fin: alFin, app: mostrarApp };
-  TiendaUI.iniciar().catch((e) => console.error(e)); // tienda, prueba de 3 días y bloqueos del Pase
+  // Tienda, prueba de 3 días y bloqueos del Pase: solo con la app. El invitado de la web no ve la tienda
+  // ni empieza la prueba (juega la sala con lo básico; las armas de la app le ofrecen descargarla).
+  if (!INVITADO) TiendaUI.iniciar().catch((e) => console.error(e));
 
-  $('btnSolo').addEventListener('click', () => { prepararSensores(); conTutorial(() => EscUI.antesDeJugar(empezarSolo, ocultarPantallas)); });
-  $('btnCoop').addEventListener('click', () => pedirNombre('crear'));
+  // La partida no empieza mientras la tarjeta de la cámara o el permiso del sistema esperan respuesta (B3).
+  $('btnSolo').addEventListener('click', () => {
+    if (INVITADO) { mostrar('pTitulo'); return; } // sin la app no se juega solo
+    prepararSensores();
+    conTutorial(() => Permisos.cuandoListo(() => EscUI.antesDeJugar(empezarSolo, ocultarPantallas)));
+  });
+  $('btnCoop').addEventListener('click', () => { if (INVITADO) { mostrar('pTitulo'); return; } pedirNombre('crear'); });
   // Selector de modos (Zombis / Guerra / Polígono…): www/js/modos-ui.js; contrato de ctx.ui en modos/registro.js
   ModosUI.iniciar({
     jugarSolo: () => $('btnSolo').click(),
-    crearSala: (o) => { if (o) Lobby.elegir(o); pedirNombre('crear'); },
+    crearSala: (o) => { if (INVITADO) { mostrar('pTitulo'); return; } if (o) Lobby.elegir(o); pedirNombre('crear'); },
     prepararSensores, conTutorial, antesDeJugar: (fn) => EscUI.antesDeJugar(fn, ocultarPantallas),
     mostrar, ocultarPantallas, volverAlMenu: () => salirAlMenu(),
   });
@@ -492,25 +626,44 @@ export function iniciarPantallas() {
   $('btnCopiar').addEventListener('click', copiarEnlace);
   $('btnEmpezar').addEventListener('click', () => {
     if (!Co.conectado()) { estadoSala('sala.aunNoEntra'); return; }
+    // Con jugadores sin "Estoy listo": se avisa "2 de 4 listos" y hay que tocar otra vez para empezar.
+    const st = Lobby.estadoSala();
+    if (st.listos < st.jugadores.length && !confirmarInicio) {
+      confirmarInicio = true;
+      estadoSala('sala.noTodosListos', 'error', { n: st.listos, total: st.jugadores.length });
+      texto($('btnEmpezar'), 'sala.empezarIgual');
+      return;
+    }
+    confirmarInicio = false;
+    texto($('btnEmpezar'), 'sala.empezar');
     prepararSensores();
-    const go = () => { Co.empezar(); };
+    const go = () => Permisos.cuandoListo(() => { if (Co.conectado()) Co.empezar(); });
     conTutorial(go);
   });
   $('btnSalaCancelar').addEventListener('click', salirAlMenu);
   $('btnSeguir').addEventListener('click', () => { seguir(); reanudar(); mostrar(null); });
-  $('btnSalir').addEventListener('click', salirAlMenu);
+  $('btnSalir').addEventListener('click', () => {
+    // El anfitrión que sale termina la partida de todos: se pide confirmación (B2).
+    if (Co.coop.host && Co.coop.enPartida && Co.conectado()) { pedirConfirmarSalida(true); return; }
+    salirAlMenu();
+  });
   $('btnOtraVez').addEventListener('click', () => {
     if (Co.conectado()) { volverSala(); return; }
+    if (INVITADO) { mostrar('pTitulo'); return; } // sin sala: descarga (el invitado no juega solo)
     Co.cerrar();
     prepararSensores();
     empezarSolo();
   });
   $('btnInvitarFin').addEventListener('click', () => {
     if (Co.conectado()) { volverSala(); return; }
+    if (INVITADO) { mostrar('pTitulo'); return; } // el invitado no crea salas
     salir();
     pedirNombre('crear');
   });
-  $('btnMenuFin').addEventListener('click', salirAlMenu);
+  $('btnMenuFin').addEventListener('click', () => {
+    if (INVITADO) { salir(); mostrar('pTitulo'); return; } // "Descargar la app": pantalla de descarga (la sala sigue)
+    salirAlMenu();
+  });
   $('btnAppCerrar').addEventListener('click', cerrarApp);
   $('btnDescargar').addEventListener('click', () => setTimeout(cerrarApp, 300));
 
@@ -529,12 +682,27 @@ export function iniciarPantallas() {
   };
   Co.coop.alSala = () => {
     if (actual !== 'pSala') return;
+    if (confirmarInicio) { confirmarInicio = false; texto($('btnEmpezar'), 'sala.empezar'); estadoSala('sala.entro', 'ok', { jugador: Co.coop.comp.nombre }); }
     Lobby.pintarSala();
     if (Co.coop.host) $('btnEmpezar').disabled = !Co.conectado();
   };
   Co.coop.alAnfitrionSalio = (enJuego) => {
+    mostrarReconectando(false);
     if (enJuego) H.avisoGlobal(t('fin.anfitrionSalio'), 4000);
+    else if (actual === 'pSala' && INVITADO) { Co.cerrar(); Inv.pintar('descarga', { aviso: t('sala.cerrada') }); mostrar('pPresenta'); }
     else if (actual === 'pSala') { estadoSala('sala.cerrada', 'error'); texto($('btnSalaCancelar'), 'sala.volverMenu'); }
+    else if (INVITADO && actual === 'pPresenta') Inv.pintar('descarga', { salaViva: false });
+  };
+  // B1: el anfitrión se congeló unos segundos → "Reconectando con el anfitrión…" y la partida del invitado
+  // queda en pausa; si vuelve antes de 20 s, sigue sola.
+  Co.coop.alAnfitrionCallado = (callado) => {
+    mostrarReconectando(callado);
+    if (callado) {
+      if (G.estado === 'juego' && Co.coop.enPartida && pausar()) pausaPorRed = true;
+    } else if (pausaPorRed) {
+      pausaPorRed = false;
+      if (G.estado === 'pausa' && actual === null) { seguir(); reanudar(); }
+    }
   };
   Co.coop.alError = (e) => { H.avisoGlobal(mensajeError(e), 3600); };
   Co.coop.alEmpezar = () => { mostrar(null); avisarPunteria(); };
@@ -543,12 +711,26 @@ export function iniciarPantallas() {
     if (document.hidden) {
       if (G.estado === 'juego') { pausar(); mostrar('pPausa'); }
       suspender();
-    } else if (G.estado !== 'pausa') reanudar();
+    } else {
+      if (G.estado !== 'pausa') reanudar();
+      // A3: al volver (después de una llamada o de dar el permiso en los ajustes) se pide otra vez la cámara.
+      if (G.estado === 'juego' || G.estado === 'pausa') Permisos.recuperar($('cam')).then(() => { if (actual === 'pPausa') pintarPausa(); });
+    }
+  });
+  // A3: Android le quitó la cámara al juego en plena partida (otra app, videollamada): se reintenta una vez.
+  alPerderCamara(() => {
+    if (G.estado !== 'juego' && G.estado !== 'pausa') return;
+    if (document.hidden) return; // se reintenta al volver (visibilitychange)
+    setTimeout(() => { if (!camara.activa && !document.hidden) Permisos.recuperar($('cam')); }, 1000);
   });
 
   // ¿Llegó con invitación?
   const sala = net.roomFromUrl();
-  if (sala) pedirNombre('unirse', sala);
+  if (INVITADO) {
+    $('btnNombreVolver').hidden = true; // con el enlace solo se entra a esa sala
+    if (sala) pedirNombre('unirse', sala);
+    else mostrar('pTitulo'); // presentación con el botón de descarga
+  } else if (sala) pedirNombre('unirse', sala);
   else mostrar('pTitulo');
 }
 

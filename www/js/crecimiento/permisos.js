@@ -133,7 +133,7 @@ export function _ui() { return ui && { si: ui.si, no: ui.no, titulo: ui.h, texto
 function sinCamaraElegido() {
   perm.rechazoSesion = true;
   if (!camara.activa) { camara.intentada = true; camara.error = 'rechazado'; } // la calibración se salta sola
-  avisoGlobal(t('crec.perm.elegisteSin'), 4200);
+  avisoSinCamara('crec.perm.elegisteSin');
 }
 
 function arrancar(video, conCamara) {
@@ -150,6 +150,93 @@ function fallo(video, nombre) {
   const e = claveError(nombre, globalThis.isSecureContext);
   if (!e.tarjeta) { avisoGlobal(t(e.clave), 5200); return; }
   abrir(nombre, () => reintentar(video), sinCamaraElegido);
+}
+
+// ---------------------------------------------------------------- aviso con "Activar cámara"
+// Una franja abajo con el motivo y el botón (el jugador puede volver a intentarlo cuando quiera:
+// después de dar el permiso en los ajustes o de colgar la llamada). También está en Pausa (screens.js).
+let franja = null, franjaT = 0, videoFranja = null;
+export function avisoSinCamara(clave, video, ms = 9000) {
+  const d = globalThis.document;
+  if (!d) return;
+  if (video) videoFranja = video;
+  if (!franja) {
+    franja = d.createElement('div');
+    franja.className = 'crec-cam-aviso';
+    franja.setAttribute('role', 'status');
+    franja._p = d.createElement('span');
+    franja._b = d.createElement('button');
+    franja._b.type = 'button';
+    franja._b.className = 'btn primario';
+    franja._b.addEventListener('click', () => { ocultarAviso(); activar(videoFranja || d.getElementById('cam')); });
+    franja.appendChild(franja._p); franja.appendChild(franja._b);
+    (d.body || d.documentElement).appendChild(franja);
+  }
+  texto(franja._p, clave);
+  texto(franja._b, 'cam.activar');
+  franja.hidden = false;
+  clearTimeout(franjaT);
+  franjaT = setTimeout(ocultarAviso, ms);
+  if (franjaT && franjaT.unref) franjaT.unref();
+}
+export function ocultarAviso() { if (franja) franja.hidden = true; clearTimeout(franjaT); }
+export function avisoVisible() { return !!franja && !franja.hidden; }
+/** Para pruebas: la franja { _p: texto, _b: botón }. */
+export function _aviso() { return franja; }
+
+/** Botón "Activar cámara" (aviso o Pausa): vuelve a pedirla aunque antes eligiera jugar sin ella. */
+export function activar(video) {
+  perm.rechazoSesion = false;
+  perm.explicadoSesion = true;
+  return reintentar(video);
+}
+
+/**
+ * Al volver al juego (pantalla visible otra vez) o si Android le quitó la cámara: la vuelve a pedir sola
+ * cuando se perdió, o cuando antes estaba bloqueada y ahora el permiso figura concedido. Si no se puede,
+ * aviso con "Activar cámara".
+ */
+/**
+ * ¿El escenario usa la cámara? Sin cámara el juego cae solo a Niebla (escenario por defecto sin cámara);
+ * eso no cuenta como elegir jugar sin ella: solo un escenario sin cámara elegido a propósito la descarta.
+ */
+export function escenarioQuiereCamara() {
+  try {
+    const id = Esc.idActual();
+    const elegido = Esc.ambiente.escenario || (id !== Esc.porDefecto() ? id : '');
+    return elegido ? (Esc.ESCENARIOS[elegido] || {}).usaCamara !== false : true;
+  } catch (e) { return true; }
+}
+
+export function recuperar(video) {
+  if (camara.activa || camara.pidiendo || perm.rechazoSesion) return Promise.resolve(camara.activa);
+  const usa = escenarioQuiereCamara();
+  const bloqueada = camara.error && camara.error !== 'rechazado' && perm.estado === 'granted';
+  if (!usa || !(camara.perdida || bloqueada)) return Promise.resolve(false);
+  camara.intentada = false; camara.error = '';
+  return iniciarCamara(video).then((ok) => {
+    if (ok) avisoGlobal(t('crec.perm.lista'), 2200);
+    else avisoSinCamara(camara.error === 'NotReadableError' || camara.error === 'TrackStartError' ? 'cam.perdida' : 'crec.perm.bloqueada', video);
+    return ok;
+  });
+}
+
+/** ¿Hay una tarjeta de permiso abierta o un permiso del sistema esperando respuesta? */
+export function ocupado() { return abierta() || !!camara.pidiendo; }
+
+/**
+ * Corre fn cuando el jugador ya respondió (tarjeta y permiso del sistema). Si no hay nada pendiente,
+ * la corre en el acto. Así la partida nunca empieza con el permiso en pantalla (B3).
+ */
+export function cuandoListo(fn, maxMs = 60000) {
+  if (!ocupado()) { fn(); return true; }
+  const t0 = Date.now();
+  const mirar = () => {
+    if (!ocupado() || Date.now() - t0 > maxMs) fn();
+    else setTimeout(mirar, 120);
+  };
+  setTimeout(mirar, 120);
+  return false;
 }
 
 /** Vuelve a intentar abrir la cámara (después de dar permiso en los ajustes). */

@@ -16,8 +16,9 @@
 // no se confirman (acknowledge) en 3 días.
 //
 // Aquí no hay precios: los da Google Play en la moneda del jugador. Los precios de referencia de la
-// demo web viven solo en www/js/tienda.js (PRECIOS_REFERENCIA).
+// demo web viven solo en www/js/cobro-config.js (PRECIOS_REFERENCIA), igual que el catálogo y las reglas.
 import * as Prueba from './prueba.js';
+import { COBRO, idsTienda } from './cobro-config.js';
 
 const KEY_JUGADOR = 'sv.cuenta.v1';
 const KEY_PASE = 'sv.pase.v1';
@@ -25,39 +26,27 @@ const KEY_TIENDA = 'sv.tienda.v1';
 const KEY_AJUSTES = 'sv.ajustes.v1'; // nombre que ya guarda settings.js (solo lectura)
 const HORA = 3600 * 1000;
 
-// ---------- catálogo (sin precios). Los ids son los de Play Console. ----------
+// ---------- catálogo y reglas: vienen de www/js/cobro-config.js (el ÚNICO lugar para cambiarlos) ----------
 // tipo: 'suscripcion' (se renueva hasta cancelar en Play) | 'consumible' (se puede volver a
 // comprar; se "consume" en Play) | 'permanente' (se compra una vez y queda).
-export const CATALOGO = Object.freeze({
-  pase_3m: Object.freeze({ id: 'pase_3m', tipo: 'suscripcion', periodo: 'P3M', clave: 'pase' }),
-  municion_24h: Object.freeze({ id: 'municion_24h', tipo: 'consumible', duracionMs: 24 * HORA, ventaja: 'municionInfinita', clave: 'municion' }),
-  kit_supervivencia: Object.freeze({
-    id: 'kit_supervivencia', tipo: 'consumible', cargas: 3, ventaja: 'kit', clave: 'kit',
-    contenido: Object.freeze({ vendas: 2, botiquines: 1, granadas: 2 }),
-  }),
-  skin_oxido: Object.freeze({ id: 'skin_oxido', tipo: 'permanente', cosmetico: true, clave: 'skinOxido', colores: Object.freeze({ cuerpo: '#7a4a2a', detalle: '#c46a2e' }) }),
-  skin_camuflaje: Object.freeze({ id: 'skin_camuflaje', tipo: 'permanente', cosmetico: true, clave: 'skinCamuflaje', colores: Object.freeze({ cuerpo: '#4b5a3a', detalle: '#8a8a5c' }) }),
-  skin_oro: Object.freeze({ id: 'skin_oro', tipo: 'permanente', cosmetico: true, clave: 'skinOro', colores: Object.freeze({ cuerpo: '#b8902c', detalle: '#f2d16b' }) }),
-});
-export const ORDEN_TIENDA = Object.freeze(['pase_3m', 'municion_24h', 'kit_supervivencia', 'skin_oxido', 'skin_camuflaje', 'skin_oro']);
+// Los productos retirados (activo: false) siguen en CATALOGO para que quien ya los compró los
+// conserve al restaurar; solo salen de ORDEN_TIENDA.
+function entrada(p) {
+  const e = { id: p.id, tipo: p.tipo, clave: p.clave, activo: p.activo === true };
+  if (p.tipo === 'suscripcion') { e.periodo = p.plan.periodo; e.plan = p.plan.id; }
+  if (p.horas > 0) e.duracionMs = p.horas * HORA;
+  if (p.cargas > 0) e.cargas = p.cargas;
+  if (p.da && p.da.ventaja) e.ventaja = p.da.ventaja;
+  if (p.da && p.da.contenido) e.contenido = Object.freeze({ ...p.da.contenido });
+  if (p.da && p.da.aspecto) { e.cosmetico = true; e.colores = Object.freeze({ ...p.da.aspecto }); }
+  return Object.freeze(e);
+}
+export const CATALOGO = Object.freeze(Object.fromEntries(COBRO.productos.map((p) => [p.id, entrada(p)])));
+export const ORDEN_TIENDA = Object.freeze(idsTienda());
 
-// ---------- reglas de acceso (UN solo lugar para cambiarlas) ----------
-// Modos: 'zombis' (solo y cooperativo), 'guerra' (versus) y 'poligono' (práctica).
-export const REGLAS = Object.freeze({
-  // Las ventajas pagadas (munición ilimitada, kit) solo cuentan en estos modos. En Guerra, nada
-  // que dé ventaja: solo cosméticos.
-  ventajasEn: Object.freeze(['zombis']),
-  cosmeticosEn: Object.freeze(['zombis', 'guerra', 'poligono']),
-  // Tras la prueba y sin Pase, en Zombis solo estas armas.
-  armasGratis: Object.freeze(['pistola']),
-  // En estos modos el Pase no bloquea armas: el Polígono es gratis siempre y en Guerra todos los
-  // de la sala usan el mismo arsenal (el que paga no le gana al que no paga).
-  armasLibresEn: Object.freeze(['poligono', 'guerra']),
-  // Escenarios que siguen gratis tras la prueba.
-  escenariosGratis: Object.freeze(['apagon', 'niebla']),
-  // Modos que se pueden CREAR gratis tras la prueba. Unirse a una sala por invitación: siempre.
-  modosGratis: Object.freeze(['zombis', 'zonas', 'poligono']),
-});
+// Reglas de acceso. Modos: 'zombis' (solo y cooperativo), 'guerra' (versus) y 'poligono' (práctica).
+// Las ventajas pagadas solo cuentan en Zombis; en Guerra, solo cosméticos (ver cobro-config.js).
+export const REGLAS = COBRO.reglas;
 
 export function esModoConVentajas(modo) { return REGLAS.ventajasEn.includes(modo); }
 
@@ -371,7 +360,7 @@ export const PLAY_BILLING = 'https://play.google.com/billing';
  * Especificación: https://wicg.github.io/digital-goods
  *
  * svc: el objeto de window.getDigitalGoodsService(PLAY_BILLING).
- * verificar({ itemId, purchaseToken, tipo }) → { ok, expira? }: llama al servidor propio, que
+ * verificar({ itemId, purchaseToken, tipo }) → { ok, expira?, razon? }: llama al servidor propio, que
  *   valida el token con la Google Play Developer API (purchases.products / subscriptionsv2) y hace
  *   el acknowledge. Sin verificador no se abre el cobro: Google reembolsa lo no confirmado en 3 días.
  */
@@ -410,6 +399,12 @@ export function crearProveedorPlay(svc, { verificar = null, PaymentRequestCtor =
       const purchaseToken = resp && resp.details && resp.details.purchaseToken;
       let v = { ok: false };
       try { v = purchaseToken ? await verificar({ itemId: id, purchaseToken, tipo: tipoDe(id) }) : v; } catch (e) { v = { ok: false }; }
+      if (v && !v.ok && v.razon === 'pendiente') {
+        // Pago en proceso (efectivo, PSE…): no se entrega nada hasta que Google lo apruebe; el
+        // servidor lo confirma después y «Restaurar compras» (o el siguiente arranque) lo entrega.
+        try { await resp.complete('unknown'); } catch (e) { /* nada */ }
+        return { ok: false, reason: 'pendiente' };
+      }
       if (!v || !v.ok) {
         try { await resp.complete('fail'); } catch (e) { /* nada */ }
         return { ok: false, reason: 'verificacion' };

@@ -322,6 +322,16 @@ await prueba('Play: cancelar o verificación fallida no entrega nada', async () 
   assert.deepEqual(C.consumibles(), {});
 });
 
+await prueba('Play: pago en proceso (pendiente) no entrega nada ni consume', async () => {
+  const svc = servicioFalso();
+  const reg = {};
+  C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar: async () => ({ ok: false, razon: 'pendiente' }), PaymentRequestCtor: PaymentRequestFalso(reg) }));
+  assert.deepEqual(await C.purchase('municion_24h'), { ok: false, reason: 'pendiente' });
+  assert.equal(reg.completo, 'unknown');
+  assert.deepEqual(svc.consumidos, []);
+  assert.equal(C.tieneVentaja('municionInfinita', 'zombis'), false);
+});
+
 await prueba('Play: restaurar verifica cada compra y consume los consumibles pendientes', async () => {
   const svc = servicioFalso();
   const verificar = async ({ itemId }) => ({ ok: itemId !== 'desconocido', expira: itemId === 'pase_3m' ? T0 + 30 * DIA : null });

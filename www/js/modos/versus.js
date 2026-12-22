@@ -88,6 +88,11 @@ const modo = {
     return true;
   },
   granadaLanzada, explosion,
+  // En pausa los demás siguen: la cuenta para reaparecer sigue y al tocar Seguir reapareces si ya se cumplió.
+  enPausa(dt) {
+    const yo = v.yo;
+    if (!yo.vivo && !yo.eliminado && yo.respawnT > 0) yo.respawnT = Math.max(0, yo.respawnT - dt);
+  },
   hud: pintarHud,
   fin() { return resumen(); },
   alSalir() { controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); },
@@ -124,6 +129,7 @@ export function empezar(m) {
   v.tiempo = (m.tiempo | 0) || TIEMPO;
   v.t0 = performance.now(); v.restante = v.tiempo;
   v.terminado = false; v.razon = ''; v.tabla = null; v.acc.clear(); v.fragsVistos.clear();
+  ventanaImpactos.clear();
   v.mover = 0; v.esquiveT = 0; v.esquiveCd = 0; v.tiros = 0;
   v.vidas = vidasValidas(m.vidas);
   v.ultimoAtacante = ''; v.ultimoArma = ''; v.ultimoT = 0; v.observando = '';
@@ -373,9 +379,40 @@ export function recibir(m, from, f) {
   }
 }
 
+// ------------------------------------------------------------ impactos recibidos: límites
+// El daño lo decide quien dispara (así se siente justo con la latencia), pero se rechaza lo imposible:
+// disparos de alguien que no está en pie, más impactos de los que permite la cadencia de su arma o
+// más daño del que el arma puede hacer en un tiro. Un navegador modificado no puede ametrallar.
+const ventanaImpactos = new Map(); // id -> tiempos (ms) de las balas aceptadas
+const VENTANA_MS = 1000;
+const CADENCIA_MIN = Math.min(...WEAPONS.map((w) => w.cadencia));
+/**
+ * ¿Es posible este impacto? f: ficha del que dispara { vivo, tm, eliminado }; m: mensaje 'hit'; ahora: ms.
+ * Devuelve '' si vale o el motivo del rechazo. Registra el impacto aceptado.
+ */
+export function impactoValido(from, f, m, ahora) {
+  if (!f) return 'desconocido';
+  const granada = m.z === 'granada' || m.w === 'granada';
+  // muerto o eliminado (tolerancia: un disparo que salió justo antes de caer llega un poco después)
+  if (f.eliminado || (!f.vivo && (f.tm || 0) > 0.5 && !granada)) return 'no-vivo';
+  if (granada) return (+m.d || 0) <= DANO_GRANADA * 1.05 ? '' : 'dano';
+  const def = WEAPONS.find((w) => w.id === m.w);
+  const cadencia = def ? def.cadencia : CADENCIA_MIN;
+  const tope = def ? def.dano * def.perdigones * DANO_PVP * CABEZA * 1.1 : 250;
+  if ((+m.d || 0) > tope || (m.b !== undefined && (+m.b || 0) > tope)) return 'dano';
+  let l = ventanaImpactos.get(from);
+  if (!l) { l = []; ventanaImpactos.set(from, l); }
+  while (l.length && ahora - l[0] > VENTANA_MS) l.shift();
+  const max = Math.ceil(VENTANA_MS / (cadencia * 1000)) + 2; // +2: la red puede juntar mensajes
+  if (l.length >= max) return 'cadencia';
+  l.push(ahora);
+  return '';
+}
+
 function recibirImpacto(from, f, m) {
   const yo = v.yo;
   if (!yo.vivo || yo.invulT > 0 || v.terminado || G.estado !== 'juego' && G.estado !== 'pausa') return;
+  if (impactoValido(from, f, m, performance.now())) return;
   if (v.modo === 'equipos' && f.equipo === yo.equipo) return; // fuego amigo apagado
   let dano = Math.max(0, Math.min(250, +m.d || 0));
   if (v.cuarto) {

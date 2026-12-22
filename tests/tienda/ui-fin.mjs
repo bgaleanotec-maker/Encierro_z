@@ -6,7 +6,9 @@ import { instalar, el, errores } from '../juego/dom.mjs';
 import { pathToFileURL } from 'node:url';
 
 const inicio = Date.now() - 4 * 24 * 3600e3;
-instalar({ W: 1280, H: 720, url: 'https://encierroz.example.com/', storage: {
+// ?origen=app: la web pública sin la app es un invitado sin tienda (docs/v2/invitado.md); aquí se prueba la
+// tienda de la app web (TWA) sin Google Play Billing, que usa el proveedor "web".
+instalar({ W: 1280, H: 720, url: 'https://encierroz.example.com/?origen=app', storage: {
   'sv.prueba.v1': JSON.stringify({ inicio, visto: inicio, finAvisado: false }),
   'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true }),
   'sv.ambiente.v1': JSON.stringify({ escenario: 'hospital' }),
@@ -43,7 +45,7 @@ const esc = G.inv.find((w) => w.def.id === 'escopeta');
 const rifle = G.inv.find((w) => w.def.id === 'rifle');
 ok(W.disponibilidad(G.inv[0].def, 9, G.app) === 'ok', 'pistola libre');
 ok(W.disponibilidad(esc.def, 9, G.app) === 'pase', 'escopeta: "pase"');
-ok(W.disponibilidad(rifle.def, 9, G.app) === 'app', 'rifle en la web: sigue "Disponible en la app"');
+ok(W.disponibilidad(rifle.def, 9, false) === 'app' && W.disponibilidad(rifle.def, 9, G.app) === 'pase', 'rifle: "Disponible en la app" sin la app; con la app y sin Pase, "pase"');
 el('barraArmas').dispatch('click', { target: { closest: () => ({ dataset: { i: String(G.inv.indexOf(esc)) } }) } });
 for (let i = 0; i < 5; i++) paso(1 / 60);
 ok(G.cur === 0, 'no cambia a la escopeta');

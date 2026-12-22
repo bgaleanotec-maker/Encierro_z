@@ -53,7 +53,8 @@ parentPort.on('message', async (m) => {
         el('formNombre').dispatch('submit');
         for (let i = 0; i < 80 && el('pSala').hidden && !el('nombreError').textContent; i++) await espera(100);
         r = estado(); break;
-      case 'empezar': el('btnEmpezar').click(); r = estado(); break;
+      case 'empezar': el('btnEmpezar').click(); if (el('btnEmpezar').textContent === 'Empezar igual') el('btnEmpezar').click(); // C3: confirmar sin todos listos
+        r = estado(); break;
       case 'bot': bot = m.on; r = estado(); break;
       case 'ayuda': el('btnAyuda').click(); r = estado(); break;
       case 'rendirse':

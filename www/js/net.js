@@ -6,6 +6,8 @@
 //             setLocked(bool) (solo anfitrión), close() }
 //   Eventos: 'peer-join' {id,name} | 'peer-leave' {id,name} | 'message' (obj, fromId) | 'error' Error{code}
 //            'host-left' {id,name} (solo invitados: el anfitrión se fue, la partida termina)
+//            'host-silent' {ms} (solo invitados: el anfitrión lleva AVISO_MS sin dar señales; p. ej. su celular
+//                               se congeló con una llamada) · 'host-back' {} (volvió antes de SILENCIO_MS)
 //
 // Transporte real: PeerJS (WebRTC). Con ?net=local en la URL se usa BroadcastChannel (pestañas del mismo
 // navegador) para pruebas sin internet. Detalles en docs/multijugador.md.
@@ -13,7 +15,10 @@ import { CONFIG } from './config.js';
 
 const ESPERA_MS = 10000;   // máximo para abrir/encontrar una sala
 const LATIDO_MS = 3000;    // cada cuánto se avisa "sigo aquí" (solo si no se envió nada más)
-const SILENCIO_MS = 8000;  // sin noticias en este tiempo = el otro se fue
+// Sin noticias en este tiempo = el otro se fue. 20 s: Android congela la app unos segundos con una llamada
+// o mientras el anfitrión manda el enlace por WhatsApp; con 8 s se acababa la partida de todos.
+export const SILENCIO_MS = 20000;
+export const AVISO_MS = 4000;   // a los 4 s sin noticias del anfitrión: "Reconectando con el anfitrión…"
 const REINTENTOS_CODIGO = 5;
 const MAX_JUGADORES = 8;
 const ID_ANFITRION = 'host';
@@ -95,14 +100,21 @@ function emisor() {
 //                          {t:'d',f,d} dato de f · {t:'full',max} · {t:'lock'}
 //   ambos: {t:'p'} latido · {t:'bye'} despedida
 const LATIDO = '{"t":"p"}';
-function enlace(conn, onMsg, onFin) {
-  let ultimo = Date.now(), enviado = 0, vivo = true;
+// op (opcional): { silencio, aviso, paso (ms), alCallar(ms), alVolver() } — alCallar cuando el otro lleva
+// 'aviso' ms sin mandar nada; alVolver cuando vuelve a llegar algo antes de 'silencio'.
+function enlace(conn, onMsg, onFin, op) {
+  const o = op || {};
+  const silencio = o.silencio || SILENCIO_MS, aviso = o.aviso || AVISO_MS;
+  let ultimo = Date.now(), enviado = 0, vivo = true, callado = false;
   const reloj = setInterval(() => {
-    if (Date.now() - ultimo > SILENCIO_MS) return fin();
+    const sin = Date.now() - ultimo;
+    if (sin > silencio) return fin();
+    if (!callado && sin >= aviso) { callado = true; if (o.alCallar) { try { o.alCallar(sin); } catch (e) { console.error(e); } } }
     if (Date.now() - enviado >= LATIDO_MS) putRaw(LATIDO);
-  }, 1000);
+  }, o.paso || 1000);
   conn.onData(x => {
     ultimo = Date.now();
+    if (callado) { callado = false; if (vivo && o.alVolver) { try { o.alVolver(); } catch (e) { console.error(e); } } }
     if (!vivo || x === LATIDO) return;
     let m = x;
     if (typeof x === 'string') { try { m = JSON.parse(x); } catch (e) { return; } }
@@ -113,6 +125,8 @@ function enlace(conn, onMsg, onFin) {
   function fin() { if (!vivo) return; vivo = false; clearInterval(reloj); conn.close(); onFin(); }
   return { putRaw, put: (m) => putRaw(JSON.stringify(m)), fin, despedir() { putRaw('{"t":"bye"}'); setTimeout(fin, 150); } };
 }
+/** Solo para pruebas (tests/juego/v2-invitado.mjs). */
+export const _enlace = enlace;
 
 // ---------- Transporte local (BroadcastChannel) ----------
 function connLocal(ch, yo, otro, alCerrar) {
@@ -222,6 +236,9 @@ function peerNet(Peer) {
           const dc = peer.connect(roomId(code), { reliable: true, serialization: 'raw' });
           dc.on('open', () => { if (listo) return; listo = true; clearTimeout(t); resolve(connPeer(dc, () => peer.destroy())); });
         });
+        // Si se cae el servidor de salas, el canal con el anfitrión sigue (es P2P); se reconecta al servidor
+        // para que, si el canal se recupera, la sesión siga igual.
+        peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 2000));
       });
     }
   };
@@ -401,6 +418,9 @@ export async function joinRoom(rawCode, opts = {}) {
       for (const p of quedaban) ev.emit('peer-leave', { id: p.id, name: p.name });
       ev.emit('peer-leave', { id: h.id, name: h.name });
       ev.emit('host-left', { id: h.id, name: h.name });
+    }, {
+      alCallar: (ms) => { if (yo && !cerrando) ev.emit('host-silent', { ms }); },
+      alVolver: () => { if (yo && !cerrando) ev.emit('host-back', {}); },
     });
     reloj = setTimeout(() => falla('sala-no-existe'), espera);
     l.put({ t: 'h', name: nombre });

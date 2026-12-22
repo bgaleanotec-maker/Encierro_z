@@ -256,7 +256,7 @@ export function pintarSala() {
     h += `<p class="md-cuenta">${esc(resumenModo(c))}</p>`;
     if (c.modo === 'cuarto') h += `<p class="md-cuenta">${esc(t('modo.cuarto.x'))}</p>`;
   }
-  h += `<p class="md-cuenta">${esc(t('lobby.jugadores', { n: l.length, max: c.max }))}</p><ul class="md-lista">`;
+  h += `<p class="md-cuenta">${esc(t('lobby.jugadores', { n: l.length, max: c.max }))} · <b id="mdListos">${esc(t('lobby.listosN', { n: l.filter((p) => p.listo).length, total: l.length }))}</b></p><ul class="md-lista">`;
   for (const p of l) {
     const color = c.modo === 'equipos' ? COLOR_EQUIPO[p.equipo] : (p.listo ? '#35c46a' : '#777');
     const extra = p.host ? t('lobby.anfitrion') : (p.listo ? t('lobby.listo') : t('lobby.esperando'));

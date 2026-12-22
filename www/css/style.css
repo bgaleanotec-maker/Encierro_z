@@ -255,3 +255,63 @@ body.zurdo .municion { right: auto; left: calc(100% + 14px); text-align: left; }
   .tarjeta { width: min(440px, 94vw); max-height: 90vh; }
   .stats b { font-size: 22px; }
 }
+
+/* ------------------------------------------------- C1: horizontal angosto (≈ 800-1100 px)
+   La barra de armas centrada tapaba el número de vida: barra de vida y armas más compactas. */
+@media (orientation: landscape) and (max-width: 1100px) {
+  .vida-barra { width: clamp(84px, 13vw, 160px); }
+  .arma { width: clamp(52px, 6.6vw, 80px); }
+  .hud-tc { gap: 4px; }
+}
+
+/* ------------------------------------------------- C2: título que cabe o se desliza (360 x 640)
+   El título crece con los modos y escenarios: si no cabe, se desliza en vez de cortar los botones. */
+.pantalla.titulo { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+.pantalla.titulo > * { flex-shrink: 0; }
+.pantalla.titulo button, .pantalla.titulo .btn, .pantalla.titulo a { touch-action: pan-y; }
+@media (orientation: portrait) and (max-height: 720px) {
+  .titulo-marca { margin-top: 5vh; }
+  .titulo h1 { font-size: clamp(36px, 12vw, 64px); }
+  .titulo h1::after { margin-top: 8px; height: 5px; }
+  .lema { margin-top: 8px; font-size: 14px; }
+  .titulo-acciones { gap: 7px; margin-bottom: 3vh; margin-top: 12px; }
+  #pTitulo .esc-lista { gap: 6px; }
+  #pTitulo .esc-op { min-height: 0; padding: 6px 9px; }
+  #pTitulo .esc-op small { display: none; }
+  #pTitulo .esc-op b { font-size: 13px; }
+  #pTitulo .ms-modo { padding: 9px; gap: 6px; }
+  #pTitulo .ms-txt b { font-size: 17px; }
+  #pTitulo .ms-txt small { font-size: 12px; }
+  #pTitulo .ms-bts .btn { min-height: 42px; padding: 9px 12px; }
+}
+
+/* ------------------------------------------------- presentación / descarga del invitado (invitado.js) */
+.presenta { background: radial-gradient(ellipse at top, rgba(40,8,10,.85), rgba(4,5,6,.94) 70%); overflow-y: auto; touch-action: pan-y; align-items: flex-start; }
+.presenta .btn, .presenta a { touch-action: pan-y; }
+.presenta-caja { width: min(560px, 100%); margin: auto; display: flex; flex-direction: column; align-items: stretch; gap: 12px; text-align: center; padding: 12px 0; }
+.presenta h1 { margin: 0; font-size: clamp(40px, 13vw, 84px); line-height: .95; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+.presenta h1::after { content: ""; display: block; width: 1.4em; height: 6px; margin: 12px auto 0; background: var(--primario); border-radius: 3px; }
+.presenta .lema { margin: 4px auto 0; }
+.pres-mensaje { margin: 4px 0; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.pres-aviso { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,59,48,.14); border: 1px solid rgba(255,59,48,.5); color: #ffb3ab; font-size: 14px; }
+.pres-fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pres-foto { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.pres-foto canvas { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--borde); background: #0d1012; }
+.pres-foto figcaption { font-size: 12.5px; color: var(--suave); line-height: 1.25; }
+@media (max-width: 420px) { .pres-fotos { grid-template-columns: 1fr 1fr; } .pres-foto:last-child { grid-column: span 2; } }
+.btn-play.pronto, .btn.pronto { background: rgba(255,255,255,.08); color: var(--suave); box-shadow: none; border: 1px dashed rgba(255,255,255,.3); cursor: default; }
+
+/* ------------------------------------------------- pausa: confirmación de salida, cámara, ajustes extra */
+.confirma { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,59,48,.55); background: rgba(60,8,8,.45); }
+.confirma p { color: var(--texto) !important; font-weight: 700; }
+.btn.peligro { background: var(--peligro); border-color: transparent; color: #fff; }
+.ajustes-extra { flex-wrap: wrap; justify-content: flex-start; }
+.ajustes-extra .btn { padding: 7px 12px; font-size: 14px; }
+
+/* ------------------------------------------------- B1: reconectando con el anfitrión */
+.reconectando { position: fixed; z-index: 26; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 16px; background: var(--panel-fuerte); border: 1px solid var(--borde); box-shadow: 0 10px 40px rgba(0,0,0,.55); }
+.reconectando p { margin: 0; font-weight: 800; }
+
+/* ------------------------------------------------- A3: aviso sin cámara con "Activar cámara" */
+.crec-cam-aviso { position: fixed; z-index: 24; left: 50%; bottom: calc(14px + var(--sa-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(560px, 94vw); padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--panel-fuerte); border: 1px solid var(--borde); font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+.crec-cam-aviso .btn { padding: 8px 12px; font-size: 14px; flex: none; }

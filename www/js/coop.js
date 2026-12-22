@@ -43,6 +43,8 @@ export const coop = {
   comp: SIN_COMP,       // el primero de los demás (tarjeta de compañero cuando son 2)
   // ganchos para la interfaz (screens.js / lobby.js)
   alUnirse: null, alSalir: null, alError: null, alEmpezar: null, alSala: null, alAnfitrionSalio: null,
+  anfitrionCallado: false, // invitado: el anfitrión lleva unos segundos sin dar señales (net.js 'host-silent')
+  alAnfitrionCallado: null, // fn(true|false)
 };
 
 let intervalo = 0;
@@ -171,6 +173,7 @@ function cablear() {
   coop.jugadores.clear();
   actualizarComp();
   coop.anfitrionSalio = false;
+  coop.anfitrionCallado = false;
   coop.enPartida = false;
   coop.listo = false;
   s.on('peer-join', (p) => {
@@ -204,6 +207,9 @@ function cablear() {
     }, 0);
   });
   s.on('host-left', () => anfitrionSeFue());
+  // Anfitrión congelado (llamada, WhatsApp…): se avisa y se espera hasta 20 s antes de darlo por ido.
+  s.on('host-silent', () => { if (coop.s !== s || coop.anfitrionSalio) return; coop.anfitrionCallado = true; if (coop.alAnfitrionCallado) coop.alAnfitrionCallado(true); });
+  s.on('host-back', () => { if (coop.s !== s || !coop.anfitrionCallado) return; coop.anfitrionCallado = false; if (coop.alAnfitrionCallado) coop.alAnfitrionCallado(false); });
   s.on('message', (m, from) => {
     if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { return; } }
     if (m && typeof m === 'object' && typeof m.t === 'string') {
@@ -218,6 +224,7 @@ function cablear() {
 function anfitrionSeFue() {
   if (coop.anfitrionSalio) return;
   coop.anfitrionSalio = true;
+  if (coop.anfitrionCallado) { coop.anfitrionCallado = false; if (coop.alAnfitrionCallado) coop.alAnfitrionCallado(false); }
   coop.jugadores.clear(); actualizarComp();
   const enJuego = coop.enPartida && (G.estado === 'juego' || G.estado === 'pausa');
   if (enJuego) {
@@ -343,5 +350,9 @@ export function cerrar() {
   coop.s = null; coop.codigo = ''; coop.myId = '';
   coop.jugadores.clear(); actualizarComp();
   coop.enPartida = false; coop.modoPartida = ''; coop.listo = false;
+  if (coop.anfitrionCallado) { coop.anfitrionCallado = false; if (coop.alAnfitrionCallado) coop.alAnfitrionCallado(false); }
   Esc.soltarTemporal();
 }
+
+/** ¿Sigue abierta la sala? (para "Volver a la sala" del invitado) */
+export function salaViva() { return !!coop.s && !coop.anfitrionSalio && !coop.s.closed; }

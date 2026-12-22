@@ -33,6 +33,13 @@
 </main>
 <script type="module">
 import { arSoportado, iniciarAR, precargarAR, motivoSinAR, tx } from './js/xr/index.js';
+import { esInvitadoWeb } from './js/acceso.js';
+
+// Sin la app (web pública), el modo AR no se abre: se muestra la presentación con la descarga.
+if (esInvitadoWeb()) {
+  location.replace('./');
+  await new Promise(() => {}); // no sigue mientras se va
+}
 
 const $ = (id) => document.getElementById(id);
 $('volver').textContent = tx('volver');

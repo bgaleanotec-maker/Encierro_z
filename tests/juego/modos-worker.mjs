@@ -88,7 +88,8 @@ parentPort.on('message', async (m) => {
         for (let i = 0; i < 80 && el('pSala').hidden && !el('nombreError').textContent; i++) await espera(100);
         r = estado(); break;
       case 'listo': Co.ponerListo(true); r = estado(); break;
-      case 'empezar': el('btnEmpezar').click(); r = estado(); break;
+      case 'empezar': el('btnEmpezar').click(); if (el('btnEmpezar').textContent === 'Empezar igual') el('btnEmpezar').click(); // C3: confirmar sin todos listos
+        r = estado(); break;
       case 'bot': bot = m.on; if (!m.on) G.gatillo = false; r = estado(); break;
       case 'blanco': blanco = m.objetivo || null; if (blanco) tirosBlanco = 0; if (!blanco) G.gatillo = false; r = estado(); break;
       case 'mover': Vs.mover(m.dir); await espera(m.ms || 300); Vs.mover(0); r = estado(); break;
@@ -101,8 +102,12 @@ parentPort.on('message', async (m) => {
         for (const e of Z.enemigos) if (!e.muerto) e.d = 1.15;
         if (!Z.vivos()) Z.generar('walker', aim.yaw, 0.1, 1.2, 1.3);
         r = estado(); break;
-      case 'salir': // sale de la sala como lo haría el botón "Salir"
+      case 'salir': { // sale de la sala como lo haría el botón "Salir" (el anfitrión confirma: B2)
         el('btnSalir').click();
+        const S = await import(new URL('../../www/js/screens.js', import.meta.url).href);
+        const p = S._pausa();
+        if (p.confirma && !p.confirma.hidden) p.confirma._si.click();
+      }
         r = estado(); break;
       case 'png': {
         if (m.mirar) { // mira hacia un jugador para la captura

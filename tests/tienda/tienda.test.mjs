@@ -66,7 +66,7 @@ await prueba('TWA con Digital Goods: proveedor "play" y precios locales tal cual
     };
   };
   globalThis.Capacitor = { isNativePlatform: () => true }; // la TWA no es Capacitor, pero si ambos existen gana Play
-  const p = await T.detectarProveedor({ cfg: {}, verificar: async () => ({ ok: true }) });
+  const p = await T.detectarProveedor({ cfg: {}, cobro: { proveedor: 'play' }, verificar: async () => ({ ok: true }) });
   assert.equal(pedido, 'https://play.google.com/billing');
   assert.equal(p.nombre, 'play');
   assert.equal(p.puedeComprar, true);
@@ -121,21 +121,37 @@ await prueba('categoría del modo', () => {
   assert.equal(T.categoriaModo(null), 'zombis');
 });
 
-await prueba('verificador: solo con URL https y manda paquete, producto y token', async () => {
-  assert.equal(T.crearVerificador({}), null);
-  assert.equal(T.crearVerificador({ compras: { verificarUrl: 'http://inseguro' } }, async () => {}), null);
+await prueba('verificador: solo con URL https (cobro-config) y manda paquete, producto y token', async () => {
+  assert.equal(T.crearVerificador({ verificarUrl: '' }), null);
+  assert.equal(T.crearVerificador({ verificarUrl: 'http://inseguro' }, async () => {}), null);
   let enviado = null;
-  const v = T.crearVerificador({ appId: 'co.x', compras: { verificarUrl: 'https://api.ejemplo/compras' } }, async (url, op) => {
+  const v = T.crearVerificador({ verificarUrl: 'https://api.ejemplo/compras' }, async (url, op) => {
     enviado = { url, op };
     return { ok: true, json: async () => ({ ok: true, expira: 123 }) };
-  });
+  }, 'co.x');
   assert.deepEqual(await v({ itemId: 'pase_3m', purchaseToken: 'tok', tipo: 'suscripcion' }), { ok: true, expira: 123 });
   const cuerpo = JSON.parse(enviado.op.body);
   assert.equal(enviado.url, 'https://api.ejemplo/compras');
   assert.equal(cuerpo.paquete, 'co.x');
   assert.equal(cuerpo.purchaseToken, 'tok');
-  const malo = T.crearVerificador({ compras: { verificarUrl: 'https://api.ejemplo/compras' } }, async () => ({ ok: false }));
+  assert.ok(enviado.op.signal, 'con tiempo límite');
+  const malo = T.crearVerificador({ verificarUrl: 'https://api.ejemplo/compras' }, async () => ({ ok: false }));
   assert.deepEqual(await malo({}), { ok: false });
+  const caido = T.crearVerificador({ verificarUrl: 'https://api.ejemplo/compras' }, async () => { throw new Error('sin red'); });
+  assert.deepEqual(await caido({}), { ok: false }, 'sin red: no verificada (se reintenta al restaurar)');
+  const pend = T.crearVerificador({ verificarUrl: 'https://api.ejemplo/compras' }, async () => ({ ok: true, json: async () => ({ ok: false, razon: 'pendiente' }) }));
+  assert.deepEqual(await pend({}), { ok: false, razon: 'pendiente' });
+});
+
+await prueba('interruptor en "simulado": la TWA de Play no cobra (dice "pronto"), aunque haya servidor', async () => {
+  let pedidos = 0;
+  globalThis.getDigitalGoodsService = async () => ({ async getDetails() { pedidos++; return []; } });
+  const p = await T.detectarProveedor({ cfg: {}, cobro: { proveedor: 'simulado', verificarUrl: 'https://api.ejemplo' } });
+  assert.equal(p.nombre, 'pronto');
+  assert.equal(p.puedeComprar, false);
+  assert.equal(pedidos, 0);
+  // y con la configuración real del repositorio (hoy: simulado)
+  assert.equal((await T.detectarProveedor({ cfg: {} })).nombre, 'pronto');
 });
 
 await prueba('enlace para cancelar el Pase en Play', () => {
@@ -153,16 +169,17 @@ await prueba('ningún precio fijo fuera de la tabla de referencia', () => {
   const malos = [];
   for (const f of archivos) {
     let src = readFileSync(f, 'utf8');
-    if (f.endsWith('/js/tienda.js')) {
+    if (f.endsWith('/js/cobro-config.js')) {
       const a = src.indexOf('// inicio-precios-referencia'), b = src.indexOf('// fin-precios-referencia');
       assert.ok(a > 0 && b > a, 'la tabla está marcada');
+      assert.equal(src.indexOf('// inicio-precios-referencia', a + 1), -1, 'una sola tabla');
       src = src.slice(0, a) + src.slice(b);
     }
     const lineas = src.split('\n');
     lineas.forEach((l, i) => {
       if (/^\s*(?:\*|\/\*)/.test(l)) return; // los comentarios pueden explicar precios
       const cod = l.replace(/\/\/.*$/, '');
-      const propio = /\/i18n\//.test(f) || f.endsWith('.html') || /(?:tienda|cuenta|prueba)[\w-]*\.js$/.test(f);
+      const propio = /\/i18n\//.test(f) || f.endsWith('.html') || /(?:tienda|cuenta|prueba|cobro)[\w-]*\.js$/.test(f);
       if (precio.test(cod) || (propio && (moneda.test(cod) || decimal.test(cod)))) malos.push(`${f.replace(www, '')}:${i + 1}: ${l.trim().slice(0, 90)}`);
     });
   }

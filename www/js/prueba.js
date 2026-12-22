@@ -1,6 +1,8 @@
-// Prueba gratis de 3 días con TODO desbloqueado. Sin tarjeta, sin registro y sin cobro automático.
+// Prueba gratis con TODO desbloqueado (3 días por defecto: COBRO.prueba.dias en cobro-config.js).
+// Sin tarjeta, sin registro y sin cobro automático. Abre armas, modos y escenarios con munición
+// normal; la munición ilimitada, el kit y los aspectos se compran aparte, también durante la prueba.
 //
-// Estados: 'no-iniciada' → 'activa' (3 días desde que empieza la PRIMERA partida) → 'terminada'.
+// Estados: 'no-iniciada' → 'activa' (N días desde que empieza la PRIMERA partida) → 'terminada'.
 // Al terminar sigue gratis: modo básico (pistola) en Zombis, Polígono con todas las armas y
 // unirse a salas por invitación. El Pase se ofrece, pero nunca se cobra nada solo.
 //
@@ -17,8 +19,10 @@
 // Reloj: se guarda el último momento visto. Si alguien atrasa el reloj del celular, la cuenta
 // sigue desde el último momento visto (atrasar la hora no devuelve días de prueba).
 import { t } from './i18n.js';
+import { COBRO, duracionPruebaMs } from './cobro-config.js';
 
-export const DURACION_MS = 3 * 24 * 3600 * 1000;
+export const DURACION_MS = duracionPruebaMs();
+export const DIAS = COBRO.prueba.dias;
 const KEY = 'sv.prueba.v1';
 const IDB_DB = 'encierroz', IDB_STORE = 'kv';
 
@@ -125,7 +129,7 @@ export function estado(ahora = Date.now()) {
 
 export function activa(ahora = Date.now()) { return estado(ahora) === 'activa'; }
 
-/** Milisegundos que quedan (3 días si no ha empezado; 0 si terminó). */
+/** Milisegundos que quedan (la prueba completa si no ha empezado; 0 si terminó). */
 export function restante(ahora = Date.now()) {
   const e = cargar();
   if (e.inicio === null) return DURACION_MS;
@@ -147,8 +151,8 @@ export function partes(ms) {
 /** Texto del tiempo que queda, ej. "Te quedan 2 días y 5 h de prueba completa". */
 export function textoRestante(ahora = Date.now()) {
   const st = estado(ahora);
-  if (st === 'no-iniciada') return t('prueba.antes');
-  if (st === 'terminada') return t('prueba.terminada');
+  if (st === 'no-iniciada') return t('prueba.antes', { d: DIAS });
+  if (st === 'terminada') return t('prueba.terminada', { d: DIAS });
   const { d, h, m } = partes(restante(ahora));
   if (d >= 2) return t('prueba.quedanDias', { d, h });
   if (d === 1) return t('prueba.quedan1Dia', { h });

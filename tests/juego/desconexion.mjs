@@ -36,7 +36,7 @@ await A.cmd('bot', { on: true });
 await espera(1500);
 await B.w.terminate();
 let t1 = Date.now();
-while (Date.now() - t1 < 15000) { a = await A.cmd('estado'); if (!a.coop) break; await espera(300); }
+while (Date.now() - t1 < 30000) { a = await A.cmd('estado'); if (!a.coop) break; await espera(300); } // 20 s de margen (net.js SILENCIO_MS)
 ok(!a.coop && a.estado === 'juego', `desconexión: sigue solo (${((Date.now() - t1) / 1000).toFixed(1)} s) · aviso: "${a.aviso}"`);
 t1 = Date.now(); const o = a.oleada;
 while (Date.now() - t1 < 40000) { a = await A.cmd('estado'); if (a.oleada > o) break; await espera(300); }

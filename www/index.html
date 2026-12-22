@@ -165,6 +165,23 @@
   </div>
 </section>
 
+<!-- Sin la app (web pública): presentación sin enlace de sala y descarga al terminar (www/js/invitado.js) -->
+<section id="pPresenta" class="pantalla presenta" hidden>
+  <div class="presenta-caja">
+    <h1 id="presNombre"></h1>
+    <p id="presLema" class="lema"></p>
+    <p id="presAviso" class="pres-aviso" role="status" hidden></p>
+    <p id="presMensaje" class="pres-mensaje"></p>
+    <div id="presFotos" class="pres-fotos"></div>
+    <a id="btnPlay" class="btn primario grande btn-play" target="_blank" rel="noopener"></a>
+    <button id="btnPresSala" class="btn secundario grande" type="button" hidden></button>
+    <button id="btnPresEnlace" class="btn whatsapp" type="button" hidden></button>
+    <a id="presPrivacidad" class="btn texto" href="privacidad.html" target="_blank" rel="noopener"></a>
+  </div>
+</section>
+
+<div id="reconectando" class="reconectando" role="status" aria-live="polite" hidden><span class="girando"></span><p id="reconectandoTexto"></p></div>
+
 <div id="girar" class="girar" role="status" aria-live="polite"><div class="girar-ico" aria-hidden="true"></div><p id="girarTexto"></p></div>
 <div id="avisoGlobal" class="aviso global" role="status" aria-live="polite"></div>
 

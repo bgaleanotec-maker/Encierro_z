@@ -11,7 +11,7 @@
   "navigationColorDark": "{{COLOR_FONDO}}",
   "backgroundColor": "{{COLOR_FONDO}}",
   "enableNotifications": false,
-  "startUrl": "/",
+  "startUrl": "/?origen=app",
   "iconUrl": "https://{{HOST}}/icons/icon-512.png",
   "maskableIconUrl": "https://{{HOST}}/icons/icon-maskable-512.png",
   "webManifestUrl": "https://{{HOST}}/manifest.webmanifest",

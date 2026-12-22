@@ -52,7 +52,7 @@ cd ../encierroz-twa && bubblewrap update && bubblewrap build
 
 ## Plantillas (`twa/`)
 
-- `twa-manifest.plantilla.json`: `packageId` `co.cumpliasoft.encierroz`, `host` desde `marca.json > webUrl`, `display: fullscreen`, `orientation: default` (el juego fija vertical u horizontal según los ajustes), `fallbackType: customtabs`, `minSdkVersion: 24` (Android 7, lo mínimo de ARCore).
+- `twa-manifest.plantilla.json`: `startUrl: "/?origen=app"` (así el juego sabe que corre en la app y muestra el menú completo; ver `docs/v2/invitado.md`), `packageId` `co.cumpliasoft.encierroz`, `host` desde `marca.json > webUrl`, `display: fullscreen`, `orientation: default` (el juego fija vertical u horizontal según los ajustes), `fallbackType: customtabs`, `minSdkVersion: 24` (Android 7, lo mínimo de ARCore).
 - `assetlinks.plantilla.json`: relación `delegate_permission/common.handle_all_urls` con las dos huellas.
 - `generar.mjs`: llena las dos plantillas; valida el formato de las huellas y avisa si la dirección todavía es la de ejemplo.
 - `salida/` no se sube al repositorio.

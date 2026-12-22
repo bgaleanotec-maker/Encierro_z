@@ -112,7 +112,8 @@ parentPort.on('message', async (m) => {
         for (let i = 0; i < 80 && el('pSala').hidden && !el('nombreError').textContent; i++) await espera(100);
         contarPoses();
         r = estado(); break;
-      case 'empezar': el('btnEmpezar').click(); r = estado(); break;
+      case 'empezar': el('btnEmpezar').click(); if (el('btnEmpezar').textContent === 'Empezar igual') el('btnEmpezar').click(); // C3: confirmar sin todos listos
+        r = estado(); break;
       case 'ar': ar = m.pose ? Object.assign({ a: 0, p: 0, h: 1.35 }, m.pose) : null; if (ar) Cu.poseExterna(ar); r = estado(); break;
       case 'entendido': Cu.entendido(); r = estado(); break;
       case 'sincronizar': if (!ar) aim.dragYaw = m.yaw || 0; r = { ok: Cu.sincronizar(), ...estado() }; break;

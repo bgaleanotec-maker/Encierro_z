@@ -265,6 +265,7 @@ export function finPartida() {
   if (G.estado === 'fin' || G.estado === 'titulo') return;
   G.estado = 'fin';
   G.gatillo = false; G.apuntando = false;
+  H.hudVida(Math.max(0, G.hp), G.max); // al morir la vida se ve en 0 (el HUD se refresca cada 0,1 s y aquí se detiene)
   const best = record();
   const total = G.coop && G.red ? G.puntos + G.red.puntosCompanero() : G.puntos;
   const nuevo = G.puntos > best;
@@ -435,7 +436,15 @@ export function paso(dt) {
   Esc.sincronizar(G.estado); // escenario, altura del celular y cuarto calibrado
   if (G.estado === 'juego') actualizar(dt);
   else if (G.estado === 'titulo') atraer(dt);
+  else if (G.estado === 'pausa' && (G.coop || (G.modo && G.modo.enPausa))) enPausaConOtros(dt);
   dibujar(dt);
+}
+
+// En una sala, la pausa es solo tuya: los demás siguen jugando. La cuenta para reaparecer sigue
+// corriendo y, al tocar Seguir, reapareces en el acto si ya se cumplió (no se queda esperando).
+function enPausaConOtros(dt) {
+  if (G.coop && Cb.C.respawnT > 0) Cb.C.respawnT = Math.max(0.001, Cb.C.respawnT - dt);
+  if (G.modo && G.modo.enPausa) G.modo.enPausa(dt);
 }
 
 function actualizar(dt) {

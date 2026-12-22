@@ -222,6 +222,7 @@ async function comprar(id) {
   else if (r.reason === 'pronto') mensaje = t('tienda.pronto');
   else if (r.reason === 'en-app') mensaje = t('tienda.enApp');
   else if (r.reason === 'sin-servidor') mensaje = t('tienda.sinServidor');
+  else if (r.reason === 'pendiente') mensaje = t('tienda.pendiente');
   else mensaje = t('tienda.error');
   pintar();
 }
@@ -292,7 +293,7 @@ function pintarFin() {
   if (!finCapa) return;
   finCapa.innerHTML = `<div class="tarjeta" role="dialog" aria-modal="true" aria-labelledby="tndFinT">` +
     `<h2 id="tndFinT">${esc(t('prueba.fin.titulo'))}</h2>` +
-    `<p>${esc(t('prueba.fin.texto'))}</p>` +
+    `<p>${esc(t('prueba.fin.texto', { d: Prueba.DIAS }))}</p>` +
     `<p><b>${esc(t('prueba.fin.gratis'))}</b></p>` +
     `<ul><li>${esc(t('prueba.fin.g1'))}</li><li>${esc(t('prueba.fin.g2'))}</li><li>${esc(t('prueba.fin.g3'))}</li></ul>` +
     `<p>${esc(t('prueba.fin.pase', { precio: precioDe('pase_3m').texto }))}</p>` +
@@ -354,7 +355,7 @@ function alEmpezar() {
     if (cat !== 'poligono' && !Cuenta.isPremium()) {
       const antes = Prueba.estado();
       const st = Prueba.alEmpezarPartida();
-      if (antes === 'no-iniciada' && st === 'activa') H.avisoGlobal(t('prueba.empezo'), 5200);
+      if (antes === 'no-iniciada' && st === 'activa') H.avisoGlobal(t('prueba.empezo', { d: Prueba.DIAS }), 5200);
       else if (st === 'activa') H.avisoGlobal(Prueba.textoRestante(), 3200);
     }
     aplicarEnPartida(null);

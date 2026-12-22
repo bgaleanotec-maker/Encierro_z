@@ -4,19 +4,15 @@
 //
 // Precios: en la app los da Google Play (Digital Goods API) en la moneda del jugador y con sus
 // impuestos. La app NUNCA fija un precio. PRECIOS_REFERENCIA es solo para la demo web y siempre se
-// muestra marcado como "precio de referencia".
+// muestra marcado como "precio de referencia". El interruptor y la URL del verificador están en
+// www/js/cobro-config.js.
 import { CONFIG } from './config.js';
+import { COBRO, PRECIOS_REFERENCIA } from './cobro-config.js';
 import * as Cuenta from './cuenta.js';
 import { PLAY_BILLING } from './cuenta.js';
 
-// ---------------------------------------------------------------- PRECIOS DE REFERENCIA (demo web)
-// ÚNICO lugar con cifras de precio en el código. El precio real se fija en Play Console por país.
-// inicio-precios-referencia
-export const PRECIOS_REFERENCIA = Object.freeze({
-  COP: Object.freeze({ pase_3m: 9900, municion_24h: 5000, kit_supervivencia: 5000, skin_oxido: 3900, skin_camuflaje: 3900, skin_oro: 3900 }),
-  USD: Object.freeze({ pase_3m: 4.99, municion_24h: 1.49, kit_supervivencia: 1.49, skin_oxido: 0.99, skin_camuflaje: 0.99, skin_oro: 0.99 }),
-});
-// fin-precios-referencia
+// Precios de referencia de la demo web: viven en cobro-config.js (único bloque con cifras de precio).
+export { PRECIOS_REFERENCIA };
 
 /** Moneda de referencia para la demo web: COP si el navegador dice Colombia; si no, USD. */
 export function monedaReferencia(nav = globalThis.navigator, zona) {
@@ -48,36 +44,51 @@ function esLocal() {
   try { const h = globalThis.location && globalThis.location.hostname; return h === 'localhost' || h === '127.0.0.1'; } catch (e) { return false; }
 }
 
-/** Verificador de compras con el servidor propio (CONFIG.compras.verificarUrl). null si no hay. */
-export function crearVerificador(cfg = CONFIG, fetchFn = globalThis.fetch) {
-  const url = cfg && cfg.compras && cfg.compras.verificarUrl;
+/**
+ * Verificador de compras con el servidor propio (COBRO.verificarUrl). null si no hay.
+ * Contrato (docs/monetizacion.md):
+ *   POST verificarUrl { paquete, itemId, purchaseToken, tipo, jugador }
+ *   200 { ok: true, expira: ms|null } · 200 { ok: false, razon: 'pendiente'|'reembolsada'|'invalida' }
+ */
+export function crearVerificador(cobro = COBRO, fetchFn = globalThis.fetch, appId = CONFIG.appId) {
+  const url = cobro && cobro.verificarUrl;
   if (!url || typeof fetchFn !== 'function' || !/^https:\/\//.test(url)) return null;
+  const esperaMs = Math.max(1, Number(cobro.verificarEsperaS) || 12) * 1000;
   return async ({ itemId, purchaseToken, tipo }) => {
-    const r = await fetchFn(url, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ paquete: cfg.appId, itemId, purchaseToken, tipo, jugador: Cuenta.getPlayer().id }),
-    });
-    if (!r || !r.ok) return { ok: false };
-    const d = await r.json();
-    return { ok: d && d.ok === true, expira: d && Number.isFinite(d.expira) ? d.expira : null };
+    const corte = typeof AbortController === 'function' ? new AbortController() : null;
+    const reloj = corte ? setTimeout(() => corte.abort(), esperaMs) : null;
+    try {
+      const r = await fetchFn(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: corte ? corte.signal : undefined,
+        body: JSON.stringify({ paquete: appId, itemId, purchaseToken, tipo, jugador: Cuenta.getPlayer().id }),
+      });
+      if (!r || !r.ok) return { ok: false };
+      const d = await r.json();
+      if (d && d.ok === true) return { ok: true, expira: Number.isFinite(d.expira) ? d.expira : null };
+      return d && d.razon === 'pendiente' ? { ok: false, razon: 'pendiente' } : { ok: false };
+    } catch (e) { return { ok: false }; } finally { if (reloj) clearTimeout(reloj); }
   };
 }
 
 /**
  * Elige el proveedor:
- *   1. Digital Goods API de Play disponible (TWA de Play, Chrome 101+) → 'play'
- *   2. App Capacitor → 'pronto' (sin cobros: Play Billing no está integrado en esa versión)
+ *   1. COBRO.proveedor === 'play' y Digital Goods API de Play disponible (TWA, Chrome 101+) → 'play'
+ *   2. App (Capacitor, o TWA con el interruptor aún en 'simulado') → 'pronto' (sin cobros)
  *   3. localhost o CONFIG.tiendaSimulada === true → 'simulado' (demo, no cobra nada)
  *   4. web pública → 'web' (se compra en la app)
  * confirmar(producto) → Promise<boolean>: diálogo de la compra de prueba (solo 'simulado').
  */
-export async function detectarProveedor({ confirmar, cfg = CONFIG, verificar } = {}) {
+export async function detectarProveedor({ confirmar, cfg = CONFIG, cobro = COBRO, verificar } = {}) {
   const g = globalThis;
   if (typeof g.getDigitalGoodsService === 'function') {
-    try {
-      const svc = await g.getDigitalGoodsService(PLAY_BILLING);
-      if (svc) return Cuenta.crearProveedorPlay(svc, { verificar: verificar === undefined ? crearVerificador(cfg) : verificar });
-    } catch (e) { /* no es una TWA de Play: sigue */ }
+    let svc = null;
+    try { svc = await g.getDigitalGoodsService(PLAY_BILLING); } catch (e) { svc = null; /* no es una TWA de Play */ }
+    if (svc) {
+      if (cobro && cobro.proveedor === 'play') {
+        return Cuenta.crearProveedorPlay(svc, { verificar: verificar === undefined ? crearVerificador(cobro) : verificar });
+      }
+      return Cuenta.crearProveedorPronto(); // app de Play sin cobro activado: nada de compras de mentira
+    }
   }
   if (esCapacitor()) return Cuenta.crearProveedorPronto();
   if (esLocal() || (cfg && cfg.tiendaSimulada === true)) return Cuenta.crearProveedorSimulado({ confirmar });
@@ -141,5 +152,6 @@ export function regresiva(ms) {
 
 /** Enlace de Play para gestionar o cancelar la suscripción (documentado por Google). */
 export function enlaceSuscripciones(appId = CONFIG.appId) {
-  return `https://play.google.com/store/account/subscriptions?sku=pase_3m&package=${encodeURIComponent(appId || '')}`;
+  const sku = (COBRO.productos.find((p) => p.tipo === 'suscripcion') || { id: '' }).id;
+  return `https://play.google.com/store/account/subscriptions?sku=${encodeURIComponent(sku)}&package=${encodeURIComponent(appId || '')}`;
 }

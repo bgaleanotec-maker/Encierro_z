@@ -115,7 +115,10 @@ G.ui.app = (d) => { appMostrada = d.id; appOrig(d); };
 el('barraArmas').dispatch('click', { target: { closest: () => ({ dataset: { i: '2' } }) } });
 if (!nativo) {
   ok(appMostrada === 'rifle' && el('pApp').hidden === false, 'web: rifle bloqueado -> "Disponible en la app"');
-  ok(el('btnDescargar').href.startsWith('https://play.google.com/store/apps/details?id='), 'botón Descargar la app: ' + el('btnDescargar').href);
+  // Con marca.json > playStoreUrl vacío (app aún no publicada) el botón dice "Muy pronto en Google Play" sin enlace.
+  const { CONFIG } = await import(pathToFileURL(base + '/js/config.js').href);
+  ok(CONFIG.playStoreUrl ? el('btnDescargar').href === CONFIG.playStoreUrl : (el('btnDescargar').textContent === 'Muy pronto en Google Play' && !el('btnDescargar').href),
+    'botón Descargar la app: ' + (el('btnDescargar').href || el('btnDescargar').textContent));
   el('btnAppCerrar').click();
   ok(G.estado === 'juego', 'cerrar aviso de app retoma el juego');
 }

@@ -3,6 +3,7 @@
 // El nombre visible sale de la clave 'arma.<id>' de www/i18n/*.js; "nombre" aquí es el respaldo.
 import { t, existe } from './i18n.js';
 import { conMejoras } from './armas-niveles.js';
+import { esAppInstalada } from './acceso.js';
 
 export const WEAPONS = [
   {
@@ -66,17 +67,8 @@ for (const def of WEAPONS) {
 // Multiplicador por tiro a la cabeza.
 export const HEADSHOT = 2.2;
 
-export function esApp() {
-  try {
-    if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' &&
-        window.Capacitor.isNativePlatform()) return true;
-    // Solo para pruebas locales: ?app=1 en localhost simula la app.
-    const h = location.hostname;
-    if ((h === 'localhost' || h === '127.0.0.1') && /[?&]app=1\b/.test(location.search) &&
-        location.protocol === 'http:') return true;
-  } catch (e) { /* nada */ }
-  return false;
-}
+// ¿Corre la app instalada? (Capacitor, TWA o ?app=1 en localhost). La regla vive en acceso.js.
+export function esApp() { return esAppInstalada(); }
 
 // Filtro de acceso (lo instala www/js/tienda-ui.js): devuelve 'pase' si el arma necesita el Pase
 // (prueba de 3 días terminada y sin Pase). Sin filtro, todo como antes.

@@ -77,7 +77,8 @@ parentPort.on('message', async (m) => {
         el('formNombre').dispatch('submit');
         for (let i = 0; i < 80 && el('pSala').hidden && !el('nombreError').textContent; i++) await espera(100);
         r = estado(); break;
-      case 'empezar': el('btnEmpezar').click(); r = estado(); break;
+      case 'empezar': el('btnEmpezar').click(); if (el('btnEmpezar').textContent === 'Empezar igual') el('btnEmpezar').click(); // C3: confirmar sin todos listos
+        r = estado(); break;
       case 'blanco': blanco = m.objetivo || null; if (blanco) tiros = 0; if (!blanco) G.gatillo = false; r = estado(); break;
       case 'granadaA': { // granada propia a 'dist' m de otro jugador (en la línea entre los dos), con mecha corta
         const f = Co.coop.jugadores.get(m.objetivo);

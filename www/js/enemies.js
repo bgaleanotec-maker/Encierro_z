@@ -200,7 +200,7 @@ function cabezaLocalY(T, alto) { return -(alto * 0.81 + alto * HR * 1.25) + enco
 // Calcula posiciones en pantalla y formas de impacto. Llamar tras ponerCamara.
 export function maquetar() {
   const W = cam.W, H = cam.H;
-  if (temblor > 0.2 && settings.sacudir) {
+  if (temblor > 0.2 && settings.temblor !== false) { // temblor de pantalla (no es "Sacudir para recargar")
     cam.cx += (Math.random() - 0.5) * temblor;
     cam.cy += (Math.random() - 0.5) * temblor * 0.7;
   }

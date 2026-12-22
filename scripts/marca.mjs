@@ -11,6 +11,7 @@
 //   android/app/src/main/res/values/ic_launcher_background.xml
 //   android/app/build.gradle             applicationId, versionCode, versionName
 //   docs/**/*.tpl.md                     -> docs/**/*.md con {{clave}} reemplazado
+//   www/privacidad.html                  política de privacidad pública (desde docs/play-store/privacidad.html)
 //
 // El namespace/paquete Java de Android NO cambia (co.cumpliasoft.survivor): es interno.
 // Lo que Play usa como identidad es applicationId.
@@ -54,6 +55,13 @@ if (marca.nombreCorto.length > 12) {
   console.warn(`⚠ nombreCorto "${marca.nombreCorto}" tiene ${marca.nombreCorto.length} caracteres; el launcher lo puede cortar (ideal <= 12).`);
 }
 if (marca.nombre.length > 30) fallar('nombre supera 30 caracteres (límite de título en Google Play)');
+// playStoreUrl: ficha de la app en Google Play. Vacío = aún no publicada: los botones de descarga dicen
+// "Muy pronto en Google Play" en vez de llevar a una página de error. Al publicar, poner
+// https://play.google.com/store/apps/details?id=<appId> y correr `npm run marca`.
+if (marca.playStoreUrl === undefined) marca.playStoreUrl = '';
+if (typeof marca.playStoreUrl !== 'string' || (marca.playStoreUrl && !/^https:\/\/play\.google\.com\//.test(marca.playStoreUrl))) {
+  fallar('playStoreUrl debe ser "" (muy pronto) o https://play.google.com/store/apps/details?id=...');
+}
 
 // ---------- 2. www/js/config.js ----------
 async function configJs() {
@@ -213,6 +221,24 @@ function recorrer(dir) {
 for (const ruta of recorrer(r('docs')).filter((p) => /\.tpl\.[a-z]+$/.test(p))) {
   const texto = fs.readFileSync(ruta, 'utf8').replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => (k in marca ? String(marca[k]) : m));
   escribir(path.relative(RAIZ, ruta.replace(/\.tpl(\.[a-z]+)$/, '$1')), texto);
+}
+
+// ---------- 7. Política de privacidad pública: docs/play-store/privacidad.html -> www/privacidad.html ----------
+// Se publica con el sitio (https://<webUrl>/privacidad.html) y el juego la enlaza en Ajustes, la tienda y la
+// presentación. El correo sale de marca.json > correoSoporte; si todavía es de ejemplo (.example) queda
+// visible "[correo de soporte pendiente]" para que no se publique un correo falso.
+{
+  const origen = r('docs/play-store/privacidad.html');
+  if (fs.existsSync(origen)) {
+    const correo = String(marca.correoSoporte || '').trim();
+    const real = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(correo) && !/\.example$/i.test(correo);
+    const html = fs.readFileSync(origen, 'utf8')
+      .replace(/<a href="mailto:\[PENDIENTE: correo de soporte\]">\[PENDIENTE: correo de soporte\]<\/a>/g,
+        real ? `<a href="mailto:${correo}">${correo}</a>` : '<strong>[correo de soporte pendiente]</strong>')
+      .replace(/\[PENDIENTE: correo de soporte\]/g, real ? correo : '[correo de soporte pendiente]')
+      .replace('<main>', '<main>\n<p><a href="./">← Volver al juego / Back to the game</a></p>');
+    escribir('www/privacidad.html', html.replace(/^(<!DOCTYPE html>\n?)/i, '$1<!-- GENERADO desde docs/play-store/privacidad.html con `npm run marca`. No editar a mano. -->\n'));
+  }
 }
 
 console.log(
