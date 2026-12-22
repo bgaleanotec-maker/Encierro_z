@@ -12,7 +12,7 @@ Identidad propia: nombres, personajes, armas y lugares originales. Nada de Resid
 - El WebView de Android (lo que usa Capacitor) **no** soporta WebXR. Una TWA abre el juego dentro del Chrome real del teléfono, por eso sí tendría WebXR (por confirmar en tu celular).
 - La misma página sirve al invitado de WhatsApp en Chrome y a la app: un solo código.
 - Celulares sin ARCore (y iPhone): se queda el modo actual (cámara + giroscopio), que ya funciona.
-- Requisitos nuevos: alojar el juego en un dominio propio con HTTPS (sitio estático gratis), y el archivo de vínculo `assetlinks.json` para la TWA.
+- Requisitos nuevos: alojar el juego con HTTPS (sirve el subdominio gratis de un sitio estático; dominio propio opcional, unos 12 USD al año) y el archivo de vínculo `assetlinks.json` para la TWA.
 - Descartado por ahora: **Unity + AR Foundation**. Es el AR más completo (paredes, malla del cuarto), pero obliga a reescribir todo, el APK pesa >80 MB y el invitado de WhatsApp ya no podría jugar en el navegador: se pierde el gancho de marketing. Queda como fase 3 si el juego despega.
 - Compartir el mismo espacio entre dos celulares: sin *cloud anchors* en WebXR. Solución básica: los dos se paran en el mismo punto, miran a la misma pared y tocan "Sincronizar" a la vez. Precisión de ~0,5 m: suficiente para un cuarto.
 
@@ -59,6 +59,6 @@ Pistola, escopeta, rifle, magnum (ya existen) + **granadas** (lanzar con un gest
 - Detectar celulares cercanos: por código QR de la sala o enlace, no por Bluetooth ni ubicación.
 
 ## 5. Qué decide Brian
-1. Aprobar la ruta WebXR + TWA (requiere el sitio estático gratis y un dominio).
+1. Aprobar la ruta WebXR + TWA (requiere el sitio estático gratis; el dominio propio es opcional).
 2. Edad objetivo: 16+ por la violencia (sangre estilizada, sin humanos desmembrados).
 3. Qué sale primero en la prueba cerrada: Zombis en casa (recomendado) o Guerra en el mismo cuarto.
