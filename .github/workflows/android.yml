@@ -2,6 +2,11 @@ name: Android (AAB + APK)
 
 on:
   workflow_dispatch:
+    inputs:
+      r8:
+        description: 'Solo para probar: encoger el Java con R8 (docs/compilar.md)'
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -42,18 +47,20 @@ jobs:
         run: npx cap sync android
 
       - name: Preparar llave de firma (si hay secretos)
+        id: firma
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "hay=si" >> "$GITHUB_OUTPUT"
             echo "Llave de firma lista."
           else
-            echo "::warning::Sin secreto ANDROID_KEYSTORE_BASE64: el AAB saldrá SIN firmar."
+            echo "::warning::Sin secreto ANDROID_KEYSTORE_BASE64: el AAB saldrá SIN firmar y no habrá APK release para probar."
           fi
 
-      - name: Compilar AAB (release) y APK (debug)
+      - name: Compilar AAB (release), APK (release) y APK (debug)
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -61,11 +68,11 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon bundleRelease assembleDebug
+          ./gradlew --no-daemon ${{ inputs.r8 && '-Pr8' || '' }} bundleRelease assembleRelease assembleDebug
 
       - name: Nombre de los archivos
         id: nombre
-        run: echo "base=$(node -p "const m=require('./marca.json'); m.appId + '-' + m.version + '-' + m.versionCode")" >> "$GITHUB_OUTPUT"
+        run: echo "base=$(node -p "const m=require('./marca.json'); m.appId + '-' + m.version + '-' + m.versionCode")${{ inputs.r8 && '-r8' || '' }}" >> "$GITHUB_OUTPUT"
 
       - name: Subir AAB
         uses: actions/upload-artifact@v4
@@ -74,7 +81,31 @@ jobs:
           path: android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
-      - name: Subir APK de prueba
+      # Este es el que hay que probar en el celular: mismo código y misma firma de subida que el AAB.
+      - name: Comprobar la firma del APK release
+        if: steps.firma.outputs.hay == 'si'
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "::error::No salió app-release.apk firmado. Revisa los secretos ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD."; exit 1; }
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+
+      - name: Subir APK release firmado (probar este)
+        if: steps.firma.outputs.hay == 'si'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.nombre.outputs.base }}-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Subir mapping.txt de R8
+        if: inputs.r8
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.nombre.outputs.base }}-mapping
+          path: android/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+
+      - name: Subir APK de depuración
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.nombre.outputs.base }}-debug-apk
