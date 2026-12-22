@@ -20,7 +20,7 @@ function silenciador(K, y, r, z0, z1) {
   const an = [];
   for (let z = z0 + 0.022; z < z1 - 0.01; z += 0.021) an.push(-r * 0.72, y + r * 0.72, z, -r, y, z, -r, y, z, -r * 0.72, y - r * 0.72, z);
   return [
-    tubo(0, y, r, z0 + 0.008, z1, M.negro, { n: 16, tramos: 2, bisel: 0.002, decals: [lineas(an, [-1, 0, 0], 'rgba(255,255,255,0.13)', 0.0012)] }),
+    tubo(0, y, r, z0 + 0.008, z1, M.pavon, { n: 16, tramos: 2, bisel: 0.002, decals: [lineas(an, [-1, 0, 0], 'rgba(0,0,0,0.5)', 0.0022)] }),
     tubo(0, y, r * 0.8, z0 - 0.002, z0 + 0.01, M.acero, { n: 14 }),
   ];
 }
@@ -57,7 +57,7 @@ const POR_ARMA = {
       atras.push(tubo(0, -0.031, 0.0104, 0.655, 0.712, M.acero, { n: 14 }));
       // cuatro cartuchos de repuesto en el costado
       encima.push(caja(-0.0185, -0.0145, -0.043, -0.012, 0.03, 0.15, M.negro, { r: 0.001, rb: 0 }));
-      for (let i = 0; i < 4; i++) {
+      for (let i = 3; i >= 0; i--) { // del más lejano al más cercano
         const z = 0.05 + i * 0.027;
         encima.push(caja(-0.0285, -0.0185, -0.036, -0.004, z - 0.0098, z + 0.0098, M.rojo, { r: 0.0045, rb: 0.003, seg: 2 }));
         encima.push(caja(-0.029, -0.018, -0.046, -0.035, z - 0.0102, z + 0.0102, M.laton, { r: 0.004, rb: 0.003, seg: 2 }));
@@ -95,7 +95,7 @@ const POR_ARMA = {
   },
   magnum(K, n, sil, m) {
     const { caja, tubo, lineas, M, G } = K;
-    const atras = [], encima = [], medio = [];
+    const atras = [], encima = [];
     if (n >= 5) {
       const ran = [];
       for (let z = 0.32; z < 0.35; z += 0.011) ran.push(-0.0136, -0.018, z, -0.0136, -0.007, z);
@@ -103,13 +103,13 @@ const POR_ARMA = {
       m.boca = [0, -0.0125, 0.358];
     }
     if (n >= 4) atras.push(caja(-0.0118, 0.0118, -0.05, -0.03, 0.17, 0.312, M.acero, { r: 0.004, rb: 0.006, seg: 2, tramos: 2 }));
-    if (n >= 3) medio.push(tubo(0, -0.026, 0.0204, 0.099, 0.106, M.laton, { n: 24, g: G.TAMBOR }));
+    if (n >= 3) atras.push(tubo(0, -0.026, 0.0222, 0.098, 0.106, M.laton, { n: 24, g: G.TAMBOR }));
     if (n >= 2) {
       encima.push(...miraReflex(K, -0.0025, 0.07, G.BASE));
       m.ventana = { x: 0.0096, y0: 0.002, y1: 0.0183, z: 0.081, g: G.BASE };
       m.mira = 'reflex'; m.reticula = 'cruz'; m.ads = [0, -0.0102, 0.33];
     }
-    return { atras, encima: medio.concat(encima), veterano: [M.inox] };
+    return { atras, encima, veterano: [M.inox] };
   },
 };
 

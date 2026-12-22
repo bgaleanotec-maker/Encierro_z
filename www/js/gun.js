@@ -33,6 +33,7 @@ const M = {
   laton: mat(196, 146, 62, 0.9, 30, 0.2, { suave: true }),
   rojo: mat(150, 30, 26, 0.35, 20, 0.15, { suave: true }),
   negro: mat(22, 22, 24, 0.4, 24, 0.16),
+  bota: mat(92, 68, 46, 0.3, 14, 0.2, { suave: true }),
   veterano: mat(74, 60, 50, 0.85, 42, 0.3), // metal bronceado por el uso (nivel 5)
 };
 
@@ -491,6 +492,11 @@ function xfn(g, x, y, z) {
 }
 
 let F = 1, CXs = 0, CYs = 0;
+// Caras que en pantalla ocupan menos de un píxel no se pintan: no se ven y cuestan lo mismo.
+const MIN_AREA = 1.1;
+function area4(a, b, c, d) {
+  return Math.abs((SP[c * 2] - SP[a * 2]) * (SP[d * 2 + 1] - SP[b * 2 + 1]) - (SP[d * 2] - SP[b * 2]) * (SP[c * 2 + 1] - SP[a * 2 + 1])) * 0.5;
+}
 // Calidad adaptable: si dibujar el arma tarda mucho en el equipo, se quita el sombreado suave.
 let calidad = 1, costo = 0;
 export function calidadArma(v) { if (v === 0 || v === 1) calidad = v; return calidad; }
@@ -576,10 +582,14 @@ function dibujarPieza(ctx, p) {
   }
   ctx.lineJoin = 'round';
   ctx.lineWidth = 0.9;
-  const borde = calidad > 0;
+  const borde = calidad > 0 && calidadFx() > 0;
   for (let q = 0; q < nf; q++) {
     const k = ORD[q];
     const id = FI[k];
+    if (id >= 0) {
+      const s = (id / nP) | 0, j = id % nP, j1 = (j + 1) % nP;
+      if (area4(s * nP + j, s * nP + j1, (s + 1) * nP + j1, (s + 1) * nP + j) < MIN_AREA) continue;
+    }
     const color = sombra(p.m, FN[k * 3], FN[k * 3 + 1], FN[k * 3 + 2], FC[k * 3], FC[k * 3 + 1], FC[k * 3 + 2]);
     ctx.fillStyle = color; ctx.strokeStyle = color;
     ctx.beginPath();
@@ -647,9 +657,13 @@ function dibujarTiras(ctx, p, nf, nS, nP, nv0) {
     while (j >= 0 && TD[TO[j]] < dk) { TO[j + 1] = TO[j]; j--; }
     TO[j + 1] = k;
   }
-  const m = p.m;
+  const m = p.m, fino = calidad > 0 && calidadFx() > 0;
   for (let q = 0; q < nt; q++) {
     const t = TO[q], k = TK[t], j = TJ[t];
+    if (j >= 0) {
+      const j1 = (j + 1) % nP, a = TS0[t] * nP, b = (TS1[t] + 1) * nP;
+      if (TS1[t] - TS0[t] < 2 && area4(a + j, a + j1, b + j1, b + j) < MIN_AREA) continue;
+    }
     ctx.beginPath();
     let color;
     if (j < 0) {
@@ -664,7 +678,7 @@ function dibujarTiras(ctx, p, nf, nS, nP, nv0) {
       const a = sm * nP + j, d = sn * nP + j, b = sm * nP + j1, c = sn * nP + j1;
       const ax = (SP[a * 2] + SP[d * 2]) * 0.5, ay = (SP[a * 2 + 1] + SP[d * 2 + 1]) * 0.5;
       const bx = (SP[b * 2] + SP[c * 2]) * 0.5, by = (SP[b * 2 + 1] + SP[c * 2 + 1]) * 0.5;
-      if (calidad > 0 && (bx - ax) * (bx - ax) + (by - ay) * (by - ay) > 16) {
+      if (fino && (bx - ax) * (bx - ax) + (by - ay) * (by - ay) > 16) {
         const c1 = sombra(m, NX[a] + NX[d], NY[a] + NY[d], NZ[a] + NZ[d], FC[k * 3], FC[k * 3 + 1], FC[k * 3 + 2], true);
         const c2 = sombra(m, NX[b] + NX[c], NY[b] + NY[c], NZ[b] + NZ[c], FC[k * 3], FC[k * 3 + 1], FC[k * 3 + 2], true);
         if (c1 !== c2) { color = ctx.createLinearGradient(ax, ay, bx, by); color.addColorStop(0, c1); color.addColorStop(1, c2); } else color = c1;
@@ -672,7 +686,7 @@ function dibujarTiras(ctx, p, nf, nS, nP, nv0) {
     }
     ctx.closePath();
     ctx.fillStyle = color; ctx.fill();
-    if (calidad > 0) { ctx.strokeStyle = color; ctx.lineWidth = 0.8; ctx.stroke(); }
+    if (fino) { ctx.strokeStyle = color; ctx.lineWidth = 0.8; ctx.stroke(); }
   }
 }
 
@@ -1163,7 +1177,7 @@ function dibujarArma0(ctx, e, espejo) {
     if (!brilloSpr) sprites();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.34 * luz;
+    ctx.globalAlpha = 0.28 * luz;
     const R = Math.max(cam.W, cam.H) * 0.8;
     ctx.drawImage(brilloSpr, bocaPantalla.x - R, bocaPantalla.y - R, R * 2, R * 2);
     ctx.restore();
@@ -1227,9 +1241,9 @@ function dibujarPatada(ctx, k) {
     PIERNA = [
       // suela, que mira al zombi; empeine con la punta arriba; caña; pantalón
       loft([pie(-0.13, 0.055, 0.03, 0.014), pie(-0.115, 0.05, 0.043, 0.02), pie(-0.02, 0.03, 0.04, 0.018), pie(0.08, 0.018, 0.053, 0.02), pie(0.15, 0.02, 0.046, 0.018), pie(0.18, 0.03, 0.02, 0.012)], elipse(1, 1, 14), M.negro),
-      loft([pie(-0.12, 0.0, 0.026, 0.03), pie(-0.09, -0.01, 0.042, 0.06), pie(-0.02, -0.01, 0.042, 0.055), pie(0.07, 0.0, 0.049, 0.036), pie(0.14, 0.006, 0.042, 0.026), pie(0.168, 0.014, 0.018, 0.014)], elipse(1, 1, 14), M.cuero),
-      curva([[0, -0.07, 0.0], [0, -0.075, -0.07], [0.004, -0.09, -0.15]], [0.05, 0.053, 0.058], null, M.cuero, { n: 12 }),
-      curva([[0.004, -0.085, -0.13], [0.02, -0.14, -0.3], [0.05, -0.26, -0.5]], [0.066, 0.078, 0.092], null, M.mangaO, { n: 12, suave: true }),
+      loft([pie(-0.12, 0.0, 0.026, 0.03), pie(-0.09, -0.01, 0.042, 0.06), pie(-0.02, -0.01, 0.042, 0.055), pie(0.07, 0.0, 0.049, 0.036), pie(0.14, 0.006, 0.042, 0.026), pie(0.168, 0.014, 0.018, 0.014)], elipse(1, 1, 14), M.bota),
+      curva([[0, -0.07, 0.0], [0.004, -0.08, -0.06], [0.012, -0.105, -0.13]], [0.044, 0.046, 0.05], null, M.bota, { n: 12 }),
+      curva([[0.01, -0.1, -0.11], [0.05, -0.2, -0.24], [0.12, -0.42, -0.42]], [0.056, 0.062, 0.07], null, M.mangaO, { n: 12, suave: true }),
     ];
     for (const p of PIERNA) p.g = G_MANOI;
   }
@@ -1239,7 +1253,7 @@ function dibujarPatada(ctx, k) {
     const g = GR[G_MANOI], t0 = [g.t[0], g.t[1], g.t[2]], v = g.vis, m0 = g.m.slice();
     g.vis = true;
     rotEje(g.m, 1, 0, 0, -0.55 * (1 - d));
-    g.t[0] = 0.05 - 0.03 * d; g.t[1] = -0.62 + 0.12 * b + 0.5 * d; g.t[2] = 0.5 + 0.42 * d;
+    g.t[0] = 0.12 - 0.045 * d; g.t[1] = -0.6 + 0.12 * b + 0.48 * d; g.t[2] = 0.5 + 0.28 * d;
     for (const p of PIERNA) dibujarPieza(ctx, p);
     g.vis = v; g.t[0] = t0[0]; g.t[1] = t0[1]; g.t[2] = t0[2]; g.m.set(m0);
   });
