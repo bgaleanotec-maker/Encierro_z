@@ -49,7 +49,11 @@ if (que === 'publicado') { // tal como se publica: sin window.__juego, solo lo q
   ok(G.estado === 'titulo', 'vuelve al menú');
   // tienda: en el juego construido, ni en localhost, hay compras de mentira ni ?premium=1
   const guardado = JSON.parse(localStorage.getItem('sv.prueba.v1') || '{}');
-  ok(guardado.inicio > 0, 'la prueba de 3 días empezó y quedó guardada con la misma clave');
+  // con el cobro simulado y abiertoSinCobro (cobro-config.js) no se cuenta la prueba: todo está abierto
+  const cfg = (await import('node:fs')).readFileSync(new URL('../../www/js/cobro-config.js', import.meta.url), 'utf8');
+  const sinCobro = /proveedor:\s*'simulado'/.test(cfg) && /abiertoSinCobro:\s*true/.test(cfg);
+  if (sinCobro) ok(!(guardado.inicio > 0), 'cobro simulado con todo abierto: la prueba de 3 días no empieza a contar');
+  else ok(guardado.inicio > 0, 'la prueba de 3 días empezó y quedó guardada con la misma clave');
   // sala local (BroadcastChannel) con el formulario de verdad
   el('btnCoop').click(); el('inNombre').value = 'Ana';
   el('formNombre').dispatch('submit');

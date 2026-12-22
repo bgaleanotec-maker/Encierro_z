@@ -10,6 +10,7 @@ const R = new URL('../../www/js/', import.meta.url).href;
 const N = await import(R + 'armas-niveles.js');
 const { WEAPONS, crearInventario } = await import(R + 'weapons.js');
 const Cuenta = await import(R + 'cuenta.js');
+Cuenta._sinCobroParaPruebas(false); // modo gratis tras la prueba: como si ya se cobrara (abiertoSinCobro aparte)
 const Prueba = await import(R + 'prueba.js');
 const Gun = await import(R + 'gun.js');
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
