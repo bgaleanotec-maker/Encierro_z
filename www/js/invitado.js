@@ -142,7 +142,7 @@ function repintar() {
   const enl = $('btnPresEnlace');
   if (enl) enl.hidden = !estado.pedirEnlace;
   const priv = $('presPrivacidad');
-  if (priv) { priv.href = 'privacidad.html'; texto(priv, 'priv.enlace'); }
+  if (priv) { priv.hidden = !CONFIG.politicaPublicada; priv.href = 'privacidad.html'; texto(priv, 'priv.enlace'); }
 }
 
 /** Botones: volverSala() y pedirEnlace() los pone screens.js. */

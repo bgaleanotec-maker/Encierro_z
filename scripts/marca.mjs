@@ -59,6 +59,9 @@ if (marca.nombre.length > 30) fallar('nombre supera 30 caracteres (límite de t�
 // "Muy pronto en Google Play" en vez de llevar a una página de error. Al publicar, poner
 // https://play.google.com/store/apps/details?id=<appId> y correr `npm run marca`.
 if (marca.playStoreUrl === undefined) marca.playStoreUrl = '';
+// politicaPublicada: interruptor único de la política de privacidad pública. false = no se copia a www/ ni se enlaza.
+if (marca.politicaPublicada === undefined) marca.politicaPublicada = false;
+if (typeof marca.politicaPublicada !== 'boolean') fallar('politicaPublicada debe ser true o false');
 if (typeof marca.playStoreUrl !== 'string' || (marca.playStoreUrl && !/^https:\/\/play\.google\.com\//.test(marca.playStoreUrl))) {
   fallar('playStoreUrl debe ser "" (muy pronto) o https://play.google.com/store/apps/details?id=...');
 }
@@ -229,7 +232,10 @@ for (const ruta of recorrer(r('docs')).filter((p) => /\.tpl\.[a-z]+$/.test(p))) 
 // visible "[correo de soporte pendiente]" para que no se publique un correo falso.
 {
   const origen = r('docs/play-store/privacidad.html');
-  if (fs.existsSync(origen)) {
+  const destino = r('www/privacidad.html');
+  if (!marca.politicaPublicada) {
+    if (fs.existsSync(destino)) { fs.rmSync(destino); cambios.push('www/privacidad.html (retirada: politicaPublicada=false)'); }
+  } else if (fs.existsSync(origen)) {
     const correo = String(marca.correoSoporte || '').trim();
     const real = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(correo) && !/\.example$/i.test(correo);
     const html = fs.readFileSync(origen, 'utf8')
@@ -237,6 +243,7 @@ for (const ruta of recorrer(r('docs')).filter((p) => /\.tpl\.[a-z]+$/.test(p))) 
         real ? `<a href="mailto:${correo}">${correo}</a>` : '<strong>[correo de soporte pendiente]</strong>')
       .replace(/\[PENDIENTE: correo de soporte\]/g, real ? correo : '[correo de soporte pendiente]')
       .replace('<main>', '<main>\n<p><a href="./">← Volver al juego / Back to the game</a></p>');
+    if (/PENDIENTE|Borrador sin publicar|\[correo de soporte pendiente\]/i.test(html)) fallar('la política aún tiene datos pendientes o dice borrador: complétala antes de poner politicaPublicada=true');
     escribir('www/privacidad.html', html.replace(/^(<!DOCTYPE html>\n?)/i, '$1<!-- GENERADO desde docs/play-store/privacidad.html con `npm run marca`. No editar a mano. -->\n'));
   }
 }

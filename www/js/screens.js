@@ -136,7 +136,7 @@ function pintarAjustes() {
     const priv = document.createElement('a');
     priv.className = 'btn texto peque'; priv.href = 'privacidad.html'; priv.target = '_blank'; priv.rel = 'noopener';
     priv.textContent = t('priv.enlace');
-    fila.appendChild(como); fila.appendChild(priv);
+    fila.appendChild(como); if (CONFIG.politicaPublicada) fila.appendChild(priv);
     cont.appendChild(fila);
   });
 }

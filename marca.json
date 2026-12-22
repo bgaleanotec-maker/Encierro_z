@@ -10,5 +10,6 @@
   "correoSoporte": "soporte@cumpliasoft.example",
   "playStoreUrl": "",
   "version": "1.0.0",
-  "versionCode": 1
+  "versionCode": 1,
+  "politicaPublicada": false
 }
