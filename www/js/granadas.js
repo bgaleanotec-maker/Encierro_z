@@ -208,6 +208,7 @@ export function despuesZombis(dt) {
     const nd = Math.hypot(x, z);
     if (nd < 1.15) continue; // ya te alcanzó: sigue contigo
     e.a = Math.atan2(x, z); e.d = nd;
+    if (Z.mundo.sala && Z.mundo.limite) e.d = Math.min(nd, Math.max(1.15, Z.mundo.limite(e.a))); // sin salirse por la pared
     e.atk = Math.max(e.atk, 0.3);
   }
 }

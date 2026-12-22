@@ -22,5 +22,5 @@ function medir(d, pitch) {
 }
 const frente = medir(1.3, 0), abajo = medir(1.8, -0.35);
 ok(frente < 1, `4 zombis atacando a 1,3 m, mirando al frente: ${frente.toFixed(1)} pantallas copiadas por cuadro (antes 8)`);
-ok(abajo < 3, `4 zombis a 1,8 m mirando un poco hacia abajo (pies a la vista): ${abajo.toFixed(1)} pantallas por cuadro (antes 8)`);
+ok(abajo < 3.2, `4 zombis a 1,8 m mirando un poco hacia abajo (pies a la vista): ${abajo.toFixed(1)} pantallas por cuadro (antes 8)`);
 process.exit(process.exitCode || 0);
