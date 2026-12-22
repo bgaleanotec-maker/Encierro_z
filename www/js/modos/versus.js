@@ -78,7 +78,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 
 // ------------------------------------------------------------ ganchos del juego
 const modo = {
-  id: 'versus', sinFin: true, maxVivos: 4,
+  id: 'versus', sinFin: true, maxVivos: 4, sinParedes: true,
   invulnerable() { return v.yo.invulT > 0 || (v.cuarto && !Cuarto.enCombate()); },
   actualizar, dibujar, indicadores,
   disparo, finDisparo,
@@ -92,6 +92,7 @@ const modo = {
   enPausa(dt) {
     const yo = v.yo;
     if (!yo.vivo && !yo.eliminado && yo.respawnT > 0) yo.respawnT = Math.max(0, yo.respawnT - dt);
+    Gr.actualizar(dt); // mi granada en el aire explota a tiempo para los demás
   },
   hud: pintarHud,
   fin() { return resumen(); },
@@ -154,8 +155,9 @@ export function empezar(m) {
   Cb.reiniciar(v.vidas); // 0 = sin límite de vidas
   G.modo = modo;
   armasPara('guerra'); // los niveles solo cambian el aspecto
+  Object.assign(marco, { x: yo.x, z: yo.z, off: yo.off });
   G.oleada = 5; // armas disponibles desde el inicio (las de la app siguen pidiendo la app)
-  if (!v.cuarto) mirarAlCentro();
+  if (!v.cuarto) { mirarAlCentro(); marco.off = yo.off; }
   if (v.mixto) prepararZombis(3, true);
   else { G.porGenerar = 0; G.oleadaActiva = false; G.sinFin = true; }
   S.sfxOleada();
@@ -214,6 +216,7 @@ function actualizar(dt) {
     const r = Math.hypot(yo.x, yo.z);
     if (r > ARENA) { yo.x *= ARENA / r; yo.z *= ARENA / r; }
   }
+  granadasEnSuSitio();
   if (v.esquiveCd > 0) v.esquiveCd -= dt;
   // los demás se acercan suave a su última posición conocida
   const k = 1 - Math.exp(-dt * 10);
@@ -368,6 +371,7 @@ export function recibir(m, from, f) {
       break;
     case 'gr': { // granada o bengala de otro jugador: se ve y se oye (el daño lo decide quien la lanzó)
       if (!permitido(f, 'gr', 7, 1500)) break;
+      granadasEnSuSitio();
       const p = aLocal(numero(m.x, -40, 40), numero(m.z, -40, 40)), q = aLocalVec(numero(m.vx, -40, 40), numero(m.vz, -40, 40));
       const y = numero(m.y, -3, 5), vy = numero(m.vy, -40, 40), mecha = numero(m.f, 0.1, 12);
       if (![p[0], p[1], q[0], q[1], y, vy, mecha].every(isFinite)) break;
@@ -583,14 +587,26 @@ function aLocalVec(ax, az) {
 function aLocal(ax, az) { return aLocalVec(ax - v.yo.x, az - v.yo.z); }
 export { aArena, aLocal };
 
+// Las granadas viven en el marco de quien las ve: si me muevo o reaparezco en otro lado, se quedan donde estaban en la
+// arena. Antes viajaban conmigo y explotaban a varios metros de donde los demás las veían.
+const marco = { x: 0, z: 0, off: 0 };
+function granadasEnSuSitio() {
+  const yo = v.yo;
+  if (yo.x === marco.x && yo.z === marco.z && yo.off === marco.off) return;
+  if (Gr.activas()) { const t = aLocalVec(marco.x - yo.x, marco.z - yo.z); Gr.reubicar(marco.off - yo.off, t[0], t[1]); }
+  marco.x = yo.x; marco.z = yo.z; marco.off = yo.off;
+}
+const TARDE_MS = 1500; // si la app estuvo dormida, una granada que ya nadie ve no hiere
+
 function granadaLanzada(o) {
   const p = aArena(o.x, o.z), q = aArenaVec(o.vx, o.vz);
+  o.vence = performance.now() + o.mecha * 1000 + TARDE_MS;
   enviar({ t: 'gr', k: o.tipo, x: r2(p[0]), y: r2(o.y), z: r2(p[1]), vx: r2(q[0]), vy: r2(o.vy), vz: r2(q[1]), f: r2(o.mecha) });
 }
 
 /** Mi granada explotó en (x, z) de mi marco: daño a los jugadores cerca, con caída por distancia. */
-function explosion(lx, lz, radio) {
-  if (v.terminado) return;
+function explosion(lx, lz, radio, o) {
+  if (v.terminado || (o && o.vence && performance.now() > o.vence)) return;
   const [ax, az] = aArena(lx, lz);
   for (const f of coop.jugadores.values()) {
     if (!f.conPos || !f.vivo || !f.conectado || mismoEquipo(f.id)) continue; // sin fuego amigo
