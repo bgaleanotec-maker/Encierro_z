@@ -1,7 +1,8 @@
 // Partidas completas de Guerra con bots en 2, 3, 4 y 8 celulares, cada uno con su reloj: al terminar, todos tienen el
 // mismo marcador, el mismo ganador y el mismo motivo; por vidas, por bajas, por tiempo y por equipos; con alguien
 // que se corta y vuelve a mitad, y varias partidas seguidas en la misma sala cambiando de modo.
-// Uso: node tests/guerra/partidas.mjs [2|3|4|8]
+// Uso: node tests/guerra/partidas.mjs          con 3 y con 8 (menos de 2 minutos)
+//      node tests/guerra/partidas.mjs 2|3|4|8  solo con esa cantidad
 import { ok, espera, hasta, todos, sala, empezar, aLaSala, cortar, sinErrores, fin } from './sala-worker.mjs';
 
 const solo = process.argv[2] || '';
@@ -30,7 +31,7 @@ async function terminar(P, ms, que) {
 }
 
 for (const n of [2, 3, 4, 8]) {
-  if (solo && +solo !== n) continue;
+  if (solo ? +solo !== n : n !== 3 && n !== 8) continue;
   console.log(`\n${n} jugadores`);
   const P = await sala(n);
   const jugar = (op, bot = '') => empezar(P, op).then(() => todos(P, `bot.on = true; bot.arma = -1; bot.granadas = 0.25; ${bot} return 1;`));

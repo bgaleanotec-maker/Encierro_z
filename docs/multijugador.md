@@ -129,6 +129,7 @@ Para otros controles (p. ej. deslizar en `input.js`): `import { mover, esquivar 
 
 Otras pruebas: `node tests/net/reconexion.mjs` y `node tests/net/mensajes.mjs` (PeerJS de mentira, sin internet) y
 `node tests/net/sala-juego.mjs` (tres páginas: fin, vidas, pausas, listos y mensajes falsos).
-Guerra a velocidad real, con un reloj distinto por celular: `node tests/guerra/partidas.mjs` (2, 3, 4 y 8 bots), `casos.mjs` y `topes.mjs`.
+Guerra a velocidad real, con un reloj distinto por celular: `node tests/guerra/partidas.mjs` (3 y 8 bots; con 2 o 4, pásalo como argumento), `casos.mjs`, `dano.mjs`,
+`topes.mjs` y `cruces.mjs`. Contra el juego construido: `construido.mjs`.
 
 Prueba: `node tests/juego/modos.mjs [zonas|todos|equipos]` (4 páginas en hilos sobre `?net=local`; capturas en `docs/capturas/modo-*.png`).
