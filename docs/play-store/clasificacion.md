@@ -44,6 +44,8 @@ Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
 | Las personas interactúan | **Sí** | **Sí** | Salas de 2 a 8 por enlace. Ven los nombres de los demás. |
 | Chat, voz, fotos o video entre personas | No | No | |
 | Comparte la ubicación con otros | No | No | No la usa. |
+| Apuntar a personas reales | No | **Sí** | Guerra en el mismo cuarto: la cámara muestra a quien juega contigo y le «disparas». Solo cuenta quien aceptó y se sincronizó. Si el juego dibuja sangre o heridas sobre esa persona, dilo: puede subir la edad. |
+| Compartir imágenes hacia afuera | No | **Sí**, si la persona quiere | La tarjeta de resultado puede llevar una foto del cuarto. No se publica dentro del juego. |
 | Compras digitales | **No** | **Sí** | Pase y paquetes por Google Play. La 1.0 no vende nada. |
 
 **Lo que puede salir**, como estimación y no como promesa: entre 12 y 16 en el sistema general, *Teen* en Estados Unidos y Canadá, y 16 en Europa y Alemania. La sangre y la Guerra entre jugadores empujan hacia arriba.
