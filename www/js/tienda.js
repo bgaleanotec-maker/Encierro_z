@@ -10,6 +10,8 @@ import { COBRO, PRECIOS_REFERENCIA, pase } from './cobro-config.js';
 import * as Cuenta from './cuenta.js';
 import { PLAY_BILLING } from './cuenta.js';
 import * as App from './tienda-app.js';
+import { esDesarrollo, PUBLICADO } from './entorno.js';
+import { esTWA } from './acceso.js';
 
 // Precios de referencia de la demo web: viven en cobro-config.js (único bloque con cifras de precio).
 export { PRECIOS_REFERENCIA };
@@ -40,8 +42,11 @@ export function formatearPrecio(valor, moneda, locale) {
 export function esCapacitor() {
   try { const c = globalThis.Capacitor; return !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform()); } catch (e) { return false; }
 }
-function esLocal() {
-  try { const h = globalThis.location && globalThis.location.hostname; return h === 'localhost' || h === '127.0.0.1'; } catch (e) { return false; }
+
+// La app de Android sirve sus archivos desde https://localhost. Se reconoce así aunque el puente de Capacitor
+// no haya cargado: antes, en ese caso, el juego se creía en desarrollo y regalaba compras de prueba.
+function esAppSinPuente() {
+  try { const l = globalThis.location; return !!l && l.protocol === 'https:' && l.hostname === 'localhost'; } catch (e) { return false; }
 }
 
 /**
@@ -76,7 +81,8 @@ export function crearVerificador(cobro = COBRO, fetchFn = globalThis.fetch, appI
  *   1. COBRO.proveedor === 'play' y Digital Goods API de Play disponible (TWA, Chrome 101+) → 'play'
  *      'play' en la app de Android (Capacitor, con la pieza instalada) → 'play', sin servidor
  *   2. App con el interruptor aún en 'simulado', o sin la pieza de cobro → 'pronto' (sin cobros)
- *   3. localhost o CONFIG.tiendaSimulada === true → 'simulado' (demo, no cobra nada)
+ *   3. desarrollo (http://localhost en el PC) o CONFIG.tiendaSimulada === true → 'simulado' (demo, no cobra nada).
+ *      Nunca en el juego construido (dist/: esa rama no existe) ni en una app de Android: ver entorno.js
  *   4. web pública → 'web' (se compra en la app)
  * confirmar(producto) → Promise<boolean>: diálogo de la compra de prueba (solo 'simulado').
  */
@@ -98,7 +104,8 @@ export async function detectarProveedor({ confirmar, cfg = CONFIG, cobro = COBRO
     if (st === 'lista') return App.crearProveedorApp({ verificar: conServidor(), jugador: () => Cuenta.getPlayer().id });
     return Cuenta.crearProveedorPronto(st === 'sin-conexion' ? 'sin-conexion' : 'pronto');
   }
-  if (esLocal() || (cfg && cfg.tiendaSimulada === true)) return Cuenta.crearProveedorSimulado({ confirmar });
+  if (esAppSinPuente()) return Cuenta.crearProveedorPronto(activado ? 'sin-conexion' : 'pronto');
+  if (!PUBLICADO && (esDesarrollo() || (cfg && cfg.tiendaSimulada === true && !esTWA()))) return Cuenta.crearProveedorSimulado({ confirmar });
   return Cuenta.crearProveedorWeb();
 }
 

@@ -21,6 +21,7 @@
 // Aquí no hay precios: los da Google Play en la moneda del jugador. Los precios de referencia de la
 // demo web viven solo en www/js/cobro-config.js (PRECIOS_REFERENCIA), igual que el catálogo y las reglas.
 import * as Prueba from './prueba.js';
+import { esDesarrollo, PUBLICADO } from './entorno.js';
 import { COBRO, idsTienda, pase as productoPase } from './cobro-config.js';
 
 const KEY_JUGADOR = 'sv.cuenta.v1';
@@ -138,16 +139,13 @@ export function setNombre(n) {
 const oyentes = new Set();
 
 function esLocalDev() {
-  try {
-    const l = globalThis.location;
-    if (!l) return false;
-    const local = l.hostname === 'localhost' || l.hostname === '127.0.0.1';
-    return local && l.protocol === 'http:' && /[?&]premium=1(?:&|$)/.test(l.search || '');
-  } catch (e) { return false; }
+  if (PUBLICADO) return false; // en el juego construido esto desaparece del código
+  try { return esDesarrollo() && /[?&]premium=1(?:&|$)/.test(globalThis.location.search || ''); } catch (e) { return false; }
 }
 
 function paseVigente(p, ahora) {
   if (!p || p.activo !== true) return false;
+  if (PUBLICADO && p.fuente !== 'play') return false; // un Pase de la demo, o escrito a mano, no vale en el juego publicado
   if (p.ausente > 0 && ahora - p.ausente >= GRACIA_MS) return false; // Google dejó de listarlo: venció o se reembolsó
   // Sin servidor no hay fecha: vale mientras Google lo liste, y hay que poder preguntarle cada cierto tiempo.
   if (p.expira == null) return p.fuente !== 'play' || ahora - (p.revisado || 0) <= SIN_CONEXION_MS;
@@ -212,8 +210,8 @@ function avisar() {
 // ---------- paquetes, consumibles y aspectos (caché local) ----------
 // { activos: { municionInfinita: hastaMs }, consumibles: { kit: cargas }, aspectos: [ids], aspecto: id|null,
 //   entregados: [tokens de consumibles ya dados], ausentes: { id de aspecto: desde cuándo Google no lo lista } }
-function tienda() {
-  const d = leerJSON(KEY_TIENDA) || {};
+function tienda(d = leerJSON(KEY_TIENDA)) {
+  if (!d || typeof d !== 'object') d = {};
   const activos = {}, consumibles = {};
   if (d.activos && typeof d.activos === 'object') for (const [k, v] of Object.entries(d.activos)) if (Number.isFinite(v)) activos[k] = v;
   if (d.consumibles && typeof d.consumibles === 'object') for (const [k, v] of Object.entries(d.consumibles)) if (Number.isInteger(v) && v > 0) consumibles[k] = v;
@@ -475,9 +473,26 @@ export function crearProveedorPlay(svc, { verificar = null, PaymentRequestCtor =
   };
 }
 
+// Un paquete gastado no se puede volver a pedir a Google: antes de gastarlo tiene que estar en el disco.
+// localStorage solo no alcanza (Chrome lo baja al disco segundos después), así que se deja copia en IndexedDB.
+async function asegurarPaquete(token) {
+  const s = tienda();
+  if (!s.entregados.includes(token)) return false; // no se pudo guardar: sin gastar, Google lo sigue listando
+  await Prueba.asegurarCopia(KEY_TIENDA, s);
+  return true;
+}
+// Si la app murió antes de que el localStorage llegara al disco, la copia tiene un comprobante que aquí falta.
+async function recuperarPaquetes() {
+  const c = await Prueba.leerCopia(KEY_TIENDA);
+  if (!c || !Array.isArray(c.entregados)) return;
+  const s = tienda();
+  if (c.entregados.some((x) => !s.entregados.includes(x))) guardarTienda(tienda(c));
+}
+
 // Confirma o gasta en Google lo que ya quedó guardado. Si falla, se repite en la próxima restauración.
 async function cerrar(prov, id, token) {
   if (!token || typeof prov.cerrar !== 'function') return;
+  if (CATALOGO[id].tipo === 'consumible' && !(await asegurarPaquete(token))) return;
   try { await prov.cerrar(id, token); } catch (e) { /* sin red: Google lo sigue listando */ }
 }
 
@@ -491,9 +506,12 @@ export async function purchase(id) {
   if (r && r.reason === 'ya-lo-tienes') { // comprado antes y sin entregar aquí: se recupera, no se cobra otra vez
     const x = await restore();
     if (x.ok && x.ids.includes(id)) return { ok: true, id };
+    // Ya se había entregado, pero Google no alcanzó a gastarlo: al restaurar se gastó. Ahora sí se puede comprar.
+    if (x.ok && CATALOGO[id].tipo === 'consumible') { try { r = await prov.comprar(id); } catch (e) { r = { ok: false, reason: 'error' }; } }
   }
   if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || 'error' };
   const info = r.info || {};
+  if (info.fuente === 'play') Prueba.anclar();
   otorgar(id, info);
   await cerrar(prov, id, info.token);
   return { ok: true, id };
@@ -511,6 +529,7 @@ export function restore() {
   return restaurando;
 }
 async function hacerRestore(prov) {
+  await recuperarPaquetes();
   const dados = new Set(tienda().entregados);
   let r;
   try { r = await prov.restaurar({ entregado: (x) => dados.has(x) }); } catch (e) { r = { ok: false, reason: 'error' }; }
