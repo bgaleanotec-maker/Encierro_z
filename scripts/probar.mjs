@@ -14,7 +14,7 @@ const TOPE = (+process.env.TOPE || 120) * 1000;
 const filtros = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 
 // Lo que no es una prueba (piezas que usan otras, medidores y capturas) o necesita algo más.
-const PIEZAS = /-worker\.mjs$|\/dom(-real)?\.mjs$|\/net\/escenario(-sala)?\.mjs$|pieza-falsa\.mjs$|\/ui\/css\.mjs$|\/fisica\/benchmark\.mjs$|\/rendimiento\/medir\.mjs$|\/capturas-armas\.mjs$|node_modules/;
+const PIEZAS = /-worker\.mjs$|\/dom(-real)?\.mjs$|\/net\/escenario(-sala)?\.mjs$|pieza-falsa\.mjs$|\/ui\/css\.mjs$|\/fisica\/benchmark\.mjs$|\/rendimiento\/medir\.mjs$|\/capturas-armas\.mjs$|\/seguridad\/(invitado|jugar)-dist\.mjs$|node_modules/;
 const faltaRed = !existsSync(join(RAIZ, 'server/node_modules')) || !existsSync(join(RAIZ, 'tests/net/node_modules'));
 const OMITIR = {
   'tests/net/test-local.mjs': 'necesita un navegador (Chromium con Playwright)',

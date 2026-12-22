@@ -169,7 +169,7 @@ export const _enlace = enlace;
 // ---------- Reconexión: lo que se perdió en un corte se reenvía ----------
 // Cada lado numera (sin mandar el número: el canal es ordenado) los mensajes 'd', 'j', 'l' y 'x', guarda los que el
 // otro aún no confirma ({t:'a',n} cada ~2 s) y, al volver por un canal nuevo, reenvía desde donde quedó.
-const MAX_PENDIENTES = 4000; // ~20 s de una sala de 8 llena; si se pasa, ya no se puede volver
+const MAX_SIN_CONFIRMAR = 4000; // ~20 s de una sala de 8 llena; si se pasa, ya no se puede volver
 // Posiciones, estados, impactos y avisos: viejos no sirven (y volver no debe costar la vida por tiros de hace 10 s).
 const EFIMERO = /"d":\{"t":"(ps|state|hit|gr|ping|zona)"/;
 function registro() {
@@ -181,7 +181,7 @@ function registro() {
     guardar(txt) {
       if (!this.activo) return;
       buf.push(txt);
-      if (buf.length > MAX_PENDIENTES) { const k = MAX_PENDIENTES >> 2; buf.splice(0, k); base += k; }
+      if (buf.length > MAX_SIN_CONFIRMAR) { const k = MAX_SIN_CONFIRMAR >> 2; buf.splice(0, k); base += k; }
     },
     /** El otro confirma que tiene hasta el n. */
     acusar(n) {
@@ -436,7 +436,7 @@ export async function createRoom(opts = {}) {
       if (v === 'fuera') return e.fin();
       if (m.t === 'a') return g.reg.acusar(m.n);
       if (m.t !== 'd' && m.t !== 'x') return;
-      if (!g.reg.llego(m.t === 'x' ? Math.max(1, Math.min(MAX_PENDIENTES, m.k | 0)) : 1)) return;
+      if (!g.reg.llego(m.t === 'x' ? Math.max(1, Math.min(MAX_SIN_CONFIRMAR, m.k | 0)) : 1)) return;
       if (m.t === 'd' && !v) repartir(g, m);
     }, causa => {
       clearTimeout(reloj); enPuerta.delete(e);
@@ -623,7 +623,7 @@ export async function joinRoom(rawCode, opts = {}) {
       if (e !== l) return;
       switch (m.t) {
         case 'a': reg.acusar(m.n); return;
-        case 'x': if (yo) reg.llego(Math.max(1, Math.min(MAX_PENDIENTES, m.k | 0))); return;
+        case 'x': if (yo) reg.llego(Math.max(1, Math.min(MAX_SIN_CONFIRMAR, m.k | 0))); return;
         case 'd':
           if (yo && reg.llego()) ev.emit('message', m.d, m.f || ID_ANFITRION);
           break;
