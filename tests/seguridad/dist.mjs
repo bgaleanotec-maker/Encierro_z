@@ -1,7 +1,7 @@
 // El juego construido (npm run construir): qué sale, qué no debe salir, y que arranca y se juega.
 //   ESBUILD=/ruta/a/node_modules/esbuild node tests/seguridad/dist.mjs    (ESBUILD solo si no está instalado)
 // Con --tiempo compara además el tiempo por cuadro de www/ y de lo construido.
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, cpSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, cpSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -29,7 +29,7 @@ try {
   const busca = (lista, re) => lista.filter((f) => re.test(leer(f)));
   const nada = (lista, re, m) => { const l = busca(lista, re); ok(!l.length, m + (l.length ? ': ' + l.map((f) => `${f} «${re.exec(leer(f))[0].slice(0, 60)}»`).join(', ') : '')); };
   nada(texto, /sourceMappingURL|sourceURL=/, 'sin mapas de fuente');
-  ok(!archivos.some((f) => /\.(map|md|ts)$|^\.|node_modules|LEEME/i.test(f)), 'sin mapas ni notas entre los archivos');
+  ok(!archivos.some((f) => /\.(map|md|ts)$|^\.(?!well-known\/)|node_modules|LEEME/i.test(f)), 'sin mapas ni notas entre los archivos');
   nada(codigo, /\b(TODO|FIXME|XXX|HACK)\b/, 'sin notas pendientes de desarrollo');
   // three.js trae comentarios suyos dentro del texto de sus sombreadores: no es código nuestro.
   nada(codigo.filter((f) => !/D_BlinnPhong/.test(leer(f))), /(^|[\s;{}])\/\/\s|\/\*(?!\*?\/)[^*]|<!--/, 'sin comentarios');
@@ -65,9 +65,9 @@ try {
   ok(/tiendaSimulada/.test(await falla({ www: W2, destino: join(tmp, 'd2') })), 'con la tienda de demostración encendida en marca.json');
   ok(/no lo borro/.test(await falla({ destino: AQUI })) && existsSync(join(AQUI, 'dist.mjs')), 'encima de una carpeta con otras cosas');
   writeFileSync(join(W2, 'js/config.js'), cfg);
-  writeFileSync(join(W2, 'version.json'), '{"version":"1.0.0"}'); writeFileSync(join(W2, 'sw.js'), '// comentario\nself.addEventListener("fetch", () => {});');
+  writeFileSync(join(W2, 'version.json'), '{"version":"1.0.0"}'); mkdirSync(join(W2, '.well-known')); writeFileSync(join(W2, '.well-known/assetlinks.json'), '[]'); writeFileSync(join(W2, 'sw.js'), '// comentario\nself.addEventListener("fetch", () => {});');
   const r2 = await construir({ www: W2, destino: join(tmp, 'd2') });
-  ok(r2.archivos.includes('version.json') && r2.archivos.includes('sw.js'), 'los archivos nuevos en la raíz (version.json, service worker) se copian solos');
+  ok(['version.json', 'sw.js', '.well-known/assetlinks.json'].every((f) => r2.archivos.includes(f)), 'los archivos nuevos en la raíz (version.json, service worker, assetlinks.json) se copian solos');
   ok(reducirHtml('<p>a  <b>b</b>\n c</p><!-- x --><script>a  b</script>') === '<p>a <b>b</b> c</p><script>a  b</script>\n', 'reducir el HTML no pega palabras ni toca scripts');
 
   console.log('\n3. Se juega');
