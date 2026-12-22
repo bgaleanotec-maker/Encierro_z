@@ -24,9 +24,12 @@ Guarda el `.jks` y la contraseña en tu gestor de contraseñas. **Nunca** lo sub
    - `ANDROID_KEYSTORE_BASE64`: salida de `base64 -w0 upload.jks` (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\llaves-android\upload.jks"))`)
    - `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`upload`), `ANDROID_KEY_PASSWORD` (la misma contraseña)
 2. *Actions > Android (AAB + APK) > Run workflow*, o sube una etiqueta: `git tag v1.0.0 && git push origin v1.0.0`.
-3. Al terminar, descarga los artefactos: `…-release-aab` (para Play) y `…-debug-apk` (para probar).
+3. Al terminar, descarga los artefactos:
+   - `…-release-apk`: **el que hay que probar en el celular**. Es la misma compilación que se publica, firmada con tu llave de subida.
+   - `…-release-aab`: para subir a Play.
+   - `…-debug-apk`: solo para buscar errores con el computador (Chrome > `chrome://inspect`). No es lo que recibe la gente.
 
-Sin los secretos el flujo igual corre, pero el AAB sale sin firmar y Play lo rechaza.
+Sin los secretos el flujo igual corre, pero el AAB sale sin firmar, Play lo rechaza y no hay APK release. Si la llave está y algún dato de firma falta o está mal, el flujo falla a la vista.
 
 ## Ruta B: Android Studio en tu PC con Windows
 
@@ -43,11 +46,19 @@ Sin los secretos el flujo igual corre, pero el AAB sale sin firmar y Play lo rec
 
 Atajo por terminal (después de poner las 4 variables en `%USERPROFILE%\.gradle\gradle.properties`, como explica `scripts/crear-llave.sh`): `npm run aab:release`. Queda en `android/app/build/outputs/bundle/release/`.
 
-## Probar en tu celular (APK de depuración)
+## Probar en tu celular: siempre la versión release
+
+Antes de subir algo a Play, instala el `…-release-apk` y juega con ese. La versión de depuración y la publicada se compilan distinto.
+
+- La primera vez **desinstala** la de depuración: tienen firmas distintas y Android no deja poner una sobre otra ("App no instalada"). Se borran los puntos, los ajustes y la prueba guardados en ese celular.
+- La de Google Play lleva otra firma (la de Google), así que antes de instalarla desde Play también hay que desinstalar esta. Las compras solo se pueden probar con la instalada desde Play.
+- Para la prueba final usa *Pruebas internas* de Play Console: es el paquete exacto que recibirá la gente.
+
+## APK de depuración
 
 - Activa *Opciones de desarrollador > Depuración USB*, conecta el celular y en Android Studio pulsa ▶ (Run), o
 - `npm run apk:debug` y copia `android/app/build/outputs/apk/debug/app-debug.apk` al celular para instalarlo (o usa el APK del artefacto de GitHub Actions).
-- La primera vez el juego pide permiso de cámara: acéptalo. Se juega en horizontal y con la pantalla siempre encendida.
+- La primera vez el juego pide permiso de cámara: acéptalo. Se juega en vertical (se cambia en Ajustes) y la pantalla no se apaga mientras juegas o estás en una sala.
 
 ## Cambiar el nombre del juego
 
@@ -64,12 +75,26 @@ Antes de cada publicación sube `versionCode` en 1 (y `version` si quieres, por 
 
 - Ícono 512×512: `resources/play-icon-512.png`
 - Gráfico destacado 1024×500: `resources/feature-graphic.png`
-- Capturas: tómalas del celular jugando, en horizontal.
+- Capturas: tómalas del celular jugando, en vertical u horizontal.
 - Seguridad de datos: declara para qué se usa la cámara. Si solo se muestra de fondo y ninguna imagen sale del celular, eso es lo que se declara.
 
 ## Notas técnicas
 
 - Cámara en el WebView: `getUserMedia` funciona porque Capacitor (`BridgeWebChromeClient.onPermissionRequest`) pide el permiso `CAMERA` en tiempo de ejecución y lo concede al WebView; el permiso está declarado en `AndroidManifest.xml`. Capacitor ya permite reproducir audio y video sin toque previo (`setMediaPlaybackRequiresUserGesture(false)`).
 - Cámara y giroscopio están marcados como opcionales (`required=false`) para no excluir equipos en Play.
-- Con `targetSdk` 36, Android 16 ignora el bloqueo a horizontal en pantallas grandes (tablets, plegables abiertos): el juego debe verse bien también en vertical ahí.
-- Pantalla completa inmersiva y pantalla siempre encendida: `MainActivity.java`. La interfaz debe respetar `env(safe-area-inset-*)` por el notch.
+- Con `targetSdk` 36, Android 16 ignora la orientación elegida en pantallas de 600 dp o más (tabletas, plegables abiertos), **salvo en los juegos** declarados con `android:appCategory="game"` ([cambios de Android 16](https://developer.android.com/about/versions/16/behavior-changes-16)). El manifiesto ya lo declara.
+- Botón Atrás: `MainActivity.java` pregunta a `www/js/atras.js`. Android 16 ya no llama a `onBackPressed()`; por eso usa `OnBackPressedDispatcher`. Si algún día se instala `@capacitor/app`, no agregar otro oyente de `backButton`.
+- Visor web (WebView) mínimo: 87. Con uno más viejo sale `www/actualiza.html`. Android 6 llega hasta el 106, así que `minSdk` 23 sirve si el visor está al día.
+- Sin bibliotecas nativas (`.so`), así que la exigencia de páginas de 16 KB no aplica. Si se agrega una pieza nueva, revisarlo en Play Console > *Explorador de App Bundle*.
+- Permisos: internet, estado de red, cámara y vibración. El micrófono no se usa ni se pide.
+- Pantalla completa inmersiva: `MainActivity.java`. La interfaz debe respetar `env(safe-area-inset-*)` por el notch.
+
+## R8 (encoger y ofuscar el Java): apagado
+
+El consejo de probar la versión release viene de ahí: R8 borra y renombra código, y a veces rompe algo que en depuración servía. Hoy está apagado (`minifyEnabled` en falso) por tres razones:
+
+1. El Java propio es mínimo (tres clases). El juego está en `www/`, en JavaScript, y **R8 no toca el JavaScript**: no lo esconde ni evita que lo copien.
+2. Solo ahorraría parte de las bibliotecas de Android (estimado: 1 a 2 MB; sin medir).
+3. Capacitor llama a los puentes por nombre. Si una regla falta, la app compila bien y falla al usarla: cámara, orientación, cobro. Todavía nadie ha probado esa combinación en un celular.
+
+Las reglas ya están en `android/app/proguard-rules.pro`. Para probarlo sin cambiar nada: *Actions > Android > Run workflow* con la casilla **R8**, o `./gradlew assembleRelease -Pr8`. Los artefactos salen con `-r8` en el nombre y con su `mapping.txt`. Si en el celular funcionan la cámara, girar la pantalla, Atrás, invitar por WhatsApp y la tienda, se puede dejar encendido.
