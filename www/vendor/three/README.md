@@ -8,3 +8,9 @@
   - `three.core.min.js` 065c1e27e1e87051cf65e2d41d2f8f102b5dc0e5decf87d3da5fd79da6432110
 - Uso: solo el modo AR (`www/js/xr/`), cargado al entrar en AR. El juego 2D no lo descarga.
 - Actualizar: `npm pack three@<versión>`, copiar los dos archivos de `build/` y `LICENSE`, correr `node tests/xr/modelo-zombi.mjs`.
+
+## gltf.min.js
+
+- `GLTFLoader` y `MeshoptDecoder` de `three@0.178.0` (`examples/jsm`), unidos y minificados con esbuild; importa `./three.module.min.js`.
+- Licencia: MIT (three.js y meshoptimizer, © Arseny Kapoulkine).
+- Uso: solo las armas 3D (`www/js/armas3d/`), cargado cuando la capa 3D se activa.
