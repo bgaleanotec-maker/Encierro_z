@@ -28,6 +28,9 @@ jobs:
           cache: npm
 
       - uses: android-actions/setup-android@v3
+        with:
+          # 'tools' ya no existe en el SDK; sin esto sdkmanager falla.
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
 
       - name: Dependencias
         run: npm ci
