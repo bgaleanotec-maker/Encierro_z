@@ -649,5 +649,11 @@ export default {
   'sala.empezarIgual': 'Empezar igual',
   'ajustes.comoJugar': 'Cómo jugar',
   'ajustes.temblor': 'Temblor de pantalla',
+  'ajustes.giro': 'Zombis desde',
+  'ajustes.giroFrente': 'Al frente (menos mareo)',
+  'ajustes.giroAmplio': 'Frente y lados',
+  'ajustes.giro360': 'Todo alrededor (360°)',
+  'ajustes.comodo': 'Oscurecer los bordes al girar (menos mareo)',
+  'comodo.descanso': 'Llevas 20 minutos jugando. Mira algo lejano unos segundos.',
   'red.reconectando': 'Reconectando con el anfitrión…',
 };

@@ -65,6 +65,7 @@ const OPCIONES = [
   { k: 'audio3d', t: 'ajustes.audio3d' },
   { k: 'sacudir', t: 'ajustes.sacudir' },
   { k: 'temblor', t: 'ajustes.temblor' },
+  { k: 'comodo', t: 'ajustes.comodo' },
   { k: 'numerosDano', t: 'ajustes.numerosDano' },
   { k: 'mostrarFps', t: 'ajustes.mostrarFps' },
 ];
@@ -117,6 +118,8 @@ function pintarAjustes() {
     selector('ajustes.orientacion', settings.orientacion, [['vertical', 'ajustes.vertical'], ['horizontal', 'ajustes.horizontal'], ['auto', 'ajustes.automatica']], cambiarOrientacion);
     selector('ajustes.mano', settings.mano, [['der', 'ajustes.manoDer'], ['izq', 'ajustes.manoIzq']], cambiarMano);
     selector('ajustes.calidad', settings.calidad, [['auto', 'ajustes.calidadAuto'], ['alta', 'ajustes.calidadAlta'], ['ahorro', 'ajustes.calidadAhorro']], (v) => { settings.calidad = v; ponerCalidad(v); });
+    // Zombis al frente o alrededor (contra el mareo; se aplica en la próxima partida). Ver comodo.js.
+    selector('ajustes.giro', settings.giro, [['frente', 'ajustes.giroFrente'], ['amplio', 'ajustes.giroAmplio'], ['360', 'ajustes.giro360']], (v) => { settings.giro = v; });
     // Idioma
     const li = document.createElement('label');
     li.className = 'opcion';

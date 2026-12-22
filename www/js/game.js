@@ -20,6 +20,7 @@ import * as Esc from './escenarios.js';
 import * as Niv from './armas-niveles.js';
 import * as FJ from './fisica-juego.js';
 import * as Rend from './rendimiento.js';
+import * as Comodo from './comodo.js';
 import { aspectoArma, onEntitlementChange } from './cuenta.js';
 
 const D2R = Math.PI / 180;
@@ -86,6 +87,9 @@ export function nuevaPartida(coop) {
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
   G.municionLibre = false;
+  // Zombis al frente (contra el mareo): el frente se fija con el primer zombi de la partida.
+  Z.mundo.frente = null; Z.mundo.arco = Comodo.arcoAjuste(settings.giro);
+  Comodo.reiniciar(); G.descansoPendiente = false;
   Z.limpiar(); limpiarFx(); FJ.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos();
   Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
   G.estado = 'juego';
@@ -160,6 +164,7 @@ function generarTick(dt) {
   if (r < G.gen.brute) tipo = 'brute';
   else if (r < G.gen.brute + G.gen.runner) tipo = 'runner';
   const rango = Math.min(Math.PI, 0.55 + (G.oleada - 1) * 0.42);
+  if (Z.mundo.frente === null) Z.mundo.frente = aim.yaw; // donde mira al empezar: ahí queda el frente
   if (Z.generar(tipo, aim.yaw, rango, 18, 28) && !G.sinFin) {
     G.gen[tipo]--; G.porGenerar--;
   }
@@ -493,6 +498,11 @@ function simular(dt) {
   actualizarPunteria(dt);
   linterna(G.estado === 'juego' && Esc.verCamara() && Esc.actual().capa === 'linterna'); // LED fijo en Apagón
   Esc.sincronizar(G.estado); // escenario, altura del celular y cuarto calibrado
+  if (Comodo.actualizar(dt, aim.deltaYaw, G.estado === 'juego')) G.descansoPendiente = true;
+  if (G.descansoPendiente && G.estado === 'juego' && !(G.oleadaActiva && !G.modo)) { // en Zombis, entre oleadas
+    G.descansoPendiente = false;
+    H.hudAviso(t('comodo.descanso'), 4500);
+  }
   if (G.estado === 'juego') actualizar(dt);
   else if (G.estado === 'titulo') atraer(dt);
   else if (G.estado === 'pausa' && (G.coop || (G.modo && G.modo.enPausa))) enPausaConOtros(dt);
@@ -605,6 +615,7 @@ export function tiempoRecarga(w) { return w.def.recarga * Cb.factorRecarga(); }
 
 // Pantalla de título: zombis lejanos que deambulan (no atacan).
 function atraer(dt) {
+  Z.mundo.frente = null; // en el título no hay frente fijo
   if (!aim.giro) aim.dragYaw = wrap(aim.dragYaw + dt * 0.04);
   let n = 0;
   for (let i = 0; i < Z.enemigos.length; i++) {
@@ -663,6 +674,7 @@ function dibujar(dt) {
   if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx);
   if (giro) ctx.restore();
   if (!(G.modo && G.modo.sinCapa)) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
+  if (jugando0) Comodo.dibujar(ctx, W, Hh); // viñeta al girar rápido (contra el mareo)
   luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
 
   if (jugando) {

@@ -2,6 +2,8 @@
 // con su descripción de una línea y sus botones ("Solo", "Con amigos", "Mismo cuarto"…). Un toque = a jugar.
 // Aquí se registran Zombis y Guerra; Polígono lo registra su propio módulo (se carga aparte, si existe).
 // El último modo usado queda resaltado (botón principal), para repetir con un toque.
+// Orden (Brian, 22 dic): Guerra es la línea principal y va primero; Zombis va segundo. Quien entra por
+// primera vez ve Guerra "Mismo cuarto" como botón principal.
 import { registrarModo, listarModos, botonesDe, alCambiar } from './modos/registro.js';
 import { t, onLang } from './i18n.js';
 
@@ -11,7 +13,7 @@ let caja = null;
 let candado = null;     // opcional (prueba gratis / tienda): fn(def, con) -> null | { texto, alTocar() }
 
 registrarModo({
-  id: 'zombis', nombreKey: 'modo.zombis.nombre', descKey: 'modo.zombis.desc', orden: 10,
+  id: 'zombis', nombreKey: 'modo.zombis.nombre', descKey: 'modo.zombis.desc', orden: 20,
   multijugador: true, gratisSiempre: true,
   iniciar(ctx) {
     if (ctx.con === 'amigos') ctx.ui.crearSala({ modo: 'zonas' });
@@ -19,7 +21,7 @@ registrarModo({
   },
 });
 registrarModo({
-  id: 'guerra', nombreKey: 'modo.guerra.nombre', descKey: 'modo.guerra.desc', orden: 20,
+  id: 'guerra', nombreKey: 'modo.guerra.nombre', descKey: 'modo.guerra.desc', orden: 10,
   multijugador: true, gratisSiempre: false, // igual que cuenta.js (modosGratis): tras la prueba, con Pase
   botones: [{ id: 'cuarto', key: 'sel.cuarto' }, { id: 'remoto', key: 'sel.remoto' }],
   iniciar(ctx) {
@@ -31,7 +33,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
 
 function ultimo() {
   try { const o = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (o && o.id) return o; } catch (e) { /* nada */ }
-  return { id: 'zombis', con: 'solo' };
+  return { id: 'guerra', con: 'cuarto' };
 }
 function guardarUltimo(id, con) { try { localStorage.setItem(CLAVE, JSON.stringify({ id, con })); } catch (e) { /* nada */ } }
 

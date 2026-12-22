@@ -2,7 +2,7 @@
 export const CONFIG = {
   nombre: "Encierro Z",
   nombreCorto: "Encierro Z",
-  lema: "Zombis en tu propia casa. Apunta moviendo el celular.",
+  lema: "Guerra entre amigos o zombis en tu casa. Apunta moviendo el celular.",
   appId: "co.cumpliasoft.encierroz",
   webUrl: "https://encierro-z.onrender.com",
   colorPrimario: "#c8102e",

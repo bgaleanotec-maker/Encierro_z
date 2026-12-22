@@ -3,7 +3,7 @@ export const meta = { code: 'en', nombre: 'English', html: 'en' };
 
 export default {
   // Brand
-  'marca.lema': 'Zombies in your own home. Aim by moving your phone.',
+  'marca.lema': 'War with your friends or zombies at home. Aim by moving your phone.',
 
   // Title
   'titulo.solo': 'Play solo',
@@ -647,5 +647,11 @@ export default {
   'sala.empezarIgual': 'Start anyway',
   'ajustes.comoJugar': 'How to play',
   'ajustes.temblor': 'Screen shake',
+  'ajustes.giro': 'Zombies come from',
+  'ajustes.giroFrente': 'The front (less dizziness)',
+  'ajustes.giroAmplio': 'Front and sides',
+  'ajustes.giro360': 'All around (360°)',
+  'ajustes.comodo': 'Darken the edges when turning (less dizziness)',
+  'comodo.descanso': 'You have played for 20 minutes. Look at something far away for a few seconds.',
   'red.reconectando': 'Reconnecting to the host…',
 };
