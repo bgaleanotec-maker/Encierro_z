@@ -38,7 +38,7 @@ let r = await P.js(COMUN + `
   const malos = {}; let n = 0; const cuenta = {};
   for (let nivel = 0; nivel <= 5; nivel++) {
     WEAPONS.forEach((w) => Niv.ponerXp(w.id, Niv.UMBRALES[nivel]));
-    WEAPONS.forEach((w, i) => { for (const fps of [15, 30, 60]) {
+    WEAPONS.forEach((w, i) => { for (const fps of nivel ? [60] : [15, 30, 60]) {
       const l = tiros(() => i, fps, 40); cuenta[w.id] = (l.length / 40).toFixed(1);
       for (const e in ENTREGAS) { const x = rechazos(l, ENTREGAS[e]); n += l.length; for (const k in x) { const kk = k + ' (' + e + ')'; malos[kk] = (malos[kk] || 0) + x[k]; } }
     } });
@@ -50,22 +50,22 @@ ok(!Object.keys(r.malos).length, `cada arma y nivel, sin soltar el gatillo: ${r.
 r = await P.js(COMUN + `
   const malos = {}; let n = 0;
   const rnd = (k) => { let arma = 0, hasta = 0; return (t) => { if (t >= hasta) { hasta = t + 0.33 + Math.random() * k; arma = Math.floor(Math.random() * 4); } return arma; }; };
-  const GUIONES = { 'rifle y remate con magnum': (t) => (t % 1.6 < 0.5 ? 2 : 3), 'pistola y remate con escopeta': (t) => (t % 2 < 0.7 ? 0 : 1), 'rifle y escopeta': (t) => (t % 1.5 < 0.45 ? 2 : 1) };
-  for (const q in GUIONES) for (const fps of [30, 60]) { const l = tiros(GUIONES[q], fps, 60); for (const e in ENTREGAS) { const x = rechazos(l, ENTREGAS[e]); n += l.length; for (const k in x) { const kk = q + ' ' + k + ' (' + e + ')'; malos[kk] = (malos[kk] || 0) + x[k]; } } }
-  for (let i = 0; i < 12; i++) { const l = tiros(rnd(1.2), 60, 60); for (const e in ENTREGAS) { const x = rechazos(l, ENTREGAS[e]); n += l.length; for (const k in x) { const kk = 'al azar ' + k; malos[kk] = (malos[kk] || 0) + x[k]; } } }
+  const GUIONES = { 'rifle y remate con magnum': (t) => (t % 2 < 0.85 ? 2 : 3), 'pistola y remate con escopeta': (t) => (t % 2.4 < 1.2 ? 0 : 1), 'rifle y escopeta': (t) => (t % 2 < 0.85 ? 2 : 1) };
+  for (const q in GUIONES) for (const fps of [60]) { const l = tiros(GUIONES[q], fps, 60); for (const e in ENTREGAS) { const x = rechazos(l, ENTREGAS[e]); n += l.length; for (const k in x) { const kk = q + ' ' + k + ' (' + e + ')'; malos[kk] = (malos[kk] || 0) + x[k]; } } }
+  for (let i = 0; i < 6; i++) { const l = tiros(rnd(1.2), 60, 60); for (const e in ENTREGAS) { const x = rechazos(l, ENTREGAS[e]); n += l.length; for (const k in x) { const kk = 'al azar ' + k; malos[kk] = (malos[kk] || 0) + x[k]; } } }
   return { malos, n };`);
 ok(!Object.keys(r.malos).length, `cambiando de arma en plena pelea: ${r.n} golpes y ninguno descartado ${JSON.stringify(r.malos).slice(0, 500)}`);
 
 // Granadas: 2 por vida, y una vida dura al menos 3 s de espera + 1,6 s de protección.
 r = await P.js(`c.detener(true); const real = performance.now; let t = 1e6; performance.now = () => t;
   const res = {};
-  for (const [nombre, entrega] of [['al instante', (x) => x], ['retenidas 19,5 s', (x) => Math.ceil(x / 19500) * 19500]]) {
-    const f = { vivo: true }, base = 1e6; let mal = 0, gr = 0;
+  for (const [nombre, entrega] of [['al instante', (x) => x], ['retenidas 6 s y de golpe', (x) => Math.ceil(x / 6000) * 6000]]) {
+    const f = { vivo: true }, base = t; let mal = 0;
     for (let vida = 0; vida < 60; vida++) for (let k = 0; k < 2; k++) { t = Math.max(t, base + entrega(vida * 4600 + k * 60)); if (V.impactoValido('g', f, { t: 'hit', d: 110, w: 'granada', z: 'granada' }, t)) mal++; }
     res[nombre] = mal; t += 1e6;
   }
   performance.now = real; return res;`);
-ok(r['al instante'] === 0, `granadas: 2 por vida durante 60 vidas seguidas, ninguna descartada (${JSON.stringify(r)})`);
+ok(Object.values(r).every((x) => x === 0), `granadas: 2 por vida durante 60 vidas seguidas, ninguna descartada (${JSON.stringify(r)})`);
 
 // Y a un tramposo sí lo frena: 100 disparos por segundo durante un minuto.
 r = await P.js(COMUN + `

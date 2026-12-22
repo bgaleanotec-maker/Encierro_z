@@ -43,7 +43,8 @@ Solo el anfitrión empieza, cambia la sala, abre zonas y termina la partida. Los
 - Zombis: 25 bajas seguidas y luego 6 por segundo; vida y puntos dentro de rangos. Si todos los que siguen en pie llevan 60 s en
   pausa y hay caídos esperando, la partida termina.
 - Guerra: cada quien avisa solo de su propia caída (una cada 3 s, y las vidas solo bajan); daño y cadencia máximos por arma;
-  5 granadas seguidas y una más cada 4 s.
+  5 granadas seguidas y una más cada 2 s. Cada impacto gasta el tiempo entre tiros de su arma y se admiten hasta 21 s juntos (lo más que la
+  red retiene mensajes): ningún golpe legítimo se descarta (`tests/guerra/topes.mjs`).
 - No se puede evitar sin un servidor: que un navegador modificado no acepte el daño que recibe, o que apunte solo.
 
 ## Qué datos viajan
@@ -121,12 +122,13 @@ Para otros controles (p. ej. deslizar en `input.js`): `import { mover, esquivar 
 - Sala: `{t:'sala', modo, mixto, max, listos}` (anfitrión) · `{t:'listo', v}` · `{t:'start', modo, mixto, wave, q | equipos, salidas, colores, limite, tiempo}` · `{t:'ping'}` (¡Ayuda!).
 - Zonas: `{t:'state', hp, kills, score, alive, weapon}` (4/s) · `{t:'kill'}` · `{t:'down'}` · anfitrión: `{t:'zona', n, k, q}`, `{t:'zona-ok', n}`, `{t:'zona-start', n, q}`, `{t:'revive', id}`, `{t:'victoria'}` · `{t:'end'}`.
 - Versus: `{t:'ps', x, z, a, p, hp, v, i, s}` (8/s; los avatares se interpolan) · `{t:'hit', d, h}` por `sendTo` al herido (decide quien dispara) ·
-  `{t:'frag', by, v, k}` (lo manda quien muere; `k` evita contarlo dos veces) · anfitrión: `{t:'vfin', razon, tabla}`.
+  `{t:'frag', by, v, k}` (lo manda quien muere; `k` evita contarlo dos veces) · anfitrión: `{t:'vfin', razon, tabla, eq}` (`eq`: bajas [azul, rojo], con las de quienes ya salieron).
 - Cuarto: `ps` a 10/s con `h` (altura del celular), `e` (error m), `sc` (1 = en combate), `fu` ('g'|'a'), `ts` · `{t:'cs', k:'ventana'|'sinc'|'desinc'|'lugar'|'ya'}` (sincronizar y empezar) · `hit` lleva `b` (daño base) y `cf` (rayo: x, z, h, a, p, tol) para que el herido confirme.
 - Si un invitado sale, desaparece de la lista y la partida sigue (en zonas, si queda uno solo, sigue con oleadas normales).
   Si el anfitrión sale, la partida termina para todos con el mensaje "El anfitrión salió. La partida terminó.".
 
 Otras pruebas: `node tests/net/reconexion.mjs` y `node tests/net/mensajes.mjs` (PeerJS de mentira, sin internet) y
 `node tests/net/sala-juego.mjs` (tres páginas: fin, vidas, pausas, listos y mensajes falsos).
+Guerra a velocidad real, con un reloj distinto por celular: `node tests/guerra/partidas.mjs` (2, 3, 4 y 8 bots), `casos.mjs` y `topes.mjs`.
 
 Prueba: `node tests/juego/modos.mjs [zonas|todos|equipos]` (4 páginas en hilos sobre `?net=local`; capturas en `docs/capturas/modo-*.png`).

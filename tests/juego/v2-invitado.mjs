@@ -185,14 +185,14 @@ const enem = readFileSync(new URL('../../www/js/enemies.js', import.meta.url), '
 r = await NAT.js(`const s = await c.imp('settings.js'); return { t: s.settings.temblor, s: s.settings.sacudir };`);
 ok(/settings\.temblor/.test(enem) && !/temblor[^\n]*settings\.sacudir/.test(enem) && r.t === true, 'D2: el temblor de los zombis grandes tiene su propio ajuste (no depende de "Sacudir para recargar")');
 r = await NAT.js(`const V = await c.imp('modos/versus.js'); const f = { vivo: true }; const res = [];
-  for (let i = 0; i < 20; i++) res.push(V.impactoValido('j1', f, { t: 'hit', d: 27, w: 'pistola', z: 'cuerpo' }, 1000));
+  for (let i = 0; i < 400; i++) res.push(V.impactoValido('j1', f, { t: 'hit', d: 27, w: 'pistola', z: 'cuerpo' }, 1000));
   return { ok: res.filter((x) => !x).length, rech: res[res.length - 1],
     muerto: V.impactoValido('j2', { vivo: false, tm: 1 }, { d: 27, w: 'pistola' }, 1000),
     elim: V.impactoValido('j3', { vivo: true, eliminado: true }, { d: 27, w: 'pistola' }, 1000),
     dano: V.impactoValido('j4', { vivo: true }, { d: 240, w: 'pistola' }, 1000),
     gr: V.impactoValido('j5', { vivo: false, tm: 2 }, { d: 100, w: 'granada', z: 'granada' }, 1000),
     luego: V.impactoValido('j1', f, { d: 27, w: 'pistola' }, 2100) };`);
-ok(r.ok === 8 && r.rech === 'cadencia' && r.luego === '', `B4: pistola: ${r.ok} impactos por segundo aceptados (cadencia 0,18 s), el resto rechazado`);
+ok(r.ok === 117 && r.rech === 'cadencia' && r.luego === '', `B4: pistola: ${r.ok} impactos juntos como mucho (los que la red puede retener en 20 s), el resto rechazado; tests/guerra/topes.mjs`);
 ok(r.muerto === 'no-vivo' && r.elim === 'no-vivo' && r.dano === 'dano' && r.gr === '', 'B4: se rechazan tiros de jugadores caídos o eliminados y daño imposible; la granada ya lanzada vale');
 
 // ---------------------------------------------------------------- 6. A3 / B3 / C5 / C6: cámara
