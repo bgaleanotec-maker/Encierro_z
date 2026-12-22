@@ -2,8 +2,12 @@
 import { G, recargar, cambiarArma, ciclarArma } from './game.js';
 import { arrastrar } from './aim.js';
 import { settings } from './settings.js';
-import { initAudio } from './audio.js';
+import { initAudio, sfxCura } from './audio.js';
 import { iniciarOrientacion, alRotar } from './orientacion.js';
+import * as Gr from './granadas.js';
+import * as Cb from './combate.js';
+import { hudAviso } from './hud.js';
+import { t } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const punteros = new Map();
@@ -54,6 +58,26 @@ export function cancelarToques() {
   }
   G.gatillo = false;
   G.apuntando = false;
+  Gr.cancelar();
+  Cb.cancelarCura();
+}
+
+// Vendar / botiquín: mantener el botón; soltar antes de tiempo cancela.
+function empezarCura(tipo) {
+  if (G.estado !== 'juego' || G.caido) return;
+  const r = Cb.empezarCura(tipo);
+  if (r && r !== 'ocupado') hudAviso(t('equipo.' + r), 1400);
+  else if (!r) sfxCura(tipo);
+}
+function soltarCura(tipo) { if (Cb.C.curando === tipo) Cb.cancelarCura(); }
+
+function granadaPresionar() {
+  if (G.estado !== 'juego' || G.caido) return;
+  if (!Gr.preparar() && Gr.inv.granadas <= 0) hudAviso(t('equipo.sinGranadas'), 1200);
+}
+function bengala() {
+  if (G.estado !== 'juego' || G.caido) return;
+  if (!Gr.lanzarBengala() && Gr.inv.bengalas <= 0) hudAviso(t('equipo.sinBengalas'), 1200);
 }
 
 export function iniciarControles(opts) {
@@ -63,6 +87,11 @@ export function iniciarControles(opts) {
   botonSostenido($('btnDisparar'), () => { G.gatillo = true; }, () => { G.gatillo = false; });
   botonSostenido($('btnApuntar'), () => { G.apuntando = true; }, () => { G.apuntando = false; });
   $('btnRecargar').addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); recargar(); });
+  // granada: mantener = sacar el pasador y ver la trayectoria (la mecha corre); soltar = lanzar
+  botonSostenido($('btnGranada'), granadaPresionar, () => Gr.soltar());
+  $('btnBengala').addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); bengala(); });
+  botonSostenido($('btnVendar'), () => empezarCura('venda'), () => soltarCura('venda'));
+  botonSostenido($('btnBotiquin'), () => empezarCura('botiquin'), () => soltarCura('botiquin'));
   $('btnPausa').addEventListener('click', () => { if (ganchos.pausa) ganchos.pausa(); });
   $('btnAyuda').addEventListener('click', () => { if (ganchos.ayuda) ganchos.ayuda(); });
   $('barraArmas').addEventListener('click', (e) => {
@@ -108,6 +137,9 @@ export function iniciarControles(opts) {
       const dx = p.x - p.x0, dy = p.y - p.y0, dt = performance.now() - p.t0;
       if (dt > 800) return;
       if (dy > 60 && dy > Math.abs(dx) * 1.2) recargar();
+      else if (dy < -70 && -dy > Math.abs(dx) * 1.2 && dt < 450) { // gesto rápido hacia arriba: lanzar granada
+        if (!Gr.lanzarRapido() && Gr.inv.granadas <= 0) hudAviso(t('equipo.sinGranadas'), 1200);
+      }
       else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) ciclarArma(dx < 0 ? 1 : -1);
     } else if (p.tipo === 'raton' && p.movio < 6) {
       // clic sin arrastrar con el mouse = un disparo
@@ -133,6 +165,10 @@ export function iniciarControles(opts) {
       case 'KeyE': ciclarArma(1); break;
       case 'ShiftLeft': case 'ShiftRight': case 'KeyC': G.apuntando = true; break;
       case 'Escape': case 'KeyP': if (ganchos.pausa) ganchos.pausa(); break;
+      case 'KeyG': if (!e.repeat) granadaPresionar(); break;
+      case 'KeyB': if (!e.repeat) bengala(); break;
+      case 'KeyV': if (!e.repeat) empezarCura('venda'); break;
+      case 'KeyH': if (!e.repeat) empezarCura('botiquin'); break;
       case 'ArrowLeft': arrastrar(-0.06, 0); break;
       case 'ArrowRight': arrastrar(0.06, 0); break;
       case 'ArrowUp': arrastrar(0, 0.04); break;
@@ -144,6 +180,9 @@ export function iniciarControles(opts) {
   window.addEventListener('keyup', (e) => {
     if (e.code === 'Space' || e.code === 'KeyF') G.gatillo = false;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') G.apuntando = false;
+    if (e.code === 'KeyG') Gr.soltar();
+    if (e.code === 'KeyV') soltarCura('venda');
+    if (e.code === 'KeyH') soltarCura('botiquin');
   });
   window.addEventListener('wheel', (e) => {
     if (G.estado === 'juego' && Math.abs(e.deltaY) > 10) ciclarArma(e.deltaY > 0 ? 1 : -1);

@@ -15,6 +15,14 @@ export const TIPOS = {
   brute:  { id: 'brute',  hp: 220, vel: 0.85, alto: 2.3, ancho: 0.86, dano: 22, ataque: 1.6, puntos: 500, empujeRes: 0.3 },
 };
 
+// Ajustes del escenario y del cuarto (los pone escenarios.js en cada cuadro).
+// sala: modo cámara a escala de cuarto. limite(yaw): distancia máxima (la pared);
+// aparicion(yaw, rnd): distancia al aparecer; puerta(): dirección preferida o null.
+export const mundo = {
+  sala: false, limite: null, aparicion: null, puerta: null,
+  velMult: 1, rangoMin: 0, bata: 0, ocultar: false, desvanecerPies: false,
+};
+
 const MAX = 40;
 const pool = [];
 export const enemigos = []; // activos (vivos o cayendo), ordenados lejos -> cerca al dibujar
@@ -39,8 +47,12 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   if (!e) return null;
   const T = TIPOS[tipo] || TIPOS.walker;
   e.T = T;
-  e.a = wrap(yawCentro + (Math.random() * 2 - 1) * rango);
-  e.d = dMin + Math.random() * (dMax - dMin);
+  const pu = mundo.puerta ? mundo.puerta() : null;
+  if (pu !== null && pu !== undefined && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
+  else e.a = wrap(yawCentro + (Math.random() * 2 - 1) * Math.max(rango, mundo.rangoMin));
+  e.d = mundo.sala && mundo.aparicion ? mundo.aparicion(e.a, Math.random()) : dMin + Math.random() * (dMax - dMin);
+  e.entra = mundo.sala ? 0.6 : 0; // aparece desde la pared (se desvanece hacia adentro)
+  e.bata = Math.random() < mundo.bata;
   e.hp = T.hp;
   e.fase = Math.random() * 6.28;
   e.sw = Math.random() * 6.28;
@@ -59,6 +71,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.tilt = (Math.random() - 0.5) * 0.35;
   e.pacifico = false;
   e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false;
+  e.pierna = false; e.brazo = false; // heridas por zona (combate v2): cojea / pega más suave
   enemigos.push(e);
   return e;
 }
@@ -75,9 +88,11 @@ export function actualizar(dt, t, cb, pacificos) {
       continue;
     }
     const T = e.T;
-    let v = T.vel;
+    let v = T.vel * mundo.velMult;
+    if (e.entra > 0) { e.entra -= dt; v = 0; }
     if (e.golpe > 0) e.golpe -= dt;
     if (e.aturdido > 0) { e.aturdido -= dt; v *= 0.25; }
+    if (e.pierna) v *= 0.55; // tiro en la pierna: cojea
     const cojera = T.id === 'walker' ? (0.55 + 0.45 * Math.abs(Math.sin(e.fase * 0.5))) : 1;
     const s0 = Math.sin(e.fase);
     e.fase += dt * (T.id === 'runner' ? 9 : T.id === 'brute' ? 3.2 : 4.2);
@@ -128,6 +143,16 @@ export function actualizar(dt, t, cb, pacificos) {
       }
     }
   }
+  if (mundo.sala && mundo.limite) {
+    for (let i = 0; i < enemigos.length; i++) limitar(enemigos[i]);
+  }
+}
+
+// Nunca más lejos que la pared del cuarto (modo cámara).
+function limitar(e) {
+  if (!mundo.sala || !mundo.limite) return;
+  const lim = mundo.limite(e.a);
+  if (e.d > lim) e.d = lim;
 }
 
 function porProfundidad(a, b) { return b.prof - a.prof; }
@@ -182,10 +207,18 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     const cuerpo = !cabeza && px >= e.bx0 && px <= e.bx1 && py >= e.by0 && py <= e.by1;
     if (!cabeza && !cuerpo) continue;
     hits++;
-    const d = dano * (cabeza ? 2.2 : 1);
+    // zona del cuerpo (combate v2): piernas debajo de la cadera, brazos a los lados del torso
+    let zona = cabeza ? 'cabeza' : 'torso';
+    if (!cabeza) {
+      if (py > e.sy - (e.sy - e.by0) * 0.65) zona = 'pierna';
+      else if (Math.abs(px - e.sx) > (e.bx1 - e.sx) * 0.66) zona = 'brazo';
+    }
+    if (zona === 'pierna') e.pierna = true; else if (zona === 'brazo') e.brazo = true;
+    const d = dano * (cabeza ? 2.2 : zona === 'pierna' ? 0.75 : zona === 'brazo' ? 0.8 : 1);
     e.hp -= d;
     e.flash = 0.07;
     e.d = Math.min(30, e.d + empuje * e.T.empujeRes);
+    limitar(e);
     e.aturdido = Math.max(e.aturdido, 0.12 * e.T.empujeRes + (cabeza ? 0.1 : 0));
     e.golpe = 0.22; e.golpeCab = cabeza;
     e.golpeLado = px < e.sx ? 1 : -1;
@@ -196,7 +229,7 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     if (e.hp <= 0) { e.muerto = true; e.tm = 0; murio = true; e.muerteCab = cabeza; e.lado = e.golpeLado; }
     marcaImpacto(cabeza, murio);
     if (cabeza) haptico('cabeza'); else if (murio) haptico('baja');
-    cb.impacto(e, cabeza, murio, d);
+    cb.impacto(e, cabeza, murio, d, zona);
   }
   if (hits === 0) fallo(px, py);
   return hits;
@@ -226,6 +259,7 @@ const BASE = {
   pant: [46, 48, 54], pantD: [22, 22, 26],
   sangre: [92, 8, 10], boca: [16, 4, 4], cuenca: [6, 6, 5], diente: [176, 166, 132], pelo: [22, 20, 18],
   ojo: [236, 226, 150],
+  bata: [150, 178, 172], bataD: [84, 106, 102], // bata de hospital
 };
 const NB = 6;
 const PALS = [];
@@ -238,6 +272,7 @@ for (let b = 0; b <= NB; b++) {
     piel: m(BASE.piel), pielL: m(BASE.pielL), pielD: flash ? 'rgb(235,225,220)' : mezcla(BASE.pielD, f),
     ropa: BASE.ropa.map(m), ropaD: BASE.ropaD.map(c => flash ? 'rgb(230,225,220)' : mezcla(c, f)),
     pant: m(BASE.pant), pantD: flash ? 'rgb(225,220,215)' : mezcla(BASE.pantD, f),
+    bata: m(BASE.bata), bataD: flash ? 'rgb(230,228,224)' : mezcla(BASE.bataD, f),
     sangre: flash ? 'rgb(255,200,200)' : mezcla(BASE.sangre, f * 0.6),
     boca: mezcla(BASE.boca, f * 0.3), cuenca: mezcla(BASE.cuenca, f * 0.25),
     diente: m(BASE.diente), pelo: mezcla(BASE.pelo, f * 0.5),
@@ -271,7 +306,9 @@ function gradientes(ctx, pal, T) {
   const H = T.alto;
   const sombraV = ctx.createLinearGradient(0, -H * 0.8, 0, -H * 0.45);
   sombraV.addColorStop(0, 'rgba(0,0,0,0)'); sombraV.addColorStop(1, 'rgba(0,0,0,0.4)');
-  g = { head, torso, piel, sockets, sombraV };
+  const bata = ctx.createLinearGradient(-w, 0, w, 0);
+  bata.addColorStop(0, pal.bata); bata.addColorStop(0.5, pal.bata); bata.addColorStop(1, pal.bataD);
+  g = { head, torso, piel, sockets, sombraV, bata };
   pal.grad[T.id] = g;
   return g;
 }
@@ -279,11 +316,88 @@ function gradientes(ctx, pal, T) {
 function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
 
 export function dibujar(ctx) {
+  if (mundo.ocultar) return;
   for (let i = 0; i < enemigos.length; i++) {
     const e = enemigos[i];
     if (!e.vis) continue;
+    if (mundo.desvanecerPies && !e.muerto && e.d < 2.4 && piesDesvanecidos(ctx, e)) continue;
     dibujarUno(ctx, e);
   }
+}
+
+// Con la cámara real y un zombi muy cerca, la parte de abajo (pies y espinillas, que es donde
+// más se nota que no hay piso dibujado) se desvanece un poco. Se dibuja aparte y se recorta.
+let lienzoPies = null;
+function piesDesvanecidos(ctx, e) {
+  const c = ctx.canvas;
+  if (!c || typeof document === 'undefined' || !ctx.getTransform) return false;
+  if (!lienzoPies) {
+    try { lienzoPies = document.createElement('canvas'); } catch (err) { lienzoPies = null; }
+    if (!lienzoPies || !lienzoPies.getContext) { lienzoPies = false; return false; }
+  }
+  if (lienzoPies === false) return false;
+  if (lienzoPies.width !== c.width || lienzoPies.height !== c.height) { lienzoPies.width = c.width; lienzoPies.height = c.height; }
+  const o = lienzoPies.getContext('2d');
+  if (!o) return false;
+  o.setTransform(1, 0, 0, 1, 0, 0);
+  o.globalCompositeOperation = 'source-over';
+  o.globalAlpha = 1;
+  o.clearRect(0, 0, lienzoPies.width, lienzoPies.height);
+  o.setTransform(ctx.getTransform());
+  dibujarUno(o, e);
+  const k = Math.min(0.7, Math.max(0, (2.4 - e.d) / 1.1) * 0.7);
+  const alto = e.T.alto * 0.32 * e.sv;
+  const gr = o.createLinearGradient(0, e.sy - alto, 0, e.sy);
+  gr.addColorStop(0, 'rgba(0,0,0,0)');
+  gr.addColorStop(1, `rgba(0,0,0,${k.toFixed(3)})`);
+  o.globalCompositeOperation = 'destination-out';
+  o.fillStyle = gr;
+  const ancho = e.T.ancho * 3 * e.s;
+  o.fillRect(e.sx - ancho, e.sy - alto, ancho * 2, alto + 0.2 * e.s);
+  o.globalCompositeOperation = 'source-over';
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(lienzoPies, 0, 0);
+  ctx.restore();
+  return true;
+}
+
+// Sombra de contacto apoyada en el piso: un disco proyectado con la misma cámara que el
+// zombi (perspectiva y giro correctos), más oscuro bajo los pies, y una mancha tenue.
+const qc = { x: 0, y: 0, d: 0, s: 0 }, ql = { x: 0, y: 0, d: 0, s: 0 }, qr = { x: 0, y: 0, d: 0, s: 0 };
+let gradSombra = null, gradMancha = null;
+function sombraPiso(ctx, e, alpha) {
+  const T = e.T, X = e.wx, Z = e.wz, sa = Math.sin(e.a), ca = Math.cos(e.a);
+  const r = T.ancho * 0.8;
+  if (!proyectar(X, -OJO, Z, qc, 0.1)) return false;
+  if (!proyectar(X + ca * r, -OJO, Z - sa * r, ql, 0.1)) return false;
+  if (!proyectar(X + sa * r, -OJO, Z + ca * r, qr, 0.1)) return false;
+  if (!gradSombra) {
+    gradSombra = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradSombra.addColorStop(0, 'rgba(0,0,0,0.62)');
+    gradSombra.addColorStop(0.45, 'rgba(0,0,0,0.42)');
+    gradSombra.addColorStop(1, 'rgba(0,0,0,0)');
+    gradMancha = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradMancha.addColorStop(0, 'rgba(40,6,6,0.5)');
+    gradMancha.addColorStop(0.6, 'rgba(30,6,6,0.22)');
+    gradMancha.addColorStop(1, 'rgba(30,6,6,0)');
+  }
+  ctx.save();
+  ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = gradSombra;
+  ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill();
+  // oclusión bajo cada pie
+  ctx.beginPath(); ctx.ellipse(-0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.ellipse(0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.fill();
+  if (mundo.sala) { // mancha arrastrada hacia el jugador
+    ctx.globalAlpha = alpha * 0.8;
+    ctx.fillStyle = gradMancha;
+    ctx.translate((e.seed - 0.5) * 0.5, -0.9);
+    ctx.scale(0.55, 1.1);
+    ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill();
+  }
+  ctx.restore();
+  return true;
 }
 
 function dibujarUno(ctx, e) {
@@ -312,13 +426,16 @@ function dibujarUno(ctx, e) {
     sv *= 1 - q * 0.04;
     dy = -q * 0.05 * e.s;
   }
+  if (e.entra > 0) alpha *= 1 - e.entra / 0.6;
   if (alpha <= 0.01) return;
-  // sombra en el piso (espacio de pantalla)
-  const rx = T.ancho * 0.85 * e.s;
-  const ry = rx * Math.max(0.08, Math.min(0.5, OJO / e.d * 0.4));
-  ctx.globalAlpha = 0.38 * alpha;
-  ctx.fillStyle = '#000';
-  ctx.beginPath(); ctx.ellipse(e.sx, e.sy, rx, ry, 0, 0, 6.2832); ctx.fill();
+  // sombra en el piso, en perspectiva
+  if (!sombraPiso(ctx, e, alpha)) {
+    const rx = T.ancho * 0.85 * e.s;
+    const ry = rx * Math.max(0.08, Math.min(0.5, OJO / e.d * 0.4));
+    ctx.globalAlpha = 0.38 * alpha;
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.ellipse(e.sx, e.sy, rx, ry, 0, 0, 6.2832); ctx.fill();
+  }
   ctx.globalAlpha = alpha;
 
   ctx.save();
@@ -341,7 +458,8 @@ function dibujarUno(ctx, e) {
     const hx = s * w * 0.34 + sway, fx = s * w * 0.42;
     const ky = (hipY + (-lift)) * 0.5, kx = s * w * (0.44 + lift);
     const tw = T.id === 'brute' ? 0.1 : 0.07;
-    ctx.fillStyle = s < 0 ? pal.pant : pal.pantD;
+    if (e.bata) ctx.fillStyle = s < 0 ? pal.piel : pal.pielD; // piernas desnudas bajo la bata
+    else ctx.fillStyle = s < 0 ? pal.pant : pal.pantD;
     ctx.beginPath();
     ctx.moveTo(hx - tw, hipY); ctx.lineTo(hx + tw, hipY);
     ctx.lineTo(kx + tw * 0.85, ky); ctx.lineTo(fx + tw * 0.7, -lift - 0.04);
@@ -352,26 +470,40 @@ function dibujarUno(ctx, e) {
   }
 
   // cadera / pantalón
-  ctx.fillStyle = pal.pant;
-  ctx.fillRect(-w * 0.72 + sway, hipY - 0.06, w * 1.44, 0.14);
+  if (!e.bata) {
+    ctx.fillStyle = pal.pant;
+    ctx.fillRect(-w * 0.72 + sway, hipY - 0.06, w * 1.44, 0.14);
+  }
 
-  // torso con ropa rasgada
+  // torso con ropa rasgada (o bata de hospital, más larga)
   const k = T.id === 'brute' ? 0 : e.ropa;
-  ctx.fillStyle = g.torso[k];
+  const largo = e.bata ? 0.24 : 0;
+  ctx.fillStyle = e.bata ? g.bata : g.torso[k];
   ctx.beginPath();
   ctx.moveTo(-w, shY + 0.07);
   ctx.quadraticCurveTo(-w, shY - 0.03, -w * 0.55, shY - 0.04);
   ctx.lineTo(w * 0.55, shY - 0.04);
   ctx.quadraticCurveTo(w, shY - 0.03, w, shY + 0.07);
-  ctx.lineTo(w * 0.8 + sway, hipY + 0.02);
+  ctx.lineTo(w * (0.8 + largo * 0.6) + sway, hipY + 0.02 + largo);
   const dientes = 7;
   for (let j = 0; j <= dientes; j++) {
-    const x = w * 0.8 - (j / dientes) * w * 1.6 + sway;
-    const y = hipY + 0.04 + (j % 2 ? 0.07 + hash(e.seed, j) * 0.08 : 0);
+    const x = w * (0.8 + largo * 0.6) - (j / dientes) * w * (1.6 + largo * 1.2) + sway;
+    const y = hipY + 0.04 + largo + (j % 2 ? 0.07 + hash(e.seed, j) * 0.08 : 0);
     ctx.lineTo(x, y);
   }
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = g.sombraV; ctx.fill();
+  if (e.bata) {
+    // estampado de la bata y lazo de la espalda asomando
+    ctx.fillStyle = pal.bataD;
+    for (let j = 0; j < 9; j++) {
+      const px = (hash(e.seed, j + 100) - 0.5) * w * 1.5;
+      const py = shY + 0.1 + hash(e.seed, j + 110) * (hipY + largo - shY - 0.1);
+      ctx.fillRect(px, py, 0.022, 0.022);
+    }
+    ctx.strokeStyle = pal.bataD; ctx.lineWidth = 0.018;
+    ctx.beginPath(); ctx.moveTo(w * 0.7, hipY - 0.12); ctx.lineTo(w * 0.98, hipY - 0.02); ctx.moveTo(w * 0.7, hipY - 0.12); ctx.lineTo(w * 0.9, hipY + 0.06); ctx.stroke();
+  }
 
   // rasgaduras con piel y heridas
   for (let j = 0; j < 2; j++) {
@@ -431,7 +563,7 @@ function dibujarBrazos(ctx, e, T, pal, g, w, shY, hipY, ph) {
       gr = 0.06; mano = 0.046; dedo = 0.1;
     }
     // brazo (manga rasgada)
-    ctx.fillStyle = T.id === 'brute' ? pal.pielD : pal.ropaD[e.ropa];
+    ctx.fillStyle = e.bata ? pal.bataD : T.id === 'brute' ? pal.pielD : pal.ropaD[e.ropa];
     ctx.beginPath();
     ctx.moveTo(sx - gr, sy - 0.03); ctx.lineTo(sx + gr, sy - 0.03);
     ctx.lineTo(ex + gr * 0.8, ey + 0.02); ctx.lineTo(ex - gr * 0.8, ey + 0.03);
@@ -468,7 +600,7 @@ function dibujarBrazos(ctx, e, T, pal, g, w, shY, hipY, ph) {
 
 function dibujarCabeza(ctx, e, T, pal, g, r, ph, alpha) {
   const abre = 0.45 + 0.55 * Math.abs(Math.sin(ph * 0.45 + e.seed * 5)) + (e.lunge > 0 ? 0.6 : 0);
-  if (T.id === 'runner') { // capucha
+  if (T.id === 'runner' && !e.bata) { // capucha
     ctx.fillStyle = pal.ropaD[e.ropa];
     ctx.beginPath(); ctx.ellipse(0, r * 0.15, r * 1.2, r * 1.42, 0, 0, 6.2832); ctx.fill();
   }
@@ -576,7 +708,7 @@ export function indicadores(ctx) {
     vx /= len; vy /= len;
     const t = Math.min((W / 2 - m) / (Math.abs(vx) || 1e-6), (H / 2 - m) / (Math.abs(vy) || 1e-6));
     const px = W / 2 + vx * t, py = H / 2 + vy * t;
-    const cerca = Math.max(0, Math.min(1, 1.25 - e.d / 20));
+    const cerca = Math.max(0, Math.min(1, 1.25 - e.d / (mundo.sala ? 6 : 20)));
     const sz = 14 + cerca * 14;
     ctx.globalAlpha = 0.25 + cerca * 0.75;
     ctx.save();

@@ -12,12 +12,17 @@ const PATRONES = {
   golpe: [40, 30, 70],
   pisada: [22],
   recarga: [8],
+  explosion: [110, 40, 160, 30, 60],
+  explosionLejos: [45, 30, 40],
+  herida: [30, 25, 30, 25, 70],
+  curado: [15, 40, 15],
+  pin: [10],
 };
-const PRIO = { golpe: 5, cabeza: 4, baja: 3, magnum: 2, escopeta: 2, pistola: 1, rifle: 1, pisada: 0, recarga: 0 };
+const PRIO = { explosion: 7, herida: 6, golpe: 5, cabeza: 4, explosionLejos: 4, baja: 3, curado: 3, magnum: 2, escopeta: 2, pistola: 1, rifle: 1, pisada: 0, recarga: 0, pin: 0 };
 
 let arma = null, extra = null;
 
-// tipo: id de arma o 'cabeza' | 'baja' | 'golpe' | 'pisada' | 'recarga'
+// tipo: id de arma o 'cabeza' | 'baja' | 'golpe' | 'pisada' | 'recarga' | 'explosion' | 'explosionLejos' | 'herida' | 'curado' | 'pin'
 export function haptico(tipo) {
   if (!PATRONES[tipo]) return;
   if (tipo === 'pistola' || tipo === 'escopeta' || tipo === 'rifle' || tipo === 'magnum') { arma = tipo; return; }

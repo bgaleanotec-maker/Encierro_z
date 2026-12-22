@@ -1,5 +1,26 @@
 // Cámara del jugador y proyección 3D -> pantalla.
-export const OJO = 1.6;
+// OJO: altura del punto de vista sobre el piso (m). Es un enlace vivo: todos los módulos
+// que importan OJO ven el valor nuevo. Con la cámara real es la altura del celular
+// (sostenido como un arma, 1,35 m por defecto); en la escena virtual sin cámara, los ojos.
+export const OJO_ESCENA = 1.6;
+export let OJO = OJO_ESCENA;
+export function ponerOjo(h) {
+  const v = +h;
+  if (v > 0.3 && v < 2.5) OJO = v;
+  return OJO;
+}
+
+// Distancia horizontal al punto del piso que queda bajo la mira, con el celular a altura h
+// e inclinado pitch (rad, negativo = hacia abajo). Infinity si la mira no apunta al piso.
+export function distanciaPiso(pitch, h) {
+  const alto = h === undefined ? OJO : h;
+  if (!(pitch < -0.005)) return Infinity;
+  return alto / Math.tan(-pitch);
+}
+
+// Fila de la pantalla donde queda el horizonte (sin giro). Igual que la proyección de un
+// punto infinitamente lejano a la altura del ojo.
+export function horizonteY() { return cam.cy + Math.tan(cam.pitch) * cam.focal; }
 
 export const cam = {
   yaw: 0, pitch: 0, W: 1, H: 1, focal: 1, cx: 0, cy: 0,

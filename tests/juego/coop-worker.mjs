@@ -57,6 +57,8 @@ parentPort.on('message', async (m) => {
       case 'bot': bot = m.on; r = estado(); break;
       case 'ayuda': el('btnAyuda').click(); r = estado(); break;
       case 'rendirse':
+        // sin vidas extra: cae de una vez (con vidas reaparecería en 3 s)
+        { const Cb = await import(new URL('../../www/js/combate.js', import.meta.url).href); Cb.C.vidas = 1; }
         bot = false; G.gatillo = false; G.hp = 1;
         for (const e of Z.enemigos) if (!e.muerto) e.d = 1.15;
         if (!Z.vivos()) Z.generar('walker', aim.yaw, 0.1, 1.2, 1.3);

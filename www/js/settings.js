@@ -4,7 +4,8 @@ const KEY_BEST = 'sv.record.v1';
 
 // orientacion: 'vertical' (por defecto, celular de pie como un arma) | 'horizontal' | 'auto'
 // mano: 'der' (por defecto) | 'izq' — espeja los controles.
-const DEF = { sonido: true, vibracion: true, sacudir: true, sens: 1, tutorialVisto: false, nombre: '', orientacion: 'vertical', mano: 'der' };
+// numerosDano: números de daño sobre los impactos (apagado por defecto).
+const DEF = { sonido: true, vibracion: true, sacudir: true, numerosDano: false, sens: 1, tutorialVisto: false, nombre: '', orientacion: 'vertical', mano: 'der' };
 const VALIDOS = { orientacion: ['vertical', 'horizontal', 'auto'], mano: ['der', 'izq'] };
 
 function leer() {

@@ -16,6 +16,10 @@ export function iniciarHud() {
     comp: $('companero'), compNombre: $('compNombre'), compVida: $('compVida'), compBajas: $('compBajas'),
     compEstado: $('compEstado'), compPunto: $('compPunto'), equipo: $('equipoPuntos'),
     ayuda: $('btnAyuda'), global: $('avisoGlobal'),
+    vidasIco: $('vidasIco'), heridasIco: $('heridasIco'), feed: $('killFeed'),
+    reap: $('reaparicion'), reapT: $('reapTitulo'), reapS: $('reapSub'), reapV: $('reapVidas'), observar: $('btnObservar'),
+    vendar: $('btnVendar'), botiquin: $('btnBotiquin'), granada: $('btnGranada'), bengala: $('btnBengala'),
+    vendasN: $('vendasN'), botiquinesN: $('botiquinesN'), granadasN: $('granadasN'), bengalasN: $('bengalasN'),
   };
   el.slots = [];
   for (let i = 0; i < WEAPONS.length; i++) {
@@ -140,3 +144,95 @@ export function hudCompanero(p, equipo) {
 
 export function mostrarHud(on) { el.hud.hidden = !on; }
 export function resetHud() { for (const k in ult) delete ult[k]; for (const s of el.slots) s.k = ''; }
+
+// ------------------------------------------------------------ vidas, heridas y equipo
+function corazones(n, max) {
+  let h = '';
+  for (let i = 0; i < max; i++) h += `<i class="${i < n ? '' : 'vacia'}"></i>`;
+  return h;
+}
+// Silueta con las partes heridas en rojo (brazos, piernas) y una gota si sangra.
+function silueta(c) {
+  return `<svg viewBox="0 0 18 24" aria-hidden="true"><circle class="p" cx="9" cy="3" r="2.6"/>` +
+    `<rect class="p" x="6" y="6.2" width="6" height="8" rx="1.5"/>` +
+    `<path class="p${c.brazo ? ' on' : ''}" d="M5.2 6.6 2 13.5l1.6.7 2.9-5.6zM12.8 6.6 16 13.5l-1.6.7-2.9-5.6z"/>` +
+    `<path class="p${c.pierna ? ' on' : ''}" d="M6.2 14.6h2.5L8.2 23H6zM9.3 14.6h2.5L12 23H9.8z"/></svg>`;
+}
+
+/** c: estado de combate.js (vidas, vidasMax, ilimitadas, brazo, pierna, sangrado). */
+export function hudVidas(c) {
+  if (!el) return;
+  const kv = c.ilimitadas ? 'x' : `${c.vidas}/${c.vidasMax}`;
+  if (ult.vidas !== kv) {
+    ult.vidas = kv;
+    el.vidasIco.classList.toggle('ilimitadas', !!c.ilimitadas);
+    el.vidasIco.innerHTML = c.ilimitadas ? '' : corazones(c.vidas, c.vidasMax);
+    el.vidasIco.setAttribute('aria-label', c.ilimitadas ? t('hud.vidas') : t('hud.vidasAria', { n: c.vidas, max: c.vidasMax }));
+  }
+  const kh = `${c.brazo | 0}${c.pierna | 0}${c.sangrado | 0}`;
+  if (ult.heridas !== kh) {
+    ult.heridas = kh;
+    const hay = c.brazo || c.pierna || c.sangrado;
+    el.heridasIco.innerHTML = hay ? silueta(c) + (c.sangrado ? '<i class="gota"></i>' : '') : '';
+    const lista = [];
+    if (c.sangrado) lista.push(t('herida.nombre.sangrado'));
+    if (c.brazo) lista.push(t('herida.nombre.brazo'));
+    if (c.pierna) lista.push(t('herida.nombre.pierna'));
+    el.heridasIco.setAttribute('aria-label', lista.join(', '));
+  }
+}
+
+function cuenta(btn, num, key, n, activo) {
+  const k = `${n}|${activo ? 1 : 0}`;
+  if (ult[key] === k) return;
+  ult[key] = k;
+  num.textContent = String(n);
+  btn.classList.toggle('vacio', n <= 0);
+  btn.classList.toggle('activo', !!activo);
+}
+/** Contadores de vendas, botiquines, granadas y bengalas. */
+export function hudEquipo(c, inv, granadaEnMano) {
+  if (!el) return;
+  cuenta(el.vendar, el.vendasN, 'vendas', c.vendas, c.curando === 'venda');
+  cuenta(el.botiquin, el.botiquinesN, 'botiq', c.botiquines, c.curando === 'botiquin');
+  cuenta(el.granada, el.granadasN, 'gran', inv.granadas, granadaEnMano);
+  cuenta(el.bengala, el.bengalasN, 'beng', inv.bengalas, false);
+}
+
+/** Aviso grande al caer: título, texto y vidas que quedan. Con titulo null se oculta. */
+export function hudReaparicion(titulo, sub, vidas, vidasMax, observar) {
+  if (!el) return;
+  if (titulo === null) {
+    if (ult.reap !== '') { ult.reap = ''; el.reap.hidden = true; el.observar.hidden = true; }
+    return;
+  }
+  const k = `${titulo}|${sub}|${vidas}|${vidasMax}|${observar ? 1 : 0}`;
+  if (ult.reap === k) return;
+  ult.reap = k;
+  el.reapT.textContent = titulo;
+  el.reapS.textContent = sub || '';
+  el.reapV.innerHTML = vidasMax > 0 ? corazones(vidas, vidasMax) : '';
+  el.observar.hidden = !observar;
+  el.reap.hidden = false;
+}
+
+// Registro de bajas: las últimas 4, cada una se va a los 6 s.
+const feed = [];
+/** a: quien eliminó ('' = zombis/caída), b: eliminado, arma: texto corto, yo: me incluye. */
+export function hudFeed(a, b, arma, yo, colorA, colorB) {
+  if (!el || !el.feed) return;
+  const li = document.createElement('li');
+  if (yo && li.classList) li.classList.add('yo');
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  li.innerHTML = (a ? `<b style="color:${colorA || '#fff'}">${esc(a)}</b>` : '') +
+    `<small>${esc(arma)}</small><b style="color:${colorB || '#fff'}">${esc(b)}</b>`;
+  if (el.feed.firstChild !== undefined && el.feed.insertBefore) el.feed.insertBefore(li, el.feed.firstChild);
+  else el.feed.appendChild(li);
+  feed.unshift({ li, txt: `${a} ${arma} ${b}` });
+  while (feed.length > 4) { const v = feed.pop(); if (v.li.remove) v.li.remove(); }
+  setTimeout(() => { if (li.classList) li.classList.add('sale'); }, 5500);
+  setTimeout(() => { const i = feed.findIndex((f) => f.li === li); if (i >= 0) feed.splice(i, 1); if (li.remove) li.remove(); }, 6100);
+}
+/** Para pruebas: textos del registro de bajas. */
+export function feedTextos() { return feed.map((f) => f.txt); }
+export function limpiarFeed() { while (feed.length) { const v = feed.pop(); if (v.li.remove) v.li.remove(); } }

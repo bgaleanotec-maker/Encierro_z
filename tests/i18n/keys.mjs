@@ -61,7 +61,8 @@ const porId = (id) => nodos.find((n) => n.attrs.id === id);
 const creados = [];
 const ce = document.createElement.bind(document);
 document.createElement = (t) => { const e = ce(t); creados.push(e); return e; };
-const textoAjustes = () => creados.filter((e) => e.className === 'opcion').slice(-7).map((e) => e.innerHTML).join(' ');
+// Ajustes pintados desde la posición 'desde' de 'creados' (cada repintado agrega filas nuevas).
+const textoAjustes = (desde) => creados.slice(desde || 0).filter((e) => e.className === 'opcion').map((e) => e.innerHTML).join(' ');
 
 await import(pathToFileURL(base + '/js/main.js').href);
 const I = await import(pathToFileURL(base + '/js/i18n.js').href);
@@ -71,13 +72,14 @@ ok(I.getLang() === 'es', `idioma inicial sin preferencia ni navigator.language: 
 ok(porId('btnSolo').textContent === 'Jugar solo' && porId('btnCoop').textContent === 'Jugar con alguien', `título en español: "${porId('btnSolo').textContent}" / "${porId('btnCoop').textContent}"`);
 const lemaEs = el('tituloLema').textContent;
 const ajEs = textoAjustes();
+const antesEn = creados.length;
 
 I.setLang('en');
 ok(I.getLang() === 'en' && document.documentElement.lang === 'en', `setLang('en') cambia <html lang>: ${document.documentElement.lang}`);
 ok(porId('btnSolo').textContent === 'Play solo' && porId('btnCoop').textContent === 'Play with a friend', `título en inglés sin recargar: "${porId('btnSolo').textContent}" / "${porId('btnCoop').textContent}"`);
 ok(el('tituloLema').textContent !== lemaEs && el('tituloLema').textContent.length > 0, `lema traducido: "${el('tituloLema').textContent}"`);
 ok(el('tituloNombre').textContent === (await import(pathToFileURL(base + '/js/config.js').href)).CONFIG.nombre, `marca sin traducir: "${el('tituloNombre').textContent}"`);
-const ajEn = textoAjustes();
+const ajEn = textoAjustes(antesEn);
 ok(ajEn !== ajEs && /Language/.test(ajEn) && /Sound/.test(ajEn), 'ajustes repintados en inglés con selector de idioma');
 ok(porId('btnPausa').attrs['aria-label'] === 'Pause', `aria-label traducido: ${porId('btnPausa').attrs['aria-label']}`);
 ok(nodos.find((n) => n.attrs['data-i18n-placeholder']).attrs.placeholder === 'Player', 'placeholder traducido');

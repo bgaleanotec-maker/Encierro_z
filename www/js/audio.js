@@ -399,3 +399,103 @@ export function sfxBaja() {
   tono(t, 0.07, 'triangle', 1400, 1900, 0.07, seco);
   tono(t + 0.06, 0.1, 'triangle', 2100, 2200, 0.05, seco);
 }
+
+// ------------------------------------------------------------------ granadas, bengalas y curación
+// Ruido largo (en bucle) para estruendos de más de medio segundo.
+function ruidoLargo(t, dur, tipo, f0, f1, q, gain, dest, ataque) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf; src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = tipo; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + (ataque || 0.004));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(dest);
+  src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
+}
+
+/** Explosión de granada. pan: -1..1; dist: metros (más lejos, más sorda y suave). */
+export function sfxExplosion(pan, dist) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const k = Math.max(0.25, Math.min(1, 1.4 - (dist || 0) / 14));
+  const d = salida(pan * 0.7, 0.7, 0.6);
+  ruido(t, 0.02, 'highpass', 5000, 2500, 0.7, 0.9 * k, d, 0.0004);           // chasquido
+  ruidoLargo(t, 1.7, 'lowpass', 2600 * k, 90, 0.9, 1.0 * k, d, 0.003);       // estruendo
+  tono(t, 0.9, 'sine', 70, 22, 1.0 * k, d, true);                           // golpe grave
+  tono(t + 0.01, 0.5, 'sine', 140, 40, 0.5 * k, d, true);
+  ruidoLargo(t + 0.08, 1.2, 'bandpass', 900, 200, 1.2, 0.25 * k, d, 0.05);   // escombros
+  for (let i = 0; i < 5; i++) clic(t + 0.25 + Math.random() * 0.7, 900 + Math.random() * 1600, 4, 0.12 * k, d, 0.04);
+}
+
+/** Pasador de la granada / tapa de la bengala. */
+export function sfxPin() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  clic(t, 3400, 8, 0.35, seco, 0.03);
+  tono(t + 0.02, 0.35, 'sine', 4200, 4100, 0.05, seco);
+  clic(t + 0.09, 2200, 6, 0.25, seco, 0.03);
+}
+
+/** Lanzamiento (silbido corto del brazo). */
+export function sfxLanzar() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  ruido(t, 0.22, 'bandpass', 600, 1800, 1.5, 0.22, seco, 0.04);
+}
+
+/** Rebote metálico contra el piso. vol 0..1 */
+export function sfxRebote(pan, vol) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(pan, 0.2);
+  const v = Math.max(0.05, Math.min(1, vol));
+  clic(t, 1800 + Math.random() * 600, 5, 0.3 * v, d, 0.05);
+  tono(t, 0.08, 'triangle', 380, 260, 0.15 * v, d);
+}
+
+/** Pitido de la granada cocinada que está por explotar. */
+export function sfxPitido() {
+  if (!ok()) return;
+  tono(ctx.currentTime, 0.05, 'square', 2200, 2200, 0.06, seco);
+}
+
+/** Bengala encendiéndose (siseo). */
+export function sfxBengala(pan) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(pan, 0.25);
+  ruidoLargo(t, 2.2, 'highpass', 3000, 1600, 0.8, 0.28, d, 0.05);
+  ruido(t, 0.1, 'bandpass', 1200, 600, 2, 0.3, d);
+}
+
+/** Venda (tela que se rasga) o botiquín (cierre y clic). */
+export function sfxCura(tipo) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  if (tipo === 'botiquin') { clic(t, 1500, 4, 0.25, seco, 0.05); clic(t + 0.12, 1100, 4, 0.2, seco, 0.05); return; }
+  for (let i = 0; i < 3; i++) ruido(t + i * 0.13, 0.11, 'bandpass', 2800 + i * 300, 1400, 1.4, 0.18, seco, 0.01);
+}
+
+/** Curación lista. */
+export function sfxCurado() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  tono(t, 0.18, 'sine', 660, 660, 0.08, seco);
+  tono(t + 0.12, 0.26, 'sine', 990, 990, 0.07, seco);
+}
+
+/** Herida nueva (punzada). */
+export function sfxHerida() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  tono(t, 0.25, 'sawtooth', 300, 120, 0.1, seco);
+  ruido(t, 0.18, 'bandpass', 1800, 900, 3, 0.12, seco);
+}
+
+// Contexto y salida general para sonidos de ambiente de los escenarios (escenarios.js).
+// La salida respeta el ajuste de sonido. null si el audio aún no se inició.
+export function salidaAmbiente() { return ctx && master ? { ctx, salida: master, ruido: noiseBuf } : null; }

@@ -11,6 +11,7 @@ import { sfxAviso } from '../audio.js';
 import { vibrar } from '../settings.js';
 import { t } from '../i18n.js';
 import * as Tarjeta from './tarjeta.js';
+import { reapareciendo } from '../combate.js';
 
 export const ZONAS = ['casa', 'calle', 'mercado', 'hospital', 'estacion'];
 export const REVIVIR_BAJAS = 5;
@@ -164,7 +165,8 @@ export function recibir(m, from, f) {
 
 export function latido() {
   if (!G.coop) return;
-  enviar({ t: 'state', hp: Math.round(G.hp), kills: G.bajas, score: G.puntos, alive: !G.caido, weapon: G.inv[G.cur].def.nombre });
+  // quien está por reaparecer (le quedan vidas) cuenta como en pie para el equipo
+  enviar({ t: 'state', hp: Math.round(G.hp), kills: G.bajas, score: G.puntos, alive: !G.caido || reapareciendo(), weapon: G.inv[G.cur].def.nombre });
 }
 
 // ------------------------------------------------------------ anfitrión

@@ -11,6 +11,7 @@ import * as Co from './coop.js';
 import * as Lobby from './lobby.js';
 import { t, texto, setLang, getLang, availableLangs, applyDom, onLang } from './i18n.js';
 import { esVertical, cambiarOrientacion, cambiarMano, alRotar } from './orientacion.js';
+import * as EscUI from './escenarios-ui.js';
 
 const $ = (id) => document.getElementById(id);
 const PANTALLAS = ['pTitulo', 'pTutorial', 'pPausa', 'pFin', 'pNombre', 'pSala', 'pApp'];
@@ -37,6 +38,7 @@ const OPCIONES = [
   { k: 'sonido', t: 'ajustes.sonido' },
   { k: 'vibracion', t: 'ajustes.vibracion' },
   { k: 'sacudir', t: 'ajustes.sacudir' },
+  { k: 'numerosDano', t: 'ajustes.numerosDano' },
 ];
 
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -86,7 +88,15 @@ function pintarAjustes() {
     li.innerHTML = `<span>${idT}</span><select aria-label="${idT}">${ops}</select>`;
     li.querySelector('select').addEventListener('change', (e) => { setLang(e.target.value); });
     cont.appendChild(li);
+    EscUI.ajustes(cont, calibrarDesdeAjustes); // altura del celular y calibrar piso
   });
+}
+
+// ------------------------------------------------------------ calibrar piso
+function ocultarPantallas() { for (const p of PANTALLAS) $(p).hidden = true; }
+function calibrarDesdeAjustes() {
+  const antes = actual;
+  EscUI.calibrar(() => { mostrar(antes); pintarAjustes(); }, ocultarPantallas);
 }
 
 // ------------------------------------------------------------ inicio de partida
@@ -456,13 +466,14 @@ export function iniciarPantallas() {
     $('btnCoop').after(p);
   }
   pintarAjustes();
+  EscUI.iniciarTitulo();
   applyDom(document);
   onLang(alCambiarIdioma);
   alRotar(() => { if (repintarTut) repintarTut(); });
 
   G.ui = { fin: alFin, app: mostrarApp };
 
-  $('btnSolo').addEventListener('click', () => { prepararSensores(); conTutorial(empezarSolo); });
+  $('btnSolo').addEventListener('click', () => { prepararSensores(); conTutorial(() => EscUI.antesDeJugar(empezarSolo, ocultarPantallas)); });
   $('btnCoop').addEventListener('click', () => pedirNombre('crear'));
   $('formNombre').addEventListener('submit', enviarNombre);
   $('btnNombreVolver').addEventListener('click', () => { Co.cerrar(); limpiarUrl(); mostrar('pTitulo'); });
