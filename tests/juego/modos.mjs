@@ -5,7 +5,7 @@
 import { Worker } from 'node:worker_threads';
 import { mkdirSync } from 'node:fs';
 
-const OUT = new URL('../../docs/capturas/', import.meta.url).pathname;
+const OUT = process.env.OUT ? process.env.OUT.replace(/\/?$/, '/') : new URL('../../docs/capturas/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const solo = process.argv[2] || '';
 const log = [];
