@@ -8,8 +8,8 @@ Uso:  python3 docs/play-store/render.py            (desde cualquier carpeta)
 - datos.json (esta carpeta): manda sobre marca.json. Los datos personales no se suben al repositorio:
   se pueden dar en otro archivo con DATOS_PRIVADOS=/ruta/privado.json, que manda sobre los dos.
 - Bloques <!-- si:compras --> ... <!-- /si --> y <!-- si:v2 --> ... <!-- /si -->: solo salen en las
-  versiones que los usan: privacidad.html (1.0), privacidad-v2-prueba.html (versión 2 sin ventas) y
-  privacidad-lanzamiento.html (todo).
+  versiones que los usan: privacidad.html (versión 2 sin ventas; es la que `npm run marca` copia a www/) y
+  privacidad-lanzamiento.html (versión 2 con ventas y servidor de compras).
 Falla si un texto de la ficha pasa el límite de Google.
 """
 import json
@@ -25,12 +25,13 @@ PENDIENTE = {
     "direccion": "[PENDIENTE: dirección]",
     "telefono": "[PENDIENTE: teléfono]",
     "email_soporte": "[PENDIENTE: correo de soporte]",
+    "verificador_compras": "[PENDIENTE: servicio que aloja el servidor de compras]",
 }
 LIMITES = {"titulo": 30, "breve": 80, "completa": 4000, "novedades": 500, "alt": 140}
 # plantilla -> [(archivo de salida, bloques activos)]
 SALIDAS = {
     "ficha.md": [("ficha.md", {"compras", "v2"})],
-    "privacidad.html": [("privacidad.html", set()), ("privacidad-v2-prueba.html", {"v2"}), ("privacidad-lanzamiento.html", {"compras", "v2"})],
+    "privacidad.html": [("privacidad.html", {"v2"}), ("privacidad-lanzamiento.html", {"compras", "v2"})],
 }
 
 

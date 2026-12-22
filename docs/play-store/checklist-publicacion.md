@@ -54,7 +54,7 @@ Supone que abres la cuenta el 22 de diciembre y que Google la verifica en 2 a 4 
 
 Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin ella no hay prueba.
 
-1. Lee la política que corresponde al paquete: `privacidad.html` (1.0) o `privacidad-v2-prueba.html` (versión 2).
+1. Lee `privacidad.html`. Al activar el cobro la reemplaza `privacidad-lanzamiento.html`.
 2. Define los cuatro datos que faltan: nombre completo, dirección, teléfono y correo de soporte. La norma colombiana pide los cuatro. Usa un correo solo para el juego, porque queda público.
 3. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
 

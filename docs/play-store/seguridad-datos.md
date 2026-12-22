@@ -40,7 +40,7 @@ Para cada uno de los dos:
 
 No marques ubicación, fotos y videos, audio, contactos, archivos ni identificadores.
 
-## Versión 2 (revisada en v2, 598f0f6)
+## Versión 2 (revisada en v2, d2c14ae)
 
 Sale más información que en la 1.0. A lo anterior se suma:
 
@@ -55,9 +55,14 @@ Sale más información que en la 1.0. A lo anterior se suma:
 
 ## Al activar los cobros
 
-La tienda (rama `v2-cobro-integrado`) cobra con Google Play **sin servidor propio**: la compra queda en el celular y en Google. Así, **no agrega nada** al formulario, porque los pagos los procesa Google.
+La versión 2 cobra con Google Play y **comprueba cada compra en un servidor propio**, que aún no existe (`docs/monetizacion.md`). Mientras `proveedor` sea `'simulado'` no se declara nada. **Antes** de subir la versión que cobra, agrega:
 
-Si más adelante se monta un servidor para comprobar compras, agrega **antes** de subir esa versión: Información financiera > **Historial de compras**, recopilado y no efímero, para funcionalidad y prevención de fraude. La app abierta con Chrome (TWA) sí obliga a tener ese servidor.
+| Dato | En el formulario |
+|---|---|
+| Producto comprado, comprobante de Google e identificador al azar | Información financiera > **Historial de compras.** Recopilado, **no** efímero, opcional, para funcionalidad y prevención de fraude |
+| Identificador al azar de la instalación | Suma «prevención de fraude» a los fines de **Identificadores del dispositivo u otros** |
+
+Como ese servidor guarda datos, el botón o correo para pedir que se borren también debe cubrirlo.
 
 Los datos de tarjeta nunca pasan por el juego.
 

@@ -8,14 +8,13 @@ Empieza por `checklist-publicacion.md`. Revisado con la ayuda oficial el 22 de d
 | `prueba-cerrada.md` | Mensajes de WhatsApp, lista diaria de 14 días y borrador para pedir producción |
 | `ficha.md` | Textos ES y EN de la prueba y del lanzamiento, palabras de búsqueda e imágenes |
 | `graficos/` | Ícono, gráfico destacado y capturas |
-| `privacidad.html` | Borrador de la política para la versión 1.0 |
-| `privacidad-v2-prueba.html` | Borrador para probar la versión 2, sin ventas |
-| `privacidad-lanzamiento.html` | Borrador para el lanzamiento: versión 2 con compras |
+| `privacidad.html` | Borrador de la política para la versión 2 sin ventas. `npm run marca` la copia a `www/privacidad.html` |
+| `privacidad-lanzamiento.html` | Borrador para cuando se active el cobro: compras y servidor que las comprueba |
 | `seguridad-datos.md` | Respuestas propuestas de seguridad de los datos |
 | `clasificacion.md` | Respuestas propuestas de edad, clasificación y anuncios |
 | `pendientes-del-juego.md` | Lo que el código debe corregir para pasar la revisión |
 
-**Qué juego de documentos usar:** el que corresponda al paquete que subes. Si la prueba cerrada arranca con la versión 2, usa `privacidad-v2-prueba.html`, la sección «Versión 2» de `seguridad-datos.md` y los textos de lanzamiento de la ficha **sin** el bloque «Gratis para empezar» hasta que los cobros funcionen. Revisado contra `v2` en 598f0f6: si el juego cambia lo que envía, hay que revisar otra vez.
+**Qué juego de documentos usar:** el que corresponda al paquete que subes. Para la prueba cerrada con la versión 2 usa `privacidad.html`, la sección «Versión 2» de `seguridad-datos.md` y los textos de lanzamiento de la ficha **sin** el bloque «Gratis para empezar» hasta que los cobros funcionen. Al activar el cobro (`proveedor: 'play'`), `www/privacidad.html` debe salir de `privacidad-lanzamiento.html`. Mientras falten nombre, dirección, teléfono y correo, o la aprobación de Brian, `v2` no debe pasar a `main`: `main` publica el sitio solo. Revisado contra `v2` en d2c14ae: si el juego cambia lo que envía, hay que revisar otra vez.
 
 ## Decide Brian
 
