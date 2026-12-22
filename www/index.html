@@ -30,7 +30,7 @@
 <div id="hud" hidden>
   <div class="hud-tl">
     <button id="btnPausa" class="btn-icono" aria-label="Pausar" data-i18n-aria="hud.pausar"><span class="pausa-ico"></span></button>
-    <div class="vida" aria-label="Vida" data-i18n-aria="hud.vida">
+    <div class="vida" role="group" aria-label="Vida" data-i18n-aria="hud.vida">
       <div class="vida-barra"><i id="vidaRelleno"></i></div>
       <span id="vidaTexto">100</span>
     </div>
@@ -96,7 +96,7 @@
   <p class="pie" id="pieVersion"></p>
 </section>
 
-<section id="pTutorial" class="pantalla tutorial" hidden>
+<section id="pTutorial" class="pantalla tutorial" role="dialog" aria-modal="true" aria-labelledby="tutTitulo" hidden>
   <div class="tarjeta">
     <canvas id="tutDibujo" width="640" height="360" aria-hidden="true"></canvas>
     <p class="paso" id="tutPaso"></p>
@@ -109,16 +109,16 @@
   </div>
 </section>
 
-<section id="pPausa" class="pantalla menu" hidden>
+<section id="pPausa" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="pausaTitulo" hidden>
   <div class="tarjeta">
-    <h2 data-i18n="pausa.titulo">Pausa</h2>
+    <h2 id="pausaTitulo" data-i18n="pausa.titulo">Pausa</h2>
     <button id="btnSeguir" class="btn primario grande" data-i18n="pausa.seguir">Seguir jugando</button>
     <div class="ajustes-cuerpo" data-ajustes></div>
     <button id="btnSalir" class="btn texto" data-i18n="pausa.salir">Salir al menú</button>
   </div>
 </section>
 
-<section id="pFin" class="pantalla menu" hidden>
+<section id="pFin" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="finTitulo" hidden>
   <div class="tarjeta">
     <h2 id="finTitulo"></h2>
     <div class="stats">
@@ -133,7 +133,7 @@
   </div>
 </section>
 
-<section id="pNombre" class="pantalla menu" hidden>
+<section id="pNombre" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="nombreTitulo" hidden>
   <form class="tarjeta" id="formNombre" autocomplete="off">
     <h2 id="nombreTitulo"></h2>
     <p id="nombreTexto"></p>
@@ -145,9 +145,9 @@
   </form>
 </section>
 
-<section id="pSala" class="pantalla menu" hidden>
+<section id="pSala" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="salaTitulo" hidden>
   <div class="tarjeta">
-    <h2 data-i18n="sala.titulo">Tu sala</h2>
+    <h2 id="salaTitulo" data-i18n="sala.titulo">Tu sala</h2>
     <p class="codigo-label" data-i18n="sala.codigo">Código</p>
     <p class="codigo" id="salaCodigo">····</p>
     <button id="btnWhatsapp" class="btn whatsapp grande" data-i18n="sala.whatsapp">Invitar por WhatsApp</button>
@@ -158,7 +158,7 @@
   </div>
 </section>
 
-<section id="pApp" class="pantalla menu" hidden>
+<section id="pApp" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="appTitulo" hidden>
   <div class="tarjeta">
     <h2 id="appTitulo"></h2>
     <p id="appTexto"></p>

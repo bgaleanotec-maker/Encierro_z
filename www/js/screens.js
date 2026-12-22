@@ -53,7 +53,15 @@ export function mostrar(id) {
   if (id) {
     const f = $(id).querySelector('.btn.primario:not([disabled]), input');
     if (f && f.tagName !== 'INPUT' && window.matchMedia && window.matchMedia('(pointer: fine)').matches) f.focus({ preventScroll: true });
+    else enfocarTitulo($(id)); // lector de pantalla (TalkBack): empieza a leer por el título del cuadro que se abrió
   }
+}
+
+function enfocarTitulo(p) {
+  const h = p.querySelector('h2');
+  if (!h || !h.focus || p.id === 'pTitulo') return;
+  h.setAttribute('tabindex', '-1');
+  try { h.focus({ preventScroll: true }); } catch (e) { /* nada */ }
 }
 
 // ------------------------------------------------------------ ajustes
@@ -193,6 +201,18 @@ function avisarPunteria() {
     const fino = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
     H.hudAviso(t(fino ? 'juego.ayudaRaton' : 'juego.ayudaTactil'), 4500);
   }, 1700);
+}
+
+// Corre fn cuando la cámara ya respondió (B3), una sola vez: con el permiso dado la cámara tarda uno o dos
+// segundos y un segundo toque en "Solo" arrancaba dos partidas (gastaba dos kits) o la dejaba corriendo debajo
+// de la calibración. Mientras tanto avisa que está abriendo; si la persona se fue a otra pantalla, no arranca nada.
+let esperandoCamara = false;
+function conCamaraLista(fn) {
+  if (esperandoCamara) return;
+  esperandoCamara = true;
+  const desde = actual;
+  const ya = Permisos.cuandoListo(() => { esperandoCamara = false; if (actual === desde) fn(); });
+  if (!ya && !Permisos.abierta()) H.avisoGlobal(t('ui.abriendoCamara'), 3000);
 }
 
 function empezarSolo() {
@@ -359,7 +379,7 @@ function tutorial(fin) {
   const terminar = () => {
     settings.tutorialVisto = true; guardar();
     repintarTut = null;
-    $('tutSiguiente').onclick = null; $('tutSaltar').onclick = null;
+    $('tutSiguiente').onclick = $('tutSaltar').onclick = () => { if (!esperandoCamara) fin(); };
     fin();
   };
   $('tutSiguiente').onclick = () => { if (i < PASOS.length - 1) { i++; pintar(); } else terminar(); };
@@ -375,7 +395,7 @@ export function alternarPausa() {
     if (pausar()) { mostrar('pPausa'); suspender(); }
   } else if (G.estado === 'pausa' && actual === 'pPausa') {
     seguir(); reanudar(); mostrar(null);
-  }
+  } else if (G.estado === 'pausa' && actual === null) mostrar('pPausa'); // en pausa sin menú (p. ej. reconectando): se puede salir
 }
 
 // Pausa: botón "Activar cámara" (si está apagada y el escenario la usa) y confirmación de salida del anfitrión.
@@ -462,9 +482,11 @@ function mostrarApp(def) {
 }
 function unir(a) { return a.length <= 1 ? (a[0] || '') : t('lista.y', { a: a.slice(0, -1).join(', '), b: a[a.length - 1] }); }
 function cerrarApp() {
-  if (G.estado === 'pausa' && appPausada) { seguir(); }
+  if (actual !== 'pApp') return; // ya se cerró (Descargar cierra con retraso: no debe tapar ni quitar lo que haya ahora)
+  if (G.estado === 'pausa' && appPausada && !document.hidden) seguir(); // en Google Play sigue en pausa: al volver, "Seguir jugando"
   appPausada = false;
-  if (G.estado === 'juego' || G.estado === 'pausa') mostrar(null);
+  if (G.estado === 'juego') mostrar(null);
+  else if (G.estado === 'pausa') mostrar('pPausa');
   else if (G.estado === 'fin') mostrar('pFin');
   else mostrar('pTitulo');
 }
@@ -501,9 +523,12 @@ function pedirOtroEnlace() {
   if (!w) location.href = url;
 }
 
+let intento = 0; // cada "Entrar" / "Crear sala": si se toca Volver, lo que llegue tarde de ese intento se descarta
 async function enviarNombre(ev) {
   ev.preventDefault();
   if (pedirEnlaceModo) { pedirOtroEnlace(); return; }
+  if ($('btnNombreOk').disabled) return; // ya está conectando (Enter del teclado no pasa por el botón)
+  const mio = ++intento;
   const defecto = t('nombre.defecto');
   const nombre = ($('inNombre').value || '').trim().slice(0, 14) || defecto;
   settings.nombre = nombre === defecto ? '' : nombre; guardar();
@@ -514,15 +539,20 @@ async function enviarNombre(ev) {
   // tarjeta de permiso tapando una partida que corre para todos.
   prepararSensores();
   texto(boton, modoNombre === 'unirse' ? 'nombre.entrando' : 'nombre.creando');
+  // Con mala señal puede tardar hasta 10 s: a los 4 s se dice que sigue intentando.
+  const lento = setTimeout(() => { if (mio === intento && actual === 'pNombre') texto(boton, 'ui.sigueConectando'); }, 4000);
   try {
     if (modoNombre === 'unirse') {
       await Co.unirse(codigoInvitacion, nombre);
+      if (mio !== intento) { Co.cerrar(); return; }
       salaInvitado();
     } else {
       const code = await Co.crear(nombre, Lobby.opciones());
+      if (mio !== intento) { Co.cerrar(); return; } // tocó Volver mientras se creaba
       salaAnfitrion(code);
     }
   } catch (e) {
+    if (mio !== intento) return;
     const vencida = modoNombre === 'unirse' && e && e.code === 'sala-no-existe';
     if (INVITADO && modoNombre === 'unirse' && e && (e.code === 'sala-no-existe' || e.code === 'sala-llena')) {
       // Sin la app y sin una sala a la cual entrar: presentación con el motivo (y pedir otro enlace).
@@ -537,7 +567,7 @@ async function enviarNombre(ev) {
     boton.disabled = false;
     pedirEnlaceModo = vencida;
     texto(boton, vencida ? 'nombre.pedirEnlace' : 'nombre.reintentar');
-  }
+  } finally { clearTimeout(lento); }
 }
 
 // txt: clave de i18n o función que arma el texto (se repinta si cambia el idioma).
@@ -646,8 +676,9 @@ export function iniciarPantallas() {
   // La partida no empieza mientras la tarjeta de la cámara o el permiso del sistema esperan respuesta (B3).
   $('btnSolo').addEventListener('click', () => {
     if (INVITADO) { mostrar('pTitulo'); return; } // sin la app no se juega solo
+    if (esperandoCamara) return;
     prepararSensores();
-    conTutorial(() => Permisos.cuandoListo(() => EscUI.antesDeJugar(empezarSolo, ocultarPantallas)));
+    conTutorial(() => conCamaraLista(() => EscUI.antesDeJugar(empezarSolo, ocultarPantallas)));
   });
   $('btnCoop').addEventListener('click', () => { if (INVITADO) { mostrar('pTitulo'); return; } pedirNombre('crear'); });
   // Selector de modos (Zombis / Guerra / Polígono…): www/js/modos-ui.js; contrato de ctx.ui en modos/registro.js
@@ -658,7 +689,7 @@ export function iniciarPantallas() {
     mostrar, ocultarPantallas, volverAlMenu: () => salirAlMenu(),
   });
   $('formNombre').addEventListener('submit', enviarNombre);
-  $('btnNombreVolver').addEventListener('click', () => { Co.cerrar(); limpiarUrl(); mostrar('pTitulo'); });
+  $('btnNombreVolver').addEventListener('click', () => { intento++; Co.cerrar(); limpiarUrl(); mostrar('pTitulo'); });
   $('btnWhatsapp').addEventListener('click', abrirWhatsapp);
   $('btnCopiar').addEventListener('click', copiarEnlace);
   $('btnEmpezar').addEventListener('click', () => {
@@ -674,7 +705,7 @@ export function iniciarPantallas() {
     confirmarInicio = false;
     texto($('btnEmpezar'), 'sala.empezar');
     prepararSensores();
-    const go = () => Permisos.cuandoListo(() => { if (Co.conectado()) Co.empezar(); });
+    const go = () => conCamaraLista(() => { if (Co.conectado()) Co.empezar(); });
     conTutorial(go);
   });
   $('btnSalaCancelar').addEventListener('click', salirAlMenu);
@@ -687,9 +718,10 @@ export function iniciarPantallas() {
   $('btnOtraVez').addEventListener('click', () => {
     if (Co.conectado()) { volverSala(); return; }
     if (INVITADO) { mostrar('pTitulo'); return; } // sin sala: descarga (el invitado no juega solo)
+    if (esperandoCamara) return;
     Co.cerrar();
     prepararSensores();
-    empezarSolo();
+    conCamaraLista(empezarSolo);
   });
   $('btnInvitarFin').addEventListener('click', () => {
     if (Co.conectado()) { volverSala(); return; }

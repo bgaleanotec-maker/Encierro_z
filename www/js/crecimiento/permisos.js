@@ -268,7 +268,7 @@ export function preparar(video) {
     return 'explicar';
   }
   if (d.explicar) {
-    abrir('explicar', () => { perm.explicadoSesion = true; arrancar(video, d.pedirCamara); },
+    abrir('explicar', () => { perm.explicadoSesion = true; arrancar(video, d.pedirCamara); if (camara.pidiendo) avisoGlobal(t('ui.abriendoCamara'), 2600); },
       () => { perm.explicadoSesion = true; pedirPermisoSensores(); iniciarPunteria(); if (d.pedirCamara) sinCamaraElegido(); });
     return 'explicar';
   }

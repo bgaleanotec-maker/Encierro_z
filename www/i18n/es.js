@@ -184,7 +184,7 @@ export default {
   'fin.menu': 'Menú',
 
   // Nombre (crear o unirse a sala)
-  'nombre.crearTitulo': 'Jugar con alguien',
+  'nombre.crearTitulo': 'Jugar con amigos',
   'nombre.unirseTitulo': 'Te invitaron a jugar',
   'nombre.crearTexto': 'Crea una sala de hasta 8 y envía el enlace. Tus amigos entran desde el navegador, sin instalar nada.',
   'nombre.unirseTexto': 'Sala {codigo}. Escribe tu nombre y entra. No necesitas instalar nada.',
@@ -461,9 +461,9 @@ export default {
   'crec.reto.racha': 'Racha: {n} días',
   'crec.reto.racha1': 'Racha: 1 día',
   'crec.reto.sinRacha': 'Cumple hoy y empieza tu racha',
-  'crec.reto.escenarioListo': 'Escenario {esc} elegido. Toca Jugar solo.',
-  'crec.reto.tocaCoop': 'Toca Jugar con alguien e invita por WhatsApp.',
-  'crec.reto.tocaSolo': 'Toca Jugar solo para intentarlo.',
+  'crec.reto.escenarioListo': 'Escenario {esc} elegido. En Zombis, toca Solo.',
+  'crec.reto.tocaCoop': 'En Zombis, toca Con amigos e invita por WhatsApp.',
+  'crec.reto.tocaSolo': 'En Zombis, toca Solo para intentarlo.',
   'crec.premio.ganado': '+{dias} día de prueba completa para ti y para {amigos}. ¡Gracias por invitar!',
   'crec.premio.ganadoVarios': '+{dias} días de prueba completa para ti y para {amigos}. ¡Gracias por invitar!',
   'crec.premio.insignia': '¡{amigos} jugó contigo por tu enlace! Tu insignia de reclutador: {nivel}.',
@@ -650,4 +650,8 @@ export default {
   'ajustes.comoJugar': 'Cómo jugar',
   'ajustes.temblor': 'Temblor de pantalla',
   'red.reconectando': 'Reconectando con el anfitrión…',
+
+  // Esperas (pruebas e interfaz)
+  'ui.abriendoCamara': 'Abriendo la cámara…',
+  'ui.sigueConectando': 'Sigue conectando…',
 };
