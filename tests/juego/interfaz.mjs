@@ -60,6 +60,9 @@ const casos = {
     const G = await abrir({ camara, permiso: 'granted' });
     tocar(boton('solo')); await avanzar(100); tocar(boton('amigos')); await avanzar(3000);
     ok(G.estado === 'titulo' && visible() === 'pNombre', 'si mientras abre la cámara se va a "Con amigos", no arranca la partida sola encima');
+    tocar($('btnNombreVolver')); const C = await import('../../www/js/camera.js'); C.detenerCamara($('cam'));
+    tocar(boton('solo')); await avanzar(100); tocar($('btnTienda')); await avanzar(3000);
+    ok(G.estado === 'titulo' && $('pTienda').visible, 'ni debajo de la Tienda');
   },
   async volverCreando() {
     const G = await abrir();

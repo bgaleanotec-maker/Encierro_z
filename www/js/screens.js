@@ -211,7 +211,7 @@ function conCamaraLista(fn) {
   if (esperandoCamara) return;
   esperandoCamara = true;
   const desde = actual;
-  const ya = Permisos.cuandoListo(() => { esperandoCamara = false; if (actual === desde) fn(); });
+  const ya = Permisos.cuandoListo(() => { esperandoCamara = false; if (actual === desde && !TiendaUI.estaAbierta()) fn(); });
   if (!ya && !Permisos.abierta()) H.avisoGlobal(t('ui.abriendoCamara'), 3000);
 }
 
