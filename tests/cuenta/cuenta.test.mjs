@@ -13,6 +13,7 @@ const loc = { hostname: 'encierroz.example.com', protocol: 'https:', search: '' 
 Object.defineProperty(globalThis, 'location', { value: loc, configurable: true, writable: true });
 
 const C = await import(new URL('../../www/js/cuenta.js', import.meta.url).href);
+C._sinCobroParaPruebas(false); // pruebas del Pase y de la prueba de 3 días: como si ya se cobrara (abiertoSinCobro aparte)
 let pasadas = 0;
 async function prueba(nombre, fn) {
   datos.clear(); Object.assign(loc, { hostname: 'encierroz.example.com', protocol: 'https:', search: '' });
@@ -386,7 +387,7 @@ await prueba('atrasar el reloj no alarga los paquetes; un reloj dañado no le qu
   datos.clear();
   const C2 = await import(new URL('file://' + path.join(dir, 'js', 'cuenta.js')).href);
   pruebaDesde(T0);
-  C2._reiniciarParaPruebas();
+  C2._reiniciarParaPruebas(); C2._sinCobroParaPruebas(false);
   const fin = T0 + 3 * DIA;
   assert.equal(C2.todoDesbloqueado(fin), false, 'la prueba ya terminó');
   assert.equal(C2.modoPermitido('guerra', fin), true, 'guerraGratis: Guerra gratis tras la prueba');
@@ -395,4 +396,20 @@ await prueba('atrasar el reloj no alarga los paquetes; un reloj dañado no le qu
   fs.rmSync(dir, { recursive: true, force: true });
   pasadas++; console.log('ok - guerraGratis: un solo valor abre Guerra y sus salas, y nada más');
 }
+// Mientras el cobro es simulado (abiertoSinCobro): todo abierto tras los 3 días, sin tocar la regla del invitado.
+await prueba('abiertoSinCobro: con el cobro simulado, nada pide el Pase', () => {
+  assert.equal(C.sinCobro(), false, 'aquí estaba forzado a apagado');
+  C._sinCobroParaPruebas(null);
+  assert.equal(C.sinCobro(), true, 'cobro-config: proveedor simulado y abiertoSinCobro true');
+  pruebaDesde(T0);
+  C._reiniciarParaPruebas();
+  const fin = T0 + 10 * DIA;
+  assert.equal(C.todoDesbloqueado(fin), true);
+  assert.equal(C.modoPermitido('guerra', fin), true, 'Guerra');
+  assert.equal(C.salaPermitida(fin), true, 'salas de Zombis');
+  assert.equal(C.salaPermitida(fin, 'guerra'), true, 'salas de Guerra');
+  assert.equal(C.bloqueoArma(rifle, 'zombis', fin), null, 'armas en Zombis');
+  assert.equal(C.escenarioPermitido('hospital', fin), true, 'escenarios');
+  C._sinCobroParaPruebas(false);
+});
 console.log(`\n${pasadas} pruebas pasaron`);

@@ -102,6 +102,7 @@ function textoEstado() {
     if (Number.isFinite(ms)) return t('tienda.paseActivo', { fecha: new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) });
     return t(p && p.fuente === 'play' ? 'tienda.paseActivoPlay' : 'tienda.paseActivoSin');
   }
+  if (Cuenta.sinCobro()) return t('tienda.sinCobro');
   return Prueba.textoRestante();
 }
 
@@ -327,14 +328,14 @@ function revisarFin() {
   if (G.estado !== 'titulo' || abierta) return;
   const tit = $('pTitulo');
   if (!tit || tit.hidden) return;
-  if (Prueba.debeAvisarFin() && !Cuenta.isPremium()) { mostrarFin(); repintarCandado(); }
+  if (Prueba.debeAvisarFin() && !Cuenta.isPremium() && !Cuenta.sinCobro()) { mostrarFin(); repintarCandado(); }
   vigilarEscenario(true);
 }
 
 // ---------------------------------------------------------------- línea de prueba en el título
 function pintarLinea() {
   if (!linea) return;
-  linea.hidden = Cuenta.isPremium();
+  linea.hidden = Cuenta.isPremium() || Cuenta.sinCobro(); // sin cobro no hay prueba que contar
   texto(linea, () => Prueba.textoRestante());
 }
 
@@ -370,7 +371,7 @@ function alEmpezar() {
   // Los modos ponen G.modo justo después de nuevaPartida(): se espera a que terminen.
   const ir = () => {
     const cat = Tienda.categoriaModo(G);
-    if (cat !== 'poligono' && !Cuenta.isPremium()) {
+    if (cat !== 'poligono' && !Cuenta.isPremium() && !Cuenta.sinCobro()) { // sin cobro no se cuenta la prueba
       const antes = Prueba.estado();
       const st = Prueba.alEmpezarPartida();
       if (antes === 'no-iniciada' && st === 'activa') H.avisoGlobal(t('prueba.empezo', { d: Prueba.DIAS }), 5200);
