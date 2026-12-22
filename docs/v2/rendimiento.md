@@ -44,16 +44,30 @@ Mide la duración real de cada cuadro (entre `requestAnimationFrame`) con una me
 - Si va **por debajo de 14,5 ms durante 6 s**, sube uno; después de bajar espera 10 s antes de intentar subir
   (no sube y baja a cada rato).
 
-| Escalón | Densidad de píxeles | Partículas | Sombreado del arma | Sombras de los zombis |
-|---|---|---|---|---|
-| 0 (Alta) | hasta 2 | 100 % | automático (suave) | proyectadas |
-| 1 | hasta 1,5 | 80 % | automático | proyectadas |
-| 2 | 1 | 60 % | plano | proyectadas |
-| 3 (Ahorro) | 1 | 40 % | plano | elipse simple |
+Orden de los recortes (cambiado tras el informe del dueño, "se ve pixelado"): primero los efectos y las sombras,
+y solo al final la resolución del lienzo, que es lo que más se nota.
 
-Bajar de 2 a 1 de densidad de píxeles divide entre 4 los píxeles que se pintan: es la palanca más fuerte.
+| Escalón | Densidad de píxeles | Partículas | Efectos de armas (`armas/calidad.js`) | Sombreado del arma | Sombras de los zombis |
+|---|---|---|---|---|---|
+| 0 (Alta) | hasta 2 | 100 % | 2 (todo) | automático (suave) | proyectadas |
+| 1 | hasta 2 | 70 % | 1 | automático | proyectadas |
+| 2 | hasta 2 | 45 % | 0 | plano | elipse simple |
+| 3 | hasta 1,5 | 40 % | 0 | plano | elipse simple |
+| 4 (Ahorro) | 1 | 40 % | 0 | plano | elipse simple |
 
-Ajuste **Calidad** en Ajustes: *Automática* (por defecto), *Alta* (fija en 0) y *Ahorro de batería* (fija en 3).
+En el escalón 4 tampoco se usa el flash del celular al disparar (batería). Hay un solo gobernador: la rama de
+armas traía otro (`armas/calidad.js`), que ahora solo lee el escalón de aquí.
+
+Ajuste **Calidad** en Ajustes: *Automática* (por defecto), *Alta* (fija en 0) y *Ahorro de batería* (fija en 4).
+**Mostrar FPS** (Ajustes) pone abajo a la izquierda: cuadros por segundo, el peor cuadro en ms, el escalón y la
+densidad de píxeles.
+
+## Paso fijo (velocidad real con pocos cuadros)
+
+Antes el bucle limitaba dt a 0,05 s: por debajo de 20 fps el juego iba en cámara lenta (a 15 fps, al 75 %).
+Ahora `game.js > avanzar()` simula en pasos fijos de 1/60 s con un acumulador, hasta 4 pasos por cuadro, y dibuja
+una vez. A 60, 30 y 15 fps el juego avanza lo mismo por segundo de reloj (`tests/juego/v2-paso-fijo.mjs`). Por
+debajo de 15 fps se descarta el tiempo que no cabe en 4 pasos (a 10 fps va al 67 %) para no acumular atraso.
 
 ## Otras medidas que ya tiene el juego
 

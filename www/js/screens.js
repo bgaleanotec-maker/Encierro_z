@@ -17,6 +17,7 @@ import * as TiendaUI from './tienda-ui.js';
 import * as ModosUI from './modos-ui.js';
 import * as Permisos from './crecimiento/permisos.js';
 import { ponerModo as ponerCalidad } from './rendimiento.js';
+import { aplicarLuz, BRILLO_MIN, BRILLO_MAX } from './luz.js';
 import { esInvitadoWeb } from './acceso.js';
 import * as Inv from './invitado.js';
 
@@ -59,9 +60,13 @@ export function mostrar(id) {
 const OPCIONES = [
   { k: 'sonido', t: 'ajustes.sonido' },
   { k: 'vibracion', t: 'ajustes.vibracion' },
+  { k: 'flash', t: 'ajustes.flash' },
+  { k: 'destellos', t: 'ajustes.destellos' },
+  { k: 'audio3d', t: 'ajustes.audio3d' },
   { k: 'sacudir', t: 'ajustes.sacudir' },
   { k: 'temblor', t: 'ajustes.temblor' },
   { k: 'numerosDano', t: 'ajustes.numerosDano' },
+  { k: 'mostrarFps', t: 'ajustes.mostrarFps' },
 ];
 
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -91,6 +96,14 @@ function pintarAjustes() {
       pintarAjustes();
     });
     cont.appendChild(lab);
+    // Brillo de la imagen de la cámara (se ve al instante)
+    const lb = document.createElement('label');
+    lb.className = 'opcion';
+    const brT = esc(t('ajustes.brillo'));
+    lb.innerHTML = `<span>${brT}</span><input type="range" min="${BRILLO_MIN}" max="${BRILLO_MAX}" step="0.05" value="${settings.brillo || 1}" aria-label="${brT}">`;
+    lb.querySelector('input').addEventListener('input', (e) => { settings.brillo = parseFloat(e.target.value) || 1; aplicarLuz(); });
+    lb.querySelector('input').addEventListener('change', () => guardar());
+    cont.appendChild(lb);
     // Orientación y mano dominante (se aplican al instante)
     const selector = (clave, valor, opciones, alCambiar) => {
       const l = document.createElement('label');
@@ -126,6 +139,28 @@ function pintarAjustes() {
     fila.appendChild(como); fila.appendChild(priv);
     cont.appendChild(fila);
   });
+}
+
+/** ES | EN en la esquina de la pantalla de título (y de la presentación del invitado): cambia al instante. */
+function selectorIdiomaRapido(pant) {
+  if (!pant || pant.querySelector('.idioma-rapido')) return;
+  const g = document.createElement('div');
+  g.className = 'idioma-rapido';
+  g.setAttribute('role', 'group');
+  const pintar = () => {
+    g.setAttribute('aria-label', t('ajustes.idiomaCorto'));
+    for (const b of g.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
+  };
+  availableLangs.forEach((l, i) => {
+    if (i) { const sep = document.createElement('span'); sep.textContent = '|'; sep.setAttribute('aria-hidden', 'true'); g.appendChild(sep); }
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.lang = l.code; b.textContent = l.code.toUpperCase(); b.title = l.nombre;
+    b.addEventListener('click', () => { setLang(l.code); pintar(); });
+    g.appendChild(b);
+  });
+  onLang(pintar);
+  pintar();
+  pant.appendChild(g);
 }
 
 /** "Cómo jugar" (Ajustes y Pausa): repite el tutorial y vuelve a donde estaba. */
@@ -596,6 +631,7 @@ export function iniciarPantallas() {
   Inv.iniciar({ volverSala: () => { if (Co.salaViva()) volverSala(); else mostrar('pTitulo'); }, pedirEnlace: pedirOtroEnlace });
   crearPausa();
   pintarAjustes();
+  for (const id of ['pTitulo', 'pPresenta']) selectorIdiomaRapido($(id));
   EscUI.iniciarTitulo();
   applyDom(document);
   onLang(alCambiarIdioma);

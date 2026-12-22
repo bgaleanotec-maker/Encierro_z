@@ -27,15 +27,49 @@ function normalizar(code) {
   return POR_CODIGO.has(corto) ? corto : null;
 }
 
+// Zonas horarias de América Latina y el Caribe hispanohablante (para los casos dudosos).
+const ZONAS_LATAM = /^America\/(Bogota|Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Hermosillo|Mazatlan|Tijuana|Matamoros|Bahia_Banderas|Lima|Santiago|Punta_Arenas|Caracas|Guayaquil|La_Paz|Asuncion|Montevideo|Argentina\/.*|Buenos_Aires|Cordoba|Mendoza|Guatemala|El_Salvador|Tegucigalpa|Managua|Costa_Rica|Panama|Havana|Santo_Domingo|Puerto_Rico)$/;
+
+/**
+ * Idiomas que reporta el celular, en orden: navigator.languages (la lista completa: muchos webviews ponen
+ * en-US primero aunque el teléfono tenga español más abajo), navigator.language y, solo como pista de
+ * español, la configuración regional de Intl.
+ */
+export function idiomasDelEquipo(nav, intlLocale) {
+  const n = nav === undefined ? (typeof navigator !== 'undefined' ? navigator : null) : nav;
+  const lista = [];
+  try { if (n && Array.isArray(n.languages)) for (const l of n.languages) if (l) lista.push(String(l)); } catch (e) { /* nada */ }
+  try { if (n && n.language) lista.push(String(n.language)); } catch (e) { /* nada */ }
+  let intl = intlLocale;
+  if (intl === undefined) { try { intl = Intl.DateTimeFormat().resolvedOptions().locale; } catch (e) { intl = ''; } }
+  return { lista: lista.filter((l) => l && !/^(und|\*)$/i.test(l)), intl: intl || '' };
+}
+
+/**
+ * Elige el idioma sin preferencia guardada:
+ *  - si cualquier entrada de la lista (o la región de Intl) es español → es;
+ *  - si no hay ningún dato claro → es (el juego se lanza primero en América Latina);
+ *  - si no, el primer idioma de la lista que el juego tenga (en);
+ *  - un idioma que el juego no tiene: español si la zona horaria es de América Latina, si no inglés.
+ */
+export function elegirIdioma(datos, zona) {
+  const { lista, intl } = datos;
+  const esEs = (l) => /^es([-_]|$)/i.test(l);
+  if (lista.some(esEs) || esEs(intl)) return 'es';
+  if (!lista.length) return BASE.meta.code;
+  for (const l of lista) { const c = normalizar(l); if (c) return c; }
+  let z = zona;
+  if (z === undefined) { try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { z = ''; } }
+  if (ZONAS_LATAM.test(z)) return 'es';
+  return POR_CODIGO.has('en') ? 'en' : BASE.meta.code;
+}
+
 function detectar() {
   try {
     const g = normalizar(localStorage.getItem(KEY));
     if (g) return g;
   } catch (e) { /* almacenamiento no disponible */ }
-  let nav = null;
-  try { nav = (typeof navigator !== 'undefined' && (navigator.language || (navigator.languages && navigator.languages[0]))) || null; } catch (e) { nav = null; }
-  if (!nav) return BASE.meta.code;
-  return normalizar(nav) || (POR_CODIGO.has('en') ? 'en' : BASE.meta.code);
+  return elegirIdioma(idiomasDelEquipo());
 }
 
 function rellenar(s, params) {

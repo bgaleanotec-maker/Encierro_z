@@ -1,5 +1,5 @@
 // Zombis: tipos, generación, movimiento, impacto y dibujo procedimental.
-import { cam, proyectar, direccionPantalla, OJO } from './world.js';
+import { cam, proyectar, direccionPantalla, OJO, luzAmbiente } from './world.js';
 import { wrap } from './aim.js';
 import { sangre, impactoSuelo, marcaImpacto, danoDesde } from './fx.js';
 import { haptico } from './fx-haptics.js';
@@ -112,7 +112,7 @@ export function actualizar(dt, t, cb, pacificos) {
       const k = Math.max(0, 1 - e.d / 16);
       if (k > 0) {
         temblor = Math.max(temblor, 7 * k);
-        sfxPisada(Math.sin(wrap(e.a - cam.yaw)), 0.15 + 0.6 * k, e.d);
+        sfxPisada(Math.sin(wrap(e.a - cam.yaw)), 0.15 + 0.6 * k, e);
         if (k > 0.55) haptico('pisada');
       }
     }
@@ -358,12 +358,34 @@ function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; re
 
 export function dibujar(ctx) {
   if (mundo.ocultar) return;
+  const k = luzAmbiente.contraste;
   for (let i = 0; i < enemigos.length; i++) {
     const e = enemigos[i];
     if (!e.vis) continue;
+    if (k > 0.02 && !e.muerto) halo(ctx, e, k);
     if (mundo.desvanecerPies && !e.muerto && e.d < 2.4 && piesDesvanecidos(ctx, e)) continue;
     dibujarUno(ctx, e);
   }
+}
+
+// Sobre un fondo oscuro (cámara con poca luz) un zombi oscuro se pierde: un halo claro y suave detrás de la
+// silueta lo separa del fondo, como una luz de contorno. Un solo drawImage por zombi (sprite hecho una vez).
+let spriteHalo = null;
+function halo(ctx, e, k) {
+  if (spriteHalo === null) {
+    try {
+      spriteHalo = document.createElement('canvas'); spriteHalo.width = spriteHalo.height = 64;
+      const g = spriteHalo.getContext('2d'), r = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+      r.addColorStop(0, 'rgba(205,220,230,0.9)'); r.addColorStop(0.55, 'rgba(190,205,215,0.45)'); r.addColorStop(1, 'rgba(180,195,205,0)');
+      g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    } catch (err) { spriteHalo = false; }
+  }
+  if (!spriteHalo) return;
+  const alto = Math.max(4, e.sy - e.hy + e.hr * 1.2), ancho = Math.max(4, e.T.ancho * 2.6 * e.s);
+  ctx.save();
+  ctx.globalAlpha = 0.32 * k * (e.entra > 0 ? 0.4 : 1);
+  ctx.drawImage(spriteHalo, e.sx - ancho / 2, e.hy - e.hr - alto * 0.08, ancho, alto * 1.12);
+  ctx.restore();
 }
 
 // Con la cámara real y un zombi muy cerca, la parte de abajo (pies y espinillas, que es donde

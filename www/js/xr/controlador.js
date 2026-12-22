@@ -1,5 +1,6 @@
 // Sesión WebXR 'immersive-ar': piso por hit-test, anclajes, profundidad, luz, disparo y límite de área.
 // No dibuja nada: recibe una "vista" (three.js en el celular, nada en las pruebas) y una "ui" (capa HTML).
+import { marcarXR } from '../armas/destello.js';
 import { LogicaAR } from './logica.js';
 import { posicionDe, ejeYDe, frenteDe, distPiso } from './mat.js';
 import { tipoProfundidad, zombiTapado, profundidadCentro } from './profundidad.js';
@@ -49,6 +50,8 @@ export async function abrirSesionAR(p) {
   let session;
   try {
     session = await xr.requestSession('immersive-ar', opcionesSesion(p.raiz));
+    marcarXR(true); // sin flash del celular mientras dura la sesión AR
+    try { session.addEventListener('end', () => marcarXR(false)); } catch (e) { /* simulada */ }
   } catch (e) {
     throw new ErrorAR(e && e.name === 'NotSupportedError' ? 'no-soportado' : 'rechazado', e);
   }

@@ -56,7 +56,7 @@ export const COBRO = congelar({
     // usan el mismo arsenal (el que paga no le gana al que no paga).
     armasLibresEn: ['poligono', 'guerra'],
     // Escenarios que siguen gratis tras la prueba.
-    escenariosGratis: ['apagon', 'niebla'],
+    escenariosGratis: ['casa', 'apagon', 'niebla'],
     // Modos que se pueden CREAR gratis tras la prueba. Unirse a una sala por invitación: siempre.
     modosGratis: ['zombis', 'zonas', 'poligono'],
   },

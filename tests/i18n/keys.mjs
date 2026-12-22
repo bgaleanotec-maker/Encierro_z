@@ -112,3 +112,23 @@ localStorage.setItem('sv.idioma.v1', 'es');
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'en-US' }, configurable: true });
 const M2 = await import(pathToFileURL(base + '/js/i18n.js').href + '?caso=guardado');
 ok(M2.getLang() === 'es', 'la preferencia guardada gana sobre el idioma del celular');
+
+// ---------------------------------------------------------------- 5. detección con navigator.languages (webviews)
+// Webviews dentro de otras apps (WhatsApp, Facebook…) a veces ponen en-US primero aunque el teléfono tenga
+// español más abajo en la lista. elegirIdioma(datos, zonaHoraria) es lo que usa el arranque.
+const casosLista = [
+  [{ languages: ['en-US', 'es-CO'], language: 'en-US' }, '', 'UTC', 'es', "['en-US','es-CO'] → es"],
+  [{ languages: ['es-419'], language: 'es-419' }, '', 'UTC', 'es', 'es-419 (español latinoamericano) → es'],
+  [{ language: 'en' }, '', 'UTC', 'en', "webview con solo 'en' → en"],
+  [{ languages: ['en-US'], language: 'en-US' }, '', 'America/Bogota', 'en', "solo 'en' aunque esté en Bogotá → en (se respeta el inglés explícito)"],
+  [{ language: 'en-US' }, 'es-CO', 'UTC', 'es', 'navigator dice en-US pero la región de Intl es es-CO → es'],
+  [{}, '', 'UTC', 'es', 'sin ningún dato de idioma → es'],
+  [{ languages: [], language: '' }, '', 'America/Lima', 'es', 'lista vacía → es'],
+  [{ language: 'pt-BR' }, '', 'America/Sao_Paulo', 'en', 'pt-BR en Brasil → en (no hay portugués; Brasil no está en la lista de zonas hispanas)'],
+  [{ language: 'fr-FR' }, '', 'America/Bogota', 'es', 'idioma que el juego no tiene, en Colombia → es'],
+  [{ language: 'de-DE' }, '', 'Europe/Berlin', 'en', 'idioma que el juego no tiene, fuera de América Latina → en'],
+];
+for (const [nav, intl, zona, esperado, txt] of casosLista) {
+  const r = I.elegirIdioma(I.idiomasDelEquipo(nav, intl), zona);
+  ok(r === esperado, `${txt} (${r})`);
+}

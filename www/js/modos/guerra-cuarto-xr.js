@@ -2,6 +2,7 @@
 // fuente de pose (posición en metros con deriva de ~cm, rumbo e inclinación). No usa three.js: un WebGL mínimo
 // transparente (la sesión lo exige) y la capa 2D del juego encima con dom-overlay.
 // Convención: WebXR mira a -Z; el juego mira a +z. Se pasa x igual, z = -z.
+import { marcarXR } from '../armas/destello.js';
 import { poseExterna, soltarXR } from './guerra-cuarto.js';
 import { rumboDeCuaternion } from './guerra-cuarto-calculo.js';
 
@@ -25,6 +26,8 @@ export async function iniciar(o) {
   if (raiz) init.domOverlay = { root: raiz };
   sesion = await xr.requestSession('immersive-ar', init);
   const s = sesion;
+  marcarXR(true);
+  try { s.addEventListener('end', () => marcarXR(false)); } catch (e) { /* simulada */ }
   let gl = null, capa = null;
   try {
     const c = op.canvas || document.createElement('canvas');

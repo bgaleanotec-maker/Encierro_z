@@ -23,7 +23,7 @@ let repetidos = 0; for (let i = 1; i < dias.length; i++) if (dias[i].id === dias
 ok(repetidos < 30, `pocos días seguidos con el mismo reto (${repetidos}/364)`);
 
 // 2. coherente con el juego
-ok(JSON.stringify(R.ESCENARIOS) === JSON.stringify(Esc.ORDEN), 'escenarios del reto = Esc.ORDEN');
+ok(R.ESCENARIOS.every((e) => Esc.ORDEN.includes(e)) && JSON.stringify(Esc.ORDEN.filter((e) => e !== 'casa')) === JSON.stringify(R.ESCENARIOS), 'escenarios del reto = Esc.ORDEN sin "Tu casa" (el reto de cada día no cambia)');
 const lista = (W.ARMAS || W.DEFS || Object.values(W).find((v) => Array.isArray(v) && v[0] && v[0].id)) || [];
 const libres = lista.filter((d) => d && d.id && !d.soloApp).map((d) => d.id);
 ok(libres.length === 0 || R.ARMAS_RETO.every((x) => libres.includes(x)), `armas del reto se usan sin la app (${R.ARMAS_RETO.join(', ')}${libres.length ? ' ⊂ ' + libres.join(', ') : ', lista de armas no exportada'})`);

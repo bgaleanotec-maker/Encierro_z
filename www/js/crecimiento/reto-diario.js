@@ -5,9 +5,9 @@ import { leer, escribir, fechaLocal, sumarDias, hash } from './almacen.js';
 
 const KEY = 'sv.crec.reto.v1';
 
-// Deben coincidir con Esc.ORDEN y con las armas que tiene cualquiera en el navegador
+// Deben existir en Esc.ORDEN (todos menos 'casa', que se agregó después) y coincidir con las armas que tiene cualquiera en el navegador
 // (rifle y magnum son de la app y no salen en retos). Lo revisa tests/crecimiento/reto.mjs.
-export const ESCENARIOS = ['apagon', 'cuarentena', 'hospital', 'niebla'];
+export const ESCENARIOS = ['apagon', 'cuarentena', 'hospital', 'niebla']; // sin 'casa': así el reto de cada día no cambió al agregarlo
 export const ARMAS_RETO = ['pistola', 'escopeta'];
 
 // Tipos con peso (más peso = sale más seguido). n: metas posibles.

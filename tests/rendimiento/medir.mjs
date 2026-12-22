@@ -118,17 +118,19 @@ Rend.ponerModo('auto'); Rend.rend.escalon = 0; Rend.rend.media = 16.7; Rend.rend
 let cambios = [];
 const off = Rend.alCambiar((q) => cambios.push(q.dpr));
 for (let i = 0; i < 100; i++) Rend.medirCuadro(25);       // 2,5 s a 40 fps
-ok(Rend.rend.escalon === 1 && Rend.dpr(3) === 1.5, `40 fps durante 2 s → baja un escalón (DPR ${Rend.dpr(3)}, partículas ×${Rend.factorParticulas()})`);
+ok(Rend.rend.escalon === 1 && Rend.dpr(3) === 2 && Rend.factorParticulas() < 1, `40 fps durante 2 s → baja un escalón: primero los efectos, la resolución sigue igual (DPR ${Rend.dpr(3)}, partículas ×${Rend.factorParticulas()})`);
+for (let i = 0; i < 75; i++) Rend.medirCuadro(30);        // ~2,2 s más
+ok(Rend.rend.escalon === 2 && Rend.dpr(3) === 2 && !Rend.sombras(), `sigue lento: sin sombras ni sombreado suave, todavía DPR ${Rend.dpr(3)}`);
 for (let i = 0; i < 400; i++) Rend.medirCuadro(30);
-ok(Rend.rend.escalon === 3 && !Rend.sombras() && Rend.factorParticulas() === 0.4, 'si sigue lento: DPR 1, menos partículas, arma sin sombreado suave, sin sombras');
+ok(Rend.rend.escalon === Rend.MINIMO && Rend.dpr(3) === 1 && !Rend.sombras() && Rend.factorParticulas() === 0.4 && Rend.efectos() === 0, 'solo al final baja la resolución: DPR 1, menos partículas, sin sombras');
 for (let i = 0; i < 1000; i++) Rend.medirCuadro(11);    // 11 s fluido: tras bajar espera 10 s antes de subir
-ok(Rend.rend.escalon === 2, `fluido 11 s → sube un escalón (ahora ${Rend.rend.escalon})`);
+ok(Rend.rend.escalon === Rend.MINIMO - 1, `fluido 11 s → sube un escalón (ahora ${Rend.rend.escalon})`);
 for (let i = 0; i < 560; i++) Rend.medirCuadro(11);     // +6 s
-ok(Rend.rend.escalon === 1, `y de a uno cada ~6 s (ahora ${Rend.rend.escalon}): no sube y baja a cada rato`);
+ok(Rend.rend.escalon === Rend.MINIMO - 2, `y de a uno cada ~6 s (ahora ${Rend.rend.escalon}): no sube y baja a cada rato`);
 Rend.ponerModo('ahorro');
-ok(Rend.rend.escalon === 3 && Rend.dpr(3) === 1, '"Ahorro de batería": escalón mínimo fijo');
+ok(Rend.rend.escalon === Rend.MINIMO && Rend.dpr(3) === 1 && Rend.enMinimo(), '"Ahorro de batería": escalón mínimo fijo');
 for (let i = 0; i < 600; i++) Rend.medirCuadro(8);
-ok(Rend.rend.escalon === 3, 'en Ahorro no sube aunque vaya fluido');
+ok(Rend.rend.escalon === Rend.MINIMO, 'en Ahorro no sube aunque vaya fluido');
 Rend.ponerModo('alta');
 ok(Rend.rend.escalon === 0 && Rend.dpr(3) === 2, '"Alta": DPR 2 fijo');
 Rend.ponerModo('auto');

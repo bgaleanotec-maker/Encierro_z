@@ -22,6 +22,10 @@ export function distanciaPiso(pitch, h) {
 // punto infinitamente lejano a la altura del ojo.
 export function horizonteY() { return cam.cy + Math.tan(cam.pitch) * cam.focal; }
 
+// Contraste extra para fondos oscuros (0 = nada, 1 = máximo). Lo pone luz.js según el brillo de la cámara:
+// los zombis llevan un halo claro detrás y el arma más luz de borde, para no perderse en lo negro.
+export const luzAmbiente = { contraste: 0 };
+
 export const cam = {
   yaw: 0, pitch: 0, W: 1, H: 1, focal: 1, cx: 0, cy: 0,
   fx: 0, fy: 0, fz: 1, rx: 1, rz: 0, ux: 0, uy: 1, uz: 0,

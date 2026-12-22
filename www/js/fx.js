@@ -5,6 +5,7 @@ import { proyectar, cam, OJO } from './world.js';
 import { wrap } from './aim.js';
 import { vaciarHapticos } from './fx-haptics.js';
 import { factorParticulas } from './rendimiento.js';
+import { pedirDestello, destellosFuertes } from './armas/destello.js';
 
 // ------------------------------------------------------------------ partículas del mundo
 const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4, FUEGO = 5, HUMO = 6;
@@ -266,7 +267,11 @@ export function dibujarSuelo(ctx, dt) {
 // ------------------------------------------------------------------ capas de pantalla del combate
 let destello = 0, sangrado = 0, escudo = 0;
 /** Destello de explosión en pantalla (0..1). */
-export function destelloPantalla(v) { destello = Math.min(1, Math.max(destello, v)); }
+export function destelloPantalla(v) {
+  // entra en el límite de 3 destellos por segundo; sin destellos fuertes, solo un velo leve
+  const k = pedirDestello() && destellosFuertes() ? v : v * 0.12;
+  destello = Math.min(1, Math.max(destello, k));
+}
 /** Intensidad del goteo de sangrado en los bordes (0 = nada). Llamar cada cuadro. */
 export function ponerSangrado(v) { sangrado = v; }
 /** Brillo del escudo al reaparecer (0..1). Llamar cada cuadro. */

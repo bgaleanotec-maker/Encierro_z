@@ -1,14 +1,19 @@
-// Gobernador de calidad: mide cuánto dura cada cuadro y, si el celular no da, baja la calidad por escalones
-// (resolución → partículas → sombreado del arma → sombras). Cuando vuelve a ir fluido, sube de a uno.
-// Ajuste "Calidad": auto (por defecto) | alta (fija, escalón 0) | ahorro (fija, escalón 3; batería).
+// Gobernador de calidad (el único del juego): mide cuánto dura cada cuadro y, si el celular no da, baja la
+// calidad por escalones: primero los efectos (partículas, humo, sombreado del arma, sombras) y solo al final
+// la resolución del lienzo, para que la imagen no se vea pixelada antes de tiempo. Cuando vuelve a ir
+// fluido, sube de a uno. armas/calidad.js lee de aquí (efectos()); no hay otro gobernador.
+// Ajuste "Calidad": auto (por defecto) | alta (fija, escalón 0) | ahorro (fija, último escalón; batería).
 // Metas en docs/v2/rendimiento.md: 50-60 fps en gama baja (Helio G85 / Snapdragon 680).
 
+// efectos: 2 = todo, 1 = menos humo y casquillos, 0 = lo mínimo (lo leen las armas y el audio 3D).
 export const ESCALONES = [
-  { dpr: 2, particulas: 1, arma: -1, sombras: true },    // alta (arma -1 = el arma decide sola)
-  { dpr: 1.5, particulas: 0.8, arma: -1, sombras: true },
-  { dpr: 1, particulas: 0.6, arma: 0, sombras: true },
-  { dpr: 1, particulas: 0.4, arma: 0, sombras: false },  // mínimo / ahorro
+  { dpr: 2, particulas: 1, arma: -1, sombras: true, efectos: 2 },     // alta (arma -1 = el arma decide sola)
+  { dpr: 2, particulas: 0.7, arma: -1, sombras: true, efectos: 1 },   // 1. menos efectos
+  { dpr: 2, particulas: 0.45, arma: 0, sombras: false, efectos: 0 },  // 2. sin sombras ni sombreado suave
+  { dpr: 1.5, particulas: 0.4, arma: 0, sombras: false, efectos: 0 }, // 3. recién aquí baja la resolución
+  { dpr: 1, particulas: 0.4, arma: 0, sombras: false, efectos: 0 },   // mínimo / ahorro
 ];
+export const MINIMO = ESCALONES.length - 1;
 export const LENTO_MS = 20;    // un cuadro de más de 20 ms = menos de 50 fps
 export const BAJAR_TRAS = 2;   // s seguidos lentos para bajar
 export const FLUIDO_MS = 14.5; // por debajo, va sobrado
@@ -65,3 +70,6 @@ export function medirCuadro(ms) {
 export function dpr(equipo) { return Math.max(1, Math.min(actual().dpr, equipo || 1)); }
 export function factorParticulas() { return actual().particulas; }
 export function sombras() { return actual().sombras; }
+export function efectos() { return actual().efectos; }
+/** true en el escalón más bajo (el flash del celular se apaga ahí para ahorrar). */
+export function enMinimo() { return rend.escalon >= MINIMO; }

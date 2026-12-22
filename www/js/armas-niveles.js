@@ -55,13 +55,19 @@ export function sumar(id, evento, veces) {
   const v = (XP[evento] || 0) * (veces || 1);
   if (!id || !(v > 0)) return null;
   const antes = nivel(id);
-  if (antes >= MAX_NIVEL) { datos[id] = { xp: xp(id) + v }; pedirGuardar(); return null; }
-  datos[id] = { xp: xp(id) + v };
+  if (antes >= MAX_NIVEL) { ponerDato(id, xp(id) + v); pedirGuardar(); return null; }
+  ponerDato(id, xp(id) + v);
   pedirGuardar();
   const ahora = nivel(id);
   if (ahora > antes) { guardar(); return { id, nivel: ahora, mejora: MEJORAS[ahora - 1] }; }
   return null;
 }
+// conserva las demás marcas del arma (p. ej. silenciador quitado) al cambiar la XP
+function ponerDato(id, v) {
+  const o = datos[id] && typeof datos[id] === 'object' ? datos[id] : {};
+  datos[id] = Object.assign({}, o, { xp: Math.max(0, +v || 0) });
+}
+
 // guardar como mucho una vez por segundo (los impactos llegan en ráfagas)
 let pendiente = null;
 function pedirGuardar() {
@@ -71,7 +77,21 @@ function pedirGuardar() {
 export function guardarYa() { if (pendiente) { clearTimeout(pendiente); pendiente = null; } guardar(); }
 /** Solo para pruebas y para el botón de reiniciar progreso. */
 export function reiniciarNiveles() { datos = {}; guardar(); }
-export function ponerXp(id, v) { datos[id] = { xp: Math.max(0, +v || 0) }; guardar(); }
+export function ponerXp(id, v) { ponerDato(id, v); guardar(); }
+
+// ------------------------------------------------------------------ silenciador (nivel 3 en adelante)
+// Se puede quitar tocando el arma que está en la mano (vuelven el estampido, el fogonazo y el flash del
+// celular) y volver a poner. La elección se guarda por arma.
+export function tieneSilenciador(id) { return tiene(id, 'silenciador'); }
+export function silenciadorPuesto(id) { return tieneSilenciador(id) && !(datos[id] && datos[id].sinSil); }
+/** Pone o quita el silenciador. null si el arma aún no lo tiene; si no, el estado nuevo. */
+export function alternarSilenciador(id) {
+  if (!tieneSilenciador(id)) return null;
+  const o = Object.assign({}, datos[id] || {});
+  if (o.sinSil) delete o.sinSil; else o.sinSil = true;
+  datos[id] = o; guardar();
+  return silenciadorPuesto(id);
+}
 
 /**
  * Mejoras visibles y de sonido (se ven igual en Guerra). Si hay un aspecto comprado en la tienda
@@ -79,10 +99,11 @@ export function ponerXp(id, v) { datos[id] = { xp: Math.max(0, +v || 0) }; guard
  */
 const ASPECTOS = [0, 1, 2, 3, 4, 5].map((n) => Object.freeze({ mira: n >= 1, silenciador: n >= 3, empunadura: n >= 4, acabado: n >= 5 ? 'veterano' : '' }));
 const conTienda = new Map();
+const SIN_SIL = ASPECTOS.map((a) => Object.freeze(Object.assign({}, a, { silenciador: false })));
 export function aspecto(id, tienda) {
-  const a = ASPECTOS[nivel(id)];
+  const a = (silenciadorPuesto(id) ? ASPECTOS : SIN_SIL)[nivel(id)];
   if (!tienda || !tienda.id) return a;
-  const k = nivel(id) + '|' + tienda.id;
+  const k = nivel(id) + (a.silenciador ? 's' : '') + '|' + tienda.id;
   let o = conTienda.get(k);
   if (!o) { o = Object.freeze(Object.assign({}, a, { acabado: tienda })); conTienda.set(k, o); }
   return o;

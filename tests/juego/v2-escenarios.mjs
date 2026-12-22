@@ -69,7 +69,7 @@ ok(Esc.idActual() === 'niebla' && !Esc.verCamara(), 'sin cámara: Noche de niebl
 ok(world.OJO === 1.6 || (paso(1 / 60), world.OJO === 1.6), 'sin cámara: ojos a 1,6 m');
 camara.activa = true; camara.error = '';
 paso(1 / 60);
-ok(Esc.idActual() === 'apagon', 'con cámara: Apagón por defecto');
+ok(Esc.idActual() === 'casa', 'con cámara: Tu casa (claro) por defecto; Apagón solo si se elige');
 ok(Z.mundo.sala && Esc.verCamara(), 'modo cuarto activo');
 ok(cerca(world.OJO, 1.35), 'altura del celular por defecto 1,35 m (enlace vivo en todos los módulos)');
 Esc.ponerAltura(1.2); paso(1 / 60);
@@ -107,7 +107,9 @@ Cal.borrar();
 lote = generarMuchos(300);
 const minD = Math.min(...lote.map((z) => z.d)), maxD = Math.max(...lote.map((z) => z.d));
 ok(minD >= 2.5 && maxD <= 6, `sin calibrar: aparecen entre 2,5 y 6 m (${minD.toFixed(2)}–${maxD.toFixed(2)})`);
-ok(cerca(Z.mundo.velMult, 0.55 * 0.8), 'en el cuarto caminan a paso humano (y más lento en Apagón)');
+ok(cerca(Z.mundo.velMult, 0.55), 'en el cuarto caminan a paso humano (Tu casa)');
+Esc.elegir('apagon'); paso(1 / 60);
+ok(cerca(Z.mundo.velMult, 0.55 * 0.8), 'y más lento en Apagón');
 
 // ---------------------------------------------------------------- 3. escenarios
 log.push('escenarios');
@@ -213,7 +215,7 @@ function escena(id, bata) {
   G.estado = 'juego'; paso(1 / 60); G.estado = 'pausa'; paso(1 / 60);
   return z1;
 }
-for (const id of ['apagon', 'cuarentena', 'hospital', 'niebla']) {
+for (const id of ['casa', 'apagon', 'cuarentena', 'hospital', 'niebla']) {
   const z = escena(id, id === 'hospital');
   const camaraVisible = Esc.verCamara();
   captura(`v2-${id}.png`, camaraVisible);
