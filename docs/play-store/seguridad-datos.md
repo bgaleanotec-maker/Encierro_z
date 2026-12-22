@@ -1,111 +1,92 @@
-# Seguridad de los datos (Data safety), permisos y aviso de cámara — Encierro Z
+# Seguridad de los datos: respuestas propuestas
 
-Play Console → *Política y programas → Contenido de la app → Seguridad de los datos*. Este formulario es obligatorio aunque la app no recopile nada, y exige el enlace a la política de privacidad (https://support.google.com/googleplay/android-developer/answer/10787469).
+*Policy and programs > App content > Data safety*. Google pide este formulario desde la prueba cerrada. Es una declaración de Brian: la revisa y la envía él.
 
-## Cómo se analizó cada dato
+## Qué hace el código de verdad
 
-Definiciones de Google: **recopilar** = transmitir datos fuera del dispositivo del usuario; **compartir** = transferirlos a un tercero. No hay que declarar: lo que se procesa solo en el dispositivo; lo que el usuario envía a otro usuario por una acción suya que espera (no cuenta como «compartir»); lo cifrado de extremo a extremo que nadie más puede leer; y lo que recibe un proveedor de servicios que actúa por cuenta del desarrollador (no cuenta como «compartir»).
+Revisado en `main` (339e681) y `v2` (b34c073) el 22 de diciembre de 2026.
 
-| Dato | ¿Sale del dispositivo? | Tipo en el formulario | Conclusión |
+| Dato | ¿Sale del celular? | Dónde se ve en el código | En el formulario |
 |---|---|---|---|
-| Imagen de la cámara | No | — | **No se declara** (solo en el dispositivo). |
-| Giroscopio / acelerómetro | No | — | **No se declara**. |
-| Mejor puntaje | No (almacenamiento local) | — | **No se declara**. |
-| Nombre de jugador (apodo) | Sí, al celular del compañero, por WebRTC | Información personal → **Nombre** («cómo se refiere a sí mismo el usuario… o apodo») | Se declara como **recopilado** (opción conservadora, ver abajo); **no compartido** (lo envía el propio usuario a quien él invita). |
-| Estado de la partida (vida, puntaje, mira, disparos) | Sí, al celular del compañero | Actividad en la app → **Interacciones con la app** | Igual que el nombre. |
-| IP y código de sala aleatorio | Sí, al servidor de señalización PeerJS | Google no tiene un tipo «dirección IP»; solo exige declararla según su uso (p. ej. como ubicación aproximada si se usa para ubicar). El código de sala es aleatorio por partida, no identifica el dispositivo. | **No se declara** como tipo, porque no se usa para ubicar ni identificar. Sí está explicada en la política de privacidad. |
+| Imagen de la cámara | **No** | `camera.js` la muestra en un video de la página. Nada la copia, graba ni envía. No pide micrófono. | No se declara |
+| Giroscopio y acelerómetro | No | `aim.js`, `input.js` | No se declara |
+| Medidas del cuarto (v2) | No | `calibracion.js`, almacenamiento local | No se declara |
+| Ajustes, récord, opciones de sala | No | `settings.js`, `lobby.js`, `escenarios.js` | No se declara |
+| Nombre de jugador | **Sí**, al entrar a una sala | `net.js`, `coop.js` | Información personal > **Nombre** |
+| Vida, puntos, posición virtual, disparos | **Sí**, en una sala | `coop.js`, `modos/` | Actividad en la app > **Otras acciones** (Google pone ahí las acciones de juego) |
+| Dirección IP y datos de conexión | **Sí**, en una sala. La ven los servidores de PeerJS y de Google (STUN), y **puede verla otro jugador** | `net.js` | Google no tiene casilla para la IP. Solo pide declararla si se usa para ubicar a la persona, y no se usa. Va explicada en la política. |
+| Compras | La 1.0 no vende nada | `cuenta.js` solo tiene la estructura | Ver «Al activar los cobros» |
 
-### Por qué la opción conservadora (declarar Nombre e Interacciones)
-Se podría argumentar que WebRTC cifra de extremo a extremo y que nada debe declararse. Pero las huellas criptográficas de WebRTC viajan por el servidor de señalización de un tercero (PeerJS), así que no se puede asegurar que **ningún** intermediario pueda leer los datos, que es lo que exige la exención. Declarar de más no tiene sanción; declarar de menos sí. La etiqueta resultante dirá «Nombre» e «Interacciones con la app», procesados de forma efímera y solo para funcionar.
+**Por qué declarar nombre y acciones de juego.** Viajan cifrados entre celulares, pero pasan por el celular de quien creó la sala y a veces por un servidor de retransmisión ajeno. No se puede asegurar que nadie intermedio pueda leerlos, que es lo que exige la excepción de Google. Declararlos es lo prudente.
 
-## Respuestas exactas sugeridas
+## Versión de la prueba (1.0, sin compras)
 
-### Paso 1 — Recopilación y seguridad de los datos
 | Pregunta | Respuesta |
 |---|---|
-| ¿Tu app recopila o comparte alguno de los tipos de datos del usuario obligatorios? | **Sí** |
-| ¿Todos los datos del usuario que recopila tu app están encriptados en tránsito? | **Sí** — WebRTC cifra los datos entre jugadores con DTLS y la señalización va por HTTPS/WSS. *Verificar en el código que la conexión a PeerJS use `secure: true` (wss://).* |
-| ¿Cuál de los siguientes métodos de creación de cuentas admite tu app? | **Mi app no permite que los usuarios creen cuentas** (o «Ninguno»). Con eso no se exige URL de eliminación de cuenta. |
-| ¿Proporcionas una forma para que los usuarios soliciten la eliminación de sus datos? | **Sí** — por correo a [PENDIENTE: correo de soporte]; además, los datos no se guardan en servidores y el puntaje se borra limpiando los datos de la app. Solo marca Sí si ese correo va a funcionar y se responderá. |
+| ¿Recopila o comparte datos? | **Sí** |
+| ¿Van cifrados en tránsito? | **Sí** (DTLS entre celulares, HTTPS y WSS con los servidores) |
+| ¿Se pueden crear cuentas? | **No** |
+| ¿Se puede pedir que borren los datos? | **Sí**, por el correo de soporte. Marca Sí solo si alguien lo va a responder. |
+| Tipos de datos | **Nombre** y **Otras acciones**. Nada más. |
 
-### Paso 2 — Tipos de datos
-Marca solo:
-- **Información personal → Nombre**
-- **Actividad en la app → Interacciones con la app**
+Para cada uno de los dos:
 
-Todo lo demás (ubicación, información financiera, salud, mensajes, fotos y videos, audio, archivos, calendario, contactos, búsquedas web, IDs del dispositivo, información de la app y rendimiento, etc.): **sin marcar**.
-
-> Ojo con «Fotos y videos»: no se marca, porque la imagen de la cámara nunca sale del dispositivo. Si algún día se agrega captura o envío de pantallazos, hay que cambiar esto.
-
-### Paso 3 — Uso y manejo (repetir para Nombre y para Interacciones con la app)
 | Pregunta | Respuesta |
 |---|---|
-| ¿Este dato se recopila, se comparte o ambos? | **Recopilado** (no compartido: lo transfiere el propio usuario a la persona que él invitó) |
-| ¿Este dato se procesa de forma efímera? | **Sí** — solo vive en memoria durante la partida, no se guarda |
-| ¿La recopilación es obligatoria o el usuario puede elegir? | **Los usuarios pueden elegir** — solo ocurre si el usuario elige jugar en cooperativo |
-| ¿Por qué se recopila? | **Funcionalidad de la app** (nada más: ni analítica, ni publicidad, ni personalización, ni prevención de fraude) |
+| ¿Recopilado o compartido? | **Recopilado.** No compartido: la persona decide entrar a la sala y espera que los demás lo vean |
+| ¿Se procesa de forma efímera? | **Sí**, solo en memoria durante la partida |
+| ¿Obligatorio u opcional? | **Opcional**: solo al jugar con otros |
+| ¿Para qué? | **Funcionalidad de la app** |
 
-### Paso 4 — Otras respuestas
-| Pregunta | Respuesta |
+No marques ubicación, fotos y videos, audio, contactos, archivos ni identificadores.
+
+## Versión 2 (revisada en v2, 598f0f6)
+
+Sale más información que en la 1.0. A lo anterior se suma:
+
+| Dato | ¿Sale del celular? | En el formulario |
+|---|---|---|
+| Identificador al azar de la instalación | **Sí**, a los celulares de la sala, que lo guardan para contar invitados | **Identificadores del dispositivo u otros.** Recopilado, **no** efímero, opcional, para funcionalidad |
+| Nombre y mejor puntaje en la tabla de amigos | **Sí**, y se guardan en el celular de los compañeros | El **Nombre** y las **Otras acciones** dejan de ser efímeros: responde **No** en esa pregunta |
+| Posición dentro del cuarto (Guerra en el mismo cuarto) | **Sí**, a los celulares de la sala | Otras acciones. No es ubicación geográfica: se mide desde una marca en el piso |
+| Detección de personas con la cámara | No, se analiza en el celular | No se declara |
+| Foto en la tarjeta de resultado | Solo si la persona marca la casilla y la comparte | No se declara: la envía ella, a quien ella elige |
+| Fecha de la prueba gratis, reto diario, contadores | No | No se declara |
+
+## Al activar los cobros
+
+La tienda (rama `v2-cobro-integrado`) cobra con Google Play **sin servidor propio**: la compra queda en el celular y en Google. Así, **no agrega nada** al formulario, porque los pagos los procesa Google.
+
+Si más adelante se monta un servidor para comprobar compras, agrega **antes** de subir esa versión: Información financiera > **Historial de compras**, recopilado y no efímero, para funcionalidad y prevención de fraude. La app abierta con Chrome (TWA) sí obliga a tener ese servidor.
+
+Los datos de tarjeta nunca pasan por el juego.
+
+Si se agrega inicio de sesión, Google exige poder borrar la cuenta desde el juego y desde una página web.
+
+## Permisos
+
+| Permiso | Justificación si Google la pide |
 |---|---|
-| Revisión de seguridad independiente (MASA) | **No** |
-| Compromiso con la Política de Familias | No aplica (público objetivo 13+) |
-| URL de la política de privacidad | [PENDIENTE: URL pública de la política de privacidad] |
+| Cámara | «Se usa como fondo del juego. La imagen se procesa solo en el celular, no se graba ni se envía.» |
+| Vibración | Respuesta al disparar y recibir golpes |
+| Internet y estado de la red | Salas con otras personas |
 
-## Permisos de Android y su justificación
+La cámara, el giroscopio y el acelerómetro están marcados como opcionales, así que el juego se ofrece también a celulares que no los tienen.
 
-| Permiso | Tipo | Para qué se usa | Justificación que puedes dar si Play la pide |
-|---|---|---|---|
-| `android.permission.CAMERA` | Peligroso (se pide en tiempo de ejecución) | Mostrar el entorno real como fondo y dibujar encima a los zombis. | «La cámara se usa como fondo de realidad aumentada del juego. La imagen se procesa solo en el dispositivo; no se graba, no se guarda y no se envía.» |
-| `android.permission.VIBRATE` | Normal | Vibración al disparar y al recibir golpes. | Retroalimentación háptica. |
-| `android.permission.INTERNET` | Normal | Modo cooperativo (WebRTC y servidor de señalización). | Partidas en pareja por internet. |
-| `android.permission.ACCESS_NETWORK_STATE` | Normal | Saber si hay conexión antes de crear o unirse a una sala y avisar si no la hay. | Mensajes de conexión en el cooperativo. |
+## Texto para explicar la cámara antes de pedirla
 
-Notas técnicas para el manifiesto:
-- Declarar `<uses-feature android:name="android.hardware.camera" android:required="false" />` si el juego funciona sin cámara; `true` si no, para que Play no lo instale en equipos sin cámara.
-- El giroscopio no necesita permiso. Si el juego no se puede jugar sin él, declarar `<uses-feature android:name="android.hardware.sensor.gyroscope" android:required="true" />` evita malas reseñas en equipos sin giroscopio.
-- No incluir permisos que no se usen (ubicación, almacenamiento, micrófono): Play los revisa contra la ficha y el formulario. Revisar que ningún plugin de Capacitor los agregue al AAB final (`aapt dump permissions` o el *App bundle explorer* de Play Console).
+La versión 2 ya muestra una tarjeta antes de pedirla (`crecimiento/permisos.js`); la 1.0 no. Texto propuesto, con el enlace a la política que aún falta:
 
-## Aviso destacado de cámara (texto dentro de la app)
+> **Encierro Z usa tu cámara para poner a los zombis en tu casa.** La imagen se queda en tu celular: no se graba ni se envía.
+> [Activar cámara] [Jugar sin cámara] · Política de privacidad
 
-Se muestra **dentro del juego, antes** de que Android pida el permiso, como pantalla propia y no escondido en un menú. Debe tener una acción afirmativa para continuar; salir o tocar fuera **no** cuenta como aceptar. Así lo exige la política de Datos del Usuario de Google Play (https://support.google.com/googleplay/android-developer/answer/10144311).
+> **Encierro Z uses your camera to put the zombies in your home.** The image stays on your phone: it isn't recorded or sent.
+> [Turn on camera] [Play without camera] · Privacy policy
 
-**Español**
+Aviso antes de crear o entrar a una sala:
 
-> **Usa tu cámara como campo de batalla**
->
-> Encierro Z usa la cámara de tu celular para mostrar tu entorno real y dibujar a los zombis encima.
->
-> La imagen se procesa solo en tu celular: **no se graba, no se guarda y no se envía a nadie**, ni siquiera a tu compañero de juego.
->
-> Puedes retirar el permiso cuando quieras en los ajustes del teléfono.
->
-> [ Activar cámara ]  [ Ahora no ]
->
-> Política de privacidad
+> Los demás verán tu nombre de jugador. Para conectarlos, un servidor ve tu dirección de internet (IP), y otros jugadores podrían verla también.
 
-**English**
+> Others will see your player name. To connect you, a server sees your internet address (IP), and other players might see it too.
 
-> **Turn your camera into the battlefield**
->
-> Encierro Z uses your phone's camera to show your real surroundings and draw the zombies on top.
->
-> The image is processed only on your phone: **it is never recorded, stored or sent to anyone**, not even your co-op partner.
->
-> You can revoke this permission at any time in your phone settings.
->
-> [ Turn on camera ]  [ Not now ]
->
-> Privacy policy
-
-Comportamiento esperado:
-- «Activar cámara» → recién ahí se llama a la solicitud del sistema (`getUserMedia` / permiso CAMERA).
-- «Ahora no» → no se pide el permiso; el juego explica qué pasa sin cámara y ofrece volver a intentarlo.
-- «Política de privacidad» abre [PENDIENTE: URL pública de la política de privacidad].
-
-### Aviso corto para el modo cooperativo (recomendado)
-Antes de crear o abrir una sala:
-
-> Al jugar en pareja, tu nombre de jugador y el estado de la partida se envían directo al celular de tu compañero. Para conectarlos usamos un servidor que ve tu dirección IP y un código de sala aleatorio. [ Entendido, crear sala ]
-
-> In co-op, your player name and the game state are sent directly to your partner's phone. To connect you, a server sees your IP address and a random room code. [ Got it, create room ]
+Fuentes, leídas el 22 de diciembre de 2026: [formulario](https://support.google.com/googleplay/android-developer/answer/10787469), [datos del usuario](https://support.google.com/googleplay/android-developer/answer/10144311).

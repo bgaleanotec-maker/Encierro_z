@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Política de privacidad — Encierro Z</title>
+<title>Política de privacidad de Encierro Z</title>
 <meta name="description" content="Política de privacidad y de tratamiento de datos personales del juego Encierro Z.">
 <style>
   :root { --tx:#1d1d1f; --mu:#5a5a62; --bd:#e3e3e8; --bg:#ffffff; --ac:#8a1c1c; }
@@ -23,129 +23,143 @@
   a { color:var(--ac); }
   nav a { margin-right:14px; }
   .en { margin-top:56px; }
+  .borrador { border:2px dashed var(--ac); border-radius:10px; padding:10px 16px; margin:0 0 20px; }
 </style>
 </head>
 <body>
 <main>
 <nav><a href="#es">Español</a><a href="#en">English</a></nav>
 
+<!-- BORRADOR: Brian revisa y aprueba este texto antes de publicarlo. Al publicar, quitar este bloque. -->
+<p class="borrador"><strong>Borrador sin publicar.</strong> Falta la aprobación del responsable y los datos marcados como pendientes.</p>
+<!-- /BORRADOR -->
+
 <article id="es">
 <h1>Política de privacidad de Encierro Z</h1>
-<p class="meta">Política de tratamiento de datos personales · Vigente desde el 21 de diciembre de 2026</p>
+<p class="meta">Política de tratamiento de datos personales · Vigente desde el 22 de diciembre de 2026</p>
 
 <div class="resumen">
-<p><strong>En pocas palabras:</strong> Encierro Z no tiene cuentas, anuncios, compras ni analítica. La imagen de la cámara se usa solo dentro de tu celular y nunca se graba ni se envía. Si juegas en pareja, el nombre que escribas y el estado de la partida van directo al dispositivo de tu compañero, y un servidor de conexión ve tu dirección IP y un código de sala aleatorio para poder unirlos.</p>
+<p><strong>En pocas palabras:</strong> la imagen de tu cámara se queda en tu celular: el juego no la graba ni la envía. No hay cuentas, anuncios ni analítica. Si juegas con otras personas, tu nombre de jugador y lo que pasa en la partida viajan a sus celulares, y los servidores que los conectan ven tu dirección IP.</p>
 </div>
 
-<h2>1. Responsable del tratamiento</h2>
-<p><strong>Cumpliasoft S.A.S.</strong>, desarrollador de la aplicación Encierro Z (Android y versión web).<br>
-Domicilio: Bogotá D.C., Colombia.<br>
-Correo para privacidad, consultas y reclamos: <a href="mailto:[PENDIENTE: correo de soporte]">[PENDIENTE: correo de soporte]</a>.</p>
-<p>Esta política se expide conforme a la Ley Estatutaria 1581 de 2012, el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015) y la Política de Datos del Usuario de Google Play.</p>
+<h2>1. Quién responde por tus datos</h2>
+<p><strong>[PENDIENTE: nombre completo del titular de la cuenta]</strong>, persona natural, titular de la cuenta de Google Play que publica Encierro Z con el nombre de desarrollador <strong>Cumpliasoft Games</strong>.<br>
+Domicilio: Bogotá D.C., Colombia. Dirección: [PENDIENTE: dirección].<br>
+Teléfono: [PENDIENTE: teléfono].<br>
+Correo para privacidad, consultas y reclamos: [PENDIENTE: correo de soporte].</p>
+<p>Esta política aplica a la app de Android y a la versión para navegador en encierro-z.onrender.com. Se rige por la Ley 1581 de 2012, el Decreto 1377 de 2013 (compilado en el Decreto 1074 de 2015) y la política de datos del usuario de Google Play.</p>
 
-<h2>2. Qué datos usa el juego y para qué</h2>
+<h2>2. Qué usa el juego, para qué y dónde queda</h2>
 <table>
-<thead><tr><th>Dato</th><th>Para qué</th><th>Dónde va</th><th>Cuánto tiempo</th></tr></thead>
-<tbody>
-<tr><td>Imagen de la cámara (permiso CAMERA)</td><td>Mostrar el entorno real de fondo y dibujar encima a los zombis.</td><td>Se procesa solo en tu dispositivo. No se graba, no se guarda y no se envía a nadie, ni siquiera a tu compañero.</td><td>Solo mientras juegas; se descarta cuadro por cuadro.</td></tr>
-<tr><td>Sensores de movimiento (giroscopio y acelerómetro)</td><td>Mover la mira cuando mueves el celular y recargar al sacudirlo.</td><td>Solo en tu dispositivo.</td><td>No se guardan.</td></tr>
-<tr><td>Nombre de jugador que tú escribes (puede ser un apodo)</td><td>Mostrarle a tu compañero quién eres en el modo cooperativo.</td><td>Directo al dispositivo de tu compañero, por conexión entre pares (WebRTC).</td><td>No lo guardamos. Queda en la memoria de los dos dispositivos mientras dura la partida.</td></tr>
-<tr><td>Estado de la partida (vida, puntaje, posición de la mira, disparos, zombis)</td><td>Sincronizar la partida cooperativa.</td><td>Directo al dispositivo de tu compañero, por WebRTC.</td><td>Solo durante la partida.</td></tr>
-<tr><td>Dirección IP y código de sala aleatorio</td><td>Que los dos dispositivos se encuentren y abran la conexión entre pares (señalización).</td><td>Servidor de señalización (ver sección 3). La conexión WebRTC también intercambia direcciones IP entre los dos jugadores, como cualquier conexión directa.</td><td>Lo que dure la conexión, según la operación del servidor de señalización (sección 3).</td></tr>
-<tr><td>Mejor puntaje</td><td>Que puedas superar tu récord.</td><td>Solo en tu dispositivo (almacenamiento local).</td><td>Hasta que borres los datos de la app o la desinstales.</td></tr>
-</tbody>
+<tr><th>Dato</th><th>Para qué</th><th>Dónde queda</th><th>Cuánto dura</th></tr>
+<tr><td>Imagen de la cámara (permiso de cámara, sin micrófono)</td><td>Mostrar tu entorno y dibujar encima a los zombis.</td><td>Solo en tu celular. No se graba ni se envía a nadie, tampoco a las personas con quienes juegas.</td><td>Mientras juegas.</td></tr>
+<tr><td>Sensores de movimiento</td><td>Apuntar al mover el celular y recargar al sacudirlo.</td><td>Solo en tu celular.</td><td>No se guardan.</td></tr>
+<tr><td>Ajustes, récord y opciones de sala</td><td>Recordar tus preferencias.</td><td>En el almacenamiento de tu celular o navegador.</td><td>Hasta que borres los datos de la app o la desinstales.</td></tr>
+<tr><td>Nombre de jugador (puede ser un apodo)</td><td>Que los demás sepan quién eres en la sala.</td><td>En tu celular, para no pedirlo otra vez. Al entrar a una sala, llega a los celulares de quienes están en ella.</td><td>En tu celular, hasta que borres los datos. En los demás, durante la partida.</td></tr>
+<tr><td>Estado de la partida (vida, puntaje, posición en el juego, hacia dónde apuntas, disparos)</td><td>Que todos vean la misma partida.</td><td>En los celulares de la sala. Pasa por el celular de quien la creó y, si la conexión directa no es posible, por un servidor de retransmisión.</td><td>Durante la partida.</td></tr>
+<tr><td>Dirección IP, datos técnicos de conexión y código de la sala</td><td>Encontrar a los otros celulares y conectarlos.</td><td>Servidores de conexión (sección 3). Los demás jugadores de la sala también pueden conocer tu IP, como en cualquier conexión directa.</td><td>Nosotros no los guardamos. Cada proveedor aplica sus plazos.</td></tr>
 </table>
-<p>No recopilamos nada más: no hay registro ni cuentas, no pedimos correo, teléfono, ubicación, contactos ni fotos; no usamos publicidad, identificadores de publicidad, analítica, cookies de seguimiento ni herramientas de terceros que perfilen a los usuarios. No vendemos ni alquilamos datos.</p>
+<p>No pedimos ubicación, contactos, fotos, micrófono, correo ni teléfono. No usamos publicidad, identificador de publicidad, analítica en servidores ni cookies de seguimiento. No vendemos datos.</p>
+<p>Si tienes activada la copia de seguridad de Android, Google puede guardar en tu propia cuenta los ajustes del juego. Eso lo controlas en los ajustes de tu celular.</p>
 
-<h2>3. Con quién se comparten los datos</h2>
-<h3>Tu compañero de juego</h3>
-<p>Solo si tú decides jugar en pareja: al crear o abrir un link de sala, tu nombre de jugador y el estado de la partida se envían directamente al dispositivo de la otra persona. Comparte el link solo con quien quieras jugar.</p>
-<h3>Servidor de señalización</h3>
-<p>Para conectar a los dos jugadores usamos por ahora el servidor público de PeerJS (peerjs.com), operado por un tercero, posiblemente fuera de Colombia. Ese servidor ve la dirección IP de cada dispositivo y el código aleatorio de la sala, y no recibe la imagen de la cámara, ni el contenido de la partida, que viaja cifrado entre los dos dispositivos. Su uso implica una transmisión internacional de esos datos técnicos, que aceptas al usar el modo cooperativo. Podemos cambiar este servidor por uno propio; si eso cambia lo que se trata, actualizaremos esta política.</p>
-<h3>Autoridades</h3>
-<p>Solo cuando una autoridad competente lo exija conforme a la ley.</p>
-
-<h2>4. Seguridad</h2>
+<h2>3. Quién más interviene</h2>
 <ul>
-<li>La conexión entre jugadores usa WebRTC, que cifra los datos en tránsito (DTLS).</li>
-<li>La comunicación con el servidor de señalización usa conexiones cifradas (HTTPS/WSS).</li>
-<li>Al no guardar datos en servidores propios, no hay bases de datos con información de jugadores.</li>
+<li><strong>Las personas de la sala.</strong> Reciben tu nombre de jugador y el estado de la partida. Comparte el enlace solo con quien quieras jugar.</li>
+<li><strong>PeerJS</strong> (peerjs.com): presenta a los celulares entre sí y, cuando hace falta, retransmite la partida cifrada.</li>
+<li><strong>Google</strong> (servidor STUN): le dice a tu celular cuál es su dirección en internet para poder conectarlo.</li>
+<li><strong>Render</strong> (render.com): aloja la versión para navegador. Al abrirla recibe tu IP y los datos básicos de tu navegador, como cualquier página.</li>
+<li><strong>WhatsApp:</strong> solo si tocas «Invitar por WhatsApp». Se abre la app con el enlace y tú decides a quién enviarlo.</li>
+<li><strong>Google Play:</strong> distribuye la app y maneja las pruebas según su propia política.</li>
+</ul>
+<p>Varios de estos proveedores están fuera de Colombia. Solo jugar con otras personas, comprar o abrir la versión para navegador hace que intervengan; si juegas solo en la app, no se envía nada de lo anterior a los servidores de conexión.</p>
+<p>También entregaremos información si una autoridad competente la exige conforme a la ley.</p>
+
+<h2>4. Cómo se protegen</h2>
+<p>La partida viaja cifrada entre los celulares (DTLS) y la conexión con los servidores usa HTTPS o WSS. No tenemos una base de datos de jugadores.</p>
+
+<h2>5. Permisos en Android</h2>
+<ul>
+<li><strong>Cámara:</strong> para el fondo del juego. Puedes negarla o quitarla en los ajustes del celular; el juego sigue en un lugar oscuro.</li>
+<li><strong>Vibración:</strong> para sentir disparos y golpes.</li>
+<li><strong>Internet y estado de la red:</strong> para jugar con otras personas.</li>
 </ul>
 
-<h2>5. Permisos de la app Android</h2>
-<ul>
-<li><strong>Cámara</strong>: para el fondo de realidad aumentada. Te lo explicamos antes de pedirlo; puedes negarlo o retirarlo cuando quieras en los ajustes del teléfono.</li>
-<li><strong>Vibración</strong>: para sentir los disparos y los golpes.</li>
-<li><strong>Internet y estado de la red</strong>: solo para el modo cooperativo.</li>
-</ul>
+<h2>6. Edad</h2>
+<p>Encierro Z tiene violencia y sangre, y está dirigido a personas de 16 años en adelante. No buscamos recoger datos de niñas o niños. Si eres madre, padre o representante y crees que un menor nos envió datos, escríbenos y los borraremos. Si juega un adolescente, el tratamiento respeta su interés superior y sus derechos fundamentales, y su representante legal puede ejercer los derechos de la sección 7.</p>
 
-<h2>6. Niñas, niños y adolescentes</h2>
-<p>Encierro Z es un juego de terror con violencia de fantasía contra zombis y está dirigido a personas de 13 años en adelante. No está dirigido a menores de 13 años ni recopilamos a sabiendas datos de ellos. Si eres madre, padre o representante y crees que un menor nos envió datos, escríbenos y los suprimiremos. En todo caso, respetamos el interés superior de los menores y sus derechos fundamentales (artículo 7 de la Ley 1581 de 2012).</p>
+<h2>7. Tus derechos</h2>
+<p>Puedes conocer, actualizar y corregir tus datos; pedir prueba de la autorización que diste; saber qué uso les hemos dado; revocar la autorización o pedir que los borremos cuando no exista un deber legal o contractual de conservarlos; consultarlos gratis; y presentar quejas ante la <a href="https://www.sic.gov.co">Superintendencia de Industria y Comercio</a>, después de haber hecho el trámite con nosotros.</p>
+<p>Casi todo lo puedes borrar tú mismo: en Ajustes, Apps, Encierro Z, Almacenamiento, Borrar datos; o desinstalando la app.</p>
 
-<h2>7. Tus derechos (Ley 1581 de 2012)</h2>
-<p>Como titular puedes: conocer, actualizar y rectificar tus datos; pedir prueba de la autorización; saber qué uso se les ha dado; revocar la autorización o pedir la supresión cuando no se respeten los principios, derechos y garantías legales; acceder gratis a tus datos; y presentar quejas ante la Superintendencia de Industria y Comercio (www.sic.gov.co) después de agotar el trámite con nosotros.</p>
-<p>En la práctica, casi todo está en tu control: puedes borrar el mejor puntaje en <em>Ajustes → Apps → Encierro Z → Almacenamiento → Borrar datos</em>, o desinstalando; puedes quitar el permiso de cámara en cualquier momento; y puedes jugar sin modo cooperativo para no compartir nada.</p>
+<h2>8. Consultas y reclamos</h2>
+<p>Los atiende [PENDIENTE: nombre completo del titular de la cuenta] en [PENDIENTE: correo de soporte]. Cuéntanos qué necesitas y cómo responderte. Las consultas se responden en máximo 10 días hábiles, que se pueden ampliar 5 más. Los reclamos, en máximo 15 días hábiles, que se pueden ampliar 8 más. Si necesitamos ampliar el plazo, te diremos por qué antes de que venza.</p>
 
-<h2>8. Cómo hacer consultas y reclamos</h2>
-<p>Escribe a <a href="mailto:[PENDIENTE: correo de soporte]">[PENDIENTE: correo de soporte]</a> con tu nombre, la descripción de lo que pides y un dato de contacto.</p>
-<ul>
-<li><strong>Consultas</strong>: respondemos en máximo 10 días hábiles, prorrogables 5 días hábiles más avisándote el motivo (art. 14).</li>
-<li><strong>Reclamos</strong> (corrección, actualización, supresión o incumplimiento): respondemos en máximo 15 días hábiles, prorrogables 8 días hábiles más avisándote el motivo (art. 15).</li>
-</ul>
-
-<h2>9. Cambios a esta política</h2>
-<p>Si cambia la forma en que tratamos los datos, publicaremos la nueva versión en esta misma dirección con su fecha y, si el cambio es importante, lo avisaremos dentro del juego.</p>
-<p class="meta">Última actualización: 21 de diciembre de 2026.</p>
+<h2>9. Vigencia y cambios</h2>
+<p>Esta política rige desde el 22 de diciembre de 2026. Los datos se tratan mientras uses el juego y por el tiempo indicado en la sección 2. Si cambia algo importante, como quién responde por los datos o para qué se usan, lo avisaremos en el juego antes de aplicarlo y publicaremos aquí la nueva versión.</p>
 </article>
 
 <article id="en" class="en" lang="en">
 <h1>Encierro Z Privacy Policy</h1>
-<p class="meta">Effective December 21, 2026</p>
+<p class="meta">In effect from December 22, 2026</p>
 
 <div class="resumen">
-<p><strong>In short:</strong> Encierro Z has no accounts, ads, purchases or analytics. The camera image is used only on your phone and is never recorded or sent. If you play co-op, the name you type and the game state go directly to your partner's device, and a connection server sees your IP address and a random room code so the two devices can find each other.</p>
+<p><strong>In short:</strong> your camera image stays on your phone: the game doesn't record it or send it. There are no accounts, ads or analytics. If you play with other people, your player name and what happens in the match go to their phones, and the servers that connect you see your IP address.</p>
 </div>
 
-<h2>1. Data controller</h2>
-<p><strong>Cumpliasoft S.A.S.</strong>, developer of Encierro Z (Android and web).<br>
-Address: Bogotá D.C., Colombia.<br>
-Privacy contact: <a href="mailto:[PENDIENTE: correo de soporte]">[PENDIENTE: correo de soporte]</a>.</p>
-<p>This policy follows Colombian Law 1581 of 2012, Decree 1377 of 2013 and the Google Play User Data policy.</p>
+<h2>1. Who is responsible for your data</h2>
+<p><strong>[PENDIENTE: nombre completo del titular de la cuenta]</strong>, an individual, owner of the Google Play account that publishes Encierro Z under the developer name <strong>Cumpliasoft Games</strong>.<br>
+Location: Bogotá D.C., Colombia. Address: [PENDIENTE: dirección].<br>
+Phone: [PENDIENTE: teléfono].<br>
+Email for privacy questions and claims: [PENDIENTE: correo de soporte].</p>
+<p>This policy covers the Android app and the browser version at encierro-z.onrender.com. It follows Colombian Law 1581 of 2012, Decree 1377 of 2013 and the Google Play User Data policy.</p>
 
-<h2>2. Data the game uses and why</h2>
+<h2>2. What the game uses, why and where it stays</h2>
 <table>
-<thead><tr><th>Data</th><th>Purpose</th><th>Where it goes</th><th>Retention</th></tr></thead>
-<tbody>
-<tr><td>Camera image (CAMERA permission)</td><td>Show your real surroundings and draw zombies on top.</td><td>Processed only on your device. Never recorded, stored or sent to anyone, not even your partner.</td><td>Only while playing; discarded frame by frame.</td></tr>
-<tr><td>Motion sensors (gyroscope, accelerometer)</td><td>Move the crosshair as you move the phone; shake to reload.</td><td>Only on your device.</td><td>Not stored.</td></tr>
-<tr><td>Player name you type (can be a nickname)</td><td>Show your partner who you are in co-op.</td><td>Directly to your partner's device over a peer-to-peer connection (WebRTC).</td><td>Not stored by us; kept in both devices' memory during the match.</td></tr>
-<tr><td>Game state (health, score, aim, shots, zombies)</td><td>Keep the co-op match in sync.</td><td>Directly to your partner's device over WebRTC.</td><td>Only during the match.</td></tr>
-<tr><td>IP address and random room code</td><td>Let both devices find each other and open the peer-to-peer connection (signaling).</td><td>Signaling server (section 3). The WebRTC connection also exchanges IP addresses between the two players, like any direct connection.</td><td>For the duration of the connection, as operated by the signaling server (section 3).</td></tr>
-<tr><td>Best score</td><td>Let you beat your record.</td><td>Only on your device (local storage).</td><td>Until you clear the app's data or uninstall it.</td></tr>
-</tbody>
+<tr><th>Data</th><th>Purpose</th><th>Where it stays</th><th>How long</th></tr>
+<tr><td>Camera image (camera permission, no microphone)</td><td>Show your surroundings and draw the zombies on top.</td><td>Only on your phone. It isn't recorded or sent to anyone, including the people you play with.</td><td>While you play.</td></tr>
+<tr><td>Motion sensors</td><td>Aim when you move the phone and reload when you shake it.</td><td>Only on your phone.</td><td>Not stored.</td></tr>
+<tr><td>Settings, best score and room options</td><td>Remember your preferences.</td><td>In your phone's or browser's storage.</td><td>Until you clear the app's data or uninstall.</td></tr>
+<tr><td>Player name (can be a nickname)</td><td>Let others know who you are in the room.</td><td>On your phone, so you don't have to type it again. When you join a room, it reaches the phones of the people in it.</td><td>On your phone, until you clear the data. On the others, during the match.</td></tr>
+<tr><td>Match state (health, score, position in the game, where you aim, shots)</td><td>Keep everyone in the same match.</td><td>On the phones in the room. It goes through the phone of whoever created it and, if a direct connection isn't possible, through a relay server.</td><td>During the match.</td></tr>
+<tr><td>IP address, technical connection data and room code</td><td>Find the other phones and connect them.</td><td>Connection servers (section 3). Other players in the room may also learn your IP, as in any direct connection.</td><td>We don't store them. Each provider applies its own periods.</td></tr>
 </table>
-<p>We collect nothing else: no sign-up or accounts, no email, phone, location, contacts or photos; no advertising, advertising IDs, analytics, tracking cookies or third-party profiling tools. We do not sell or rent data.</p>
+<p>We don't ask for location, contacts, photos, microphone, email or phone number. We don't use advertising, advertising IDs, server-side analytics or tracking cookies. We don't sell data.</p>
+<p>If Android backup is on, Google may keep the game's settings in your own account. You control that in your phone's settings.</p>
 
-<h2>3. Who data is shared with</h2>
-<p><strong>Your partner:</strong> only if you choose to play co-op. When you create or open a room link, your player name and the game state are sent directly to the other person's device. Share the link only with people you want to play with.</p>
-<p><strong>Signaling server:</strong> for now we use the public PeerJS server (peerjs.com), run by a third party, possibly outside Colombia. It sees each device's IP address and the random room code. It does not receive the camera image or the game content, which travels encrypted between the two devices. Using co-op involves this international transfer of technical data. We may replace it with our own server and will update this policy if that changes what is processed.</p>
-<p><strong>Authorities:</strong> only when legally required.</p>
+<h2>3. Who else is involved</h2>
+<ul>
+<li><strong>People in the room.</strong> They receive your player name and the match state. Share the link only with people you want to play with.</li>
+<li><strong>PeerJS</strong> (peerjs.com): introduces the phones to each other and, when needed, relays the encrypted match.</li>
+<li><strong>Google</strong> (STUN server): tells your phone its internet address so it can be connected.</li>
+<li><strong>Render</strong> (render.com): hosts the browser version. When you open it, it receives your IP and basic browser data, like any website.</li>
+<li><strong>WhatsApp:</strong> only if you tap "Invite on WhatsApp". The app opens with the link and you choose who gets it.</li>
+<li><strong>Google Play:</strong> distributes the app and runs its tests under its own policy.</li>
+</ul>
+<p>Several of these providers are outside Colombia. They are only involved when you play with other people, buy something or open the browser version; if you play solo in the app, none of this goes to the connection servers.</p>
+<p>We will also hand over information if a competent authority requires it by law.</p>
 
-<h2>4. Security</h2>
-<p>Player-to-player data is encrypted in transit by WebRTC (DTLS). Traffic to the signaling server uses encrypted connections (HTTPS/WSS). We keep no player databases.</p>
+<h2>4. How it is protected</h2>
+<p>The match travels encrypted between phones (DTLS) and the connection to the servers uses HTTPS or WSS. We don't keep a database of players.</p>
 
 <h2>5. Android permissions</h2>
-<p>Camera (AR background; explained before we ask; you can deny or revoke it at any time in your phone settings), vibration (haptic feedback), internet and network state (co-op only).</p>
+<ul>
+<li><strong>Camera:</strong> for the game's background. You can refuse it or turn it off in your phone's settings; the game continues in a dark place.</li>
+<li><strong>Vibration:</strong> to feel shots and hits.</li>
+<li><strong>Internet and network state:</strong> to play with other people.</li>
+</ul>
 
-<h2>6. Children</h2>
-<p>Encierro Z is a horror game with fantasy violence against zombies, intended for ages 13 and up. It is not directed to children under 13 and we do not knowingly collect their data. If you believe a child sent us data, contact us and we will delete it.</p>
+<h2>6. Age</h2>
+<p>Encierro Z contains violence and blood and is meant for people aged 16 and up. We don't seek to collect children's data. If you are a parent or guardian and believe a child sent us data, write to us and we will erase it. If a teenager plays, processing respects their best interests and fundamental rights, and their legal representative can exercise the rights in section 7.</p>
 
 <h2>7. Your rights</h2>
-<p>You may know, update, correct and request deletion of your data, revoke consent, and file complaints with Colombia's Superintendence of Industry and Commerce (www.sic.gov.co). You can delete your best score by clearing the app's data or uninstalling, revoke the camera permission at any time, and play solo to share nothing. Requests: <a href="mailto:[PENDIENTE: correo de soporte]">[PENDIENTE: correo de soporte]</a>. We answer inquiries within 10 business days and claims within 15 business days, as Colombian law requires.</p>
+<p>You can know, update and correct your data; ask for proof of the consent you gave; know how we have used it; withdraw consent or ask us to erase it when no legal or contractual duty requires keeping it; consult it free of charge; and file complaints with Colombia's <a href="https://www.sic.gov.co">Superintendence of Industry and Commerce</a> after going through us first.</p>
+<p>You can erase almost everything yourself: Settings, Apps, Encierro Z, Storage, Clear data; or by uninstalling the app.</p>
 
-<h2>8. Changes</h2>
-<p>We will publish any new version at this address with its date and, for important changes, notify you in the game.</p>
-<p class="meta">Last updated: December 21, 2026.</p>
+<h2>8. Questions and claims</h2>
+<p>[PENDIENTE: nombre completo del titular de la cuenta] handles them at [PENDIENTE: correo de soporte]. Tell us what you need and how to reply. Questions are answered within 10 business days, which can be extended by 5. Claims are answered within 15 business days, which can be extended by 8. If we need more time, we'll tell you why before the deadline.</p>
+
+<h2>9. Validity and changes</h2>
+<p>This policy applies from December 22, 2026. Data is processed while you use the game and for the periods in section 2. If something important changes, such as who is responsible for the data or what it is used for, we'll tell you in the game before it applies and publish the new version here.</p>
 </article>
 </main>
 </body>

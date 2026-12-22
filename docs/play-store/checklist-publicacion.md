@@ -1,107 +1,180 @@
-# Checklist para publicar Encierro Z en Google Play
+# De cero a publicado: guía de Play Console para Encierro Z
 
-Requisitos verificados en las páginas de ayuda de Google el 21 de diciembre de 2026. Google los cambia seguido: revisa los enlaces antes de cada paso.
+Revisada en la ayuda oficial de Google el 22 de diciembre de 2026. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
 
-**Lo que solo puedes hacer tú:** crear la cuenta y pagar, verificar identidad, conseguir los 12 testers, publicar la política de privacidad en una URL pública, aceptar acuerdos y pulsar «Publicar». Nada de esto se hizo por ti.
+Lo que solo puedes hacer tú: abrir la cuenta, pagar, verificar tu identidad, aceptar términos, firmar las declaraciones, aprobar la política y publicar.
 
----
+## Calendario
 
-## 0. Decisión previa: ¿cuenta personal o de organización?
+La prueba cerrada también pasa por revisión de Google, que puede tardar 7 días o más. Los 14 días empiezan cuando 12 personas ya aceptaron, no cuando subes el paquete.
 
-| | Personal | Organización |
+| Paso | Si Google responde rápido | Si usa los 7 días |
 |---|---|---|
-| Costo | US$25, pago único | US$25, pago único |
-| Requisito clave | Documento de identidad y tarjeta a tu nombre | **Número D-U-N-S** de la empresa, sitio web, teléfono de la empresa |
-| Prueba cerrada obligatoria (12 testers × 14 días) | **Sí** (cuentas personales creadas después del 13 nov 2023) | No |
-| Verificar un dispositivo Android con la app Play Console | Sí | No |
-| Nombre de desarrollador que se ve en Play | El que elijas (tu nombre legal queda en la verificación) | El de la empresa |
+| Cuenta abierta y verificada | 24 dic | 26 dic |
+| Paquete y formularios enviados | 26 dic | 26 dic |
+| Prueba aprobada y 12 personas adentro | 28 dic | 2 ene |
+| Se cumplen los 14 días | 11 ene | 16 ene |
+| Google da acceso a producción | antes del 18 ene | 23 ene |
+| Revisión final y publicación | cerca del 18 ene | 30 ene |
 
-**Recomendación:** como Cumpliasoft S.A.S. está **en formación**, todavía no tiene NIT ni D-U-N-S, y sin D-U-N-S no se puede crear la cuenta de organización. Para no frenar el lanzamiento:
-1. **Ahora:** abre una **cuenta personal** y arranca ya la prueba cerrada de 14 días (es el cuello de botella).
-2. **Cuando la SAS esté constituida:** pide el D-U-N-S gratis a Dun & Bradstreet (no pagues a intermediarios), crea la cuenta de organización (otros US$25) y **transfiere la app**. Google permite transferir apps entre cuentas; si luego cierras la cuenta original, soporte puede reembolsar su registro.
-3. Mientras tanto, en la ficha y en la política, el desarrollador que figure debe ser **quien es dueño de la cuenta**. Si la cuenta es personal, cambia Cumpliasoft S.A.S. en `marca.json` por tu nombre (o el nombre de desarrollador que elijas) y vuelve a generar los documentos con `python3 render.py`, o deja claro que la SAS está «en formación».
+Supone que abres la cuenta el 22 de diciembre y que Google la verifica en 2 a 4 días. El 18 de enero es el mejor caso. Hasta el 30 de enero entra en lo normal, y Google avisa que a veces tarda más.
 
-Fuentes: tarifa y pasos https://support.google.com/googleplay/android-developer/answer/6112435 · tipos de cuenta y D-U-N-S https://support.google.com/googleplay/android-developer/answer/13634885 · datos requeridos https://support.google.com/googleplay/android-developer/answer/13628312 · transferir apps https://support.google.com/googleplay/android-developer/answer/6230247
+## Lo que no se puede cambiar después
 
----
+| Decisión | Valor | Cuándo queda fija |
+|---|---|---|
+| Identificador (*package name*) | `co.cumpliasoft.encierroz` | **Al crear la app en la consola**, antes de subir nada. No se borra ni se reutiliza. |
+| Gratis o de pago | Gratis | Una vez ofrecida gratis, no puede pasar a ser de pago. Los cobros dentro de la app sí se agregan después. |
+| Tipo de cuenta | Personal | No se convierte en cuenta de empresa. Se abre otra y se transfiere el juego. |
+| Número de versión | Empieza en 1 | Cada paquete nuevo debe llevar un número mayor. Uno usado no se repite. |
+| Llave de subida | La que creaste en tu PC | Se puede pedir otra a Google si se pierde, pero toma tiempo. Guarda copia en dos lugares. |
 
-## 1. Crear la cuenta de desarrollador (día 1)
-- [ ] Entra a https://play.google.com/console/signup con la cuenta de Google que será la dueña (mejor una dedicada, no la personal de todos los días; con verificación en dos pasos).
-- [ ] Elige **Personal** (ver punto 0).
-- [ ] Paga **US$25** con tarjeta de crédito o débito (no se aceptan prepago). Si los datos de identidad resultan inválidos, el pago no se reembolsa.
-- [ ] Verifica identidad (documento y nombre legal del perfil de pagos), correo de contacto, teléfono y correo de desarrollador con código de un solo uso.
-- [ ] Verifica tu dispositivo Android desde la app **Play Console** (requisito de cuentas personales).
-- [ ] Si vas a distribuir en la Unión Europea, declara tu **estado de comerciante** (DSA). Si te declaras comerciante, tu dirección y teléfono se muestran en público; si no quieres eso aún, excluye los países de la UE en el paso 7.
-- [ ] Revisa en Play Console la sección **Verificación de desarrolladores de Android**: si ya verificaste identidad en Play, Google registra tus apps de Play automáticamente. Fuente: https://developer.android.com/blog/posts/android-developer-verification-rolling-out-to-all-developers-on-play-console-and-android-developer-console
-
-## 2. Preparar la compilación (AAB)
-- [ ] **Nivel de API objetivo:** las apps nuevas deben apuntar a **Android 16 (API 36)** o superior (vigente desde el 31 ago 2026). En el proyecto Capacitor: `android/variables.gradle` → `targetSdkVersion = 36` y `compileSdkVersion = 36`. Fuente: https://support.google.com/googleplay/android-developer/answer/11926878
-- [ ] Identificador de paquete definitivo (no se puede cambiar después de publicar): [PENDIENTE: identificador de paquete].
-- [ ] `versionCode` = 1, `versionName` = 1.0.0. Cada subida nueva necesita un `versionCode` mayor.
-- [ ] Crea la **llave de subida** (upload key) y guárdala junto con sus contraseñas fuera del repositorio y con copia de respaldo. Activa **Firma de apps de Play** al crear la app.
-- [ ] Genera el **Android App Bundle (.aab)** firmado en modo *release* (`./gradlew bundleRelease` o Android Studio → *Build → Generate Signed App Bundle*).
-- [ ] Confirma los permisos del AAB: solo CAMERA, VIBRATE, INTERNET, ACCESS_NETWORK_STATE (ver `seguridad-datos.md`). Sin `AD_ID`.
-- [ ] El aviso destacado de cámara aparece **antes** del permiso del sistema y hay un enlace a la política dentro de la app.
-
-## 3. Publicar la política de privacidad (antes de crear la ficha)
-- [ ] Sube `privacidad.html` a una **URL pública, activa, sin inicio de sesión, sin bloqueo por país, que no sea PDF ni documento editable** (p. ej. GitHub Pages, Render static site, o el dominio de la empresa).
-- [ ] Pon esa URL en `marca.json`, vuelve a generar los documentos y úsala en Play Console y dentro de la app.
-- [ ] Reemplaza el correo de soporte de ejemplo por uno real que alguien lea (Ley 1581 exige responder consultas en 10 días hábiles y reclamos en 15).
-Fuente: https://support.google.com/googleplay/android-developer/answer/10144311
-
-## 4. Crear la app en Play Console
-- [ ] *Crear app* → nombre Encierro Z · idioma predeterminado Español (Latinoamérica) · **Juego** · **Gratis** (una app gratis no se puede volver de pago después).
-- [ ] Acepta las declaraciones de políticas y de leyes de exportación de EE. UU. (es tu decisión aceptarlas).
-
-## 5. Contenido de la app (Política y programas → Contenido de la app)
-Fuente general: https://support.google.com/googleplay/android-developer/answer/9815348
-- [ ] **Política de privacidad:** la URL del paso 3.
-- [ ] **Acceso a la app:** «Todas las funciones están disponibles sin restricciones de acceso». No hay inicio de sesión. Si el revisor necesita el cooperativo, añade una instrucción: «Toca Jugar en pareja, abre el link en otro dispositivo o navegador».
-- [ ] **Anuncios:** «No, mi app no contiene anuncios».
-- [ ] **Clasificación de contenido:** responde según `clasificacion.md`.
-- [ ] **Público objetivo y contenido:** franjas **13–15, 16–17 y 18+** (o solo 16+ si IARC da 16). Sin franjas de menores de 13, para no entrar en la Política de Familias. Pregunta de si atrae a niños: **No**. Fuente: https://support.google.com/googleplay/android-developer/answer/9867159
-- [ ] **Seguridad de los datos:** responde según `seguridad-datos.md`.
-- [ ] **ID de publicidad:** «No, mi app no usa el ID de publicidad».
-- [ ] Apps de noticias, gubernamentales, financieras, de salud, VPN: **No** a todas.
-
-## 6. Ficha de Play Store (Crecimiento → Presencia en Play Store → Ficha principal)
-- [ ] Copia título, descripción breve y completa de `ficha.md` (es-419) y agrega la traducción en-US.
-- [ ] Sube los recursos gráficos (especificaciones de Google, https://support.google.com/googleplay/android-developer/answer/9866151):
-  - Ícono **512 × 512 px**, PNG 32 bits con alfa, máx. 1 MB.
-  - Gráfico de funciones **1024 × 500 px**, JPEG o PNG 24 bits sin alfa.
-  - Capturas de teléfono: mínimo 2, hasta 8; JPEG o PNG 24 bits; lado menor ≥ 320 px, lado mayor ≤ 3840 px, el lado largo no más del doble del corto. Para que Play pueda recomendarlo, sube **al menos 3** capturas de juego real de **1080 × 1920** (vertical) o **1920 × 1080** (horizontal).
-  - Video de YouTube (opcional, recomendado en juegos).
-- [ ] Categoría **Acción**, etiquetas, correo de contacto (ver `ficha.md`).
-
-## 7. Prueba cerrada obligatoria (cuenta personal): 12 testers × 14 días
-Regla vigente: las cuentas personales creadas después del **13 de noviembre de 2023** deben hacer una prueba cerrada con **mínimo 12 testers con opt-in continuo durante al menos 14 días** antes de poder pedir acceso a producción. Fuente: https://support.google.com/googleplay/android-developer/answer/14151465
-- [ ] *Pruebas → Prueba cerrada → Crear pista*. Sube el AAB y añade testers por lista de correos (cuentas de Google) o un Grupo de Google.
-- [ ] Consigue **al menos 15** personas (margen por si alguien se sale) con Android y cuenta de Google: familia, colegas, compañeros de la universidad.
-- [ ] Cada tester debe abrir el **link de opt-in de la prueba**, aceptar y **instalar desde Play**. El link de cooperativo por WhatsApp **no cuenta** como tester.
-- [ ] Que no se salgan durante los 14 días seguidos y que de verdad jueguen (Google pregunta por su participación y por los cambios que hiciste con su retroalimentación).
-- [ ] Publica al menos una actualización durante la prueba con mejoras reportadas por los testers (ayuda a responder el formulario).
-- [ ] Día 15: *Panel → Solicitar acceso a producción*. El formulario tiene tres partes: sobre la prueba cerrada, sobre la app y sobre la preparación para producción. Respuesta de Google: normalmente en días; puede pedir más pruebas.
-
-## 8. Países y lanzamiento
-- [ ] *Producción → Países o regiones:* sugerido para empezar **Colombia y Latinoamérica + EE. UU.** (ya hay textos en español e inglés). Agrega la UE cuando resuelvas el estado de comerciante.
-- [ ] Crea la versión de producción con el mismo AAB (o uno nuevo con `versionCode` mayor), notas de la versión cortas en es-419 y en-US.
-- [ ] Lanzamiento **escalonado** (por ejemplo 20 % → 50 % → 100 %) para detectar fallos antes de que lleguen a todos.
-- [ ] *Enviar a revisión*. La primera revisión puede tardar varios días.
-- [ ] Publicado: prueba el link de Play, el cooperativo con un teléfono sin la app y la política desde la ficha.
-
-## 9. Después de publicar
-- [ ] Revisa *Android Vitals* (fallos, ANR) y las reseñas la primera semana.
-- [ ] Si cambias algo que afecte datos (chat, analítica, anuncios, otro servidor de señalización), actualiza **antes** la política, Seguridad de los datos y la clasificación.
-- [ ] Registra la marca del nombre definitivo ante la SIC (clases 9 y 41), como indica `docs/nombre.md`.
+**Sí se pueden cambiar:** nombre del juego, textos, imágenes, categoría, países, precios de las compras y nombre de desarrollador.
 
 ---
 
-## Resumen de tiempos
-| Paso | Tiempo aproximado |
-|---|---|
-| Cuenta y verificación de identidad | 1 a varios días |
-| Prueba cerrada | **14 días mínimo** (más el tiempo de reunir testers) |
-| Revisión del acceso a producción | Días (variable) |
-| Revisión de la primera versión | Días (variable) |
+## Paso 1. Abre la cuenta
 
-Con cuenta personal, lo realista es **3 a 4 semanas** desde hoy hasta estar en producción. El juego en navegador por link sí se puede usar desde el primer día, y los testers de la prueba cerrada pueden jugar el APK desde Play mientras tanto.
+1. Usa una cuenta de Google con verificación en dos pasos. Será la dueña del juego.
+2. Entra a https://play.google.com/console/signup y elige **personal**. Debes tener 18 años o más.
+3. Escribe el nombre de desarrollador. Sugerido: **Cumpliasoft Games**. No uses «S.A.S.» hasta que la sociedad exista.
+4. Paga los 25 USD, una sola vez, con tarjeta de crédito o débito a tu nombre. No reciben prepago. Si tus datos resultan inválidos, no los devuelven.
+5. Declara si eres comerciante (*trader*) para Europa y Reino Unido. La cuenta nueva lo pregunta al crearse. Vender dentro del juego de forma habitual apunta a que sí; la decisión es tuya. Si dices que sí, también se muestra tu **teléfono**.
+
+**Qué verá la gente:** tu nombre legal, tu país y el correo de desarrollador. Como vas a cobrar, también tu **dirección completa**. Desde el 1 de marzo de 2027 Google mostrará los datos de contacto de los comerciantes en todos los países. Si no quieres que salga la de tu casa, resuélvelo antes de abrir la cuenta: la dirección sale de tu perfil de pagos de Google y debe coincidir con tus documentos.
+
+## Paso 2. Verifica tu identidad y tu celular
+
+1. Sube tu documento de identidad. El nombre y la dirección deben coincidir con tu perfil de pagos.
+2. Confirma los correos con el código que te llega.
+3. En la consola web busca *Verify that you have access to an Android mobile device*. Escanea el código, instala la app Play Console, entra con la misma cuenta y toca *Verify*. Necesitas un celular físico, sin root y con Android 10 o más. Toma menos de un minuto.
+4. Confirma el teléfono. Google lo habilita después de los dos pasos anteriores.
+
+## Paso 3. Aprueba la política de privacidad
+
+Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin ella no hay prueba.
+
+1. Lee la política que corresponde al paquete: `privacidad.html` (1.0) o `privacidad-v2-prueba.html` (versión 2).
+2. Define los cuatro datos que faltan: nombre completo, dirección, teléfono y correo de soporte. La norma colombiana pide los cuatro. Usa un correo solo para el juego, porque queda público.
+3. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
+
+## Paso 4. Crea la app
+
+*Home > Create app*
+
+1. Nombre: `Encierro Z: Zombis en tu casa`.
+2. Identificador: `co.cumpliasoft.encierroz`. **Revísalo letra por letra: aquí queda fijo.**
+3. Idioma principal: español (Latinoamérica). Tipo: juego. Precio: gratis.
+4. Correo de contacto: el de soporte.
+5. Lee y decide las declaraciones: políticas para desarrolladores, leyes de exportación de Estados Unidos y términos de la firma de apps de Google Play.
+
+## Paso 5. Llena los formularios
+
+En *Dashboard* aparece la lista. Las respuestas propuestas están en `seguridad-datos.md` y `clasificacion.md`. Son declaraciones tuyas: revísalas antes de enviarlas.
+
+- [ ] Política de privacidad: la dirección del paso 3.
+- [ ] Acceso a la app: todo está disponible sin iniciar sesión.
+- [ ] Anuncios: no tiene.
+- [ ] Clasificación de contenido.
+- [ ] Público objetivo.
+- [ ] Seguridad de los datos.
+- [ ] Identificador de publicidad: no lo usa.
+- [ ] Apps de gobierno, financieras, de salud y de noticias: no.
+- [ ] Ficha: textos de **prueba** de `ficha.md` en español e inglés, ícono, gráfico destacado, 4 capturas y sus textos alternativos.
+- [ ] Google Play Games en PC: desactívalo. Los juegos gratis entran por defecto y este necesita cámara y movimiento.
+
+## Paso 6. Prueba tú primero (opcional, el mismo día)
+
+*Test and release > Testing > Internal testing*. Sube el paquete `.aab` y agrega **solo tu correo**. Queda disponible casi de inmediato.
+
+No metas aquí a los 12: quien acepta la prueba interna deja de ser elegible para la cerrada. Cuando termines, sal de la prueba interna desde el mismo enlace.
+
+**Usa el paquete corregido, no el primero.** Las pruebas del 22 de diciembre encontraron fallos que lo frenan: el enlace de invitación, lo que puede hacer el invitado y la cámara que no vuelve. Los corrige el equipo del juego.
+
+De dónde sale el paquete: en GitHub, repositorio Encierro_z, *Actions > Android (AAB + APK) > Run workflow*. Descarga el archivo que termina en `release-aab` y descomprímelo. Los detalles están en `docs/compilar.md`.
+
+## Paso 7. Abre la prueba cerrada
+
+*Test and release > Testing > Closed testing > Manage track*
+
+1. *Countries / regions*: Colombia y los países donde vivan tus probadores.
+2. *Testers > Create email list*: pega los correos de Google, uno por línea. Mete **20**, no 12, por si alguien se sale.
+3. Escribe el correo donde recibirás los comentarios. Los probadores lo verán.
+4. *Create new release*: sube el `.aab` y pega las novedades de `ficha.md`.
+5. Revisa y envía. Cuando el estado diga *Published*, aparece el enlace para aceptar. Puede tardar unas horas.
+6. Envía el enlace con el mensaje de `prueba-cerrada.md`.
+
+## Paso 8. Cuida los 14 días
+
+Sigue `prueba-cerrada.md`. Tres reglas:
+
+- 12 personas adentro, **sin salirse**, 14 días seguidos. Si una se sale y vuelve, su cuenta empieza de cero.
+- Tienen que jugar. Google puede pedir más prueba si nadie usa la app.
+- Sube mejoras durante la prueba. No reinician los días.
+
+## Paso 9. Prepara los cobros (en paralelo)
+
+1. Crea tu perfil de pagos de comercio en la consola. Colombia está habilitada; Google paga en dólares o euros, según la ubicación.
+2. Crea y activa el pase y los paquetes con los datos que deja la tarea del cobro.
+3. *Manage account > Play apps settings > Monetization settings > License testing*: agrega la lista de probadores para que compren sin que se les cobre.
+4. Antes del primer cobro real, revisa con tu contador el IVA y la renta: con cuenta personal los ingresos son tuyos.
+5. Si agregas compras, actualiza clasificación, seguridad de los datos y política **antes** de subir esa versión.
+
+## Paso 10. Pide el acceso a producción
+
+Al cumplirse los 14 días, *Dashboard > Apply for production*. Pregunta por la prueba, el juego y qué cambiaste con los comentarios. El borrador está en `prueba-cerrada.md`; complétalo con lo que de verdad pasó.
+
+## Paso 11. Publica
+
+1. Cambia la ficha a los textos e imágenes de **lanzamiento**, si esa versión ya tiene lo que prometen.
+2. Elige los países con la tabla de abajo.
+3. Sube la versión final y publica por partes: 20 %, 50 % y 100 %, con uno o dos días entre cada una.
+4. Prueba el enlace de descarga desde un celular ajeno.
+
+### Países
+
+Tu meta es el mundo entero. Casi todos se abren con un clic; estos piden algo antes:
+
+| País o zona | Qué piden | Sugerencia |
+|---|---|---|
+| Unión Europea y Reino Unido | Declarar si eres comerciante. Si lo eres, tu dirección y tu teléfono quedan públicos. | Abrir cuando lo aceptes |
+| Estados Unidos | Texas ya exige señales de edad y California desde enero de 2027. Debes evaluar si te aplican. Google ofrece una herramienta para leerlas. | Abrir después de revisarlo |
+| Brasil | Ley de protección digital de menores: usar la edad que informa la tienda si es probable que jueguen adolescentes. Para cobrar, comprobante de dirección. | Segunda ola |
+| Japón | Nombre, teléfono y dirección visibles al vender, y una notificación ante la autoridad financiera local. | Segunda ola |
+| Corea del Sur | Certificado propio solo si la clasificación sale para mayores de 19. | Abrir si sale 15 o menos |
+| Vietnam | Licencia local para juegos en línea. | No abrir por ahora |
+
+La primera ola sugerida es Latinoamérica sin Brasil, Canadá, Australia, Nueva Zelanda y el resto de países sin requisitos propios en la lista de Google.
+
+## Cuando exista la SAS
+
+1. Pide el número D-U-N-S gratis. Tarda hasta 30 días.
+2. Abre una cuenta de empresa, otros 25 USD.
+3. Transfiere el juego. Pasan usuarios, reseñas, estadísticas y suscripciones. No pasan los grupos de prueba, los informes de ingresos ni las compras anteriores.
+4. Descarga antes los informes financieros. Soporte responde en unos 2 días hábiles y puede devolver el registro de la cuenta vieja si la cierras.
+5. Cambia el responsable en la política de privacidad y avísalo en el juego antes del cambio.
+
+## Reglas que vienen
+
+- **15 de febrero de 2027:** límite de uso de memoria. Google puede reducir la visibilidad de los juegos que lo pasen. Se mira en *Android vitals*.
+- **1 de marzo de 2027:** datos de contacto de los comerciantes visibles en todos los países.
+
+## Fuentes
+
+[Empezar en Play Console](https://support.google.com/googleplay/android-developer/answer/6112435) ·
+[Datos de la cuenta](https://support.google.com/googleplay/android-developer/answer/13628312) ·
+[Verificar identidad](https://support.google.com/googleplay/android-developer/answer/10841920) ·
+[Verificar el celular](https://support.google.com/googleplay/android-developer/answer/14316361) ·
+[Comerciante](https://support.google.com/googleplay/android-developer/answer/17594752) ·
+[Crear la app](https://support.google.com/googleplay/android-developer/answer/9859152) ·
+[12 probadores y 14 días](https://support.google.com/googleplay/android-developer/answer/14151465) ·
+[Abrir pruebas](https://support.google.com/googleplay/android-developer/answer/9845334) ·
+[Tiempos de revisión](https://support.google.com/googleplay/android-developer/answer/9859751) ·
+[Nivel de API](https://support.google.com/googleplay/android-developer/answer/11926878) ·
+[Precio](https://support.google.com/googleplay/android-developer/answer/6334373) ·
+[Compras de prueba](https://support.google.com/googleplay/android-developer/answer/6062777) ·
+[Colombia y pagos](https://support.google.com/googleplay/android-developer/answer/9306917) ·
+[Requisitos por país](https://support.google.com/googleplay/android-developer/answer/6223646) ·
+[Protecciones por edad](https://developer.android.com/distribute/age-appropriate-experiences/regional-protections) ·
+[Transferir apps](https://support.google.com/googleplay/android-developer/answer/6230247) ·
+[Fechas de políticas](https://support.google.com/googleplay/android-developer/table/12921780)
