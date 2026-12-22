@@ -66,9 +66,10 @@ G.modo = null;
 // --- selector de modos: Guerra con candado; Zombis libre
 const MU = await import(pathToFileURL(base + '/js/modos-ui.js').href);
 const sel = MU.html();
-const bloqueGuerra = sel.slice(sel.indexOf('data-modo="guerra"'));
+const bloqueGuerra = sel.slice(sel.indexOf('data-modo="guerra"'), sel.indexOf('data-modo="zombis"'));
 ok(/Con el Pase/.test(bloqueGuerra.slice(0, 400)), 'Guerra muestra "Con el Pase"');
-const bz = sel.slice(sel.indexOf('data-modo="zombis"'), sel.indexOf('data-modo="guerra"'));
+const iz = sel.indexOf('data-modo="zombis"'), fz = sel.indexOf('class="ms-modo', iz + 1); // Guerra va primero, Zombis segundo
+const bz = sel.slice(iz, fz > 0 ? fz : undefined);
 ok(!/Con el Pase/.test(bz.slice(0, bz.indexOf('data-con="amigos"'))), 'Zombis solo: sin candado');
 ok(/Con el Pase/.test(bz.slice(bz.indexOf('data-con="amigos"'))), 'crear sala con amigos: "Con el Pase"');
 MU.jugar('zombis', 'amigos');

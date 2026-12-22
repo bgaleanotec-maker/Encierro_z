@@ -3,7 +3,7 @@ export const meta = { code: 'en', nombre: 'English', html: 'en' };
 
 export default {
   // Brand
-  'marca.lema': 'Zombies in your own home. Aim by moving your phone.',
+  'marca.lema': 'War with your friends or zombies at home. Aim by moving your phone.',
 
   // Title
   'titulo.solo': 'Play solo',
@@ -629,7 +629,7 @@ export default {
   'inv.pronto': 'Coming soon to Google Play',
   'inv.descargaTitulo': 'Download {nombre} to play anytime, create rooms and get every weapon.',
   'inv.landingTexto': 'To play, ask a friend who has the app for their room link, or download the game.',
-  'inv.foto1': 'Zombies in your own home',
+  'inv.foto1': 'War with friends or zombies at home',
   'inv.foto2': 'Aim by moving your phone',
   'inv.foto3': 'Play with friends on WhatsApp',
   'priv.enlace': 'Privacy policy',
@@ -647,6 +647,15 @@ export default {
   'sala.empezarIgual': 'Start anyway',
   'ajustes.comoJugar': 'How to play',
   'ajustes.temblor': 'Screen shake',
+  'ajustes.giro': 'Zombies come from',
+  'ajustes.giro90': 'Front only (90°)',
+  'ajustes.giro120': 'The front (120°, recommended)',
+  'ajustes.giro180': 'Front and sides (180°)',
+  'pausa.meMareo': 'I feel dizzy',
+  'pausa.mareoListo': 'Done: zombies only in front (90°), no shake, darker edges when turning',
+  'ajustes.giro360': 'All around (360°)',
+  'ajustes.comodo': 'Darken the edges when turning (less dizziness)',
+  'comodo.descanso': 'You have played for 20 minutes. Look at something far away for a few seconds.',
   'red.reconectando': 'Reconnecting to the host…',
 
   // Network: different versions in the same room (www/js/net.js)

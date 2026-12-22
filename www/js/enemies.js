@@ -8,8 +8,10 @@ import { settings } from './settings.js';
 import * as FJ from './fisica-juego.js';
 import { sombras } from './rendimiento.js';
 
-// temblor de pantalla por las pisadas de los brutos (píxeles)
+// temblor por las pisadas de los brutos (píxeles). Ya no mueve el mundo (marea si la imagen de la cámara
+// se queda quieta): game.js lo pasa al arma al 30 % (comodo.js), y se apaga con el ajuste "Temblor de pantalla".
 let temblor = 0;
+export function temblorActual() { return settings.temblor !== false ? temblor : 0; }
 
 export const TIPOS = {
   walker: { id: 'walker', hp: 60, vel: 1.35, alto: 1.78, ancho: 0.52, dano: 10, ataque: 1.2, puntos: 100, empujeRes: 1 },
@@ -23,7 +25,13 @@ export const TIPOS = {
 export const mundo = {
   sala: false, limite: null, aparicion: null, puerta: null,
   velMult: 1, rangoMin: 0, bata: 0, ocultar: false, desvanecerPies: false,
+  // Arco de aparición contra el mareo (comodo.js): frente = yaw fijo de la partida (null = sin fijar),
+  // arco = medio ángulo máximo (Math.PI = todo alrededor). Lo pone game.js al empezar la partida.
+  frente: null, arco: Math.PI,
 };
+
+function limitado() { return mundo.frente !== null && mundo.frente !== undefined && mundo.arco < Math.PI - 1e-3; }
+function dentroDelArco(a, margen) { return !limitado() || Math.abs(wrap(a - mundo.frente)) <= mundo.arco + (margen || 0); }
 
 const MAX = 40;
 const pool = [];
@@ -50,8 +58,10 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   const T = TIPOS[tipo] || TIPOS.walker;
   e.T = T;
   const pu = mundo.puerta ? mundo.puerta() : null;
-  if (pu !== null && pu !== undefined && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
-  else e.a = wrap(yawCentro + (Math.random() * 2 - 1) * Math.max(rango, mundo.rangoMin));
+  let r = Math.max(rango, mundo.rangoMin), c = yawCentro;
+  if (limitado()) { r = Math.min(r, mundo.arco); c = mundo.frente; } // al frente de la partida, no alrededor
+  if (pu !== null && pu !== undefined && dentroDelArco(pu) && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
+  else e.a = wrap(c + (Math.random() * 2 - 1) * r);
   e.d = mundo.sala && mundo.aparicion ? mundo.aparicion(e.a, Math.random()) : dMin + Math.random() * (dMax - dMin);
   e.entra = mundo.sala ? 0.6 : 0; // aparece desde la pared (se desvanece hacia adentro)
   e.bata = Math.random() < mundo.bata;
@@ -154,6 +164,16 @@ export function actualizar(dt, t, cb, pacificos) {
       }
     }
   }
+  // zigzag y separación no los sacan del frente (contra el mareo, comodo.js)
+  if (limitado()) {
+    const lim = mundo.arco + 0.15;
+    for (let i = 0; i < enemigos.length; i++) {
+      const e = enemigos[i];
+      if (e.muerto) continue;
+      const da = wrap(e.a - mundo.frente);
+      if (Math.abs(da) > lim) e.a = wrap(mundo.frente + (da > 0 ? lim : -lim));
+    }
+  }
   if (mundo.sala && mundo.limite) {
     for (let i = 0; i < enemigos.length; i++) limitar(enemigos[i]);
   }
@@ -200,10 +220,6 @@ function cabezaLocalY(T, alto) { return -(alto * 0.81 + alto * HR * 1.25) + enco
 // Calcula posiciones en pantalla y formas de impacto. Llamar tras ponerCamara.
 export function maquetar() {
   const W = cam.W, H = cam.H;
-  if (temblor > 0.2 && settings.temblor !== false) { // temblor de pantalla (no es "Sacudir para recargar")
-    cam.cx += (Math.random() - 0.5) * temblor;
-    cam.cy += (Math.random() - 0.5) * temblor * 0.7;
-  }
   for (let i = 0; i < enemigos.length; i++) {
     const e = enemigos[i];
     const T = e.T;
