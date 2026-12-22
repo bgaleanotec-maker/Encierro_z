@@ -11,7 +11,11 @@ import { iniciarCrecimiento } from './crecimiento/index.js';
 import { avisoLuces } from './armas/aviso.js';
 import { iniciarLuz } from './luz.js';
 import { exponerParaPruebas } from './entorno.js';
+import { iniciarSistema } from './sistema.js';
+import { iniciarAtras } from './atras.js';
+import { iniciarVersion } from './version.js';
 
+if (window.__errores) window.__errores.ponerVersion(`${CONFIG.version} (${CONFIG.versionCode})`);
 const raiz = document.documentElement;
 if (CONFIG.colorPrimario) raiz.style.setProperty('--primario', CONFIG.colorPrimario);
 document.title = CONFIG.nombre || document.title;
@@ -27,6 +31,9 @@ prepararGolpe();
 iniciarLuz(); // brillo de la cámara, aviso de poca luz y contraste sobre fondos oscuros
 avisoLuces(() => {}); // una sola vez; no frena nada: mientras no se responde, no hay flash
 iniciarBucle(document.getElementById('view'));
+iniciarSistema(); // pantalla encendida, segundo plano, permiso real de la cámara, enlaces de sala
+iniciarAtras(); // botón Atrás
+iniciarVersion(); // app de Android: ¿hay que actualizar? No espera ni frena el menú
 
 window.__arranco = true; // señal de «el juego cargó» para quien vigile el arranque (no usar __juego: no se publica)
 // Acceso para pruebas automáticas: solo en desarrollo y en Node (entorno.js), nunca en el juego publicado.

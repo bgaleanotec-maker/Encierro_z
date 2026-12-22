@@ -20,6 +20,7 @@ import { ponerModo as ponerCalidad } from './rendimiento.js';
 import { aplicarLuz, BRILLO_MIN, BRILLO_MAX } from './luz.js';
 import { esInvitadoWeb } from './acceso.js';
 import * as Inv from './invitado.js';
+import { abrirFuera } from './puente.js';
 
 const $ = (id) => document.getElementById(id);
 const PANTALLAS = ['pTitulo', 'pTutorial', 'pPausa', 'pFin', 'pNombre', 'pSala', 'pApp', 'pPresenta'];
@@ -36,7 +37,10 @@ let invitadoEntro = false; // el invitado ya entró a una sala (al salir ve la d
 export function esInvitado() { return INVITADO; }
 export function pantallaActual() { return actual; }
 
+let salaPendiente = ''; // invitación que llegó con una partida en curso (app abierta desde un enlace)
+
 export function mostrar(id) {
+  if (id === 'pTitulo' && salaPendiente && !Co.activo()) { const s = salaPendiente; salaPendiente = ''; detenerCamara($('cam')); pedirNombre('unirse', s); return; }
   // El invitado nunca ve el menú completo: en su lugar, la presentación o la descarga.
   if (id === 'pTitulo' && INVITADO) {
     Inv.pintar(invitadoEntro ? 'descarga' : 'landing', { salaViva: Co.salaViva() });
@@ -144,7 +148,14 @@ function pintarAjustes() {
     const priv = document.createElement('a');
     priv.className = 'btn texto peque'; priv.href = 'privacidad.html'; priv.target = '_blank'; priv.rel = 'noopener';
     priv.textContent = t('priv.enlace');
-    fila.appendChild(como); if (CONFIG.politicaPublicada) fila.appendChild(priv);
+    const fallos = document.createElement('button');
+    fallos.type = 'button'; fallos.className = 'btn texto peque';
+    fallos.textContent = t('errores.copiar');
+    fallos.addEventListener('click', () => {
+      const E = window.__errores;
+      (E ? E.copiar() : Promise.resolve(false)).then((ok) => H.avisoGlobal(t(ok ? 'errores.copiado' : 'errores.noCopio'), 4000));
+    });
+    fila.appendChild(como); fila.appendChild(fallos); if (CONFIG.politicaPublicada) fila.appendChild(priv);
     cont.appendChild(fila);
   });
 }
@@ -515,12 +526,19 @@ function mensajeError(e) {
   return (e && e.message && !/^[A-Za-z]+Error/.test(e.message)) ? e.message : t('red.error');
 }
 
+/** La app se abrió con un enlace de invitación. En plena partida o en otra sala no se interrumpe: espera al menú. */
+export function entrarConSala(codigo) {
+  const s = String(codigo || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (s.length < 4 || s.length > 8 || (Co.activo() && s === Co.coop.codigo)) return false;
+  if (G.estado !== 'titulo' || Co.activo()) { salaPendiente = s; H.avisoGlobal(t('enlace.espera'), 6000); return true; }
+  pedirNombre('unirse', s);
+  return true;
+}
+
 // D3: la sala del enlace venció. "Pedir otro enlace" abre WhatsApp con un mensaje para quien invitó.
 function pedirOtroEnlace() {
   const msg = t('nombre.pedirEnlaceTexto');
-  const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
-  const w = window.open(url, '_blank', 'noopener');
-  if (!w) location.href = url;
+  abrirFuera(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
 let intento = 0; // cada "Entrar" / "Crear sala": si se toca Volver, lo que llegue tarde de ese intento se descarta
@@ -622,9 +640,7 @@ async function copiarEnlace() {
 }
 
 function abrirWhatsapp() {
-  const url = Co.urlWhatsapp();
-  const w = window.open(url, '_blank', 'noopener');
-  if (!w) location.href = url;
+  abrirFuera(Co.urlWhatsapp());
 }
 
 function salirAlMenu() {

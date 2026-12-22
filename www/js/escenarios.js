@@ -58,7 +58,7 @@ let temporal = ''; // elegido por el anfitrión de la sala (no se guarda)
 (function leer() {
   try {
     const o = JSON.parse(localStorage.getItem(CLAVE) || '{}') || {};
-    if (ESCENARIOS[o.escenario]) ambiente.escenario = o.escenario;
+    if (Object.prototype.hasOwnProperty.call(ESCENARIOS, o.escenario)) ambiente.escenario = o.escenario;
     const h = +o.altura;
     if (h >= ALTURA_MIN && h <= ALTURA_MAX) ambiente.altura = h;
     if (o.preguntarCal === false) ambiente.preguntarCal = false;
@@ -83,7 +83,7 @@ export function actual() { return ESCENARIOS[idActual()] || ESCENARIOS.niebla; }
 
 /** Elige escenario. opts.temporal: lo eligió el anfitrión (no cambia la preferencia guardada). */
 export function elegir(id, opts) {
-  if (!ESCENARIOS[id]) return false;
+  if (!Object.prototype.hasOwnProperty.call(ESCENARIOS, id)) return false; // el id puede llegar del anfitrión: «__proto__» no es un escenario
   if (opts && opts.temporal) temporal = id;
   else { temporal = ''; ambiente.escenario = id; guardar(); }
   sincronizar();

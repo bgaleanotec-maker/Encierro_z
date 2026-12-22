@@ -1,21 +1,24 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# Reglas para R8 (encoger y ofuscar el Java). Hoy R8 está apagado (docs/compilar.md > R8); estas reglas
+# quedan listas para probarlo con:  ./gradlew assembleRelease -Pr8
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Capacitor ya trae las suyas (consumerProguardFiles de @capacitor/android 7.6.11): conservan toda clase
+# pública con @CapacitorPlugin o que herede de com.getcapacitor.Plugin. Las piezas de cobro traen las propias.
+# Aquí se repite solo lo que rompería el juego en silencio si alguna dejara de venir.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Los puentes propios: Capacitor busca los métodos por nombre y por anotación en tiempo de ejecución.
+-keep public class co.cumpliasoft.survivor.OrientacionPlugin { *; }
+-keep public class co.cumpliasoft.survivor.SistemaPlugin { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Anotaciones que Capacitor lee por reflexión (@CapacitorPlugin, @PluginMethod, @Permission…).
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault,InnerClasses,EnclosingMethod,Signature
+-keep @interface com.getcapacitor.PluginMethod { *; }
+-keep @interface com.getcapacitor.annotation.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Métodos que el JavaScript llama por su nombre (androidBridge, CapacitorHttpAndroidInterface…).
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Que un fallo se pueda leer: líneas reales con el mapping.txt de esa compilación.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

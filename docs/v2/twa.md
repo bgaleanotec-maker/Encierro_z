@@ -33,7 +33,7 @@ node twa/generar.mjs --sha256 <huella_play> --sha256 <huella_subida> --llave ~/l
 
 # 4. Publicar assetlinks.json en el sitio, exactamente en:
 #    https://<tu-sitio>/.well-known/assetlinks.json
-#    (copiarlo a www/.well-known/assetlinks.json antes de publicar el sitio)
+#    (poner las huellas en marca.json > huellasFirma y correr `npm run marca`; no copiarlo a mano, porque marca lo retira)
 
 # 5. Crear el proyecto Android de la TWA en una carpeta aparte (fuera de android/)
 mkdir -p ../encierroz-twa && cp twa/salida/twa-manifest.json ../encierroz-twa/

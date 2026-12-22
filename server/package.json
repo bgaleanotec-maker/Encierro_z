@@ -2,6 +2,7 @@
   "name": "survivor-senalizacion",
   "version": "1.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Servidor propio de señalización PeerJS (opcional, NO desplegado).",
   "main": "index.js",
   "type": "commonjs",

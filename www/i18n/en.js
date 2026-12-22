@@ -658,4 +658,16 @@ export default {
   // Esperas (pruebas e interfaz)
   'ui.abriendoCamara': 'Opening the camera…',
   'ui.sigueConectando': 'Still connecting…',
+  // Android app: Back button, room links, minimum version and crash report
+  'crec.perm.abrirAjustes': 'Open settings',
+  'atras.sala': 'Press Back again to leave the room.',
+  'atras.salaAnfitrion': 'Press Back again to close the room. Everyone will leave.',
+  'enlace.espera': 'You were invited to another room. We will take you there when you go back to the menu.',
+  'enlace.enApp': 'I already have the app: open it',
+  'version.titulo': 'Update the game',
+  'version.texto': 'This version no longer works. Update it on Google Play to keep playing.',
+  'version.actualizar': 'Update',
+  'errores.copiar': 'Copy crash report',
+  'errores.copiado': 'Report copied. Paste it in your message to us.',
+  'errores.noCopio': 'The report could not be copied.',
 };

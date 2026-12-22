@@ -9,14 +9,15 @@
     "cobro:app": "node scripts/cobro-app.mjs",
     "cobro:lista": "node scripts/productos-play.mjs",
     "iconos": "python3 scripts/iconos.py",
-    "sync": "npm run marca && npx cap sync android",
+    "sync": "npm run marca && npm run construir && npx cap sync android",
     "android": "npm run sync && npx cap open android",
     "apk:debug": "npm run sync && cd android && ./gradlew assembleDebug",
+    "apk:release": "npm run sync && cd android && ./gradlew assembleRelease",
     "aab:release": "npm run sync && cd android && ./gradlew bundleRelease"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "UNLICENSED",
   "dependencies": {
     "@capacitor/android": "^7.6.11",
     "@capacitor/cli": "^7.6.11",

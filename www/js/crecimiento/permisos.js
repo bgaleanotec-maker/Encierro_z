@@ -7,6 +7,8 @@ import * as Esc from '../escenarios.js';
 import { G, pausar, seguir } from '../game.js';
 import { avisoGlobal } from '../hud.js';
 import { t, texto } from '../i18n.js';
+import { esNativa } from '../acceso.js';
+import { llamar } from '../puente.js';
 
 // ---------------------------------------------------------------- decisiones (puras)
 /**
@@ -20,7 +22,9 @@ export function decidir(s) {
   if (s.rechazoSesion) return { explicar: false, pedirCamara: false };
   if (!s.hayApi) return { explicar: false, pedirCamara: true }; // fallará con 'sin-api' y se avisa
   if (s.estado === 'granted' || s.estado === 'denied') return { explicar: false, pedirCamara: true };
-  if (s.estado === 'desconocido' && s.explicadoSesion) return { explicar: false, pedirCamara: true };
+  // 'prompt' también: dentro de la app el WebView responde siempre 'prompt', aun con el permiso dado, y la
+  // explicación salía antes de cada partida.
+  if ((s.estado === 'desconocido' || s.estado === 'prompt') && s.explicadoSesion) return { explicar: false, pedirCamara: true };
   return { explicar: true, pedirCamara: true };
 }
 
@@ -50,8 +54,15 @@ function pideMovimiento() {
   try { return typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'; } catch (e) { return false; }
 }
 
+/** App: permiso real según Android (sistema.js). Si lo acaban de dar en los ajustes con la tarjeta de "bloqueada" abierta, reintenta sola. */
+export function ponerEstadoNativo(concedido) {
+  perm.estado = concedido ? 'granted' : 'desconocido';
+  if (concedido && abierta() && /^(NotAllowedError|PermissionDeniedError|SecurityError)$/.test(perm.ultimo)) ui.si.click();
+}
+
 /** Lee el permiso de cámara sin pedirlo (si el navegador lo permite) y lo sigue si cambia. */
 export async function vigilarPermiso() {
+  if (esNativa()) return perm.estado; // el WebView no sabe el permiso real: lo pone ponerEstadoNativo()
   try {
     const n = globalThis.navigator;
     if (!n || !n.permissions || !n.permissions.query) return perm.estado;
@@ -81,15 +92,20 @@ function crearCapa() {
   const si = d.createElement('button'); si.type = 'button'; si.className = 'btn primario grande';
   const no = d.createElement('button'); no.type = 'button'; no.className = 'btn texto';
   capa.setAttribute('aria-labelledby', 'crecPermTitulo');
-  for (const x of [ico, h, p, p2, si, no]) card.appendChild(x);
+  // Solo en la app y con el permiso bloqueado: Android ya no vuelve a preguntar, hay que darlo en los ajustes.
+  const aj = d.createElement('button'); aj.type = 'button'; aj.className = 'btn secundario'; aj.hidden = true;
+  aj.addEventListener('click', () => llamar('ajustesApp'));
+  for (const x of [ico, h, p, p2, si, aj, no]) card.appendChild(x);
   capa.appendChild(card);
   (d.body || d.documentElement).appendChild(capa);
-  ui = { h, p, p2, si, no, ico };
+  ui = { h, p, p2, si, aj, no, ico };
 }
 
 function abrir(modo, alSi, alNo) {
   crearCapa();
   ui.ico.className = 'crec-perm-ico ' + modo;
+  ui.aj.hidden = !(esNativa() && modo !== 'explicar' && modo !== 'movimiento' && claveError(modo).clave === 'crec.perm.bloqueada');
+  if (!ui.aj.hidden) texto(ui.aj, 'crec.perm.abrirAjustes');
   if (modo === 'movimiento') {
     texto(ui.h, 'crec.perm.movTitulo');
     texto(ui.p, 'crec.perm.movTexto');
@@ -127,7 +143,7 @@ export function vigilarJuego() {
 }
 export function abierta() { return !!capa && !capa.hidden; }
 /** Para pruebas: botones de la tarjeta abierta. */
-export function _ui() { return ui && { si: ui.si, no: ui.no, titulo: ui.h, texto: ui.p, nota: ui.p2, capa }; }
+export function _ui() { return ui && { si: ui.si, no: ui.no, ajustes: ui.aj, titulo: ui.h, texto: ui.p, nota: ui.p2, capa }; }
 
 // ---------------------------------------------------------------- flujo
 function sinCamaraElegido() {

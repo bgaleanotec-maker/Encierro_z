@@ -1,9 +1,13 @@
 {
   "appId": "co.cumpliasoft.encierroz",
   "appName": "Encierro Z",
-  "webDir": "www",
+  "webDir": "dist",
   "android": {
     "backgroundColor": "#0b0b0d",
-    "adjustMarginsForEdgeToEdge": "disable"
+    "adjustMarginsForEdgeToEdge": "disable",
+    "minWebViewVersion": 87
+  },
+  "server": {
+    "errorPath": "actualiza.html"
   }
 }
