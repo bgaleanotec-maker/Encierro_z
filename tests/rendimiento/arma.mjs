@@ -46,6 +46,7 @@ ok(cuenta.trazos / 1800 < 330, 'jugando, al menos 40 % menos órdenes de dibujo'
 document.createElement = crear; G.ctx = ctxReal; Gun.rehacerDibujos && Gun.rehacerDibujos();
 
 // ---------------------------------------------------------------- parecido con el dibujo directo
+await new Promise((r) => setTimeout(r, 400)); // el resplandor del último disparo va con el reloj de verdad: que se apague antes de comparar
 const A = createCanvas(W * 2, H * 2), B = createCanvas(W * 2, H * 2);
 const a = A.getContext('2d'), b = B.getContext('2d');
 const sinFoto = new Proxy(b, { get: (o, k) => (k === 'canvas' ? undefined : typeof o[k] === 'function' ? o[k].bind(o) : o[k]), set: (o, k, v) => { o[k] = v; return true; } });
