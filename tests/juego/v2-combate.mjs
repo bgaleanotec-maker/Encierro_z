@@ -8,7 +8,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { instalar, el, errores } from './dom.mjs';
 
 const parte = process.argv[2] || '';
-const OUT = new URL('../../docs/capturas/', import.meta.url).pathname;
+const OUT = process.env.OUT ? process.env.OUT.replace(/\/?$/, '/') : new URL('../../docs/capturas/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 const W = 1080, H = 1920;

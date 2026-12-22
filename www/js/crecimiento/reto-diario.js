@@ -101,7 +101,12 @@ export function progresoHoy(estado, hoy) {
 }
 
 // ---------- con almacenamiento ----------
-export function cargar() { return leer(KEY, estadoInicial()); }
+export function cargar() {
+  const e = Object.assign(estadoInicial(), leer(KEY, {}));
+  for (const k of ['valor', 'racha', 'mejorRacha']) e[k] = Math.max(0, e[k] | 0);
+  for (const k of ['fecha', 'id', 'ultimaCumplida']) if (typeof e[k] !== 'string') e[k] = '';
+  return e;
+}
 export function registrarPartida(partida, hoy) {
   const r = aplicarPartida(cargar(), partida, hoy || fechaLocal());
   escribir(KEY, r.estado);

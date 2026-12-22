@@ -12,6 +12,9 @@ const KEY_BEST = 'sv.record.v1';
 // brillo: brillo de la imagen de la cámara (0,7 a 1,6; luz.js). mostrarFps: contador de cuadros en pantalla.
 // calidad: 'auto' (el juego se ajusta solo al celular) | 'alta' | 'ahorro' (batería y celulares sencillos). Ver rendimiento.js.
 const DEF = { sonido: true, vibracion: true, sacudir: true, temblor: true, numerosDano: false, flash: true, destellos: true, avisoLuz: false, audio3d: true, brillo: 1, mostrarFps: false, sens: 1, tutorialVisto: false, nombre: '', orientacion: 'vertical', mano: 'der', calidad: 'auto' };
+// Con "Quitar animaciones" encendido en el celular, el temblor de pantalla empieza apagado (se puede prender).
+try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) DEF.temblor = false; } catch (e) { /* nada */ }
+const RANGOS = { sens: [0.4, 2.2], brillo: [0.7, 1.6] };
 const VALIDOS = { orientacion: ['vertical', 'horizontal', 'auto'], mano: ['der', 'izq'], calidad: ['auto', 'alta', 'ahorro'] };
 
 function leer() {
@@ -20,6 +23,10 @@ function leer() {
     if (raw) {
       const o = Object.assign({}, DEF, JSON.parse(raw));
       for (const k in VALIDOS) if (!VALIDOS[k].includes(o[k])) o[k] = DEF[k];
+      // Datos dañados o de otra versión: un texto en la sensibilidad daba NaN en la puntería y no se podía jugar.
+      for (const k in DEF) if (typeof o[k] !== typeof DEF[k]) o[k] = DEF[k];
+      for (const k in RANGOS) if (!(o[k] >= RANGOS[k][0] && o[k] <= RANGOS[k][1])) o[k] = DEF[k];
+      o.nombre = o.nombre.slice(0, 14);
       return o;
     }
   } catch (e) { /* almacenamiento no disponible */ }

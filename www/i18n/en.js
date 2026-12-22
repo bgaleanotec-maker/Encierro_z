@@ -182,7 +182,7 @@ export default {
   'fin.menu': 'Menu',
 
   // Name (create or join room)
-  'nombre.crearTitulo': 'Play with a friend',
+  'nombre.crearTitulo': 'Play with friends',
   'nombre.unirseTitulo': 'You’ve been invited',
   'nombre.crearTexto': 'Create a room for up to 8 and send the link. Your friends join from the browser, nothing to install.',
   'nombre.unirseTexto': 'Room {codigo}. Enter your name and jump in. Nothing to install.',
@@ -459,9 +459,9 @@ export default {
   'crec.reto.racha': 'Streak: {n} days',
   'crec.reto.racha1': 'Streak: 1 day',
   'crec.reto.sinRacha': 'Finish today to start a streak',
-  'crec.reto.escenarioListo': '{esc} selected. Tap Play solo.',
-  'crec.reto.tocaCoop': 'Tap Play with someone and invite on WhatsApp.',
-  'crec.reto.tocaSolo': 'Tap Play solo to try it.',
+  'crec.reto.escenarioListo': '{esc} selected. In Zombies, tap Solo.',
+  'crec.reto.tocaCoop': 'In Zombies, tap With friends and invite on WhatsApp.',
+  'crec.reto.tocaSolo': 'In Zombies, tap Solo to try it.',
   'crec.premio.ganado': '+{dias} day of full trial for you and {amigos}. Thanks for inviting!',
   'crec.premio.ganadoVarios': '+{dias} days of full trial for you and {amigos}. Thanks for inviting!',
   'crec.premio.insignia': '{amigos} played with you from your link! Your recruiter badge: {nivel}.',
@@ -655,4 +655,7 @@ export default {
   'red.error.version-anfitrion': 'A friend could not join because your version is older than theirs. Update the app.',
   'red.error.version-invitado': 'A friend could not join because their version is older. Ask them to update or reload the page.',
   'red.error.cancelado': 'You left before joining the room.',
+  // Esperas (pruebas e interfaz)
+  'ui.abriendoCamara': 'Opening the camera…',
+  'ui.sigueConectando': 'Still connecting…',
 };

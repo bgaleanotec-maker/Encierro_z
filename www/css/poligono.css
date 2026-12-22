@@ -17,6 +17,8 @@
 /* bajo el panel de resultados (dibujado en el lienzo, centrado algo arriba) */
 .pol-botones { position: absolute; left: 50%; bottom: calc(14% + var(--sa-b, 0px)); transform: translateX(-50%); width: min(460px, 90vw); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pol-botones .btn.primario { grid-column: 1 / -1; }
+/* De lado y bajito: el panel (lienzo) va a la izquierda y los botones a la derecha; centrados tapaban la precisión y los puntos. */
+@media (orientation: landscape) and (max-height: 480px) { .pol-botones { left: auto; right: calc(4vw + var(--sa-r, 0px)); bottom: 50%; transform: translateY(50%); width: 40vw; } }
 .pol-botones .btn.texto { grid-column: 1 / -1; }
 /* nivel del arma en la barra: "Nv 3" y una rayita con el avance */
 .arma .nv { position: absolute; left: 5px; top: 2px; font-size: 9px; font-weight: 800; color: #ffcf4a; letter-spacing: .02em; }

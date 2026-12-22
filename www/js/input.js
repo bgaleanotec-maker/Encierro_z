@@ -80,6 +80,15 @@ function bengala() {
   if (!Gr.lanzarBengala() && Gr.inv.bengalas <= 0) hudAviso(t('equipo.sinBengalas'), 1200);
 }
 
+// Zonas con desplazamiento propio: ahí no se frena touchmove (si se frena, no se deslizan aunque el CSS lo permita).
+const DESLIZABLES = '.pantalla, .tarjeta, .pol-panel, .aviso-luces, .tnd-capa, input, details';
+// Todo lo que se toca: si se frena su touchend (doble toque = zoom), el navegador no genera el clic y el toque
+// se pierde (p. ej. tocar Pausa justo después de disparar a toques).
+const TOCABLES = 'button, a, input, select, textarea, label, summary, details, .btn, .arma';
+function hayCuadroAbierto() {
+  return !!(document.querySelector && document.querySelector('.tnd-capa:not([hidden]), .crec-capa:not([hidden]), .cal-capa:not([hidden]), .pol-caja:not([hidden]), .aviso-luces'));
+}
+
 export function iniciarControles(opts) {
   ganchos = Object.assign(ganchos, opts || {});
   const toque = $('toque');
@@ -153,6 +162,7 @@ export function iniciarControles(opts) {
   // Teclado (computador)
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (hayCuadroAbierto()) return; // la tecla es del cuadro (Escape cierra la tienda, no reanuda la partida debajo)
     if (G.estado !== 'juego') {
       if ((e.code === 'Escape' || e.code === 'KeyP') && G.estado === 'pausa' && ganchos.pausa) ganchos.pausa();
       return;
@@ -176,7 +186,7 @@ export function iniciarControles(opts) {
       default:
         if (/^Digit[1-9]$/.test(e.code)) cambiarArma(+e.code.slice(5) - 1);
     }
-  });
+  }, true); // en captura: antes de que el cuadro abierto se cierre con la misma tecla
   window.addEventListener('keyup', (e) => {
     if (e.code === 'Space' || e.code === 'KeyF') G.gatillo = false;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') G.apuntando = false;
@@ -188,6 +198,8 @@ export function iniciarControles(opts) {
     if (G.estado === 'juego' && Math.abs(e.deltaY) > 10) ciclarArma(e.deltaY > 0 ? 1 : -1);
   }, { passive: true });
   window.addEventListener('blur', cancelarToques);
+  // Al irse a otra app (llamada, notificación) Android puede no avisar que el dedo se levantó.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cancelarToques(); });
 
   // Orientación: al pasar de vertical a horizontal (o cambiar de mano) se sueltan los toques.
   iniciarOrientacion();
@@ -209,7 +221,8 @@ export function iniciarControles(opts) {
   });
 
   // Evitar zoom, desplazamiento, menú contextual y doble toque
-  const no = (e) => { if (!(e.target && e.target.closest && e.target.closest('.tarjeta, input, details'))) e.preventDefault(); };
+  // (las pantallas y cuadros que se deslizan sí reciben el gesto: título, presentación, polígono, aviso de luces)
+  const no = (e) => { if (!(e.target && e.target.closest && e.target.closest(DESLIZABLES))) e.preventDefault(); };
   document.addEventListener('touchmove', no, { passive: false });
   document.addEventListener('gesturestart', (e) => e.preventDefault());
   document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -217,7 +230,7 @@ export function iniciarControles(opts) {
   let ultimoToque = 0;
   document.addEventListener('touchend', (e) => {
     const now = Date.now();
-    if (now - ultimoToque < 300 && !(e.target.closest && e.target.closest('input, .btn, details, .arma'))) e.preventDefault();
+    if (now - ultimoToque < 300 && !(e.target.closest && e.target.closest(TOCABLES))) e.preventDefault();
     ultimoToque = now;
   }, { passive: false });
 }

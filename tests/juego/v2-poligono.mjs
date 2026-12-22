@@ -10,7 +10,7 @@ import { instalar, el, errores } from './dom.mjs';
 
 const require = createRequire(import.meta.url);
 const { createCanvas } = require('/opt/node-tools/node_modules/@napi-rs/canvas');
-const OUT = new URL('../../docs/capturas/', import.meta.url).pathname;
+const OUT = process.env.OUT ? process.env.OUT.replace(/\/?$/, '/') : new URL('../../docs/capturas/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 const W = 1080, H = 1920;

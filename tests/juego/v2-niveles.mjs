@@ -6,7 +6,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { instalar, el, errores } from './dom.mjs';
 
-const OUT = new URL('../../docs/capturas/', import.meta.url).pathname;
+const OUT = process.env.OUT ? process.env.OUT.replace(/\/?$/, '/') : new URL('../../docs/capturas/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 const W = 1080, H = 1920;
@@ -83,7 +83,7 @@ G.modo = null;
 N.ponerXp('pistola', N.UMBRALES[1] - 1);
 G.cur = 0; pis.cargador = 12;
 const e = Z.generar('walker', 0, 0, 4, 4); e.a = 0; e.d = 4; e.entra = 0;
-aim.dragYaw = 0; aim.dragPitch = Math.atan2(-1.6 + e.T.alto * 0.88, e.d); pasos(0.4);
+aim.dragYaw = 0; aim.dragPitch = Math.atan2(-1.6 + e.T.alto * 0.62, e.d); pasos(0.4); // al pecho: la cabeza se mueve y a veces el tiro no daba
 const xp0 = N.xp('pistola');
 G.gatillo = true; paso(1 / 60); G.gatillo = false; pasos(0.3);
 ok(N.xp('pistola') > xp0, `disparar a un zombi da XP (+${N.xp('pistola') - xp0})`);

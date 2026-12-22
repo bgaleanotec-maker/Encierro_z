@@ -7,7 +7,7 @@
 .aviso-luces .btn{min-height:48px;width:100%}
 
 /* Golpe cuerpo a cuerpo: solo cuando hay un zombi encima. De lado queda a la izquierda de la munición;
-   de pie, en el centro, encima de RECARGAR y sin tapar granada, vendas ni munición. */
+   de pie, entre APUNTAR y DISPARAR (en el centro tapaba la mira justo con el zombi encima). */
 .btn-golpe{position:absolute;pointer-events:auto;right:calc(22px + var(--sa-r,0px) + max(104px,var(--u,6px)*26) + 150px);bottom:calc(22px + var(--sa-b,0px));width:84px;height:84px;border-radius:50%;border:3px solid #ffcf4a;background:rgba(150,30,18,.78);color:#fff;display:grid;place-items:center;align-content:center;gap:0;padding:0;touch-action:none;animation:golpe-entra .14s ease-out}
 .btn-golpe[hidden]{display:none}
 .btn-golpe svg{width:40px;height:40px;pointer-events:none}
@@ -18,6 +18,6 @@ body.zurdo .btn-golpe{right:auto;left:calc(22px + var(--sa-l,0px) + max(104px,va
 @keyframes golpe-entra{from{transform:scale(.6);opacity:0}}
 @media (prefers-reduced-motion:reduce){.btn-golpe{animation:none}}
 @media (orientation:portrait){
-  .btn-golpe{right:auto;left:50%;margin-left:-42px;bottom:calc(150px + var(--sa-b,0px) + clamp(78px,22vw,112px))}
-  body.zurdo .btn-golpe{right:auto;left:50%}
+  .btn-golpe{width:76px;height:76px;right:auto;left:calc(26px + var(--sa-l,0px) + clamp(78px,22vw,112px));bottom:calc(28px + var(--sa-b,0px))}
+  body.zurdo .btn-golpe{left:auto;right:calc(26px + var(--sa-r,0px) + clamp(78px,22vw,112px))}
 }

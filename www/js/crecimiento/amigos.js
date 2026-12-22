@@ -49,5 +49,11 @@ export function tabla(estado, nombreYo, n) {
   return filas.slice(0, n || 6);
 }
 
-export function cargar() { return leer(KEY, estadoInicial()); }
+/** Lo guardado, sin partes dañadas (o de otra versión) que tumben la pantalla de fin. */
+export function cargar() {
+  const g = leer(KEY, estadoInicial()), e = estadoInicial();
+  if (g.yo && typeof g.yo === 'object') e.yo = { mejor: g.yo.mejor | 0, bajas: g.yo.bajas | 0 };
+  if (g.amigos && typeof g.amigos === 'object') for (const k in g.amigos) { const a = g.amigos[k]; if (a && typeof a === 'object' && typeof a.nombre === 'string') e.amigos[k] = a; }
+  return e;
+}
 export function registrar(yo, otros, hoy) { const e = sumarPartida(cargar(), yo, otros, hoy); escribir(KEY, e); return e; }
