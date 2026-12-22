@@ -19,6 +19,7 @@ const { view } = instalar({ W: 720, H: 1600, url: 'http://localhost:8080/?net=lo
 if (que === 'publicado') { // tal como se publica: sin window.__juego, solo lo que ve y toca una persona
   await abrir(); await espera(50); await cuadros(30);
   ok(globalThis.__juego === undefined, 'el estado del juego no queda a la vista (window.__juego)');
+  ok(globalThis.__arranco === true, 'avisa que arrancó (window.__arranco): nadie debe esperar a __juego');
   ok(el('tituloNombre').textContent === 'Encierro Z', 'pantalla de título');
   const g = view.getContext('2d');
   const suma = () => { const d = g.getImageData(0, 0, 720, 1600).data; let s = 0; for (let i = 0; i < d.length; i += 997) s += d[i]; return s; };
