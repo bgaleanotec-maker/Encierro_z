@@ -2,6 +2,7 @@
 // (y un modelo en gun.js con el mismo "modelo"; si no existe se usa el de pistola).
 // El nombre visible sale de la clave 'arma.<id>' de www/i18n/*.js; "nombre" aquí es el respaldo.
 import { t, existe } from './i18n.js';
+import { armaConNivel } from './armas/niveles.js';
 
 export const WEAPONS = [
   {
@@ -78,13 +79,23 @@ export function disponibilidad(def, oleada, app) {
   return 'ok';
 }
 
-export function crearInventario() {
-  return WEAPONS.map(def => ({
-    def,
-    cargador: def.cargador,
-    reserva: def.reservaInicial,
-    bloom: 0,
-  }));
+// modo: 'zombis' (las mejoras del nivel ayudan) | 'guerra' (solo cambian el aspecto).
+export function crearInventario(modo) {
+  return WEAPONS.map(base => {
+    const def = armaConNivel(base, modo);
+    return { base, def, cargador: def.cargador, reserva: def.reservaInicial, bloom: 0 };
+  });
+}
+
+/**
+ * Vuelve a armar el inventario con el nivel actual de cada arma: al empezar una Guerra, al subir de
+ * nivel o al poner o quitar el silenciador. lleno = true también llena el cargador.
+ */
+export function equiparNiveles(inv, modo, lleno) {
+  for (const w of inv) {
+    w.def = armaConNivel(w.base || w.def, modo);
+    if (lleno || w.cargador > w.def.cargador) w.cargador = w.def.cargador;
+  }
 }
 
 export function reponerMunicion(inv) {

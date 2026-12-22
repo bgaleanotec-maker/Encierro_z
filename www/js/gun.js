@@ -5,6 +5,11 @@ import { cam } from './world.js';
 import * as S from './audio.js';
 import { haptico } from './fx-haptics.js';
 import { settings } from './settings.js';
+import { montar } from './armas/accesorios.js';
+import { destelloDisparo, luzDisparo } from './armas/destello.js';
+import { calidad as calidadFx, medirCuadro } from './armas/calidad.js';
+import { casquilloMundo } from './fx.js';
+import { anim as golpe, GOLPES } from './armas/golpe.js';
 
 // ================================================================ materiales
 function mat(r, g, b, ks, sh, rim, extra) {
@@ -28,6 +33,7 @@ const M = {
   laton: mat(196, 146, 62, 0.9, 30, 0.2, { suave: true }),
   rojo: mat(150, 30, 26, 0.35, 20, 0.15, { suave: true }),
   negro: mat(22, 22, 24, 0.4, 24, 0.16),
+  veterano: mat(74, 60, 50, 0.85, 42, 0.3), // metal bronceado por el uso (nivel 5)
 };
 
 // ================================================================ geometría
@@ -291,7 +297,7 @@ function pistola() {
   return {
     partes: P, boca: [0, -0.019, 0.192], puerto: [0.006, top, 0.085], pivote: [0, -0.07, 0.0],
     cadera: [0.088, -0.03, 0.38], ads: [0, 0, 0.36], giro: -0.22, casquillo: 'p9',
-    retro: { p: 3.6, z: 0.42, y: 0.06, r: 1.4 }, flash: 1, mira: 'hierro',
+    retro: { p: 3.6, z: 0.42, y: 0.06, r: 1.4 }, resorte: { k: 300, c: 21, lado: 0.25 }, flash: 1, mira: 'hierro',
   };
 }
 
@@ -324,7 +330,7 @@ function escopeta() {
   return {
     partes: P, boca: [0, -0.0105, 0.725], puerto: [0.015, -0.02, 0.12], pivote: [0, -0.06, -0.04],
     cadera: [0.092, -0.06, 0.38], ads: [0, 0, 0.44], giro: -0.08, casquillo: 'esc',
-    retro: { p: 6, z: 0.9, y: 0.1, r: 2.2 }, flash: 1.7, mira: 'bola',
+    retro: { p: 6, z: 0.95, y: 0.1, r: 2.2 }, resorte: { k: 170, c: 17, lado: 0.4 }, flash: 1.7, mira: 'bola',
   };
 }
 
@@ -364,7 +370,7 @@ function rifle() {
   return {
     partes: P, boca: [0, -0.036, 0.63], puerto: [0.0125, -0.036, 0.1], pivote: [0, -0.08, -0.02],
     cadera: [0.105, -0.044, 0.42], ads: [0, 0, 0.3], giro: -0.06, casquillo: 'r556',
-    retro: { p: 1.5, z: 0.36, y: 0.04, r: 1.0 }, flash: 1.15, mira: 'punto', tuboMira: { z0: 0.075, z1: 0.16, r: 0.0142 },
+    retro: { p: 1.5, z: 0.36, y: 0.04, r: 1.0 }, resorte: { k: 340, c: 24, lado: 0.9, sube: 0.011 }, flash: 1.15, mira: 'punto', tuboMira: { z0: 0.075, z1: 0.16, r: 0.0142 },
   };
 }
 
@@ -416,18 +422,28 @@ function magnum() {
   return {
     partes: P, boca: [0, -0.0125, 0.314], puerto: [0, -0.026, 0.04], pivote: [0, -0.07, -0.01],
     cadera: [0.088, -0.035, 0.38], ads: [0, 0, 0.34], giro: -0.2, casquillo: null,
-    retro: { p: 8.5, z: 0.9, y: 0.16, r: 3 }, flash: 1.9, mira: 'hierro',
+    retro: { p: 8.8, z: 0.9, y: 0.16, r: 3 }, resorte: { k: 190, c: 15, lado: 0.5 }, flash: 1.9, mira: 'hierro',
   };
 }
 
 const FABRICAS = { pistola, escopeta, rifle, magnum };
 const MODELOS = {};
-function modelo(id) {
-  if (!MODELOS[id]) MODELOS[id] = (FABRICAS[id] || pistola)();
-  return MODELOS[id];
+const KIT = { caja, tubo, ext, rrect, lerp3, lineas, punto, M, G: { BASE: G_BASE, CORR: G_CORR, CARG: G_CARG, TAMBOR: G_TAMBOR } };
+// clave: 'pistola' o 'pistola@4' (nivel 4) o 'pistola@5s' (con silenciador). Ver armas/niveles.js.
+function modelo(clave) {
+  if (!MODELOS[clave]) {
+    const [id, n] = clave.split('@');
+    const base = FABRICAS[id] ? id : 'pistola';
+    const m = FABRICAS[base]();
+    m.id = base; m.silenciado = !!n && n.endsWith('s');
+    MODELOS[clave] = montar(base, m, parseInt(n, 10) || 1, m.silenciado, KIT);
+  }
+  return MODELOS[clave];
 }
 
-export function tieneModelo(id) { return !!FABRICAS[id]; }
+export function tieneModelo(id) { return !!FABRICAS[String(id).split('@')[0]]; }
+/** Para pruebas y vistas previas: cuántas piezas tiene, dónde queda la boca y qué mira lleva. */
+export function datosModelo(clave) { const m = modelo(clave); return { id: m.id, piezas: m.partes.length, boca: m.boca, mira: m.mira, reticula: m.reticula, flash: m.flash }; }
 
 // ================================================================ transformaciones
 const GM = new Float64Array(9);
@@ -753,10 +769,12 @@ function dibujarDecals(ctx, p, g) {
 }
 
 // ================================================================ estado de animación
+const CALOR = { pistola: 0.07, escopeta: 0.22, rifle: 0.055, magnum: 0.2 }; // cuánto calienta cada tiro
 const est = {
   id: '', t: -1, kickPrev: 0, flashPrev: false, tiro: 9, recPrev: -1,
   rp: 0, vp: 0, rz: 0, vz: 0, ry: 0, vy: 0, rr: 0, vr: 0,
   lagX: 0, lagY: 0, bomba: 9, martillo: 1, tambor: 0, tamborObj: 0,
+  yaw: 0, vyaw: 0, sube: 0, calor: 0, humoT: 0, cuadro: 0, grande: false,
 };
 const pose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
 // Solo para pruebas: desplaza / gira la vista del arma.
@@ -826,18 +844,19 @@ const puertoP = { x: 0, y: 0 };
 const bocaDir = { x: 0, y: -1 };
 const bp = new Float64Array(2);
 
-function fogonazo(ctx, m, x, y, dirx, diry, a) {
+// grande: destello completo. Si no toca (ráfaga), solo la llama pequeña del cañón, sin el halo.
+function fogonazo(ctx, m, x, y, dirx, diry, a, grande) {
   if (!estrella) sprites();
   const base = F * 0.05 * m.flash * (1 - 0.45 * a);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const g = base * 4.2;
-  ctx.globalAlpha = 0.55;
+  const g = base * (grande ? 4.6 : 1.7);
+  ctx.globalAlpha = grande ? 0.6 : 0.4;
   ctx.drawImage(brilloSpr, x - g, y - g, g * 2, g * 2);
   ctx.translate(x, y);
   ctx.rotate(Math.atan2(diry, dirx));
   ctx.globalAlpha = 0.9;
-  const largo = base * (2.2 + Math.random() * 1.2) * (m.mira === 'bola' ? 1.3 : 1);
+  const largo = base * (2.2 + Math.random() * 1.2) * (m.id === 'escopeta' ? 1.3 : 1);
   ctx.drawImage(estrella[(Math.random() * 4) | 0], -largo * 0.25, -base * 0.6, largo * 1.4, base * 1.2);
   ctx.rotate(Math.random() * 6.28);
   ctx.globalAlpha = 1;
@@ -928,6 +947,7 @@ export function dibujarArma(ctx, e) {
   dibujarArma0(ctx, e, espejo);
   if (espejo) ctx.restore();
   if (t0) {
+    medirCuadro(t0 - est.cuadro); est.cuadro = t0;
     costo += ((performance.now() - t0) - costo) * 0.05;
     if (calidad === 1 && costo > 4.5) calidad = 0;
     else if (calidad === 0 && costo < 1.2) calidad = 1;
@@ -935,8 +955,8 @@ export function dibujarArma(ctx, e) {
 }
 
 function dibujarArma0(ctx, e, espejo) {
-  const id = FABRICAS[e.id] ? e.id : 'pistola';
-  const m = modelo(id);
+  const m = modelo(e.id);
+  const id = m.id;
   // Vertical (celular de pie): el arma se ve más grande, centrada y más abajo, como
   // si el celular fuera el arma. Apaisado: como antes. En la mira (ADS) ambas coinciden
   // con el centro de la pantalla.
@@ -950,6 +970,7 @@ function dibujarArma0(ctx, e, espejo) {
   if (est.id !== id) {
     est.id = id; est.tiro = 9; est.bomba = 9; est.martillo = 1; est.recPrev = -1;
     est.rp = est.vp = est.rz = est.vz = est.ry = est.vy = est.rr = est.vr = 0;
+    est.yaw = est.vyaw = est.sube = est.calor = 0;
   }
   const a = e.ads;
   const disparo = (e.kick > est.kickPrev + 0.25) || (e.flash && !est.flashPrev && e.kick > 0.5);
@@ -966,10 +987,16 @@ function dibujarArma0(ctx, e, espejo) {
     est.vz -= R.z * kA;
     est.vy += R.y * kA;
     est.vr += R.r * (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.6);
-    haptico(id);
+    est.vyaw += R.p * kA * m.resorte.lado * (Math.random() - 0.42) * 0.5;
+    est.sube = Math.min(0.075, est.sube + (m.resorte.sube || 0) * kA); // la ráfaga va levantando el cañón
+    est.calor = Math.min(1, est.calor + CALOR[id]);
+    haptico(m.silenciado ? 'silenciada' : id);
+    est.grande = destelloDisparo(m.flash / 1.9, m.silenciado);
     if (id === 'escopeta') est.bomba = 0;
     if (id === 'magnum') { est.martillo = 0; est.tamborObj += 1; }
   } else est.tiro += dt;
+  if (est.tiro > 0.12) est.sube *= Math.exp(-dt * 7);
+  est.calor = Math.max(0, est.calor - dt * 0.22);
   if (est.bomba < 9) {
     const b0 = est.bomba; est.bomba += dt;
     if (b0 < 0.2 && est.bomba >= 0.2) S.sfxMecanica('bombaAtras');
@@ -984,8 +1011,10 @@ function dibujarArma0(ctx, e, espejo) {
   // ---------------- resortes del retroceso
   const nPas = Math.max(1, Math.ceil(dt / 0.008));
   const h = dt / nPas;
+  const kR = m.resorte.k, cR = m.resorte.c;
   for (let i = 0; i < nPas; i++) {
-    est.vp += (-260 * est.rp - 20 * est.vp) * h; est.rp += est.vp * h;
+    est.vp += (-kR * est.rp - cR * est.vp) * h; est.rp += est.vp * h;
+    est.vyaw += (-kR * est.yaw - cR * est.vyaw) * h; est.yaw += est.vyaw * h;
     est.vz += (-300 * est.rz - 24 * est.vz) * h; est.rz += est.vz * h;
     est.vy += (-280 * est.ry - 22 * est.vy) * h; est.ry += est.vy * h;
     est.vr += (-220 * est.rr - 18 * est.vr) * h; est.rr += est.vr * h;
@@ -1016,7 +1045,8 @@ function dibujarArma0(ctx, e, espejo) {
   pose.y += est.lagY * 0.4 * (1 - a * 0.7);
   pose.yaw += (m.giro === undefined ? -0.2 : m.giro) * (1 - a);
   pose.roll += 0.03 * (1 - a);
-  pose.pitch += est.rp;
+  pose.pitch += est.rp + est.sube * (1 - a * 0.5);
+  pose.yaw += est.yaw * (1 - a * 0.5);
   pose.z += est.rz;
   pose.y += est.ry;
   pose.roll += est.rr * (1 - a * 0.5) * 0.12;
@@ -1063,6 +1093,9 @@ function dibujarArma0(ctx, e, espejo) {
     pose.y -= 0.16 * s; pose.pitch -= 0.7 * s; pose.roll += 0.3 * s;
   }
 
+  const gk = golpe.t >= 0 ? golpe.t / golpe.dur : -1;
+  if (gk >= 0) poseGolpe(golpe.tipo, gk);
+
   pose.x += vistaDebug.x; pose.y += vistaDebug.y; pose.z += vistaDebug.z;
   pose.pitch += vistaDebug.pitch; pose.yaw += vistaDebug.yaw; pose.roll += vistaDebug.roll;
   // ---------------- matriz global
@@ -1084,7 +1117,7 @@ function dibujarArma0(ctx, e, espejo) {
   // ---------------- efectos del disparo
   if (disparo) {
     if (m.casquillo && id !== 'escopeta') expulsar(m.casquillo, false);
-    const nh = id === 'escopeta' || id === 'magnum' ? 3 : 1;
+    const nh = calidadFx() === 0 ? 1 : id === 'escopeta' || id === 'magnum' ? 3 + calidadFx() : 1;
     for (let i = 0; i < nh; i++) {
       humo(bocaPantalla.x, bocaPantalla.y, F * 0.012 * (1 + i * 0.4), (CXs - bocaPantalla.x) * 0.15 + (Math.random() - 0.5) * 40, -30 - Math.random() * 40);
     }
@@ -1096,7 +1129,14 @@ function dibujarArma0(ctx, e, espejo) {
   if (expulsaEsc) expulsar('esc', false);
   while (est.expCaer > 0) { est.expCaer--; expulsar('m357', true); }
 
-  luzFlash = e.flash ? 1 : Math.max(0, 1 - est.tiro / 0.06) * 0.5;
+  // humo que sigue saliendo del cañón caliente después de una ráfaga
+  if (est.calor > 0.45 && est.tiro > 0.15 && calidadFx() > 0) {
+    est.humoT -= dt;
+    if (est.humoT <= 0) { est.humoT = 0.09; humo(bocaPantalla.x, bocaPantalla.y, F * 0.006, (Math.random() - 0.5) * 14, -45 - Math.random() * 25); }
+  }
+
+  const brilla = e.flash && !m.silenciado;
+  luzFlash = (brilla ? 1 : Math.max(0, 1 - est.tiro / 0.06) * 0.5) * (m.silenciado ? 0.15 : 1);
   flX = bx; flY = by + 0.01; flZ = bz;
 
   // ---------------- trazadora y humo (detrás del arma)
@@ -1117,17 +1157,20 @@ function dibujarArma0(ctx, e, espejo) {
   traz.t += dt;
   dibujarHumo(ctx, dt);
 
-  if (e.flash) {
+  // luz del fogonazo sobre todo lo que se ve (como máximo tres veces por segundo, ver destello.js)
+  const luz = luzDisparo();
+  if (luz > 0.02) {
     if (!brilloSpr) sprites();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.15 * Math.min(1.4, m.flash);
-    const R = Math.max(cam.W, cam.H) * 0.75;
+    ctx.globalAlpha = 0.34 * luz;
+    const R = Math.max(cam.W, cam.H) * 0.8;
     ctx.drawImage(brilloSpr, bocaPantalla.x - R, bocaPantalla.y - R, R * 2, R * 2);
     ctx.restore();
-    fogonazo(ctx, m, bocaPantalla.x, bocaPantalla.y, bocaDir.x, bocaDir.y, a);
   }
+  if (brilla) fogonazo(ctx, m, bocaPantalla.x, bocaPantalla.y, bocaDir.x, bocaDir.y, a, est.grande);
 
+  if (gk >= 0 && golpe.tipo === 'patada') dibujarPatada(ctx, gk);
   // ---------------- piezas
   const partes = m.partes;
   // la mano de apoyo suelta el arma mientras la izquierda recarga
@@ -1136,14 +1179,93 @@ function dibujarArma0(ctx, e, espejo) {
     if (sinApoyo && partes[i].apoyo) continue;
     dibujarPieza(ctx, partes[i]);
   }
-  if (GR[G_MANOI].vis) {
+  if (gk >= 0 && golpe.tipo === 'puno') dibujarPuno(ctx, gk);
+  else if (GR[G_MANOI].vis) {
     const P = piezasMano(id);
     for (let i = 0; i < P.length; i++) dibujarPieza(ctx, P[i]);
   }
   if (m.mira === 'punto') dibujarPuntoRojo(ctx, m);
+  else if (m.ventana) dibujarReflex(ctx, m);
 
   dibujarCasquillos(ctx, dt);
   luzFlash = 0;
+}
+
+// ================================================================ golpe cuerpo a cuerpo
+// k 0..1 del golpe. Se echa atrás un instante, conecta en el momento "pega" y vuelve.
+function curvaGolpe(tipo, k) {
+  const g = GOLPES[tipo], p = g.pega / g.dur;
+  const atras = joroba(k, 0, p * 0.45, p * 0.5, p * 0.8), dar = tramo(k, p * 0.5, p) * (1 - tramo(k, p + 0.14, 0.98));
+  return [atras, dar];
+}
+function poseGolpe(tipo, k) {
+  const [b, d] = curvaGolpe(tipo, k);
+  if (tipo === 'cachazo') { // boca arriba y la cacha hacia el frente
+    pose.pitch += 0.3 * b + 0.95 * d; pose.roll += -0.35 * d; pose.yaw += -0.3 * d;
+    pose.x += 0.03 * b - 0.085 * d; pose.y += 0.03 * b + 0.075 * d; pose.z += -0.05 * b + 0.13 * d;
+  } else if (tipo === 'culatazo') { // el arma cruza de lado y pega con la culata
+    pose.yaw += 0.2 * b - 0.95 * d; pose.roll += -0.5 * d; pose.pitch += 0.35 * d;
+    pose.x += 0.05 * b - 0.05 * d; pose.y += 0.02 * b + 0.05 * d; pose.z += -0.06 * b + 0.12 * d;
+  } else if (tipo === 'puno') { // el arma se aparta y sale la izquierda
+    pose.x += 0.03 * d; pose.y -= 0.02 * d; pose.z -= 0.03 * d; pose.yaw += 0.12 * d;
+  } else { // patada: el cuerpo se echa atrás
+    pose.y += -0.03 * b + 0.025 * d; pose.z -= 0.03 * d; pose.pitch += 0.12 * d;
+  }
+}
+// Pierna y puño no van pegados al arma: se dibujan respecto a la cámara.
+const GMg = new Float64Array(9), GPg = new Float64Array(3), GOg = new Float64Array(3);
+function sinArma(f) {
+  GMg.set(GM); GPg.set(GP); GOg.set(GO);
+  GM.set([1, 0, 0, 0, 1, 0, 0, 0, 1]); GP.fill(0); GO.fill(0);
+  f();
+  GM.set(GMg); GP.set(GPg); GO.set(GOg);
+}
+let PIERNA = null, PUNO = null;
+function dibujarPatada(ctx, k) {
+  if (!PIERNA) {
+    const pie = (y, z, sx, sz) => ({ c: [0, y, z], u: [1, 0, 0], v: [0, 0.28, -0.96], sx, sy: sz });
+    PIERNA = [
+      // suela, que mira al zombi; empeine con la punta arriba; caña; pantalón
+      loft([pie(-0.13, 0.055, 0.03, 0.014), pie(-0.115, 0.05, 0.043, 0.02), pie(-0.02, 0.03, 0.04, 0.018), pie(0.08, 0.018, 0.053, 0.02), pie(0.15, 0.02, 0.046, 0.018), pie(0.18, 0.03, 0.02, 0.012)], elipse(1, 1, 14), M.negro),
+      loft([pie(-0.12, 0.0, 0.026, 0.03), pie(-0.09, -0.01, 0.042, 0.06), pie(-0.02, -0.01, 0.042, 0.055), pie(0.07, 0.0, 0.049, 0.036), pie(0.14, 0.006, 0.042, 0.026), pie(0.168, 0.014, 0.018, 0.014)], elipse(1, 1, 14), M.cuero),
+      curva([[0, -0.07, 0.0], [0, -0.075, -0.07], [0.004, -0.09, -0.15]], [0.05, 0.053, 0.058], null, M.cuero, { n: 12 }),
+      curva([[0.004, -0.085, -0.13], [0.02, -0.14, -0.3], [0.05, -0.26, -0.5]], [0.066, 0.078, 0.092], null, M.mangaO, { n: 12, suave: true }),
+    ];
+    for (const p of PIERNA) p.g = G_MANOI;
+  }
+  const [b, d] = curvaGolpe('patada', k);
+  if (b + d < 0.02) return;
+  sinArma(() => {
+    const g = GR[G_MANOI], t0 = [g.t[0], g.t[1], g.t[2]], v = g.vis, m0 = g.m.slice();
+    g.vis = true;
+    rotEje(g.m, 1, 0, 0, -0.55 * (1 - d));
+    g.t[0] = 0.05 - 0.03 * d; g.t[1] = -0.62 + 0.12 * b + 0.5 * d; g.t[2] = 0.5 + 0.42 * d;
+    for (const p of PIERNA) dibujarPieza(ctx, p);
+    g.vis = v; g.t[0] = t0[0]; g.t[1] = t0[1]; g.t[2] = t0[2]; g.m.set(m0);
+  });
+}
+function dibujarPuno(ctx, k) {
+  if (!PUNO) {
+    // puño visto por detrás: antebrazo que entra desde abajo a la izquierda, dorso y nudillos
+    PUNO = [
+      curva([[-0.16, -0.24, -0.36], [-0.07, -0.1, -0.16], [-0.015, -0.02, -0.05]], [[0.056, 0.056], [0.046, 0.046], [0.036, 0.036]], null, M.manga, { n: 12 }),
+      curva([[-0.02, -0.027, -0.065], [-0.012, -0.016, -0.04]], [0.04, 0.038], null, M.cuero, { n: 12 }),
+      elipsoide([0, 0, 0], [1, 0, 0], [0, 1, 0], 0.043, 0.034, 0.045, M.guante, { ns: 7, n: 14 }),
+    ];
+    for (let i = 0; i < 4; i++) PUNO.push(elipsoide([-0.03 + i * 0.02, 0.022 - Math.abs(i - 1.2) * 0.004, 0.022], [1, 0, 0], [0, 1, 0], 0.0115, 0.012, 0.014, M.guanteP, { ns: 5, n: 10 }));
+    PUNO.push(curva([[0.036, -0.006, -0.018], [0.045, -0.012, 0.012], [0.028, -0.02, 0.034]], [0.0125, 0.012, 0.0095], null, M.guante, { n: 10, punta: true }));
+    for (const p of PUNO) p.g = G_MANOI;
+  }
+  const [b, d] = curvaGolpe('puno', k);
+  if (b + d < 0.02) return;
+  sinArma(() => {
+    const g = GR[G_MANOI];
+    g.vis = true;
+    rotEje(g.m, 0, 0, 1, 0.5 * d);
+    g.t[0] = -0.2 + 0.16 * d; g.t[1] = -0.26 + 0.05 * b + 0.23 * d; g.t[2] = 0.34 + 0.2 * d;
+    for (const p of PUNO) dibujarPieza(ctx, p);
+    g.vis = false;
+  });
 }
 
 // Piezas de la mano izquierda durante la recarga (cargador, cartucho, cargador rápido).
@@ -1197,15 +1319,46 @@ function dibujarPuntoRojo(ctx, m) {
   ctx.strokeStyle = 'rgba(200,240,255,0.22)'; ctx.lineWidth = Math.max(1, rf * 0.05);
   ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf * 0.8, 3.7, 4.5); ctx.stroke();
   ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf, 0, 6.2832); ctx.clip();
-  const pr = Math.max(2, F * 0.0024);
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = 'rgba(255,40,30,0.3)';
-  ctx.beginPath(); ctx.arc(dx, dy, pr * 2.6, 0, 6.2832); ctx.fill();
-  ctx.fillStyle = '#ff3a2a';
-  ctx.beginPath(); ctx.arc(dx, dy, pr, 0, 6.2832); ctx.fill();
-  ctx.fillStyle = 'rgba(255,220,210,0.9)';
-  ctx.beginPath(); ctx.arc(dx, dy, pr * 0.45, 0, 6.2832); ctx.fill();
+  reticula(ctx, m, dx, dy);
   ctx.restore();
+}
+
+// Mira abierta: vidrio con un tinte leve y la retícula flotando en la dirección del cañón.
+function dibujarReflex(ctx, m) {
+  const V = m.ventana, g = GR[V.g];
+  xfn(GR[0], 0, 0, 1);
+  if (nv[2] < 0.2) return;
+  const dx = CXs + (nv[0] / nv[2]) * F, dy = CYs - (nv[1] / nv[2]) * F;
+  const P = [[-V.x, V.y0], [V.x, V.y0], [V.x, V.y1], [-V.x, V.y1]];
+  for (let i = 0; i < 4; i++) { xf(g, P[i][0], P[i][1], V.z); proy(pt[0], pt[1], pt[2], TMP, i * 2); }
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(TMP[0], TMP[1]); ctx.lineTo(TMP[2], TMP[3]); ctx.lineTo(TMP[4], TMP[5]); ctx.lineTo(TMP[6], TMP[7]);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(120,190,220,0.10)'; ctx.fill();
+  ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  reticula(ctx, m, dx, dy);
+  ctx.restore();
+}
+
+// Retícula propia de cada mira: punto, aro (escopeta), galón (rifle) o cruz (magnum).
+function reticula(ctx, m, x, y) {
+  const c = m.colorReticula || [255, 58, 42];
+  const color = (a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const u = Math.max(2, F * 0.0024), tipo = m.reticula || 'punto';
+  if (tipo === 'punto') { ctx.fillStyle = color(0.3); ctx.beginPath(); ctx.arc(x, y, u * 2.6, 0, 6.2832); ctx.fill(); }
+  ctx.strokeStyle = color(0.95); ctx.lineWidth = Math.max(1.3, u * 0.7); ctx.lineCap = 'round'; ctx.lineJoin = 'miter';
+  ctx.beginPath();
+  if (tipo === 'aro') ctx.arc(x, y, u * 6.5, 0, 6.2832);
+  else if (tipo === 'galon') { ctx.moveTo(x - u * 3.4, y + u * 3.6); ctx.lineTo(x, y); ctx.lineTo(x + u * 3.4, y + u * 3.6); }
+  else if (tipo === 'cruz') for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(x + i * u * 2.4, y + j * u * 2.4); ctx.lineTo(x + i * u * 5.4, y + j * u * 5.4); }
+  if (tipo !== 'punto') ctx.stroke();
+  if (tipo === 'galon') return;
+  const r = tipo === 'punto' ? u : u * 0.8;
+  ctx.fillStyle = color(1); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = 'rgba(255,230,220,0.9)'; ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, 6.2832); ctx.fill();
 }
 
 // ================================================================ partículas de pantalla
@@ -1218,7 +1371,9 @@ function expulsar(tipo, caer) {
     return;
   }
   casquillo(tipo, puertoP.x, puertoP.y, k, 1);
-  S.sfxCasquillo(tipo === 'esc' ? 'escopeta' : 'metal');
+  // el mismo casquillo cae al piso del cuarto, suena al rebotar y se queda ahí unos segundos
+  if (calidadFx() > 0) casquilloMundo(tipo, settings.mano === 'izq' ? -1 : 1);
+  else S.sfxCasquillo(tipo === 'esc' ? 'escopeta' : 'metal');
 }
 function dibujarCasquillos(ctx, dt) {
   const grav = F * 6.5;

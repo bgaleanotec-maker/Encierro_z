@@ -4,6 +4,8 @@
 import { proyectar, cam, OJO } from './world.js';
 import { wrap } from './aim.js';
 import { vaciarHapticos } from './fx-haptics.js';
+import { sfxCasquillo } from './audio.js';
+import { pedirDestello, destellosFuertes } from './armas/destello.js';
 
 // ------------------------------------------------------------------ partículas del mundo
 const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4, FUEGO = 5, HUMO = 6;
@@ -55,6 +57,7 @@ export function impactoSuelo(x, y, z) {
 }
 
 export function actualizarFx(dt) {
+  moverVainas(dt);
   for (let i = 0; i < MAXP; i++) {
     const p = P[i];
     if (!p.vivo) continue;
@@ -113,6 +116,7 @@ function sprites() {
 
 export function dibujarFx(ctx) {
   if (!sprNiebla) sprites();
+  dibujarVainas(ctx);
   for (let i = 0; i < MAXP; i++) {
     const p = P[i];
     if (!p.vivo || p.k === CHISPA || p.k === FUEGO) continue;
@@ -175,6 +179,64 @@ export function limpiarFx() {
   marca.t = 9; pulso = 0; destello = 0; sangrado = 0; escudo = 0;
   for (let i = 0; i < MAXQ; i++) Q[i].t = 99;
   for (let i = 0; i < MAXG; i++) GOT[i].vivo = false;
+  for (let i = 0; i < MAXV; i++) VAINA[i].vivo = false;
+}
+
+// ------------------------------------------------------------------ casquillos en el piso
+// Salen por el costado del arma, caen al piso real, rebotan, suenan al tocarlo y se quedan ahí.
+const MAXV = 16, VAINA_VIDA = 9;
+const LARGO = { esc: 0.07, r556: 0.045, p9: 0.026, m357: 0.036 };
+const VAINA = [];
+for (let i = 0; i < MAXV; i++) VAINA.push({ vivo: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, a: 0, va: 0, t: 0, tipo: 'p9', reb: 0 });
+let vc = 0;
+/** lado: 1 = sale a la derecha (diestro), -1 = a la izquierda. */
+export function casquilloMundo(tipo, lado) {
+  const v = VAINA[vc]; vc = (vc + 1) % MAXV;
+  const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), k = 1.1 + Math.random() * 0.7;
+  v.vivo = true; v.t = 0; v.reb = 0; v.tipo = tipo;
+  v.x = fx * 0.42 + cam.rx * 0.16 * lado; v.y = -0.16; v.z = fz * 0.42 + cam.rz * 0.16 * lado;
+  v.vx = cam.rx * k * lado + fx * (0.1 + Math.random() * 0.5); v.vz = cam.rz * k * lado + fz * (0.1 + Math.random() * 0.5);
+  v.vy = 1.0 + Math.random() * 0.7;
+  v.a = Math.random() * 6.28; v.va = (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 16);
+  return v;
+}
+/** Casquillos vivos (pruebas). */
+export function vainas() { return VAINA.filter((v) => v.vivo); }
+
+function moverVainas(dt) {
+  for (let i = 0; i < MAXV; i++) {
+    const v = VAINA[i];
+    if (!v.vivo) continue;
+    v.t += dt;
+    if (v.t > VAINA_VIDA) { v.vivo = false; continue; }
+    if (v.reb > 3) continue; // ya está quieto en el piso
+    v.vy -= 9.8 * dt;
+    v.x += v.vx * dt; v.y += v.vy * dt; v.z += v.vz * dt; v.a += v.va * dt;
+    if (v.y > -OJO) continue;
+    v.y = -OJO;
+    if (v.reb === 0) sfxCasquillo(v.tipo === 'esc' ? 'escopeta' : 'metal', 0, v);
+    v.reb++;
+    v.vy = Math.abs(v.vy) * (v.tipo === 'esc' ? 0.28 : 0.4); v.vx *= 0.55; v.vz *= 0.55; v.va *= 0.5;
+    if (v.vy < 0.35) v.reb = 9;
+  }
+}
+function dibujarVainas(ctx) {
+  ctx.lineCap = 'butt';
+  for (let i = 0; i < MAXV; i++) {
+    const v = VAINA[i];
+    // al salir ya se ve el casquillo cercano que dibuja el arma: este aparece cuando va cayendo
+    if (!v.vivo || v.t < 0.28 || !proyectar(v.x, v.y + 0.006, v.z, tmp, 0.3)) continue;
+    const L = LARGO[v.tipo] * tmp.s * 0.5, D = Math.max(1.2, LARGO[v.tipo] * (v.tipo === 'esc' ? 0.3 : 0.38) * tmp.s);
+    const c = Math.cos(v.a) * L, s = Math.sin(v.a) * L * (v.reb ? 0.45 : 1); // en el piso se ve en escorzo
+    ctx.globalAlpha = Math.min(1, VAINA_VIDA - v.t);
+    ctx.lineWidth = D;
+    ctx.strokeStyle = v.tipo === 'esc' ? '#8e2019' : '#a87c34';
+    ctx.beginPath(); ctx.moveTo(tmp.x - c, tmp.y - s); ctx.lineTo(tmp.x + c, tmp.y + s); ctx.stroke();
+    ctx.lineWidth = D * 0.35;
+    ctx.strokeStyle = v.tipo === 'esc' ? '#d2a24a' : '#f0d490';
+    ctx.beginPath(); ctx.moveTo(tmp.x + c * (v.tipo === 'esc' ? 0.5 : -0.8), tmp.y + s * (v.tipo === 'esc' ? 0.5 : -0.8)); ctx.lineTo(tmp.x + c, tmp.y + s); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 
 // ------------------------------------------------------------------ explosión (granadas)
@@ -249,7 +311,11 @@ export function dibujarSuelo(ctx, dt) {
 // ------------------------------------------------------------------ capas de pantalla del combate
 let destello = 0, sangrado = 0, escudo = 0;
 /** Destello de explosión en pantalla (0..1). */
-export function destelloPantalla(v) { destello = Math.min(1, Math.max(destello, v)); }
+export function destelloPantalla(v) {
+  // entra en el límite de 3 destellos por segundo; sin destellos fuertes, solo un velo leve
+  const k = pedirDestello() && destellosFuertes() ? v : v * 0.12;
+  destello = Math.min(1, Math.max(destello, k));
+}
 /** Intensidad del goteo de sangrado en los bordes (0 = nada). Llamar cada cuadro. */
 export function ponerSangrado(v) { sangrado = v; }
 /** Brillo del escudo al reaparecer (0..1). Llamar cada cuadro. */
