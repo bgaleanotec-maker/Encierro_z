@@ -670,4 +670,8 @@ export default {
   'errores.copiar': 'Copy crash report',
   'errores.copiado': 'Report copied. Paste it in your message to us.',
   'errores.noCopio': 'The report could not be copied.',
+  // War in the same room: time limit to sync during the fight
+  'cu.topeQueda': 'You have {n} s without taking damage to finish.',
+  'cu.topeFin': 'Time is up: you can be hit again.',
+  'cu.resincEspera': 'You can resync in {n} s.',
 };

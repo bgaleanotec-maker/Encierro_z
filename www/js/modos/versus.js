@@ -38,7 +38,7 @@ const PALETA = ['#f59e0b', '#22c55e', '#3b82f6', '#ef4444', '#a855f7', '#14b8a6'
 
 export const v = {
   modo: 'todos', mixto: false, equipos: {}, colores: {}, limite: 15, tiempo: TIEMPO, t0: 0, restante: TIEMPO,
-  yo: { x: 0, z: 0, off: 0, vivo: true, respawnT: 0, invulT: 0, frags: 0, muertes: 0, equipo: 0, invulHasta: 0 },
+  yo: { x: 0, z: 0, off: 0, vivo: true, respawnT: 0, invulT: 0, frags: 0, muertes: 0, equipo: 0, invulHasta: 0, vuelveEn: 0 },
   mover: 0, esquiveT: 0, esquiveDir: 0, esquiveCd: 0, tiros: 0, avisoT: 0,
   terminado: false, razon: '', tabla: null, acc: new Map(), fragsVistos: new Set(),
   vidas: VIDAS, ultimoAtacante: '', ultimoArma: '', ultimoT: 0, observando: '',
@@ -82,7 +82,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 // ------------------------------------------------------------ ganchos del juego
 const modo = {
   id: 'versus', sinFin: true, maxVivos: 4, sinParedes: true,
-  invulnerable() { return v.yo.invulT > 0 || (v.cuarto && !Cuarto.enCombate()); },
+  invulnerable() { return v.yo.invulT > 0 || (v.cuarto && !Cuarto.puedeRecibir()); },
   actualizar, dibujar, indicadores,
   disparo, finDisparo,
   morir() { // también al desangrarse: cuenta para quien te hirió hace poco
@@ -91,10 +91,11 @@ const modo = {
     return true;
   },
   granadaLanzada, explosion,
-  // En pausa los demás siguen: la cuenta para reaparecer sigue y al tocar Seguir reapareces si ya se cumplió.
+  // En pausa los demás siguen: la cuenta para reaparecer también, y al cumplirse reapareces aunque no toques Seguir.
+  // Si no, pausar estando caído servía para que nadie te pudiera eliminar.
   enPausa(dt) {
     const yo = v.yo;
-    if (!yo.vivo && !yo.eliminado && yo.respawnT > 0) yo.respawnT = Math.max(0, yo.respawnT - dt);
+    if (!yo.vivo && !yo.eliminado && !v.terminado) { yo.respawnT -= dt; if (yo.respawnT <= 0) reaparecer(); }
     Gr.actualizar(dt); // mi granada en el aire explota a tiempo para los demás
   },
   hud: pintarHud,
@@ -341,12 +342,16 @@ function finDisparo() {
 // ------------------------------------------------------------ red
 export function latido() {
   const yo = v.yo;
+  // con otra app encima no hay cuadros: el regreso se cuenta con el reloj
+  if (!yo.vivo && !yo.eliminado && !v.terminado && sinCuadros() && performance.now() >= yo.vuelveEn) reaparecer();
   // el anfitrión vigila el tiempo también aquí (sigue corriendo aunque tenga la partida en pausa)
   v.restante = Math.max(0, v.tiempo - (performance.now() - v.t0) / 1000);
   if (coop.host && !v.terminado && v.restante <= 0) { terminarPartida('tiempo'); return; }
   if (v.cuarto) { if (Cuarto.enPreparacion()) v.t0 = performance.now(); return; } // la pose va a 10 Hz desde guerra-cuarto.js
   enviarPose();
 }
+
+function sinCuadros() { try { return !!document.hidden; } catch (e) { return false; } }
 
 function enviarPose() {
   const yo = v.yo;
@@ -498,7 +503,7 @@ function muerte(by, arma) {
   const yo = v.yo;
   if (!yo.vivo) return;
   yo.vivo = false;
-  yo.respawnT = REAPARECER;
+  yo.respawnT = REAPARECER; yo.vuelveEn = performance.now() + REAPARECER * 1000;
   Gr.cancelar(); Cb.cancelarCura(); Cb.curarTodo();
   // vidas: con 0, quedas eliminado y observas (sin límite: siempre vuelves)
   if (!Cb.C.ilimitadas) {

@@ -29,7 +29,7 @@ Código: `www/js/modos/guerra-cuarto.js` (fases, pose, disparo, interfaz), `guer
    de la marca (equipos: cada equipo de un lado). Una flecha en pantalla y "camina unos N pasos". Con WebXR el lugar
    es una sugerencia: el juego sabe dónde estás.
 4. Cuando todos tocan *Estoy en mi lugar*, empieza el reloj. El anfitrión puede *Empezar ya* con 2 o más listos.
-5. Durante la pelea, *Resincronizar* (volver a la marca) corrige la deriva del giroscopio.
+5. Durante la pelea, *Resincronizar* (volver a la marca) corrige la deriva del giroscopio. Mientras tanto no disparas ni recibes daño, con un tope de 20 s; si no terminas, sigues con la referencia anterior. Para pedirlo otra vez hay que esperar 30 s. El mismo tope vale para quien no se había sincronizado cuando el anfitrión empezó la pelea.
 
 ## Cómo se decide un impacto
 - Cada celular manda su pose 10 veces por segundo: posición en el marco compartido, rumbo, inclinación, altura del
