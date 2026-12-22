@@ -4,6 +4,37 @@ const require = createRequire(import.meta.url);
 const { createCanvas, Image } = require('/opt/node-tools/node_modules/@napi-rs/canvas');
 const cacheImg = new WeakMap();
 
+// La foto del arma (gun.js, id 'lienzoArma') y los pies desvanecidos (enemies.js, 'lienzoPies') cambian a menudo y @napi-rs/canvas pierde memoria al copiar un lienzo:
+// en las pruebas se graban sus órdenes de dibujo y se repiten en el destino. Con globalThis.__lienzoReal = true se
+// usa un lienzo de verdad (pruebas de píxeles y mediciones cortas).
+function grabadora(ctx) {
+  const o = { cinta: [] };
+  return new Proxy(o, {
+    get(_, k) {
+      if (k === 'cinta') return o.cinta;
+      if (/^create|^measure|^get/.test(String(k))) return (...a) => ctx[k](...a);
+      if (k === 'clearRect') return () => { o.cinta.length = 0; };
+      return (...a) => { o.cinta.push(k, a); };
+    },
+    set(_, k, v) { o.cinta.push('=' + k, v); return true; },
+  });
+}
+function repetir(ctx, cinta, sinHuecos, sx, sy, sw, sh, dx, dy, dw, dh) {
+  let hueco = false;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(dx, dy, dw, dh); ctx.clip();
+  ctx.translate(dx, dy); ctx.scale(dw / sw, dh / sh); ctx.translate(-sx, -sy);
+  for (let i = 0; i < cinta.length; i += 2) {
+    const k = cinta[i], v = cinta[i + 1];
+    if (sinHuecos) { // el desvanecido de los pies se recorta en su lienzo, no en la pantalla: aquí se omite
+      if (k === '=globalCompositeOperation') { hueco = v === 'destination-out'; continue; }
+      if (hueco) continue;
+    }
+    if (k[0] === '=') ctx[k.slice(1)] = v; else if (k === 'setTransform') ctx.transform(...v); else ctx[k](...v);
+  }
+  ctx.restore();
+}
+
 export const errores = [];
 const els = new Map();
 
@@ -42,11 +73,15 @@ export function canvasEl(id, w, h) {
   const c = createCanvas(w, h);
   // @napi-rs/canvas pierde memoria con drawImage(canvas): convertir una vez a Image (solo en pruebas)
   const gc = c.getContext.bind(c);
+  let cinta = null;
   c.getContext = (t, o) => {
+    if ((c.id === 'lienzoArma' || c.id === 'lienzoPies') && !globalThis.__lienzoReal) { if (!cinta) { cinta = grabadora(gc(t, o)); c._cinta = cinta.cinta; } return cinta; }
     const ctx = gc(t, o);
     if (!ctx.__p) {
       const di = ctx.drawImage.bind(ctx);
       ctx.drawImage = (src, ...r) => {
+        if (src && src._cinta) return repetir(ctx, src._cinta, src.id === 'lienzoPies', ...r);
+        if (src && /^lienzo(Arma|Pies)$/.test(src.id)) return di(src, ...r);
         if (src && typeof src.toBuffer === 'function') {
           let im = cacheImg.get(src);
           if (!im) { im = new Image(); im.src = src.toBuffer('image/png'); cacheImg.set(src, im); }

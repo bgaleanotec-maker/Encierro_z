@@ -2,9 +2,9 @@
 import { aim, actualizarPunteria, centrarArrastre, wrap } from './aim.js';
 import { cam, ponerCamara } from './world.js';
 import * as Z from './enemies.js';
-import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde } from './fx.js';
-import { dibujarArma, forzarCalidadArma, luzEscena } from './gun.js';
-import { dibujarFondo } from './bg.js';
+import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
+import { dibujarArma, forzarCalidadArma, luzEscena, rehacerDibujos as dibujosArma } from './gun.js';
+import { dibujarFondo, rehacerDibujos as dibujosFondo } from './bg.js';
 import { camara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
 import * as S from './audio.js';
@@ -433,12 +433,19 @@ let hudT = 0;
 
 export function iniciarBucle(canvas) {
   G.canvas = canvas;
-  G.ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
+  // Sin "desynchronized": ese modo muestra el lienzo a medio dibujar, y este juego lo borra y redibuja en cada
+  // cuadro (parpadeo). Además solo adelanta algo si no hay nada encima, y aquí está el HUD.
+  G.ctx = canvas.getContext('2d', { alpha: true });
   redimensionar();
   window.addEventListener('resize', redimensionar);
+  // Android puede vaciar la memoria gráfica en segundo plano: los dibujos guardados quedarían en blanco.
+  canvas.addEventListener('contextrestored', rehacerDibujos);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) rehacerDibujos(); });
   ultimo = performance.now();
   requestAnimationFrame(cuadro);
 }
+
+export function rehacerDibujos() { dibujosFx(); dibujosArma(); dibujosFondo(); Z.rehacerDibujos(); Gr.rehacerDibujos(); }
 
 // Calidad: el gobernador baja / sube la resolución, partículas, sombreado del arma y sombras.
 Rend.alCambiar((q) => { forzarCalidadArma(q.arma); if (G.canvas) redimensionar(); });

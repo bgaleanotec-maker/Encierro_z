@@ -307,6 +307,7 @@ export function danoZombis(x, z, radio, dano) {
 const tp = { x: 0, y: 0, d: 0, s: 0 };
 const tq = { x: 0, y: 0, d: 0, s: 0 };
 let sprLuz = null;
+export function rehacerDibujos() { sprLuz = null; }
 function luz() {
   if (sprLuz || typeof document === 'undefined') return sprLuz;
   sprLuz = document.createElement('canvas');
