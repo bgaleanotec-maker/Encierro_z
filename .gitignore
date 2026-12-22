@@ -1,6 +1,10 @@
 # Dependencias
 node_modules/
 
+# Salida de npm run construir y mapas para leer errores (nunca publicar los mapas)
+dist/
+mapas/
+
 # Llaves y secretos: NUNCA al repositorio
 *.jks
 *.keystore

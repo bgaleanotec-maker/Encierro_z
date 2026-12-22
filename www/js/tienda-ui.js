@@ -191,7 +191,9 @@ function htmlDialogo() {
 }
 
 // Solo refresca la cuenta regresiva (no repinta botones: no roba el foco).
+let segundosJugados = 0;
 function tic() {
+  if (G.estado === 'juego' && ++segundosJugados >= 60) { segundosJugados = 0; Prueba.marcarHora(); }
   if (abierta && capa) {
     const ul = capa.querySelector('.tnd-activos');
     if (ul) ul.innerHTML = htmlActivos();

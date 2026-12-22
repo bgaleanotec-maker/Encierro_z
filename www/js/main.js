@@ -10,6 +10,7 @@ import * as Z from './enemies.js';
 import { iniciarCrecimiento } from './crecimiento/index.js';
 import { avisoLuces } from './armas/aviso.js';
 import { iniciarLuz } from './luz.js';
+import { exponerParaPruebas } from './entorno.js';
 
 const raiz = document.documentElement;
 if (CONFIG.colorPrimario) raiz.style.setProperty('--primario', CONFIG.colorPrimario);
@@ -27,6 +28,7 @@ iniciarLuz(); // brillo de la cámara, aviso de poca luz y contraste sobre fondo
 avisoLuces(() => {}); // una sola vez; no frena nada: mientras no se responde, no hay flash
 iniciarBucle(document.getElementById('view'));
 
-// Acceso para pruebas automáticas (no afecta el juego).
-window.__juego = { G, aim, Z, paso };
+window.__arranco = true; // señal de «el juego cargó» para quien vigile el arranque (no usar __juego: no se publica)
+// Acceso para pruebas automáticas: solo en desarrollo y en Node (entorno.js), nunca en el juego publicado.
+exponerParaPruebas({ G, aim, Z, paso });
 
