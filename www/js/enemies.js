@@ -5,6 +5,8 @@ import { sangre, impactoSuelo, marcaImpacto, danoDesde } from './fx.js';
 import { haptico } from './fx-haptics.js';
 import { sfxPisada } from './audio.js';
 import { settings } from './settings.js';
+import * as FJ from './fisica-juego.js';
+import { sombras } from './rendimiento.js';
 
 // temblor de pantalla por las pisadas de los brutos (píxeles)
 let temblor = 0;
@@ -33,7 +35,7 @@ const tmp2 = { x: 0, y: 0, d: 0, s: 0 };
 const dir = { r: 0, u: 0, d: 0 };
 
 export function limpiar() {
-  while (enemigos.length) pool.push(enemigos.pop());
+  while (enemigos.length) { const e = enemigos.pop(); if (e.rag) FJ.soltarCaida(e.rag); e.rag = null; pool.push(e); }
 }
 
 export function vivos() {
@@ -72,6 +74,9 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.pacifico = false;
   e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false;
   e.pierna = false; e.brazo = false; // heridas por zona (combate v2): cojea / pega más suave
+  e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
+  e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
+  e.rag = null;          // muñeco de 3 puntos mientras cae (fisica-juego.js); false = sin cupo
   enemigos.push(e);
   return e;
 }
@@ -83,10 +88,16 @@ export function actualizar(dt, t, cb, pacificos) {
     const e = enemigos[i];
     if (e.flash > 0) e.flash -= dt;
     if (e.muerto) {
+      if (e.rag === null) caer(e);
+      else if (e.rag) { // el cuerpo cae y se desliza con la física: los pies mandan dónde queda
+        const P = e.rag.pies;
+        e.a = Math.atan2(P.x, P.z); e.d = Math.max(0.6, Math.hypot(P.x, P.z));
+      }
       e.tm += dt;
-      if (e.tm > 1.7) { enemigos.splice(i, 1); pool.push(e); }
+      if (e.tm > 1.7) { enemigos.splice(i, 1); if (e.rag) FJ.soltarCaida(e.rag); e.rag = null; pool.push(e); }
       continue;
     }
+    if (e.kvx || e.kvz) empujar(e, dt);
     const T = e.T;
     let v = T.vel * mundo.velMult;
     if (e.entra > 0) { e.entra -= dt; v = 0; }
@@ -101,7 +112,7 @@ export function actualizar(dt, t, cb, pacificos) {
       const k = Math.max(0, 1 - e.d / 16);
       if (k > 0) {
         temblor = Math.max(temblor, 7 * k);
-        sfxPisada(Math.sin(wrap(e.a - cam.yaw)), 0.15 + 0.6 * k);
+        sfxPisada(Math.sin(wrap(e.a - cam.yaw)), 0.15 + 0.6 * k, e.d);
         if (k > 0.55) haptico('pisada');
       }
     }
@@ -146,6 +157,31 @@ export function actualizar(dt, t, cb, pacificos) {
   if (mundo.sala && mundo.limite) {
     for (let i = 0; i < enemigos.length; i++) limitar(enemigos[i]);
   }
+}
+
+// Retroceso: el empuje de un tiro o de una explosión mueve al zombi unos cuadros y se frena (no se teletransporta).
+function empujar(e, dt) {
+  let X = Math.sin(e.a) * e.d, Zz = Math.cos(e.a) * e.d;
+  X += e.kvx * dt; Zz += e.kvz * dt;
+  const f = Math.exp(-dt * 8);
+  e.kvx *= f; e.kvz *= f;
+  if (Math.abs(e.kvx) + Math.abs(e.kvz) < 0.02) { e.kvx = 0; e.kvz = 0; }
+  e.a = Math.atan2(X, Zz); e.d = Math.max(1.15, Math.min(30, Math.hypot(X, Zz)));
+  limitar(e);
+}
+/** Empuje en el piso: velocidad inicial (m/s); recorre v/8 m en total. */
+export function empujon(e, vx, vz) { e.kvx += vx; e.kvz += vz; }
+
+// Al morir: muñeco de 3 puntos con el empuje del golpe (si no hay cupo, la animación de siempre).
+function caer(e) {
+  const X = Math.sin(e.a) * e.d, Zz = Math.cos(e.a) * e.d;
+  let kx = e.kx, kz = e.kz;
+  if (kx * kx + kz * kz < 0.5) { // sin empuje (p. ej. llegó por la red): cae hacia atrás y un poco de lado
+    const s = Math.sin(e.a), c = Math.cos(e.a);
+    kx = s * 1.1 + c * 0.5 * e.lado; kz = c * 1.1 - s * 0.5 * e.lado;
+  }
+  if (e.T.id === 'runner') { kx -= Math.sin(e.a) * 0.8; kz -= Math.cos(e.a) * 0.8; } // venía corriendo: la inercia lo frena
+  e.rag = FJ.caida(X, Zz, e.T.alto, kx, kz) || false;
 }
 
 // Nunca más lejos que la pared del cuarto (modo cámara).
@@ -217,8 +253,8 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     const d = dano * (cabeza ? 2.2 : zona === 'pierna' ? 0.75 : zona === 'brazo' ? 0.8 : 1);
     e.hp -= d;
     e.flash = 0.07;
-    e.d = Math.min(30, e.d + empuje * e.T.empujeRes);
-    limitar(e);
+    const ux = Math.sin(e.a), uz = Math.cos(e.a);
+    empujon(e, ux * empuje * e.T.empujeRes * 8, uz * empuje * e.T.empujeRes * 8);
     e.aturdido = Math.max(e.aturdido, 0.12 * e.T.empujeRes + (cabeza ? 0.1 : 0));
     e.golpe = 0.22; e.golpeCab = cabeza;
     e.golpeLado = px < e.sx ? 1 : -1;
@@ -226,7 +262,12 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     const k = (e.d - 0.25) / e.d;
     sangre(e.wx * k, hy, e.wz * k, cabeza ? 16 : 8, e.wx / e.d, e.wz / e.d, cabeza);
     let murio = false;
-    if (e.hp <= 0) { e.muerto = true; e.tm = 0; murio = true; e.muerteCab = cabeza; e.lado = e.golpeLado; }
+    if (e.hp <= 0) {
+      e.muerto = true; e.tm = 0; murio = true; e.muerteCab = cabeza; e.lado = e.golpeLado;
+      // cae hacia atrás (más con armas pesadas) y hacia el lado del golpe
+      const v = (cabeza ? 1.5 : 1.0) + empuje * 4;
+      e.kx = ux * v - uz * 0.5 * e.golpeLado; e.kz = uz * v + ux * 0.5 * e.golpeLado;
+    }
     marcaImpacto(cabeza, murio);
     if (cabeza) haptico('cabeza'); else if (murio) haptico('baja');
     cb.impacto(e, cabeza, murio, d, zona);
@@ -409,7 +450,16 @@ function dibujarUno(ctx, e) {
   let sv = e.sv;
   let rot = 0;
   let dy = 0;
-  if (e.muerto) {
+  if (e.muerto && e.rag) {
+    // caída con física: el muñeco dice cuánto y hacia dónde se inclina el cuerpo
+    const r = FJ.leerCaida(e.rag);
+    const lat = r.dx * cam.rx + r.dz * cam.rz;             // + = hacia la derecha de la pantalla
+    const h = Math.hypot(cam.fx, cam.fz) || 1;
+    const fw = (r.dx * cam.fx + r.dz * cam.fz) / h;         // + = se aleja de la cámara
+    rot = r.ang * lat + (e.muerteCab ? e.lado * Math.min(1, e.tm * 3) * 0.08 : 0);
+    sv *= Math.max(0.1, Math.cos(r.ang * Math.abs(fw))) * Math.max(0.55, Math.min(1, r.alto / (T.alto * 0.87) + 0.25 * Math.abs(lat)));
+    if (e.tm > 1.0) alpha *= Math.max(0, 1 - (e.tm - 1.0) / 0.7);
+  } else if (e.muerto) {
     // cae: se dobla, gira hacia un lado, rebota un poco y se desvanece
     const dur = e.muerteCab ? 0.55 : 0.75;
     const k = Math.min(1, e.tm / dur);
@@ -429,7 +479,7 @@ function dibujarUno(ctx, e) {
   if (e.entra > 0) alpha *= 1 - e.entra / 0.6;
   if (alpha <= 0.01) return;
   // sombra en el piso, en perspectiva
-  if (!sombraPiso(ctx, e, alpha)) {
+  if (!(sombras() && sombraPiso(ctx, e, alpha))) {
     const rx = T.ancho * 0.85 * e.s;
     const ry = rx * Math.max(0.08, Math.min(0.5, OJO / e.d * 0.4));
     ctx.globalAlpha = 0.38 * alpha;

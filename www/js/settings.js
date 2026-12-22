@@ -5,8 +5,9 @@ const KEY_BEST = 'sv.record.v1';
 // orientacion: 'vertical' (por defecto, celular de pie como un arma) | 'horizontal' | 'auto'
 // mano: 'der' (por defecto) | 'izq' — espeja los controles.
 // numerosDano: números de daño sobre los impactos (apagado por defecto).
-const DEF = { sonido: true, vibracion: true, sacudir: true, numerosDano: false, sens: 1, tutorialVisto: false, nombre: '', orientacion: 'vertical', mano: 'der' };
-const VALIDOS = { orientacion: ['vertical', 'horizontal', 'auto'], mano: ['der', 'izq'] };
+const DEF = { sonido: true, vibracion: true, sacudir: true, numerosDano: false, sens: 1, tutorialVisto: false, nombre: '', orientacion: 'vertical', mano: 'der', calidad: 'auto' };
+const VALIDOS = { orientacion: ['vertical', 'horizontal', 'auto'], mano: ['der', 'izq'], calidad: ['auto', 'alta', 'ahorro'] };
+// calidad: 'auto' (el juego se ajusta solo al celular) | 'alta' | 'ahorro' (batería y celulares sencillos). Ver rendimiento.js.
 
 function leer() {
   try {

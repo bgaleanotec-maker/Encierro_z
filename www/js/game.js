@@ -3,7 +3,7 @@ import { aim, actualizarPunteria, arrastrar, wrap } from './aim.js';
 import { cam, ponerCamara } from './world.js';
 import * as Z from './enemies.js';
 import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde } from './fx.js';
-import { dibujarArma } from './gun.js';
+import { dibujarArma, forzarCalidadArma, luzEscena } from './gun.js';
 import { dibujarFondo } from './bg.js';
 import { camara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
@@ -15,6 +15,10 @@ import * as Cb from './combate.js';
 import * as Gr from './granadas.js';
 import { haptico } from './fx-haptics.js';
 import * as Esc from './escenarios.js';
+import * as Niv from './armas-niveles.js';
+import * as FJ from './fisica-juego.js';
+import * as Rend from './rendimiento.js';
+import { aspectoArma, onEntitlementChange } from './cuenta.js';
 
 const D2R = Math.PI / 180;
 const FOV_HIP = 70 * D2R, FOV_ADS = 48 * D2R;
@@ -27,7 +31,7 @@ export const G = {
   oleadaActiva: false, entreT: -1, clearEnviado: false,
   inv: crearInventario(), cur: 0, cambioK: 1, recargaT: -1, recargaFase: 0, fuegoCd: 0,
   gatillo: false, latch: false, apuntando: false, ads: 0,
-  kick: 0, shake: 0, flashT: 0, dolor: 0, retroP: 0, marcaT: 0, marcaMuerte: false,
+  kick: 0, shake: 0, flashT: 0, dolor: 0, retroP: 0, retroY: 0, marcaT: 0, marcaMuerte: false,
   caido: false, t: 0,
   red: null, // ganchos de coop: onKill, onDown, onWaveClear, onEnd
   modo: null, // ganchos del modo multijugador (www/js/modos/*): actualizar, dibujar, disparo, morir, hud…
@@ -36,6 +40,19 @@ export const G = {
   W: 1, H: 1, dpr: 1, ctx: null, canvas: null,
   ultimaArma: '',
 };
+
+// Niveles de armas: en Guerra solo cambian el aspecto (armas-niveles.js).
+export function enGuerra() {
+  const m = G.modo;
+  if (!m) return false;
+  return !!m.guerra || m.id === 'versus' || /guerra|cuarto|todos|equipos/.test(String(m.id || ''));
+}
+Niv.contexto.guerra = enGuerra;
+// Aspecto de arma comprado en la tienda (cosmético; vale en todos los modos). Se lee solo cuando cambia.
+let skinTienda = null;
+function leerSkin() { try { skinTienda = aspectoArma(); } catch (e) { skinTienda = null; } }
+leerSkin();
+try { onEntitlementChange(leerSkin); } catch (e) { /* nada */ }
 
 // ------------------------------------------------------------ partida
 export function nuevaPartida(coop) {
@@ -46,9 +63,9 @@ export function nuevaPartida(coop) {
   G.combo = 0; G.comboT = 0; G.mult = 1;
   G.inv = crearInventario(); G.cur = 0; G.cambioK = 0; G.recargaT = -1; G.fuegoCd = 0;
   G.gatillo = false; G.latch = false; G.apuntando = false; G.ads = 0;
-  G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0;
+  G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
-  Z.limpiar(); limpiarFx();
+  Z.limpiar(); limpiarFx(); FJ.vaciar();
   Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
   G.estado = 'juego';
   H.resetHud();
@@ -56,6 +73,7 @@ export function nuevaPartida(coop) {
   H.hudReaparicion(null); H.limpiarFeed();
   H.hudCoop(G.coop);
   actualizarHud();
+  if (G.ui && G.ui.alEmpezar) G.ui.alEmpezar(); // prueba de 3 días y paquetes de la tienda (tienda-ui.js)
 }
 
 export function iniciarOleada(n) {
@@ -178,7 +196,8 @@ export function salir() {
   G.coop = false;
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
   G.modo = null; G.sinFin = false;
-  Z.limpiar(); limpiarFx();
+  Z.limpiar(); limpiarFx(); FJ.vaciar();
+  Niv.guardarYa();
 }
 
 function morir() {
@@ -264,8 +283,8 @@ export function cambiarArma(i) {
   if (G.estado !== 'juego' || G.caido) return;
   const w = G.inv[i];
   if (!w) return;
-  const disp = disponibilidad(w.def, Math.max(1, G.oleada), G.app);
-  if (disp === 'app') { if (G.ui) G.ui.app(w.def); return; }
+  const disp = disponibilidad(w.def, oleadaEf(), appEf());
+  if (disp === 'app' || disp === 'pase') { if (G.ui) G.ui.app(w.def, disp); return; } // 'pase': lo ofrece la tienda
   if (disp === 'oleada') { H.hudAviso(t('juego.armaBloqueada', { arma: w.def.nombre, n: w.def.oleada })); return; }
   if (i === G.cur) return;
   G.cur = i; G.cambioK = 0; G.recargaT = -1; G.latch = true;
@@ -277,7 +296,7 @@ export function ciclarArma(dir) {
   const n = G.inv.length;
   for (let k = 1; k < n; k++) {
     const i = (G.cur + dir * k + n * 4) % n;
-    if (disponibilidad(G.inv[i].def, Math.max(1, G.oleada), G.app) === 'ok') { cambiarArma(i); return; }
+    if (disponibilidad(G.inv[i].def, oleadaEf(), appEf()) === 'ok') { cambiarArma(i); return; }
   }
   H.hudAviso(t('juego.sinOtraArma'));
 }
@@ -294,13 +313,21 @@ export function recargar() {
 
 function disparar() {
   const w = armaActual(), def = w.def;
+  const asp = Niv.aspecto(def.id);
   w.cargador--;
   G.fuegoCd = def.cadencia;
   G.kick = 1;
-  G.shake = Math.min(18, G.shake + def.sacudida);
-  G.flashT = 0.05;
-  G.retroP += 0.012 * def.retroceso * (1 - 0.5 * G.ads);
-  S.sfxDisparo(def);
+  // retroceso con patrón propio de cada arma (sube y se va de lado; la empuñadura lo reduce fuera de Guerra)
+  const kR = Niv.factorRetroceso(def.id) * (1 - 0.5 * G.ads);
+  if (G.t - (w.ultimoT || -9) > Math.max(0.35, def.cadencia * 2.5)) w.racha = 0;
+  const pat = def.patron || [[0.012 * def.retroceso, 0]];
+  const pp = pat[Math.min(w.racha, pat.length - 1)];
+  w.racha++; w.ultimoT = G.t;
+  G.retroP += pp[0] * kR;
+  G.retroY += pp[1] * kR * (0.7 + Math.random() * 0.6);
+  G.shake = Math.min(18, G.shake + def.sacudida * (0.55 + 0.45 * Niv.factorRetroceso(def.id)));
+  G.flashT = asp.silenciador ? 0.02 : 0.05;
+  S.sfxDisparo(def, asp);
   vibrar(def.retroceso > 2 ? 28 : 12);
   const spread = def.dispersion * (1 - 0.6 * G.ads) + w.bloom + Cb.dispersionExtra();
   const f = cam.focal;
@@ -321,7 +348,10 @@ function gauss() { return ((Math.random() + Math.random() + Math.random()) - 1.5
 /** Impacto a un zombi (bala o explosión): marca, sonido, puntaje. zona: 'cabeza'|'torso'|'brazo'|'pierna'|'explosion'. */
 export function impactoZombi(e, cabeza, murio, dano, zona) {
     const expl = zona === 'explosion';
-    if (!expl) { G.marcaT = 0.14; G.marcaMuerte = murio; S.sfxImpacto(cabeza, Math.sin(wrap(e.a - cam.yaw))); }
+    if (!expl) {
+      G.marcaT = 0.14; G.marcaMuerte = murio; S.sfxImpacto(cabeza, Math.sin(wrap(e.a - cam.yaw)), e.d);
+      xpArma('impacto'); if (cabeza) xpArma('cabeza'); if (murio) xpArma('baja');
+    }
     if (settings.numerosDano && dano > 0 && e.vis && !murio) textoFlotante(e.hx + (Math.random() - 0.5) * 20, e.hy - e.hr * 1.2, String(Math.round(dano)), zona === 'pierna' || zona === 'brazo' ? '#9fd3ff' : '#ffffff');
     if (!murio) return;
     if (G.comboT > 0) G.combo++; else G.combo = 1;
@@ -346,6 +376,23 @@ const cbZombi = {
   gemido(e, pan, vol) { S.sfxGemido(e.T.id, pan, vol); },
 };
 
+/** Suma XP al arma en la mano; si sube de nivel, avisa (texto, sonido y vibración). */
+export function xpArma(evento, veces) {
+  const w = armaActual();
+  if (!w) return null;
+  const r = Niv.sumar(w.def.id, evento, veces);
+  if (r) {
+    H.hudAviso(Niv.textoNivel(w.def, r), 3200);
+    S.sfxAviso(); haptico('curado');
+    H.resetHud(); actualizarHud();
+  }
+  return r;
+}
+
+/** ¿Este modo deja probar todas las armas (polígono)? */
+function appEf() { return G.app || !!(G.modo && G.modo.todasArmas); }
+function oleadaEf() { return G.modo && G.modo.todasArmas ? 99 : Math.max(1, G.oleada); }
+
 // ------------------------------------------------------------ bucle
 let ultimo = 0;
 let hudT = 0;
@@ -359,9 +406,13 @@ export function iniciarBucle(canvas) {
   requestAnimationFrame(cuadro);
 }
 
+// Calidad: el gobernador baja / sube la resolución, partículas, sombreado del arma y sombras.
+Rend.alCambiar((q) => { forzarCalidadArma(q.arma); if (G.canvas) redimensionar(); });
+Rend.ponerModo(settings.calidad);
+
 export function redimensionar() {
   const c = G.canvas;
-  G.dpr = Math.min(2, window.devicePixelRatio || 1);
+  G.dpr = Rend.dpr(window.devicePixelRatio || 1);
   G.W = Math.max(1, window.innerWidth); G.H = Math.max(1, window.innerHeight);
   c.width = Math.round(G.W * G.dpr); c.height = Math.round(G.H * G.dpr);
   c.style.width = G.W + 'px'; c.style.height = G.H + 'px';
@@ -371,6 +422,7 @@ function cuadro(now) {
   requestAnimationFrame(cuadro);
   let dt = (now - ultimo) / 1000;
   ultimo = now;
+  Rend.medirCuadro(dt * 1000);
   if (!(dt > 0)) dt = 0.016;
   if (dt > 0.05) dt = 0.05;
   paso(dt);
@@ -436,6 +488,8 @@ function actualizar(dt) {
   Z.actualizar(dt, G.t, cbZombi, G.caido);
   Gr.despuesZombis(dt);
   Gr.actualizar(dt);
+  FJ.sincronizar(Z.mundo.sala ? Z.mundo.limite : null);
+  FJ.actualizar(dt);
   revisarFinOleada(dt);
   if (G.modo && G.modo.actualizar) G.modo.actualizar(dt);
   actualizarFx(dt);
@@ -450,7 +504,7 @@ export function actualizarHud() {
   H.hudPuntos(G.puntos, G.mult);
   if (G.modo && G.modo.hud) G.modo.hud(quedan());
   else H.hudOleada(Math.max(1, G.oleada), quedan());
-  H.hudArmas(G.inv, G.cur, Math.max(1, G.oleada), G.app);
+  H.hudArmas(G.inv, G.cur, oleadaEf(), appEf());
   H.hudMunicion(armaActual());
   H.hudVidas(Cb.C);
   H.hudEquipo(Cb.C, Gr.inv, Gr.mano.activo);
@@ -476,6 +530,7 @@ function atraer(dt) {
     if (e) { e.pacifico = true; e.T = Object.assign({}, e.T, { vel: e.T.vel * 0.35 }); }
   }
   Z.actualizar(dt, G.t, cbZombi, true);
+  FJ.actualizar(dt);
   actualizarFx(dt);
 }
 
@@ -486,6 +541,7 @@ function dibujar(dt) {
   if (G.flashT > 0) G.flashT -= dt;
   G.shake *= Math.exp(-dt * 12);
   G.retroP *= Math.exp(-dt * 9);
+  G.retroY *= Math.exp(-dt * 7);
   G.dolor = Math.max(0, G.dolor - dt * 1.6);
   if (G.marcaT > 0) G.marcaT -= dt;
   const lowHp = G.estado === 'juego' && !G.caido && G.hp < 30 ? 0.25 + 0.15 * Math.sin(G.t * 6) : 0;
@@ -493,11 +549,12 @@ function dibujar(dt) {
 
   const fov = FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
   const sx = (Math.random() - 0.5) * G.shake, sy = (Math.random() - 0.5) * G.shake;
-  ponerCamara(aim.yaw, aim.pitch + G.retroP, W, Hh, fov, sx, sy);
+  ponerCamara(aim.yaw + G.retroY, aim.pitch + G.retroP, W, Hh, fov, sx, sy);
   Esc.alinearVideo(fov, FOV_HIP, sx, sy); // el video hace el mismo zoom y sacudida que el mundo
 
   ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
   if (Esc.verCamara()) ctx.clearRect(0, 0, W, Hh);
+  else if (G.modo && G.modo.fondo) G.modo.fondo(ctx, G.t); // polígono: campo de tiro
   else dibujarFondo(ctx, G.t);
 
   Z.maquetar();
@@ -509,13 +566,15 @@ function dibujar(dt) {
   if (giro) { ctx.save(); ctx.translate(cam.cx, cam.cy); ctx.rotate(giro); ctx.translate(-cam.cx, -cam.cy); }
   Esc.dibujarMundo(ctx); // malla del piso al calibrar
   if (jugando0 || G.estado === 'fin') { dibujarSuelo(ctx, dt); Gr.dibujarLuces(ctx); }
+  if (jugando0 || G.estado === 'fin') FJ.dibujar(ctx); // casquillos y escombros en el piso
   Z.dibujar(ctx);
   const jugando = G.estado === 'juego' || G.estado === 'pausa';
   if (G.modo && G.modo.dibujar && (jugando || G.estado === 'fin')) G.modo.dibujar(ctx, dt);
   dibujarFx(ctx);
   if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx);
   if (giro) ctx.restore();
-  Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
+  if (!(G.modo && G.modo.sinCapa)) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
+  luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
 
   if (jugando) {
     Z.indicadores(ctx);
@@ -528,7 +587,7 @@ function dibujar(dt) {
       const w = armaActual();
       const baja = Cb.bajarArma(dt, Gr.mano.activo); // curándose o con la granada: el arma baja
       dibujarArma(ctx, {
-        id: w.def.modelo, ads: G.ads, kick: G.kick,
+        id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: Niv.aspecto(w.def.id, skinTienda),
         recarga: G.recargaT >= 0 ? G.recargaT / tiempoRecarga(w) : -1,
         cambio: Math.min(G.cambioK, 1 - 0.75 * baja), t: G.t,
         swayX: Math.max(-0.02, Math.min(0.02, -aim.deltaYaw * 0.6)) + Math.sin(G.t * 0.9) * 0.002 + Cb.C.swayX * 0.0006,

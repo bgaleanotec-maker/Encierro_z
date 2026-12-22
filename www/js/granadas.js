@@ -12,6 +12,8 @@ import { explosion, chispas, destelloPantalla, sangre } from './fx.js';
 import { haptico } from './fx-haptics.js';
 import * as S from './audio.js';
 import { G, impactoZombi, danarJugador } from './game.js';
+import { Mundo } from './fisica.js';
+import * as FJ from './fisica-juego.js';
 
 export const MECHA = 2.2;       // s
 export const RADIO = 3;         // m
@@ -19,7 +21,7 @@ export const DANO = 200;        // en el centro, contra zombis
 export const DANO_JUGADOR = 90; // en el centro, contra uno mismo
 export const BENGALA_T = 8;     // s encendida
 export const ATRAE_R = 10;      // m alrededor de la bengala
-const VEL = 11, GRAV = 9.8, REBOTE = 0.35;
+const VEL = 11, REBOTE = 0.35, R_GRANADA = 0.04;
 const piso = () => -OJO; // OJO es un enlace vivo (altura del celular)
 const MAX_GRANADAS = 5, MAX_BENGALAS = 2;
 
@@ -27,12 +29,24 @@ export const inv = { granadas: 2, bengalas: 1 };
 export const mano = { activo: false, t: 0, pit: 0 };
 const MAXO = 8;
 export const objetos = [];
-for (let i = 0; i < MAXO; i++) objetos.push({ vivo: false });
+for (let i = 0; i < MAXO; i++) objetos.push({ vivo: false, b: null });
+// Física (fisica.js, paso fijo 1/120): rebote y fricción en el piso, paredes del cuarto, rodadura y
+// choque contra los zombis (cilindros). La trayectoria que se dibuja al apuntar usa la misma física.
+const fis = new Mundo({ piso, max: MAXO });
+const simW = new Mundo({ piso, max: 1 });
+const obst = [];
+for (let i = 0; i < 40; i++) obst.push({ x: 0, z: 0, r: 0.3, y0: 0, y1: 1.8, vx: 0, vz: 0 });
+function soltarCuerpo(o) { if (o.b) { fis.quitar(o.b); o.b = null; } }
+function cuerpoDe(w, o, x, y, z, vx, vy, vz) {
+  return w.cuerpo({ x, y, z, vx, vy, vz, r: R_GRANADA, masa: 0.4, rest: REBOTE, fric: 0.55, rod: o && o.tipo === 'bengala' ? 0.9 : 0.4, choca: true, datos: o,
+    alChocar: o ? (b, f) => { o.rebotes++; o.golpe = Math.max(o.golpe, Math.min(1, f / 8)); } : null });
+}
 
 export function reiniciar() {
   inv.granadas = 2; inv.bengalas = 1;
   mano.activo = false; mano.t = 0;
-  for (const o of objetos) o.vivo = false;
+  for (const o of objetos) { o.vivo = false; o.b = null; }
+  fis.vaciar();
 }
 /** Nueva oleada o zona: +1 granada; cada 2 oleadas, +1 bengala. */
 export function reponer(n) {
@@ -116,9 +130,11 @@ function lanzar(tipo, mecha) {
 
 function crear(tipo, x, y, z, vx, vy, vz, mecha, remota) {
   const o = libre();
+  soltarCuerpo(o);
   o.vivo = true; o.tipo = tipo; o.remota = !!remota;
   o.x = x; o.y = y; o.z = z; o.vx = vx; o.vy = vy; o.vz = vz;
-  o.mecha = mecha; o.t = 0; o.rot = Math.random() * 6; o.rebotes = 0; o.quieta = false; o.chispaT = 0;
+  o.mecha = mecha; o.t = 0; o.rot = Math.random() * 6; o.rebotes = 0; o.quieta = false; o.chispaT = 0; o.golpe = 0;
+  o.b = cuerpoDe(fis, o, x, y, z, vx, vy, vz);
   return o;
 }
 
@@ -127,7 +143,7 @@ function crear(tipo, x, y, z, vx, vy, vz, mecha, remota) {
  * Cuenta como lanzada por mí: hace daño y en versus se avisa a los demás.
  */
 export function colocar(tipo, x, z, mecha) {
-  const o = crear(tipo === 'bengala' ? 'bengala' : 'granada', x, piso() + 0.04, z, 0, 0, 0, mecha === undefined ? MECHA : mecha, false);
+  const o = crear(tipo === 'bengala' ? 'bengala' : 'granada', x, piso() + R_GRANADA, z, 0, 0, 0, mecha === undefined ? MECHA : mecha, false);
   if (G.modo && G.modo.granadaLanzada) G.modo.granadaLanzada(o);
   return o;
 }
@@ -140,32 +156,27 @@ export function agregarRemota(tipo, x, y, z, vx, vy, vz, mecha) {
 }
 
 // ------------------------------------------------------------ física
-function mover(o, dt) {
-  o.vy -= GRAV * dt;
-  o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
-  if (o.y <= piso() + 0.04) {
-    o.y = piso() + 0.04;
-    if (o.vy < -0.8) {
-      const fuerza = Math.min(1, -o.vy / 8);
-      o.vy = -o.vy * REBOTE; o.vx *= 0.45; o.vz *= 0.45; o.rebotes++;
-      return fuerza; // rebotó
-    }
-    o.vy = 0;
-    const f = Math.exp(-dt * 6);
-    o.vx *= f; o.vz *= f;
-    if (Math.abs(o.vx) + Math.abs(o.vz) < 0.05) { o.vx = 0; o.vz = 0; o.quieta = true; }
-  }
-  // en el cuarto (modo cámara): rebota contra la pared en vez de atravesarla
+// Zombis vivos como cilindros (las granadas rebotan en ellos) y paredes del cuarto calibrado.
+function prepararFisica() {
   const M = Z.mundo;
-  if (M && M.sala && M.limite) {
-    const r = Math.hypot(o.x, o.z), lim = M.limite(Math.atan2(o.x, o.z)) - 0.15;
-    if (r > lim && r > 0.01 && lim > 0.3) {
-      o.x *= lim / r; o.z *= lim / r;
-      const vr = (o.vx * o.x + o.vz * o.z) / lim;
-      if (vr > 0) { o.vx -= 1.55 * vr * o.x / lim; o.vz -= 1.55 * vr * o.z / lim; o.rebotes++; return Math.min(1, vr / 8); }
-    }
+  const lim = M && M.sala && M.limite ? M.limite : null;
+  fis.limite = lim; simW.limite = lim;
+  fis.obstaculos.length = 0;
+  for (let i = 0, k = 0; i < Z.enemigos.length && k < obst.length; i++) {
+    const e = Z.enemigos[i];
+    if (e.muerto || e.pacifico || (e.entra > 0)) continue;
+    const ob = obst[k++];
+    ob.x = Math.sin(e.a) * e.d; ob.z = Math.cos(e.a) * e.d; ob.r = e.T.ancho * 0.5; ob.y0 = 0; ob.y1 = e.T.alto;
+    fis.obstaculos.push(ob);
   }
-  return 0;
+}
+function copiar(o) {
+  const b = o.b;
+  if (!b) return 0;
+  o.x = b.x; o.y = b.y; o.z = b.z; o.vx = b.vx; o.vy = b.vy; o.vz = b.vz;
+  o.quieta = b.dormido || (b.enPiso && Math.abs(b.vx) + Math.abs(b.vz) < 0.05);
+  const g = o.golpe; o.golpe = 0;
+  return g;
 }
 
 let atrae = null; // bengala que atrae este cuadro
@@ -217,10 +228,12 @@ export function actualizar(dt) {
       }
     }
   }
+  prepararFisica();
+  fis.paso(dt);
   for (const o of objetos) {
     if (!o.vivo) continue;
     o.t += dt;
-    const reb = mover(o, dt);
+    const reb = copiar(o);
     o.rot += dt * (o.quieta ? 0 : 9);
     if (reb > 0.1 && o.tipo === 'granada') S.sfxRebote(Math.sin(wrap(Math.atan2(o.x, o.z) - cam.yaw)), reb * Math.max(0.2, 1 - Math.hypot(o.x, o.z) / 20));
     o.mecha -= dt;
@@ -229,7 +242,7 @@ export function actualizar(dt) {
     } else {
       o.chispaT -= dt;
       if (o.mecha > 0 && o.chispaT <= 0) { o.chispaT = 0.06; chispas(o.x, o.y, o.z, 2); }
-      if (o.mecha < -1.2) o.vivo = false; // se apagó
+      if (o.mecha < -1.2) { o.vivo = false; soltarCuerpo(o); } // se apagó
     }
   }
 }
@@ -237,7 +250,11 @@ export function actualizar(dt) {
 // ------------------------------------------------------------ explosión
 function explotar(o) {
   o.vivo = false;
+  soltarCuerpo(o);
   explosion(o.x, o.y, o.z, 1);
+  FJ.escombros(o.x, o.y, o.z, 10);
+  FJ.impulso(o.x, o.y, o.z, RADIO * 1.6, 7); // casquillos, escombros y cuerpos que caen salen volando
+  fis.impulso(o.x, o.y, o.z, RADIO, 5);     // y las otras granadas del piso
   const dist = Math.hypot(o.x, o.y + OJO * 0.5, o.z);
   const pan = Math.sin(wrap(Math.atan2(o.x, o.z) - cam.yaw));
   S.sfxExplosion(pan, dist);
@@ -271,15 +288,16 @@ export function danoZombis(x, z, radio, dano) {
     e.golpe = 0.22; e.golpeCab = false;
     e.golpeLado = (dx * Math.cos(e.a) - dz * Math.sin(e.a)) >= 0 ? -1 : 1;
     if (k > 0.3) e.pierna = true; // la onda deja cojeando a los que sobreviven
-    // onda expansiva: los empuja lejos del centro
+    // onda expansiva: los empuja lejos del centro (se frenan solos en unos cuadros; recorren ~emp metros)
     const emp = 1.6 * k * e.T.empujeRes;
-    if (d > 0.01 && emp > 0) {
-      const nx = ex + dx / d * emp, nz = ez + dz / d * emp;
-      e.a = Math.atan2(nx, nz); e.d = Math.max(1.15, Math.min(30, Math.hypot(nx, nz)));
-    }
+    const ux = d > 0.01 ? dx / d : Math.sin(e.a), uz = d > 0.01 ? dz / d : Math.cos(e.a);
+    if (emp > 0) Z.empujon(e, ux * emp * 8, uz * emp * 8);
     sangre(ex * 0.97, -OJO + e.T.alto * 0.5, ez * 0.97, 10, dx / (d || 1), dz / (d || 1), false);
     let murio = false;
-    if (e.hp <= 0) { e.muerto = true; e.tm = 0; e.muerteCab = false; e.lado = e.golpeLado; murio = true; bajas++; }
+    if (e.hp <= 0) {
+      e.muerto = true; e.tm = 0; e.muerteCab = false; e.lado = e.golpeLado; murio = true; bajas++;
+      const v = 2.5 + 4.5 * k; e.kx = ux * v; e.kz = uz * v; // la explosión los tumba lejos del centro
+    }
     impactoZombi(e, false, murio, dmg, 'explosion');
   }
   return bajas;
@@ -355,15 +373,15 @@ export function dibujar(ctx) {
 }
 
 // Simula el vuelo con la mecha que queda y dibuja puntos + el radio de la explosión donde caería.
-const sim = { vivo: true, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, quieta: false, rebotes: 0 };
 function dibujarTrayectoria(ctx) {
   const s = salida();
-  Object.assign(sim, { x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, quieta: false, rebotes: 0 });
+  simW.vaciar();
+  const sim = cuerpoDe(simW, null, s.x, s.y, s.z, s.vx, s.vy, s.vz);
   const total = Math.max(0.15, MECHA - mano.t);
   const dt = 1 / 30;
   ctx.fillStyle = '#ffffff';
   for (let t = 0, i = 0; t < total; t += dt, i++) {
-    mover(sim, dt);
+    simW.paso(dt);
     if (i % 2 || t < 0.12) continue; // los primeros puntos, pegados a la mano, se ven fuera de lugar
     if (!proyectar(sim.x, sim.y, sim.z, tp, 0.6)) continue;
     ctx.globalAlpha = 0.85 * (1 - t / (total + 0.5));

@@ -7,6 +7,7 @@ import { iniciarControles } from './input.js';
 import { iniciarPantallas, alternarPausa } from './screens.js';
 import { pedirAyuda } from './coop.js';
 import * as Z from './enemies.js';
+import { iniciarCrecimiento } from './crecimiento/index.js';
 
 const raiz = document.documentElement;
 if (CONFIG.colorPrimario) raiz.style.setProperty('--primario', CONFIG.colorPrimario);
@@ -18,6 +19,7 @@ iniciarHud();
 iniciarPunteria(); // en Android no requiere permiso; da vida a la pantalla de título
 iniciarControles({ pausa: alternarPausa, ayuda: pedirAyuda });
 iniciarPantallas();
+iniciarCrecimiento(); // invitar, reto diario, amigos, compartir, permisos explicados
 iniciarBucle(document.getElementById('view'));
 
 // Acceso para pruebas automáticas (no afecta el juego).

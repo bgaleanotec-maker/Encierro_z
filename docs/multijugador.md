@@ -83,6 +83,7 @@ Cada jugador está en su propio lugar y ve su propia cámara; lo compartido es u
 | Todos contra todos | `www/js/modos/versus.js` | Arena virtual de 13 m de radio; se sale en un círculo de 10 m mirando al centro. Gana el primero en 15 bajas o el que más tenga a los 5 min. Reaparición a los 3 s con 1,6 s de invulnerabilidad. |
 | Equipos | `www/js/modos/versus.js` | Azul contra rojo, repartidos en orden de llegada (alternando). Sin fuego amigo. Gana el equipo que llegue a 25. |
 | Mixto (opción) | | En los modos versus también salen zombis (en cada celular, atacan a ese jugador). |
+| Guerra en el mismo cuarto | `www/js/modos/guerra-cuarto.js` | Personas reales juntas, sin avatares: QR de la sala, sincronizar en una marca, cono de impacto con confirmación del herido. Reglas todos/equipos, vidas, tiempo (3/5/10 min) y área. Ver `docs/v2/guerra-cuarto.md`. |
 
 Los invitados que juegan desde el navegador tienen pistola y escopeta; rifle y magnum siguen pidiendo la app (`G.app`, `weapons.js`).
 
@@ -94,6 +95,7 @@ Para otros controles (p. ej. deslizar en `input.js`): `import { mover, esquivar 
 - Zonas: `{t:'state', hp, kills, score, alive, weapon}` (4/s) · `{t:'kill'}` · `{t:'down'}` · anfitrión: `{t:'zona', n, k, q}`, `{t:'zona-ok', n}`, `{t:'zona-start', n, q}`, `{t:'revive', id}`, `{t:'victoria'}` · `{t:'end'}`.
 - Versus: `{t:'ps', x, z, a, p, hp, v, i, s}` (8/s; los avatares se interpolan) · `{t:'hit', d, h}` por `sendTo` al herido (decide quien dispara) ·
   `{t:'frag', by, v, k}` (lo manda quien muere; `k` evita contarlo dos veces) · anfitrión: `{t:'vfin', razon, tabla}`.
+- Cuarto: `ps` a 10/s con `h` (altura del celular), `e` (error m), `sc` (1 = en combate), `fu` ('g'|'a'), `ts` · `{t:'cs', k:'ventana'|'sinc'|'desinc'|'lugar'|'ya'}` (sincronizar y empezar) · `hit` lleva `b` (daño base) y `cf` (rayo: x, z, h, a, p, tol) para que el herido confirme.
 - Si un invitado sale, desaparece de la lista y la partida sigue (en zonas, si queda uno solo, sigue con oleadas normales).
   Si el anfitrión sale, la partida termina para todos con el mensaje "El anfitrión salió. La partida terminó.".
 

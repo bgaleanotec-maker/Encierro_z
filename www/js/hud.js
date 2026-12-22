@@ -1,6 +1,7 @@
 // HUD en DOM. Solo toca el DOM cuando un valor cambia.
 import { WEAPONS, disponibilidad } from './weapons.js';
 import { t } from './i18n.js';
+import { nivel as nivelArma, progreso as progresoArma } from './armas-niveles.js';
 
 const $ = (id) => document.getElementById(id);
 let el = null;
@@ -28,9 +29,9 @@ export function iniciarHud() {
     b.className = 'arma';
     b.dataset.i = String(i);
     b.setAttribute('aria-label', w.nombre);
-    b.innerHTML = `<svg viewBox="0 0 40 20" aria-hidden="true"><path d="${w.icono}"/></svg><small></small><i class="candado" hidden></i>`;
+    b.innerHTML = `<svg viewBox="0 0 40 20" aria-hidden="true"><path d="${w.icono}"/></svg><small></small><i class="candado" hidden></i><b class="nv"></b><span class="xp"><i></i></span>`;
     el.barra.appendChild(b);
-    el.slots.push({ b, small: b.querySelector('small'), lock: b.querySelector('.candado'), k: '' });
+    el.slots.push({ b, small: b.querySelector('small'), lock: b.querySelector('.candado'), nv: b.querySelector('.nv'), xp: b.querySelector('.xp'), k: '' });
   }
 }
 
@@ -64,17 +65,20 @@ export function hudArmas(inv, cur, oleada, app) {
     const disp = disponibilidad(w.def, oleada, app);
     let txt;
     if (disp === 'app') txt = t('hud.soloApp');
+    else if (disp === 'pase') txt = t('hud.conPase');
     else if (disp === 'oleada') txt = t('hud.oleada', { n: w.def.oleada });
     else txt = `${w.cargador}/${w.reserva === Infinity ? '∞' : w.reserva}`;
-    const k = `${disp}|${i === cur}|${txt}`;
+    const nv = nivelArma(w.def.id), xp = Math.round(progresoArma(w.def.id) * 20) / 20; // nivel del arma (armas-niveles.js)
+    const k = `${disp}|${i === cur}|${txt}|${nv}|${xp}`;
     if (s.k === k) continue;
     s.k = k;
     s.small.textContent = txt;
+    if (s.nv) { s.nv.textContent = nv ? t('niveles.corto', { n: nv }) : ''; s.xp.style.setProperty('--xp', String(xp)); }
     s.b.classList.toggle('activa', i === cur);
     s.b.classList.toggle('bloqueada', disp !== 'ok');
     s.b.classList.toggle('app', disp === 'app');
     s.lock.hidden = disp === 'ok';
-    const estado = disp === 'ok' ? txt : (disp === 'app' ? t('hud.armaEnApp') : t('hud.armaEnOleada', { n: w.def.oleada }));
+    const estado = disp === 'ok' ? txt : (disp === 'app' ? t('hud.armaEnApp') : disp === 'pase' ? t('hud.armaConPase') : t('hud.armaEnOleada', { n: w.def.oleada }));
     s.b.setAttribute('aria-label', t('hud.armaAria', { arma: w.def.nombre, estado }));
   }
 }

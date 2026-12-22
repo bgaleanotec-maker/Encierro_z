@@ -2,6 +2,8 @@
 // Arena virtual: cada jugador tiene una posición (x, z en metros) en un plano y un "hacia dónde mira" que sale de
 // su propia puntería (giroscopio). Cada quien ve a los demás como soldados a su distancia y rumbo relativos.
 // Disparo: lo decide quien dispara (hitscan contra cabeza/cuerpo de los avatares) y manda {t:'hit'} al herido.
+// "Guerra en el mismo cuarto" (modo 'cuarto') usa todo esto con personas reales: posiciones del marco
+// compartido (guerra-cuarto.js) en vez de la arena, sin avatares y con validación por cono + confirmación.
 // El herido aplica el daño y, si muere, avisa a todos {t:'frag'}. El anfitrión decide el fin (límite o tiempo).
 import { coop, enviar, enviarA, conectados, nombreDe } from '../coop.js';
 import { G, nuevaPartida, prepararZombis, finPartida, actualizarHud, avisarHerida } from '../game.js';
@@ -19,6 +21,7 @@ import { t } from '../i18n.js';
 import { reponerMunicion } from '../weapons.js';
 import * as Av from '../avatares.js';
 import * as Tarjeta from './tarjeta.js';
+import * as Cuarto from './guerra-cuarto.js';
 
 export const ARENA = 13;             // radio de la arena (m)
 export const RADIO_SALIDA = 10;      // los jugadores salen en un círculo de este radio
@@ -38,6 +41,7 @@ export const v = {
   mover: 0, esquiveT: 0, esquiveDir: 0, esquiveCd: 0, tiros: 0, avisoT: 0,
   terminado: false, razon: '', tabla: null, acc: new Map(), fragsVistos: new Set(),
   vidas: VIDAS, ultimoAtacante: '', ultimoArma: '', ultimoT: 0, observando: '',
+  cuarto: false, // guerra en el mismo cuarto (personas reales)
 };
 
 // ------------------------------------------------------------ preparación (anfitrión)
@@ -75,7 +79,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 // ------------------------------------------------------------ ganchos del juego
 const modo = {
   id: 'versus', sinFin: true, maxVivos: 4,
-  invulnerable() { return v.yo.invulT > 0; },
+  invulnerable() { return v.yo.invulT > 0 || (v.cuarto && !Cuarto.enCombate()); },
   actualizar, dibujar, indicadores,
   disparo, finDisparo,
   morir() { // también al desangrarse: cuenta para quien te hirió hace poco
@@ -86,7 +90,17 @@ const modo = {
   granadaLanzada, explosion,
   hud: pintarHud,
   fin() { return resumen(); },
-  alSalir() { controles(false); Tarjeta.ocultar(); },
+  alSalir() { controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); },
+};
+
+// Ganchos para guerra-cuarto.js (sin importar versus desde allá).
+const ganchosCuarto = {
+  v,
+  enviarPose() { enviarPose(); },
+  mismoEquipo(id) { return mismoEquipo(id); },
+  colorDe(id) { return colorDe(id); },
+  relativo(f) { return relativo(f); },
+  iniciarCombate() { v.t0 = performance.now(); v.restante = v.tiempo; v.yo.invulT = INVULNERABLE; actualizarHud(); },
 };
 
 export function colorDe(id) {
@@ -101,8 +115,9 @@ function mismoEquipo(id) {
 
 // ------------------------------------------------------------ inicio
 export function empezar(m) {
-  v.modo = m.modo === 'equipos' ? 'equipos' : 'todos';
-  v.mixto = !!m.mixto;
+  v.cuarto = m.modo === 'cuarto';
+  v.modo = (v.cuarto ? m.reglas : m.modo) === 'equipos' ? 'equipos' : 'todos';
+  v.mixto = !!m.mixto && !v.cuarto;
   v.equipos = m.equipos || {};
   v.colores = m.colores || {};
   v.limite = (m.limite | 0) || LIMITE[v.modo];
@@ -120,10 +135,12 @@ export function empezar(m) {
     f.equipo = v.equipos[f.id] | 0; f.frags = 0; f.muertes = 0; f.vivo = true; f.conPos = false;
     f.vidas = v.vidas > 0 ? v.vidas : -1; f.eliminado = false;
   }
-  const s = (m.salidas && m.salidas[coop.myId]) || [0, -RADIO_SALIDA];
-  yo.x = +s[0] || 0; yo.z = +s[1] || 0;
+  const pos = v.cuarto ? m.lugares : m.salidas;
+  const s = (pos && pos[coop.myId]) || [0, -RADIO_SALIDA];
+  yo.x = +s[0] || 0; yo.z = +s[1] || 0; yo.off = 0;
   for (const f of coop.jugadores.values()) { // posición inicial conocida: se ven desde el primer cuadro
-    const p = m.salidas && m.salidas[f.id];
+    f.sinc = false; f.sincronizado = false;
+    const p = pos && pos[f.id];
     if (p) { f.x = f.tx = +p[0]; f.z = f.tz = +p[1]; f.a = f.ta = Math.atan2(-f.x, -f.z); f.conPos = true; }
   }
   G.red = null;
@@ -131,10 +148,16 @@ export function empezar(m) {
   Cb.reiniciar(v.vidas); // 0 = sin límite de vidas
   G.modo = modo;
   G.oleada = 5; // armas disponibles desde el inicio (las de la app siguen pidiendo la app)
-  mirarAlCentro();
+  if (!v.cuarto) mirarAlCentro();
   if (v.mixto) prepararZombis(3, true);
   else { G.porGenerar = 0; G.oleadaActiva = false; G.sinFin = true; }
   S.sfxOleada();
+  if (v.cuarto) {
+    Cuarto.empezar(m, ganchosCuarto);
+    controles(false);
+    actualizarHud();
+    return;
+  }
   H.hudBanner(t(v.modo === 'equipos' ? 'vs.equipos' : 'vs.todos'),
     v.vidas > 0
       ? (v.modo === 'equipos' ? t('vs.objetivoVidasEquipos', { n: v.vidas, equipo: t('vs.equipo' + yo.equipo) }) : t('vs.objetivoVidas', { n: v.vidas }))
@@ -155,6 +178,7 @@ export function miRumbo() { return wrap(aim.yaw + v.yo.off); }
 // ------------------------------------------------------------ cada cuadro
 function actualizar(dt) {
   const yo = v.yo;
+  if (v.cuarto) { Cuarto.actualizar(dt); if (Cuarto.enPreparacion()) v.t0 = performance.now(); }
   v.restante = Math.max(0, v.tiempo - (performance.now() - v.t0) / 1000);
   if (coop.host && !v.terminado && v.restante <= 0) terminarPartida('tiempo');
   if (yo.invulT > 0) yo.invulT -= dt;
@@ -166,7 +190,7 @@ function actualizar(dt) {
       if (yo.respawnT <= 0) reaparecer();
       else H.hudReaparicion(t('vidas.caiste'), t('vidas.reapareces', { n: Math.ceil(yo.respawnT) }), Cb.C.vidas, Cb.C.vidasMax);
     }
-  } else {
+  } else if (!v.cuarto) { // en el cuarto la posición es la real (WebXR) o el lugar fijo (giroscopio)
     // moverse de lado (y esquivar)
     let d = v.mover * VEL * dt;
     if (v.esquiveT > 0) { const k = Math.min(dt, v.esquiveT); d += v.esquiveDir * (ESQUIVE / ESQUIVE_T) * k; v.esquiveT -= dt; }
@@ -205,6 +229,7 @@ function relativo(f) {
 
 const orden = [];
 function dibujar(ctx) {
+  if (v.cuarto) { Cuarto.dibujar(ctx); return; } // personas reales: solo marcas, sin avatares
   orden.length = 0;
   for (const f of coop.jugadores.values()) {
     if (!f.conPos || !f.conectado) continue;
@@ -227,7 +252,7 @@ function dibujar(ctx) {
 function indicadores(ctx) {
   for (const f of coop.jugadores.values()) {
     if (!f.conPos || !f.conectado || !f.vivo || !f.vis && f.wx === undefined) continue;
-    if (mismoEquipo(f.id)) continue;
+    if (mismoEquipo(f.id) || (v.cuarto && !f.sinc)) continue;
     Av.indicador(ctx, f, colorDe(f.id));
   }
 }
@@ -235,6 +260,7 @@ function indicadores(ctx) {
 // ------------------------------------------------------------ disparo (decide quien dispara)
 function disparo(px, py, def) {
   if (!v.yo.vivo || v.terminado) return false;
+  if (v.cuarto) return disparoCuarto(px, py, def);
   let mejor = null, zona = '';
   for (const f of coop.jugadores.values()) {
     if (!f.vis || !f.vivo || !f.conectado || mismoEquipo(f.id)) continue;
@@ -259,12 +285,31 @@ function disparo(px, py, def) {
   return true;
 }
 
+// Cuarto: cono alrededor de la posición estimada de la persona real (guerra-cuarto.js).
+function disparoCuarto(px, py, def) {
+  const h = Cuarto.disparo(px, py);
+  if (!h) return false;
+  const f = h.f, cabeza = h.zona === 'cabeza', pierna = h.zona === 'pierna';
+  const caida = def.perdigones > 1 ? Math.max(0.35, 1 - Math.max(0, h.r.d - 4) / 8) : 1; // escopeta: en un cuarto, corta
+  const base = def.dano * DANO_PVP * caida;
+  const a = v.acc.get(f.id) || { dano: 0, base: 0, cabeza: false, pierna: false, arma: def.id, rayo: null };
+  a.dano += base * (cabeza ? CABEZA : pierna ? PIERNA : 1); a.base += base;
+  a.cabeza = a.cabeza || cabeza; a.pierna = a.pierna || pierna; a.arma = def.id; a.rayo = h.rayo;
+  v.acc.set(f.id, a);
+  marcaImpacto(cabeza, false);
+  if (settings.numerosDano) textoFlotante(px, py - 20, String(Math.round(a.dano)), cabeza ? '#ffcf4a' : '#ffffff');
+  S.sfxImpacto(cabeza, 0);
+  return true;
+}
+
 function finDisparo() {
   v.tiros++;
   for (const [id, a] of v.acc) {
     const f = coop.jugadores.get(id);
-    if (f && !f.inv) f.hp = Math.max(0, f.hp - a.dano); // se ve de inmediato; su próximo estado lo corrige
-    enviarA(id, { t: 'hit', d: Math.round(a.dano), h: a.cabeza ? 1 : 0, z: a.cabeza ? 'cabeza' : a.pierna ? 'pierna' : 'cuerpo', w: a.arma });
+    if (f && !f.inv && !v.cuarto) f.hp = Math.max(0, f.hp - a.dano); // se ve de inmediato; su próximo estado lo corrige
+    const m = { t: 'hit', d: Math.round(a.dano), h: a.cabeza ? 1 : 0, z: a.cabeza ? 'cabeza' : a.pierna ? 'pierna' : 'cuerpo', w: a.arma };
+    if (v.cuarto) { m.b = Math.round(a.base * 10) / 10; m.cf = a.rayo; } // el herido confirma con su pose y aplica la zona
+    enviarA(id, m);
   }
   v.acc.clear();
 }
@@ -275,11 +320,19 @@ export function latido() {
   // el anfitrión vigila el tiempo también aquí (sigue corriendo aunque tenga la partida en pausa)
   v.restante = Math.max(0, v.tiempo - (performance.now() - v.t0) / 1000);
   if (coop.host && !v.terminado && v.restante <= 0) { terminarPartida('tiempo'); return; }
-  enviar({
+  if (v.cuarto) { if (Cuarto.enPreparacion()) v.t0 = performance.now(); return; } // la pose va a 10 Hz desde guerra-cuarto.js
+  enviarPose();
+}
+
+function enviarPose() {
+  const yo = v.yo;
+  const m = {
     t: 'ps', x: r2(yo.x), z: r2(yo.z), a: r2(miRumbo()), p: r2(aim.pitch), hp: Math.max(0, Math.round(G.hp)),
     v: yo.vivo ? 1 : 0, i: yo.invulT > 0 ? 1 : 0, s: v.tiros, f: yo.frags, m: yo.muertes,
     l: Cb.C.ilimitadas ? -1 : Cb.C.vidas,
-  });
+  };
+  if (v.cuarto) Object.assign(m, Cuarto.extraPose());
+  enviar(m);
   v.tiros = 0;
 }
 
@@ -296,8 +349,12 @@ export function recibir(m, from, f) {
       f.vivo = vivo;
       if (m.l !== undefined) { f.vidas = m.l | 0; f.eliminado = f.vidas === 0 && !vivo; }
       if (m.s > 0) f.flash = 0.09;
+      if (v.cuarto) Cuarto.alPose(f, m);
       break;
     }
+    case 'cs':
+      if (v.cuarto) Cuarto.recibir(m, from);
+      break;
     case 'gr': { // granada o bengala de otro jugador: se ve y se oye (el daño lo decide quien la lanzó)
       const p = aLocal(+m.x, +m.z), q = aLocalVec(+m.vx, +m.vz);
       if (![p[0], p[1], q[0], q[1], +m.y, +m.vy, +m.f].every(isFinite)) break;
@@ -320,7 +377,16 @@ function recibirImpacto(from, f, m) {
   const yo = v.yo;
   if (!yo.vivo || yo.invulT > 0 || v.terminado || G.estado !== 'juego' && G.estado !== 'pausa') return;
   if (v.modo === 'equipos' && f.equipo === yo.equipo) return; // fuego amigo apagado
-  const dano = Math.max(0, Math.min(250, +m.d || 0));
+  let dano = Math.max(0, Math.min(250, +m.d || 0));
+  if (v.cuarto) {
+    if (!Cuarto.puedeRecibir()) return;
+    if (m.z !== 'granada') { // bala: confirmo con mi propio historial de poses y aplico la zona que veo yo
+      const z = Cuarto.confirmar(m.cf);
+      if (!z) return;
+      m.z = z; m.h = z === 'cabeza' ? 1 : 0;
+      dano = Math.max(0, Math.min(250, (+m.b || 0) * (z === 'cabeza' ? CABEZA : z === 'pierna' ? PIERNA : 1)));
+    }
+  }
   if (!dano) return;
   v.ultimoAtacante = from; v.ultimoArma = String(m.w || '').slice(0, 12); v.ultimoT = performance.now();
   G.hp -= dano;
@@ -357,7 +423,8 @@ function muerte(by, arma) {
   const quien = by ? nombreDe(by) : '';
   const sub = yo.eliminado ? t('vs.sinVidas') : t('vs.reapareces', { n: REAPARECER });
   H.hudBanner(by ? t('vs.teElimino', { jugador: quien }) : t('vs.caiste'), sub, 2400);
-  if (yo.eliminado) mirarAOtro();
+  if (yo.eliminado && !v.cuarto) mirarAOtro();
+  if (yo.eliminado && v.cuarto) H.hudAlerta(t('cu.eliminadoSal'));
   vibrar([80, 50, 120]);
   actualizarHud();
 }
@@ -406,6 +473,7 @@ function registrarFrag(by, victima, k, arma, vidas) {
 
 function reaparecer() {
   const yo = v.yo;
+  if (v.cuarto) { volverAJugar(); return; } // en el cuarto reapareces donde estás
   // el punto del círculo más lejos de los vivos
   let mejor = null, md = -1;
   for (let i = 0; i < 12; i++) {
@@ -418,6 +486,11 @@ function reaparecer() {
   }
   yo.x = mejor[0]; yo.z = mejor[1];
   mirarAlCentro();
+  volverAJugar();
+}
+
+function volverAJugar() {
+  const yo = v.yo;
   yo.vivo = true; yo.invulT = INVULNERABLE;
   G.caido = false; G.hp = G.max; G.dolor = 0;
   Cb.alReaparecer(); Gr.reponerReaparicion();
@@ -457,6 +530,7 @@ function explosion(lx, lz, radio) {
   const [ax, az] = aArena(lx, lz);
   for (const f of coop.jugadores.values()) {
     if (!f.conPos || !f.vivo || !f.conectado || mismoEquipo(f.id)) continue; // sin fuego amigo
+    if (v.cuarto && !f.sinc) continue; // solo jugadores sincronizados
     const d = Math.hypot(f.x - ax, f.z - az);
     if (d >= radio) continue;
     const dano = Math.round(DANO_GRANADA * Math.pow(1 - d / radio, 0.8));
@@ -480,6 +554,7 @@ function observandoTexto() {
 }
 /** Gira la vista hacia otro jugador en pie (al quedar eliminado, o con el botón "Ver a otro jugador"). */
 export function mirarAOtro() {
+  if (v.cuarto) return false; // en el cuarto miras con tus ojos: no se gira la vista
   const l = vivosOtros();
   if (!l.length) { v.observando = ''; return false; }
   const i = l.findIndex((f) => f.id === v.observando);
@@ -592,7 +667,7 @@ export function alSalirJugador(id, nombre) {
 /** El anfitrión se fue: termina con el marcador que conozco. */
 export function terminar(razon) { finalizar(razon || 'anfitrion', tablaLocal()); }
 
-export function limpiar() { controles(false); Tarjeta.ocultar(); v.acc.clear(); }
+export function limpiar() { controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); v.acc.clear(); }
 
 // ------------------------------------------------------------ HUD
 const ultimos = {};
@@ -618,7 +693,7 @@ function pintarHud() {
       estado: f && !f.conectado ? 'off' : vivo ? 'ok' : 'muerto', color: colorDe(r.id), yo,
     };
   });
-  Tarjeta.pintar(filas, t(v.modo === 'equipos' ? 'vs.equipos' : 'vs.todos'), reloj(v.restante));
+  Tarjeta.pintar(filas, t(v.cuarto ? 'cu.titulo' : v.modo === 'equipos' ? 'vs.equipos' : 'vs.todos'), reloj(v.restante));
 }
 
 // ------------------------------------------------------------ moverse de lado

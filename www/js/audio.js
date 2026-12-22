@@ -126,9 +126,24 @@ const RECETAS = {
   magnum: { click: 0.9, cuerpo: [2800, 150, 0.5, 1.0], grave: [90, 30, 0.42, 1.0], rev: 0.55, eco: 0.5, crack: true, extra: [1200, 140, 0.25, 0.55] },
 };
 
-export function sfxDisparo(def) {
+// Sonido espacial barato (sirve para cualquier celular): paneo estéreo + la distancia apaga los agudos y el volumen.
+// Con audífonos se nota mucho más de dónde viene cada cosa.
+function espacial(pan, dist, rev, ecoK) {
+  const d = Math.max(0, dist || 0);
+  const dest = salida(pan, rev, ecoK);
+  if (d < 1.5) return dest;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+  lp.frequency.value = Math.max(700, 16000 * Math.exp(-d / 7));
+  const g = ctx.createGain(); g.gain.value = 1 / (1 + (d - 1.5) / 5);
+  lp.connect(g); g.connect(dest);
+  return lp;
+}
+
+/** Disparo. opc.silenciador: golpe sordo + mecanismo (sin estampido ni eco largo). */
+export function sfxDisparo(def, opc) {
   if (!ok()) return;
   const t = ctx.currentTime;
+  if (opc && opc.silenciador) { disparoSilenciado(def, t); return; }
   const R = RECETAS[def.id];
   const s = def.sonido;
   const v = rnd(0.94, 1.06);
@@ -154,6 +169,19 @@ export function sfxDisparo(def) {
   // 5. mecanismo: corredera de pistola o cerrojo de rifle
   if (def.id === 'pistola') { clic(t + 0.045, 2600, 6, 0.22, seco); clic(t + 0.07, 1700, 5, 0.18, seco); }
   if (def.id === 'rifle') clic(t + 0.03, 3000, 7, 0.14, seco, 0.025);
+}
+
+function disparoSilenciado(def, t) {
+  const v = rnd(0.94, 1.06);
+  const fuerte = def.id === 'magnum' || def.id === 'escopeta';
+  const d = salida(0, 0.1, 0.04);
+  ruido(t, 0.05, 'bandpass', 1400 * v, 600, 1.2, fuerte ? 0.6 : 0.42, d, 0.001); // "fup" del gas
+  ruido(t, 0.09, 'lowpass', 900 * v, 200, 0.9, fuerte ? 0.5 : 0.32, d, 0.002);
+  tono(t, 0.07, 'sine', 180 * v, 70, fuerte ? 0.5 : 0.3, d, true);
+  // el mecanismo se oye más que el disparo
+  if (def.id === 'pistola') { clic(t + 0.03, 2600, 6, 0.3, seco); clic(t + 0.055, 1700, 5, 0.24, seco); }
+  else if (def.id === 'rifle') clic(t + 0.025, 3000, 7, 0.22, seco, 0.025);
+  else clic(t + 0.02, 2000, 5, 0.25, seco, 0.03);
 }
 
 export function sfxVacio() {
@@ -240,10 +268,12 @@ function tintineo(t, vol, d) {
 }
 
 // Casquillo que cae al suelo (tipo 'metal' | 'escopeta').
-export function sfxCasquillo(tipo, retraso) {
+// pan y vol opcionales: los casquillos con física suenan al tocar el piso, desde donde cayeron.
+export function sfxCasquillo(tipo, retraso, pan, vol) {
   if (!ok()) return;
   const t = ctx.currentTime + (retraso === undefined ? rnd(0.32, 0.5) : retraso);
-  const d = salida(0.45, 0.05);
+  let d = salida(pan === undefined ? 0.45 : pan, 0.05);
+  if (vol !== undefined) { const g = ctx.createGain(); g.gain.value = Math.max(0.05, Math.min(1, vol)); g.connect(d); d = g; }
   if (tipo === 'escopeta') {
     ruido(t, 0.05, 'bandpass', 700, 500, 3, 0.18, d);
     ruido(t + 0.13, 0.04, 'bandpass', 650, 450, 3, 0.1, d);
@@ -263,10 +293,10 @@ export function sfxCambio() {
 }
 
 // ------------------------------------------------------------------ impactos y zombis
-export function sfxImpacto(cabeza, pan) {
+export function sfxImpacto(cabeza, pan, dist) {
   if (!ok()) return;
   const t = ctx.currentTime;
-  const d = salida(pan, 0.05);
+  const d = espacial(pan, dist, 0.05);
   // golpe en carne: grave apagado
   tono(t, 0.09, 'sine', 140, 60, 0.35, d);
   ruido(t, 0.08, 'lowpass', 900, 200, 1.5, 0.35, d);
@@ -337,10 +367,10 @@ export function sfxGemido(tipo, pan, vol) {
 }
 
 // Pisada pesada del bruto.
-export function sfxPisada(pan, vol) {
+export function sfxPisada(pan, vol, dist) {
   if (!ok()) return;
   const t = ctx.currentTime;
-  const d = salida(pan, 0.15);
+  const d = espacial(pan, dist, 0.15);
   const v = Math.max(0.05, Math.min(1, vol));
   tono(t, 0.22, 'sine', 70, 32, 0.6 * v, d, true);
   ruido(t, 0.14, 'lowpass', 500, 90, 1, 0.35 * v, d);
@@ -499,3 +529,50 @@ export function sfxHerida() {
 // Contexto y salida general para sonidos de ambiente de los escenarios (escenarios.js).
 // La salida respeta el ajuste de sonido. null si el audio aún no se inició.
 export function salidaAmbiente() { return ctx && master ? { ctx, salida: master, ruido: noiseBuf } : null; }
+
+// ------------------------------------------------------------------ polígono
+/** Impacto en un blanco: 'acero' (campanazo metálico), 'papel' o 'carton' (golpe seco). */
+export function sfxBlanco(tipo, pan, dist) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = espacial(pan, dist, tipo === 'acero' ? 0.4 : 0.1, tipo === 'acero' ? 0.2 : 0);
+  if (tipo === 'acero') {
+    const f = rnd(1100, 1500);
+    for (const [k, a, dur] of [[1, 0.5, 0.9], [2.32, 0.28, 0.6], [3.9, 0.14, 0.35], [5.4, 0.08, 0.2]]) tono(t, dur, 'sine', f * k, f * k * 0.995, a, d);
+    ruido(t, 0.02, 'highpass', 5000, 3000, 0.8, 0.4, d, 0.0005);
+  } else {
+    ruido(t, 0.05, 'bandpass', tipo === 'papel' ? 2400 : 900, 500, 1.4, 0.5, d, 0.001);
+    tono(t, 0.06, 'sine', 160, 80, 0.25, d);
+  }
+}
+/** Blanco que cae al piso. */
+export function sfxBlancoCae(tipo, pan, dist) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = espacial(pan, dist, 0.2);
+  ruido(t, 0.12, 'lowpass', tipo === 'acero' ? 2400 : 700, 120, 1, 0.45, d, 0.003);
+  tono(t, 0.15, 'sine', 95, 45, 0.35, d, true);
+}
+/** Le diste a un rehén: zumbido de error. */
+export function sfxRehen() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  tono(t, 0.32, 'square', 150, 140, 0.18, seco);
+  tono(t, 0.32, 'square', 157, 147, 0.14, seco);
+}
+/** Estrella ganada (n = 1, 2, 3: cada una más aguda). */
+export function sfxEstrella(n) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const f = [660, 880, 1175][Math.max(0, Math.min(2, (n | 0) - 1))];
+  tono(t, 0.5, 'triangle', f, f, 0.22, salida(0, 0.4));
+  tono(t + 0.03, 0.45, 'sine', f * 2, f * 2, 0.08, salida(0, 0.4));
+}
+/** Blanco que aparece (polígono, nivel de reacción). */
+export function sfxAparece(pan) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(pan, 0.1);
+  ruido(t, 0.08, 'bandpass', 600, 1400, 2, 0.25, d, 0.01);
+  clic(t + 0.07, 1800, 6, 0.2, d, 0.03);
+}

@@ -12,6 +12,10 @@ import * as Lobby from './lobby.js';
 import { t, texto, setLang, getLang, availableLangs, applyDom, onLang } from './i18n.js';
 import { esVertical, cambiarOrientacion, cambiarMano, alRotar } from './orientacion.js';
 import * as EscUI from './escenarios-ui.js';
+import * as TiendaUI from './tienda-ui.js';
+import * as ModosUI from './modos-ui.js';
+import * as Permisos from './crecimiento/permisos.js';
+import { ponerModo as ponerCalidad } from './rendimiento.js';
 
 const $ = (id) => document.getElementById(id);
 const PANTALLAS = ['pTitulo', 'pTutorial', 'pPausa', 'pFin', 'pNombre', 'pSala', 'pApp'];
@@ -80,6 +84,7 @@ function pintarAjustes() {
     };
     selector('ajustes.orientacion', settings.orientacion, [['vertical', 'ajustes.vertical'], ['horizontal', 'ajustes.horizontal'], ['auto', 'ajustes.automatica']], cambiarOrientacion);
     selector('ajustes.mano', settings.mano, [['der', 'ajustes.manoDer'], ['izq', 'ajustes.manoIzq']], cambiarMano);
+    selector('ajustes.calidad', settings.calidad, [['auto', 'ajustes.calidadAuto'], ['alta', 'ajustes.calidadAlta'], ['ahorro', 'ajustes.calidadAhorro']], (v) => { settings.calidad = v; ponerCalidad(v); });
     // Idioma
     const li = document.createElement('label');
     li.className = 'opcion';
@@ -101,14 +106,11 @@ function calibrarDesdeAjustes() {
 
 // ------------------------------------------------------------ inicio de partida
 function prepararSensores() {
-  // Debe correr dentro del toque del usuario (iOS / permisos de cámara)
+  // Debe correr dentro del toque del usuario (iOS / permisos de cámara).
+  // Antes del permiso del sistema, una tarjeta corta explica para qué es la cámara; si dice que no
+  // o está bloqueada, sigue sin cámara con instrucciones y Reintentar (crecimiento/permisos.js).
   initAudio();
-  pedirPermisoSensores();
-  iniciarPunteria();
-  const p = iniciarCamara($('cam'));
-  p.then((ok) => {
-    if (!ok && camara.error) H.avisoGlobal(t('juego.sinCamara'), 4200);
-  });
+  Permisos.preparar($('cam'));
 }
 
 function avisarPunteria() {
@@ -363,8 +365,9 @@ async function enviarNombre(ev) {
   const boton = $('btnNombreOk');
   boton.disabled = true;
   texto($('nombreError'), () => '');
-  if (modoNombre === 'unirse') prepararSensores();
-  else initAudio();
+  // Invitado y anfitrión resuelven la cámara aquí, mientras se conecta la sala: al empezar ya no hay
+  // tarjeta de permiso tapando una partida que corre para todos.
+  prepararSensores();
   texto(boton, modoNombre === 'unirse' ? 'nombre.entrando' : 'nombre.creando');
   try {
     if (modoNombre === 'unirse') {
@@ -472,9 +475,17 @@ export function iniciarPantallas() {
   alRotar(() => { if (repintarTut) repintarTut(); });
 
   G.ui = { fin: alFin, app: mostrarApp };
+  TiendaUI.iniciar().catch((e) => console.error(e)); // tienda, prueba de 3 días y bloqueos del Pase
 
   $('btnSolo').addEventListener('click', () => { prepararSensores(); conTutorial(() => EscUI.antesDeJugar(empezarSolo, ocultarPantallas)); });
   $('btnCoop').addEventListener('click', () => pedirNombre('crear'));
+  // Selector de modos (Zombis / Guerra / Polígono…): www/js/modos-ui.js; contrato de ctx.ui en modos/registro.js
+  ModosUI.iniciar({
+    jugarSolo: () => $('btnSolo').click(),
+    crearSala: (o) => { if (o) Lobby.elegir(o); pedirNombre('crear'); },
+    prepararSensores, conTutorial, antesDeJugar: (fn) => EscUI.antesDeJugar(fn, ocultarPantallas),
+    mostrar, ocultarPantallas, volverAlMenu: () => salirAlMenu(),
+  });
   $('formNombre').addEventListener('submit', enviarNombre);
   $('btnNombreVolver').addEventListener('click', () => { Co.cerrar(); limpiarUrl(); mostrar('pTitulo'); });
   $('btnWhatsapp').addEventListener('click', abrirWhatsapp);

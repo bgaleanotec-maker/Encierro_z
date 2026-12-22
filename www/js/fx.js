@@ -4,6 +4,7 @@
 import { proyectar, cam, OJO } from './world.js';
 import { wrap } from './aim.js';
 import { vaciarHapticos } from './fx-haptics.js';
+import { factorParticulas } from './rendimiento.js';
 
 // ------------------------------------------------------------------ partículas del mundo
 const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4, FUEGO = 5, HUMO = 6;
@@ -14,7 +15,11 @@ let cursor = 0;
 const tmp = { x: 0, y: 0, d: 0, s: 0 };
 const tmp2 = { x: 0, y: 0, d: 0, s: 0 };
 
+// Con calidad baja (rendimiento.js) se crean menos partículas: las que sobran van a una de descarte.
+const NULA = { vivo: false, k: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, vida: 1, tam: 0, c: 0 };
 function nueva(k, x, y, z, vida, tam) {
+  const f = factorParticulas();
+  if (f < 1 && Math.random() > f) return NULA;
   const p = P[cursor]; cursor = (cursor + 1) % MAXP;
   p.vivo = true; p.k = k; p.x = x; p.y = y; p.z = z; p.t = 0; p.vida = vida; p.tam = tam;
   p.vx = 0; p.vy = 0; p.vz = 0; p.c = Math.random();
@@ -51,6 +56,18 @@ export function impactoSuelo(x, y, z) {
   for (let i = 0; i < 3; i++) {
     const p = nueva(FRAG, x, y + 0.01, z, 0.45 + Math.random() * 0.3, 0.012 + Math.random() * 0.014);
     p.vx = (Math.random() - 0.5) * 2.4; p.vz = (Math.random() - 0.5) * 2.4; p.vy = 1.6 + Math.random() * 1.8;
+  }
+}
+
+// Impacto en cartón o papel (polígono): polvo y astillas en el punto, sin chispas.
+export function polvoImpacto(x, y, z) {
+  for (let i = 0; i < 2; i++) {
+    const p = nueva(POLVO, x, y, z, 0.35 + Math.random() * 0.3, 0.06 + Math.random() * 0.06);
+    p.vx = (Math.random() - 0.5) * 0.5; p.vz = (Math.random() - 0.5) * 0.5; p.vy = 0.2 + Math.random() * 0.4;
+  }
+  for (let i = 0; i < 3; i++) {
+    const p = nueva(FRAG, x, y, z, 0.5 + Math.random() * 0.3, 0.008 + Math.random() * 0.01);
+    p.vx = (Math.random() - 0.5) * 2; p.vz = (Math.random() - 0.5) * 2; p.vy = 0.5 + Math.random() * 1.5;
   }
 }
 

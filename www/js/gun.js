@@ -5,6 +5,7 @@ import { cam } from './world.js';
 import * as S from './audio.js';
 import { haptico } from './fx-haptics.js';
 import { settings } from './settings.js';
+import * as FJ from './fisica-juego.js';
 
 // ================================================================ materiales
 function mat(r, g, b, ks, sh, rim, extra) {
@@ -427,6 +428,86 @@ function modelo(id) {
   return MODELOS[id];
 }
 
+// ================================================================ mejoras por nivel (armas-niveles.js)
+// Variantes del modelo: mira (punto rojo; en el rifle, holográfica), silenciador, empuñadura y acabado.
+// Se arman una vez por combinación y se guardan (las piezas comparten la geometría del modelo base).
+// Acabado de nivel 5 ('veterano': cromo negro con detalles de latón) o el aspecto comprado en la tienda
+// ({ id, cuerpo, detalle } de cuenta.aspectoArma): solo cambia colores, nunca la forma ni el juego.
+const ACABADOS = {
+  veterano: new Map([
+    [M.corredera, mat(26, 27, 32, 0.95, 60, 0.3)], [M.pavon, mat(24, 25, 30, 0.95, 60, 0.3)],
+    [M.acero, mat(176, 132, 58, 0.9, 40, 0.24)], [M.inox, mat(30, 31, 36, 0.95, 60, 0.3)], [M.inoxO, mat(176, 132, 58, 0.9, 40, 0.24)],
+    [M.polimero, mat(92, 78, 58, 0.18, 12, 0.16)], [M.polimeroC, mat(104, 88, 64, 0.16, 12, 0.16)], [M.madera, mat(52, 26, 16, 0.42, 24, 0.14)],
+  ]),
+};
+function hex(c) { const n = parseInt(String(c).replace('#', ''), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mapaAcabado(a) {
+  if (!a) return null;
+  if (typeof a === 'string') return ACABADOS[a] || null;
+  const k = 'tienda:' + a.id;
+  if (ACABADOS[k]) return ACABADOS[k];
+  const cu = hex(a.cuerpo), de = hex(a.detalle);
+  const con = (m, c) => Object.assign({}, m, { c });
+  ACABADOS[k] = new Map([
+    [M.corredera, con(M.corredera, cu)], [M.pavon, con(M.pavon, cu)], [M.polimero, con(M.polimero, cu.map((v) => v * 0.8))],
+    [M.polimeroC, con(M.polimeroC, cu.map((v) => v * 0.9))], [M.madera, con(M.madera, cu)],
+    [M.acero, con(M.acero, de)], [M.inox, con(M.inox, de)], [M.inoxO, con(M.inoxO, de.map((v) => v * 0.8))],
+  ]);
+  return ACABADOS[k];
+}
+// Dónde va cada accesorio: altura de la mira sobre el eje, tramo z, radio; largo y radio del silenciador; empuñadura.
+const MONTAJE = {
+  pistola: { mira: { y: 0.0125, z0: 0.03, z1: 0.074, r: 0.0098, base: -0.005 }, sil: { L: 0.13, r: 0.0135 }, emp: [-0.0085, 0.0085, -0.052, -0.04, 0.122, 0.176] },
+  escopeta: { mira: { y: 0.014, z0: 0.05, z1: 0.1, r: 0.0105, base: -0.005 }, sil: { L: 0.17, r: 0.019 }, emp: 'vertical', empP: [[0, -0.056, 0.3], [0, -0.128, 0.292]] },
+  rifle: { mira: null, sil: { L: 0.16, r: 0.0165 }, emp: 'vertical', empP: [[0, -0.062, 0.27], [0, -0.138, 0.262]] },
+  magnum: { mira: { y: 0.012, z0: 0.04, z1: 0.086, r: 0.0098, base: -0.004 }, sil: { L: 0.14, r: 0.0155 }, emp: [-0.0085, 0.0085, -0.045, -0.034, 0.14, 0.3] },
+};
+const VARIANTES = new Map();
+function modeloCon(id, mj) {
+  if (!mj || (!mj.mira && !mj.silenciador && !mj.empunadura && !mj.acabado)) return modelo(id);
+  const acab = mj.acabado ? (typeof mj.acabado === 'string' ? mj.acabado : 'tienda:' + mj.acabado.id) : '';
+  const clave = id + '|' + (mj.mira ? 1 : 0) + (mj.silenciador ? 1 : 0) + (mj.empunadura ? 1 : 0) + acab;
+  let v = VARIANTES.get(clave);
+  if (v) return v;
+  const b = modelo(id), mt = MONTAJE[id] || MONTAJE.pistola;
+  const mapa = mapaAcabado(mj.acabado);
+  const partes = b.partes.map((p) => (mapa && mapa.has(p.m) ? Object.assign({}, p, { m: mapa.get(p.m) }) : p));
+  v = Object.assign({}, b, { partes, ads: b.ads.slice(), boca: b.boca.slice(), retro: Object.assign({}, b.retro) });
+  if (mj.mira) {
+    if (mt.mira) {
+      const q = mt.mira;
+      partes.push(caja(-0.0075, 0.0075, q.base, q.y - q.r * 0.6, q.z0 + 0.004, q.z1 - 0.004, M.negro, { r: 0.002 }));
+      partes.push(tubo(0, q.y, q.r + 0.0022, q.z0, q.z1, M.pavon, { n: 18 }));
+      v.tuboMira = { z0: q.z0, z1: q.z1, r: q.r, y: q.y };
+      v.mira = 'punto';
+      v.ads[1] -= q.y; // el ojo mira por el centro del tubo
+    } else v.mira = 'holo'; // el rifle ya trae tubo: la retícula pasa a holográfica
+  }
+  if (mj.silenciador) {
+    const L = mt.sil.L, r = mt.sil.r, bx = b.boca[0], by = b.boca[1], bz = b.boca[2];
+    const an = [];
+    for (let i = 0; i < 3; i++) { const z = bz + L * (0.25 + i * 0.25); an.push(-r - 0.0002, by - r * 0.5, z, -r - 0.0002, by + r * 0.5, z); }
+    partes.push(tubo(bx, by, r, bz - 0.012, bz + L, M.negro, { n: 18, tramos: 3, decals: [lineas(an, [-1, 0, 0], 'rgba(255,255,255,0.08)', 0.0012)] }));
+    v.boca[2] = bz + L + 0.002;
+    v.flash = b.flash * 0.28;
+    v.silenciador = true;
+  }
+  if (mj.empunadura) {
+    if (mt.emp === 'vertical') {
+      const [a, c] = mt.empP;
+      const rib = [];
+      for (let i = 0; i < 5; i++) { const y = a[1] - 0.012 - i * 0.012; rib.push(-0.0135, y, a[2] - 0.012, -0.0135, y, a[2] + 0.012); }
+      partes.push(ext(rrect(0.012, 0.013, 0.006, 0.006, 2), a, c, [1, 0, 0], M.polimero, { decals: [lineas(rib, [-1, 0, 0], 'rgba(0,0,0,0.5)', 0.0016)] }));
+    } else {
+      const e = mt.emp;
+      partes.push(caja(e[0], e[1], e[2], e[3], e[4], e[5], M.polimero, { r: 0.003 }));
+    }
+    v.retro.p *= 0.7; v.retro.r *= 0.6;
+  }
+  VARIANTES.set(clave, v);
+  return v;
+}
+
 export function tieneModelo(id) { return !!FABRICAS[id]; }
 
 // ================================================================ transformaciones
@@ -478,6 +559,9 @@ let F = 1, CXs = 0, CYs = 0;
 // Calidad adaptable: si dibujar el arma tarda mucho en el equipo, se quita el sombreado suave.
 let calidad = 1, costo = 0;
 export function calidadArma(v) { if (v === 0 || v === 1) calidad = v; return calidad; }
+// El gobernador de calidad (rendimiento.js) puede fijarla: -1 = que el arma decida sola.
+let forzada = -1;
+export function forzarCalidadArma(v) { forzada = v === 0 || v === 1 ? v : -1; if (forzada >= 0) calidad = forzada; }
 function proy(x, y, z, out, i) {
   const zz = z < 0.02 ? 0.02 : z;
   out[i] = CXs + (x / zz) * F;
@@ -756,7 +840,7 @@ function dibujarDecals(ctx, p, g) {
 const est = {
   id: '', t: -1, kickPrev: 0, flashPrev: false, tiro: 9, recPrev: -1,
   rp: 0, vp: 0, rz: 0, vz: 0, ry: 0, vy: 0, rr: 0, vr: 0,
-  lagX: 0, lagY: 0, bomba: 9, martillo: 1, tambor: 0, tamborObj: 0,
+  lagX: 0, lagY: 0, bomba: 9, martillo: 1, tambor: 0, tamborObj: 0, calor: 0, humoT: 0,
 };
 const pose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
 // Solo para pruebas: desplaza / gira la vista del arma.
@@ -822,6 +906,7 @@ function sprites() {
 }
 
 export const bocaPantalla = { x: 0, y: 0 };
+export const luzEscena = { k: 0, oscuro: 0 };
 const puertoP = { x: 0, y: 0 };
 const bocaDir = { x: 0, y: -1 };
 const bp = new Float64Array(2);
@@ -929,14 +1014,15 @@ export function dibujarArma(ctx, e) {
   if (espejo) ctx.restore();
   if (t0) {
     costo += ((performance.now() - t0) - costo) * 0.05;
-    if (calidad === 1 && costo > 4.5) calidad = 0;
+    if (forzada >= 0) calidad = forzada;
+    else if (calidad === 1 && costo > 4.5) calidad = 0;
     else if (calidad === 0 && costo < 1.2) calidad = 1;
   }
 }
 
 function dibujarArma0(ctx, e, espejo) {
   const id = FABRICAS[e.id] ? e.id : 'pistola';
-  const m = modelo(id);
+  const m = modeloCon(id, e.mejoras);
   // Vertical (celular de pie): el arma se ve más grande, centrada y más abajo, como
   // si el celular fuera el arma. Apaisado: como antes. En la mira (ADS) ambas coinciden
   // con el centro de la pantalla.
@@ -1093,6 +1179,13 @@ function dibujarArma0(ctx, e, espejo) {
       traz.x1 = CXs + (Math.random() - 0.5) * 14; traz.y1 = CYs + (Math.random() - 0.5) * 14;
     }
   }
+  // cañón caliente: tras varios tiros seguidos sale un hilo de humo de la boca
+  if (disparo) est.calor = Math.min(10, est.calor + 1);
+  est.calor = Math.max(0, est.calor - dt * 1.6);
+  if (est.calor > 3 && est.tiro > 0.08) {
+    est.humoT -= dt;
+    if (est.humoT <= 0) { est.humoT = 0.1 + Math.random() * 0.06; humo(bocaPantalla.x, bocaPantalla.y, F * 0.005, (Math.random() - 0.5) * 12, -22 - Math.random() * 18); }
+  }
   if (expulsaEsc) expulsar('esc', false);
   while (est.expCaer > 0) { est.expCaer--; expulsar('m357', true); }
 
@@ -1117,16 +1210,20 @@ function dibujarArma0(ctx, e, espejo) {
   traz.t += dt;
   dibujarHumo(ctx, dt);
 
-  if (e.flash) {
+  // luz del fogonazo sobre la escena (y sobre la cámara): dura unos 80 ms y se apaga sola;
+  // con silenciador apenas se nota. En escenarios oscuros se nota más (luzEscena.oscuro, lo pone el juego).
+  if (disparo) luzEscena.k = Math.min(1.4, m.flash) * (0.85 + Math.random() * 0.3);
+  if (luzEscena.k > 0.02) {
     if (!brilloSpr) sprites();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.15 * Math.min(1.4, m.flash);
-    const R = Math.max(cam.W, cam.H) * 0.75;
+    ctx.globalAlpha = Math.min(0.5, (0.15 + 0.22 * luzEscena.oscuro) * luzEscena.k);
+    const R = Math.max(cam.W, cam.H) * (0.6 + 0.25 * luzEscena.k);
     ctx.drawImage(brilloSpr, bocaPantalla.x - R, bocaPantalla.y - R, R * 2, R * 2);
     ctx.restore();
-    fogonazo(ctx, m, bocaPantalla.x, bocaPantalla.y, bocaDir.x, bocaDir.y, a);
+    luzEscena.k *= Math.exp(-dt * 38);
   }
+  if (e.flash) fogonazo(ctx, m, bocaPantalla.x, bocaPantalla.y, bocaDir.x, bocaDir.y, a);
 
   // ---------------- piezas
   const partes = m.partes;
@@ -1140,7 +1237,7 @@ function dibujarArma0(ctx, e, espejo) {
     const P = piezasMano(id);
     for (let i = 0; i < P.length; i++) dibujarPieza(ctx, P[i]);
   }
-  if (m.mira === 'punto') dibujarPuntoRojo(ctx, m);
+  if (m.mira === 'punto' || m.mira === 'holo') dibujarPuntoRojo(ctx, m);
 
   dibujarCasquillos(ctx, dt);
   luzFlash = 0;
@@ -1177,8 +1274,9 @@ function dibujarPuntoRojo(ctx, m) {
   const g = GR[0];
   xfn(g, 0, 0, -1);
   if (nv[2] > -0.2) return;
-  xf(g, 0, 0, tm.z0); const zr = pt[2]; proy(pt[0], pt[1], pt[2], TMP, 0);
-  xf(g, 0, 0, tm.z1); const zf = pt[2]; proy(pt[0], pt[1], pt[2], TMP, 2);
+  const ty = tm.y || 0;
+  xf(g, 0, ty, tm.z0); const zr = pt[2]; proy(pt[0], pt[1], pt[2], TMP, 0);
+  xf(g, 0, ty, tm.z1); const zf = pt[2]; proy(pt[0], pt[1], pt[2], TMP, 2);
   const rr = (tm.r / Math.max(0.02, zr)) * F;
   const rf = (tm.r / Math.max(0.02, zf)) * F * 0.96;
   xfn(g, 0, 0, 1);
@@ -1199,6 +1297,11 @@ function dibujarPuntoRojo(ctx, m) {
   ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf, 0, 6.2832); ctx.clip();
   const pr = Math.max(2, F * 0.0024);
   ctx.globalCompositeOperation = 'lighter';
+  if (m.mira === 'holo') { // retícula holográfica: anillo + punto
+    ctx.strokeStyle = 'rgba(255,60,40,0.85)'; ctx.lineWidth = Math.max(1, pr * 0.5);
+    ctx.beginPath(); ctx.arc(dx, dy, pr * 9, 0, 6.2832); ctx.stroke();
+    for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(dx + Math.cos(an) * pr * 9, dy + Math.sin(an) * pr * 9); ctx.lineTo(dx + Math.cos(an) * pr * 11.5, dy + Math.sin(an) * pr * 11.5); ctx.stroke(); }
+  }
   ctx.fillStyle = 'rgba(255,40,30,0.3)';
   ctx.beginPath(); ctx.arc(dx, dy, pr * 2.6, 0, 6.2832); ctx.fill();
   ctx.fillStyle = '#ff3a2a';
@@ -1209,16 +1312,15 @@ function dibujarPuntoRojo(ctx, m) {
 }
 
 // ================================================================ partículas de pantalla
+// El casquillo sale volando en pantalla (cerca del arma) y a la vez cae al piso del mundo con física,
+// donde rebota y suena al tocar (fisica-juego.js): el tintineo llega cuando de verdad toca el piso.
 function expulsar(tipo, caer) {
   const k = F / 0.42;
   if (caer) {
     const c = casquillo(tipo, puertoP.x, puertoP.y, k * 0.4, -0.4 + Math.random() * 0.8);
     c.vy = Math.random() * k * 0.3; c.vx *= 0.3;
-    S.sfxCasquillo('metal', 0.3 + Math.random() * 0.2);
-    return;
-  }
-  casquillo(tipo, puertoP.x, puertoP.y, k, 1);
-  S.sfxCasquillo(tipo === 'esc' ? 'escopeta' : 'metal');
+  } else casquillo(tipo, puertoP.x, puertoP.y, k, 1);
+  if (!FJ.casquillo(tipo, caer)) S.sfxCasquillo(tipo === 'esc' ? 'escopeta' : 'metal', caer ? 0.3 + Math.random() * 0.2 : undefined);
 }
 function dibujarCasquillos(ctx, dt) {
   const grav = F * 6.5;

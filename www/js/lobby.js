@@ -1,38 +1,92 @@
 // Sala de espera para 2 a 8 jugadores: opciones al crear (modo, mixto, máximo de jugadores),
 // lista de jugadores con "listo", modo visible para todos y marcador al final de los modos versus.
 // Agrega sus propios elementos dentro de las pantallas pNombre, pSala y pFin (no cambia su estructura).
+// Modos en la interfaz: Zombis (zonas) o Guerra; Guerra tiene "dónde" (mismo cuarto / a distancia), reglas
+// (todos contra todos / equipos), vidas, tiempo y, en el cuarto, área y detección de personas. Internamente:
+// modo 'zonas' | 'todos' | 'equipos' (a distancia) | 'cuarto' (+ reglas). En la sala del cuarto, código QR.
 import * as Co from './coop.js';
 import * as Esc from './escenarios.js';
 import { t, onLang } from './i18n.js';
 import { esc, estilos } from './modos/tarjeta.js';
-import { COLOR_EQUIPO, VIDAS, vidasValidas } from './modos/versus.js';
+import { COLOR_EQUIPO, VIDAS, vidasValidas, TIEMPO } from './modos/versus.js';
+import * as Qr from './modos/qr.js';
+import * as Det from './deteccion/personas.js';
 
 const CLAVE = 'sv.sala.v1';
 export const opcionesSala = leer();
 function leer() {
-  const o = { modo: 'zonas', max: 8, mixto: false, vidas: VIDAS };
+  const o = { modo: 'zonas', max: 8, mixto: false, vidas: VIDAS, reglas: 'todos', lugar: 'remoto', tiempo: TIEMPO, radio: 2, det: false };
   try { Object.assign(o, JSON.parse(localStorage.getItem(CLAVE) || '{}')); } catch (e) { /* nada */ }
   if (!Co.MODOS.includes(o.modo)) o.modo = 'zonas';
   o.max = Math.max(2, Math.min(8, o.max | 0 || 8));
   o.mixto = !!o.mixto;
   o.vidas = vidasValidas(o.vidas);
+  if (o.reglas !== 'equipos') o.reglas = 'todos';
+  o.lugar = o.modo === 'cuarto' ? 'cuarto' : (o.lugar === 'cuarto' && o.modo === 'zonas' ? 'cuarto' : 'remoto');
+  if (!Co.TIEMPOS.includes(o.tiempo | 0)) o.tiempo = TIEMPO;
+  if (!Co.RADIOS.includes(+o.radio)) o.radio = 2;
+  o.det = !!o.det;
   return o;
 }
 function guardarOpciones() { try { localStorage.setItem(CLAVE, JSON.stringify(opcionesSala)); } catch (e) { /* nada */ } }
 
 /** Opciones elegidas para crear la sala. */
-export function opciones() { return { modo: opcionesSala.modo, max: opcionesSala.max, mixto: opcionesSala.mixto, vidas: opcionesSala.vidas }; }
-/** Cambia opciones (desde la interfaz o pruebas). Si ya hay sala y soy anfitrión, avisa a todos. */
+export function opciones() {
+  const o = opcionesSala;
+  return { modo: o.modo, max: o.max, mixto: o.mixto, vidas: o.vidas, reglas: o.reglas, tiempo: o.tiempo, radio: o.radio, det: o.det };
+}
+/**
+ * Cambia opciones (desde la interfaz, el selector de modos o pruebas). Si ya hay sala y soy anfitrión, avisa a todos.
+ * o: { modo: 'zonas'|'todos'|'equipos'|'cuarto'|'guerra', lugar: 'cuarto'|'remoto', reglas: 'todos'|'equipos',
+ *      max, mixto, vidas (0-5), tiempo (s), radio (m), det }
+ */
 export function elegir(o) {
-  if (o && Co.MODOS.includes(o.modo)) opcionesSala.modo = o.modo;
-  if (o && o.max) opcionesSala.max = Math.max(2, Math.min(8, o.max | 0));
-  if (o && 'mixto' in o) opcionesSala.mixto = !!o.mixto;
-  if (o && 'vidas' in o) opcionesSala.vidas = vidasValidas(o.vidas);
+  const s = opcionesSala;
+  if (o && o.modo === 'guerra') o = Object.assign({}, o, { modo: s.lugar === 'cuarto' ? 'cuarto' : s.reglas });
+  if (o && Co.MODOS.includes(o.modo)) {
+    s.modo = o.modo;
+    if (o.modo === 'todos' || o.modo === 'equipos') { s.reglas = o.modo; s.lugar = 'remoto'; }
+    if (o.modo === 'cuarto') s.lugar = 'cuarto';
+  }
+  if (o && (o.reglas === 'todos' || o.reglas === 'equipos')) { s.reglas = o.reglas; if (s.modo === 'todos' || s.modo === 'equipos') s.modo = o.reglas; }
+  if (o && (o.lugar === 'cuarto' || o.lugar === 'remoto')) { s.lugar = o.lugar; if (s.modo !== 'zonas') s.modo = o.lugar === 'cuarto' ? 'cuarto' : s.reglas; }
+  if (o && o.max) s.max = Math.max(2, Math.min(8, o.max | 0));
+  if (o && 'mixto' in o) s.mixto = !!o.mixto;
+  if (o && 'vidas' in o) s.vidas = vidasValidas(o.vidas);
+  if (o && 'tiempo' in o && Co.TIEMPOS.includes(o.tiempo | 0)) s.tiempo = o.tiempo | 0;
+  if (o && 'radio' in o && Co.RADIOS.includes(+o.radio)) s.radio = +o.radio;
+  if (o && 'det' in o) s.det = !!o.det;
   guardarOpciones();
-  if (Co.coop.s && Co.coop.host) Co.configurar({ modo: opcionesSala.modo, mixto: opcionesSala.mixto, vidas: opcionesSala.vidas });
+  if (Co.coop.s && Co.coop.host) {
+    Co.configurar({ modo: s.modo, mixto: s.mixto, vidas: s.vidas, reglas: s.reglas, tiempo: s.tiempo, radio: s.radio, det: s.det });
+  }
   pintarFormulario();
   pintarSala();
 }
+const esGuerra = (m) => m !== 'zonas';
+
+let estilosG = false;
+function estilosGuerra() {
+  estilos();
+  if (estilosG || typeof document === 'undefined') return;
+  estilosG = true;
+  const st = document.createElement('style');
+  st.id = 'mdEstilosGuerra';
+  st.textContent = `
+.md-pills{display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.md-pill{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);font-size:13px;cursor:pointer}
+.md-pill input{position:absolute;opacity:0;pointer-events:none}
+.md-pill.sel{border-color:var(--primario,#e23b2e);background:rgba(226,59,46,.18);font-weight:700}
+.md-qr{display:grid;justify-items:center;gap:4px;margin:6px 0}
+.md-qr canvas{width:180px;height:180px;image-rendering:pixelated;border-radius:8px;background:#fff}
+.md-qr[hidden]{display:none}
+`;
+  (document.head || document.body).appendChild(st);
+}
+
+// ¿Hay archivos de detección de personas? (se pregunta una vez; si no, la opción no aparece)
+let hayDeteccion = false;
+Det.disponible().then((si) => { hayDeteccion = !!si; if (si) { pintarFormulario(); pintarSala(); } }).catch(() => {});
 
 const $ = (id) => document.getElementById(id);
 function insertarAntes(ref, el, padre) {
@@ -49,7 +103,7 @@ function escuchar(raiz, sel, ev, fn) {
 let form = null, visibleForm = false;
 export function formulario(modo) {
   if (!form) {
-    estilos();
+    estilosGuerra();
     form = document.createElement('div');
     form.className = 'md-panel';
     form.id = 'mdOpciones';
@@ -60,12 +114,37 @@ export function formulario(modo) {
   pintarFormulario();
 }
 
+function tarjetaModo(nombre, valor, sel, titulo, desc) {
+  return `<label class="md-modo${sel ? ' sel' : ''}"><input type="radio" name="${nombre}" value="${valor}"${sel ? ' checked' : ''}>` +
+    `<b>${esc(titulo)}</b><small>${esc(desc)}</small></label>`;
+}
+// Zombis | Guerra, y dentro de Guerra: dónde y reglas.
 function htmlModos(nombre, actual) {
-  return Co.MODOS.map((m) => `<label class="md-modo${m === actual ? ' sel' : ''}"><input type="radio" name="${nombre}" value="${m}"${m === actual ? ' checked' : ''}>` +
-    `<b>${esc(t('modo.' + m))}</b><small>${esc(t('modo.' + m + '.x'))}</small></label>`).join('');
+  const g = esGuerra(actual);
+  let h = tarjetaModo(nombre, 'zonas', !g, t('modo.zonas'), t('modo.zonas.x')) + tarjetaModo(nombre, 'guerra', g, t('modo.guerra'), t('modo.guerra.x'));
+  if (!g) return h;
+  const lugar = actual === 'cuarto' ? 'cuarto' : 'remoto';
+  const reglas = actual === 'cuarto' ? opcionesSala.reglas : actual;
+  const pill = (n, v, sel, txt) => `<label class="md-pill${sel ? ' sel' : ''}"><input type="radio" name="${n}" value="${v}"${sel ? ' checked' : ''}><span>${esc(txt)}</span></label>`;
+  h += `<div class="md-op"><span>${esc(t('modo.lugar'))}</span><span class="md-pills">${pill(nombre + 'Lugar', 'cuarto', lugar === 'cuarto', t('modo.cuarto'))}${pill(nombre + 'Lugar', 'remoto', lugar === 'remoto', t('modo.remoto'))}</span></div>`;
+  h += `<p class="md-cuenta">${esc(t(lugar === 'cuarto' ? 'modo.cuarto.x' : 'modo.remoto.x'))}</p>`;
+  h += `<div class="md-op"><span>${esc(t('modo.reglas'))}</span><span class="md-pills">${pill(nombre + 'Reglas', 'todos', reglas === 'todos', t('modo.todos'))}${pill(nombre + 'Reglas', 'equipos', reglas === 'equipos', t('modo.equipos'))}</span></div>`;
+  return h;
+}
+function htmlTiempo(id, s, modo) {
+  if (!esGuerra(modo)) return '';
+  const ops = Co.TIEMPOS.map((x) => `<option value="${x}"${x === s ? ' selected' : ''}>${esc(t('modo.tiempoN', { n: x / 60 }))}</option>`).join('');
+  return `<label class="md-op"><span>${esc(t('modo.tiempo'))}</span><select id="${id}">${ops}</select></label>`;
+}
+function htmlCuarto(idRadio, idDet, o, modo) {
+  if (modo !== 'cuarto') return '';
+  const ops = Co.RADIOS.map((r) => `<option value="${r}"${r === o.radio ? ' selected' : ''}>${esc(t('modo.areaN', { n: String(r * 2).replace('.', ',') }))}</option>`).join('');
+  let h = `<label class="md-op"><span>${esc(t('modo.area'))}</span><select id="${idRadio}">${ops}</select></label>`;
+  if (hayDeteccion) h += `<label class="md-op"><span>${esc(t('modo.deteccion'))}</span><input type="checkbox" id="${idDet}"${o.det ? ' checked' : ''}></label>`;
+  return h;
 }
 function htmlMixto(id, on, modo) {
-  if (modo === 'zonas') return '';
+  if (modo === 'zonas' || modo === 'cuarto') return '';
   return `<label class="md-op"><span>${esc(t('modo.mixto'))}</span><input type="checkbox" id="${id}"${on ? ' checked' : ''}></label>`;
 }
 // Guerra (todos / equipos): vidas por jugador, de 1 a 5, o sin límite (gana quien llegue al límite de bajas).
@@ -82,6 +161,15 @@ function htmlEscenario(id) {
   return `<label class="md-op"><span>${esc(t('esc.titulo'))}</span><select id="${id}">${ops}</select></label>`;
 }
 function textoVidas(n) { return n > 0 ? t('modo.vidasN', { n }) : t('modo.vidasSinLimite'); }
+/** Una línea con el modo de la sala, para los invitados: "Guerra · Mismo cuarto · Equipos · Vidas: 3 · 5 min · Apagón". */
+export function resumenModo(c) {
+  if (c.modo === 'zonas') return `${t('modo.zonas')} · ${t('esc.' + Esc.idActual())}`;
+  const partes = [t('modo.guerra'), t(c.modo === 'cuarto' ? 'modo.cuarto' : 'modo.remoto'), t('modo.' + (c.modo === 'cuarto' ? c.reglas : c.modo))];
+  if (c.modo !== 'cuarto' && c.mixto) partes.push(t('modo.mixtoCorto'));
+  partes.push(textoVidas(c.vidas), t('modo.tiempoN', { n: (c.tiempo || TIEMPO) / 60 }));
+  if (c.modo !== 'cuarto') partes.push(t('esc.' + Esc.idActual()));
+  return partes.join(' · ');
+}
 
 function pintarFormulario() {
   if (!form || !visibleForm) return;
@@ -89,19 +177,56 @@ function pintarFormulario() {
   let maxOps = '';
   for (let i = 2; i <= 8; i++) maxOps += `<option value="${i}"${i === o.max ? ' selected' : ''}>${i}</option>`;
   form.innerHTML = `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModo', o.modo)}</div>` +
-    htmlMixto('mdMixto', o.mixto, o.modo) + htmlVidas('mdVidas', o.vidas, o.modo) +
+    htmlMixto('mdMixto', o.mixto, o.modo) + htmlVidas('mdVidas', o.vidas, o.modo) + htmlTiempo('mdTiempo', o.tiempo, o.modo) +
+    htmlCuarto('mdRadio', 'mdDet', o, o.modo) +
     `<label class="md-op"><span>${esc(t('modo.maxJugadores'))}</span><select id="mdMax">${maxOps}</select></label>`;
-  escuchar(form, 'input[name="mdModo"]', 'change', (e) => elegir({ modo: e.target.value }));
-  escuchar(form, '#mdMixto', 'change', (e) => elegir({ mixto: e.target.checked }));
+  cablearOpciones(form, 'mdModo', 'mdMixto', 'mdVidas', 'mdTiempo', 'mdRadio', 'mdDet');
   escuchar(form, '#mdMax', 'change', (e) => elegir({ max: +e.target.value }));
-  escuchar(form, '#mdVidas', 'change', (e) => elegir({ vidas: +e.target.value }));
+}
+function cablearOpciones(raiz, nModo, idMixto, idVidas, idTiempo, idRadio, idDet) {
+  escuchar(raiz, `input[name="${nModo}"]`, 'change', (e) => elegir({ modo: e.target.value }));
+  escuchar(raiz, `input[name="${nModo}Lugar"]`, 'change', (e) => elegir({ lugar: e.target.value }));
+  escuchar(raiz, `input[name="${nModo}Reglas"]`, 'change', (e) => elegir({ reglas: e.target.value }));
+  escuchar(raiz, '#' + idMixto, 'change', (e) => elegir({ mixto: e.target.checked }));
+  escuchar(raiz, '#' + idVidas, 'change', (e) => elegir({ vidas: +e.target.value }));
+  escuchar(raiz, '#' + idTiempo, 'change', (e) => elegir({ tiempo: +e.target.value }));
+  escuchar(raiz, '#' + idRadio, 'change', (e) => elegir({ radio: +e.target.value }));
+  escuchar(raiz, '#' + idDet, 'change', (e) => elegir({ det: e.target.checked }));
+}
+
+// ------------------------------------------------------------ código QR de la sala (mismo cuarto)
+let qrCaja = null, qrTexto = '', qrMatriz = null;
+/** Para pruebas: el último QR pintado { texto, matriz }. */
+export function qrSala() { return qrTexto ? { texto: qrTexto, matriz: qrMatriz } : null; }
+function pintarQR(mostrar) {
+  if (!qrCaja && mostrar) {
+    estilosGuerra();
+    qrCaja = document.createElement('div');
+    qrCaja.id = 'mdQR'; qrCaja.className = 'md-qr';
+    qrCaja.innerHTML = '';
+    const cv = document.createElement('canvas');
+    if (cv.setAttribute) cv.setAttribute('aria-hidden', 'true');
+    const p = document.createElement('p'); p.className = 'md-cuenta';
+    qrCaja.appendChild(cv); qrCaja.appendChild(p);
+    qrCaja._cv = cv; qrCaja._p = p;
+    insertarAntes($('salaEstado'), qrCaja, $('pSala'));
+  }
+  if (!qrCaja) return;
+  qrCaja.hidden = !mostrar;
+  if (!mostrar) return;
+  qrCaja._p.textContent = t('lobby.qrTexto');
+  const link = Co.enlace();
+  if (link && link !== qrTexto) {
+    qrTexto = link;
+    Qr.pintar(qrCaja._cv, link, 200).then((m) => { if (qrTexto === link) qrMatriz = m; }).catch(() => { qrCaja.hidden = true; });
+  }
 }
 
 // ------------------------------------------------------------ sala de espera
 let sala = null;
 function crearSala() {
   if (sala) return;
-  estilos();
+  estilosGuerra();
   sala = document.createElement('div');
   sala.className = 'md-panel';
   sala.id = 'mdSala';
@@ -111,7 +236,11 @@ function crearSala() {
 /** Datos de la sala para la interfaz y las pruebas. */
 export function estadoSala() {
   const l = Co.lista();
-  return { modo: Co.coop.modo, mixto: Co.coop.mixto, max: Co.coop.max, vidas: Co.coop.vidas, jugadores: l, listos: l.filter((p) => p.listo).length };
+  const c = Co.coop;
+  return {
+    modo: c.modo, mixto: c.mixto, max: c.max, vidas: c.vidas, jugadores: l, listos: l.filter((p) => p.listo).length,
+    reglas: c.reglas, tiempo: c.tiempo, radio: c.radio, det: c.det,
+  };
 }
 
 export function pintarSala() {
@@ -120,9 +249,12 @@ export function pintarSala() {
   const c = Co.coop, l = Co.lista();
   let h = '';
   if (c.host && !c.enPartida) {
-    h += `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModoSala', c.modo)}</div>` + htmlMixto('mdMixtoSala', c.mixto, c.modo) + htmlVidas('mdVidasSala', c.vidas, c.modo) + htmlEscenario('mdEscSala');
+    const o = { radio: c.radio, det: c.det };
+    h += `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModoSala', c.modo)}</div>` + htmlMixto('mdMixtoSala', c.mixto, c.modo) +
+      htmlVidas('mdVidasSala', c.vidas, c.modo) + htmlTiempo('mdTiempoSala', c.tiempo, c.modo) + htmlCuarto('mdRadioSala', 'mdDetSala', o, c.modo) + htmlEscenario('mdEscSala');
   } else {
-    h += `<p class="md-cuenta"><b>${esc(t('modo.' + c.modo))}</b>${c.modo !== 'zonas' && c.mixto ? ' · ' + esc(t('modo.mixtoCorto')) : ''}${c.modo !== 'zonas' ? ' · ' + esc(textoVidas(c.vidas)) : ''} · ${esc(t('esc.' + Esc.idActual()))}</p>`;
+    h += `<p class="md-cuenta">${esc(resumenModo(c))}</p>`;
+    if (c.modo === 'cuarto') h += `<p class="md-cuenta">${esc(t('modo.cuarto.x'))}</p>`;
   }
   h += `<p class="md-cuenta">${esc(t('lobby.jugadores', { n: l.length, max: c.max }))}</p><ul class="md-lista">`;
   for (const p of l) {
@@ -136,9 +268,8 @@ export function pintarSala() {
   if (!c.host) h += `<button type="button" id="mdListo" class="btn ${c.listo ? 'secundario' : 'primario'}">${esc(t(c.listo ? 'lobby.noListo' : 'lobby.estoyListo'))}</button>`;
   sala.innerHTML = h;
   sala.hidden = false;
-  escuchar(sala, 'input[name="mdModoSala"]', 'change', (e) => elegir({ modo: e.target.value }));
-  escuchar(sala, '#mdMixtoSala', 'change', (e) => elegir({ mixto: e.target.checked }));
-  escuchar(sala, '#mdVidasSala', 'change', (e) => elegir({ vidas: +e.target.value }));
+  cablearOpciones(sala, 'mdModoSala', 'mdMixtoSala', 'mdVidasSala', 'mdTiempoSala', 'mdRadioSala', 'mdDetSala');
+  pintarQR(c.host && c.modo === 'cuarto' && !c.enPartida);
   escuchar(sala, '#mdEscSala', 'change', (e) => { Esc.elegir(e.target.value); Co.configurar({}); });
   escuchar(sala, '#mdListo', 'click', () => Co.ponerListo(!Co.coop.listo));
 }
