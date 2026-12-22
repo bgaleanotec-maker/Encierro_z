@@ -12,6 +12,8 @@ import * as Lobby from './lobby.js';
 import { t, texto, setLang, getLang, availableLangs, applyDom, onLang } from './i18n.js';
 import { esVertical, cambiarOrientacion, cambiarMano, alRotar } from './orientacion.js';
 import * as EscUI from './escenarios-ui.js';
+import * as Esc from './escenarios.js';
+import { permisos, bloqueo, montarBoton } from './tienda/index.js';
 
 const $ = (id) => document.getElementById(id);
 const PANTALLAS = ['pTitulo', 'pTutorial', 'pPausa', 'pFin', 'pNombre', 'pSala', 'pApp'];
@@ -122,6 +124,7 @@ function avisarPunteria() {
 function empezarSolo() {
   Co.cerrar();
   G.red = null;
+  if (!permisos({ modo: 'solo' }).escenario(Esc.idActual())) Esc.elegir(Esc.camaraDisponible() ? 'apagon' : 'niebla');
   nuevaPartida(false);
   mostrar(null);
   iniciarOleada(1);
@@ -416,6 +419,12 @@ function salaInvitado() {
   mostrar('pSala');
 }
 
+function crearSala() {
+  if (permisos().crearSala) { pedirNombre('crear'); return; }
+  mostrar('pTitulo');
+  H.avisoGlobal(bloqueo('sala'), 4200);
+}
+
 async function copiarEnlace() {
   const url = Co.enlace();
   let ok = false;
@@ -474,7 +483,8 @@ export function iniciarPantallas() {
   G.ui = { fin: alFin, app: mostrarApp };
 
   $('btnSolo').addEventListener('click', () => { prepararSensores(); conTutorial(() => EscUI.antesDeJugar(empezarSolo, ocultarPantallas)); });
-  $('btnCoop').addEventListener('click', () => pedirNombre('crear'));
+  $('btnCoop').addEventListener('click', crearSala);
+  montarBoton($('btnCoop').parentElement, $('btnCoop').nextSibling);
   $('formNombre').addEventListener('submit', enviarNombre);
   $('btnNombreVolver').addEventListener('click', () => { Co.cerrar(); limpiarUrl(); mostrar('pTitulo'); });
   $('btnWhatsapp').addEventListener('click', abrirWhatsapp);
@@ -497,7 +507,7 @@ export function iniciarPantallas() {
   $('btnInvitarFin').addEventListener('click', () => {
     if (Co.conectado()) { volverSala(); return; }
     salir();
-    pedirNombre('crear');
+    crearSala();
   });
   $('btnMenuFin').addEventListener('click', salirAlMenu);
   $('btnAppCerrar').addEventListener('click', cerrarApp);

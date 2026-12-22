@@ -71,9 +71,10 @@ export function esApp() {
   return false;
 }
 
-// 'ok' | 'oleada' | 'app'
-export function disponibilidad(def, oleada, app) {
-  if (def.soloApp && !app) return 'app';
+// 'ok' | 'oleada' | 'app' | 'pase'. permisos: los de la tienda (www/js/tienda); mandan sobre soloApp.
+export function disponibilidad(def, oleada, app, permisos) {
+  if (permisos) { if (!permisos.arma(def.id)) return app ? 'pase' : 'app'; }
+  else if (def.soloApp && !app) return 'app';
   if (oleada < def.oleada) return 'oleada';
   return 'ok';
 }
@@ -89,7 +90,7 @@ export function crearInventario() {
 
 export function reponerMunicion(inv) {
   for (const w of inv) {
-    if (w.def.reservaMax === Infinity || w.def.reponer <= 0) continue;
+    if (w.def.reservaMax === Infinity || w.reserva === Infinity || w.def.reponer <= 0) continue;
     w.reserva = Math.min(w.def.reservaMax, w.reserva + w.def.reponer);
   }
 }

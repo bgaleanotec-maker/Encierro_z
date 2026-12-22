@@ -4,6 +4,8 @@ import * as Esc from './escenarios.js';
 import * as Cal from './calibracion.js';
 import { camara } from './camera.js';
 import { t, onLang } from './i18n.js';
+import { permisos, bloqueo, alCambiar as alCambiarTienda } from './tienda/index.js';
+import { avisoGlobal } from './hud.js';
 
 const $ = (id) => document.getElementById(id);
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -35,10 +37,13 @@ export function iniciarTitulo() {
   if (!lista) return;
   lista.addEventListener('click', (e) => {
     const b = e && e.target && e.target.closest ? e.target.closest('[data-esc]') : null;
-    if (b && b.dataset && b.dataset.esc) Esc.elegir(b.dataset.esc);
+    if (!b || !b.dataset || !b.dataset.esc) return;
+    if (permisos({ modo: 'solo' }).escenario(b.dataset.esc)) Esc.elegir(b.dataset.esc);
+    else avisoGlobal(bloqueo('escenario'), 3200);
   });
   pintarTitulo();
   Esc.alCambiar(pintarTitulo);
+  alCambiarTienda(pintarTitulo);
   onLang(pintarTitulo);
 }
 
@@ -48,8 +53,9 @@ export function pintarTitulo() {
   lista.innerHTML = Esc.ORDEN.map((id) => {
     const E = Esc.ESCENARIOS[id];
     const on = id === sel;
+    const cerrado = !permisos({ modo: 'solo' }).escenario(id);
     return `<button type="button" class="esc-op${on ? ' sel' : ''}" data-esc="${id}" role="radio" aria-checked="${on}">` +
-      `<b><i style="background:${E.color}"></i>${esc(t('esc.' + id))}</b><small>${esc(t('esc.' + id + '.x'))}</small></button>`;
+      `<b><i style="background:${E.color}"></i>${esc(t('esc.' + id))}</b><small>${esc(cerrado ? t('esc.enPase') : t('esc.' + id + '.x'))}</small></button>`;
   }).join('');
 }
 

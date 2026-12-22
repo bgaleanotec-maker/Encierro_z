@@ -127,7 +127,7 @@ export function empezar(m) {
     if (p) { f.x = f.tx = +p[0]; f.z = f.tz = +p[1]; f.a = f.ta = Math.atan2(-f.x, -f.z); f.conPos = true; }
   }
   G.red = null;
-  nuevaPartida(false);
+  nuevaPartida(false, { modo: v.modo, invitado: !coop.host });
   Cb.reiniciar(v.vidas); // 0 = sin límite de vidas
   G.modo = modo;
   G.oleada = 5; // armas disponibles desde el inicio (las de la app siguen pidiendo la app)

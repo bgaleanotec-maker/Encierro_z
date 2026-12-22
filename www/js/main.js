@@ -7,6 +7,7 @@ import { iniciarControles } from './input.js';
 import { iniciarPantallas, alternarPausa } from './screens.js';
 import { pedirAyuda } from './coop.js';
 import * as Z from './enemies.js';
+import { iniciarTienda } from './tienda/index.js';
 
 const raiz = document.documentElement;
 if (CONFIG.colorPrimario) raiz.style.setProperty('--primario', CONFIG.colorPrimario);
@@ -14,6 +15,7 @@ document.title = CONFIG.nombre || document.title;
 const tc = document.querySelector('meta[name="theme-color"]');
 if (tc && CONFIG.colorFondo) tc.setAttribute('content', CONFIG.colorFondo);
 
+iniciarTienda({ web: !G.app }); // antes de las pantallas: el menú pregunta qué está abierto
 iniciarHud();
 iniciarPunteria(); // en Android no requiere permiso; da vida a la pantalla de título
 iniciarControles({ pausa: alternarPausa, ayuda: pedirAyuda });

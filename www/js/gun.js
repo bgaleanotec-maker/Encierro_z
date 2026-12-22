@@ -5,6 +5,7 @@ import { cam } from './world.js';
 import * as S from './audio.js';
 import { haptico } from './fx-haptics.js';
 import { settings } from './settings.js';
+import * as Aspectos from './tienda/aspectos.js';
 
 // ================================================================ materiales
 function mat(r, g, b, ks, sh, rim, extra) {
@@ -29,6 +30,16 @@ const M = {
   rojo: mat(150, 30, 26, 0.35, 20, 0.15, { suave: true }),
   negro: mat(22, 22, 24, 0.4, 24, 0.16),
 };
+
+// Aspectos comprados: cx reemplaza el color c del material mientras se dibuja esa arma.
+Aspectos.registrarPintor();
+let conAspecto = '';
+function vestir(id) {
+  const f = `${id}|${Aspectos.firma(id)}`;
+  if (f === conAspecto) return;
+  conAspecto = f;
+  for (const k in M) M[k].cx = Aspectos.color(id, k);
+}
 
 // ================================================================ geometría
 function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
@@ -516,7 +527,7 @@ function sombra(m, nx, ny, nz, px, py, pz, normalizar) {
     fl = Math.max(0, (nx * lx + ny * ly + nz * lz) * ll) * luzFlash * Math.min(1.6, 0.09 * ll);
   }
   const prof = Math.max(0.72, Math.min(1.08, 1.1 - (pz - 0.28) * 0.45));
-  const c = m.c;
+  const c = m.cx || m.c;
   const kd = (amb + (m.amb || 0) + dk * (m.kd || 0.95)) * prof;
   return col(
     c[0] * (kd + df * 0.16) + sp * 255 + rim * 150 + fl * 255,
@@ -921,6 +932,7 @@ function poseRecarga(id, k) {
 // ================================================================ dibujo principal
 // estado: { id, ads 0..1, kick 0..1, recarga -1|0..1, cambio 0..1, t, swayX, swayY, flash }
 export function dibujarArma(ctx, e) {
+  vestir(e.id);
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   // Zurdos: el arma (con su mano, casquillos y humo) se dibuja en espejo.
   const espejo = settings.mano === 'izq';

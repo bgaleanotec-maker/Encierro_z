@@ -105,7 +105,7 @@ export function empezar(m) {
   z.revivir.clear();
   for (const k in ultimos) delete ultimos[k];
   prepararRed();
-  nuevaPartida(true);
+  nuevaPartida(true, { modo: 'zonas', invitado: !coop.host });
   G.modo = modo;
   iniciarOleada(1);
 }

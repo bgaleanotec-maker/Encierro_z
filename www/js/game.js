@@ -15,6 +15,7 @@ import * as Cb from './combate.js';
 import * as Gr from './granadas.js';
 import { haptico } from './fx-haptics.js';
 import * as Esc from './escenarios.js';
+import { abrirPartida, cerrarPartida, permisos, bloqueo } from './tienda/index.js';
 
 const D2R = Math.PI / 180;
 const FOV_HIP = 70 * D2R, FOV_ADS = 48 * D2R;
@@ -35,11 +36,15 @@ export const G = {
   ui: null,  // ganchos de interfaz: fin(stats), app(def)
   W: 1, H: 1, dpr: 1, ctx: null, canvas: null,
   ultimaArma: '',
+  cobro: null, // permisos y ventajas de esta partida (www/js/tienda), congelados al empezar
 };
 
 // ------------------------------------------------------------ partida
-export function nuevaPartida(coop) {
+/** ctx: { modo: 'solo'|'zonas'|'todos'|'equipos'…, invitado: si juega en la sala de otra persona }. */
+export function nuevaPartida(coop, ctx) {
   G.coop = !!coop;
+  const quien = ctx || { modo: coop ? 'zonas' : 'solo' };
+  G.cobro = abrirPartida(quien) || permisos(quien);
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
   G.modo = null; G.sinFin = false; // el modo multijugador se vuelve a poner después, si aplica
   G.hp = G.max; G.oleada = 0; G.puntos = 0; G.bajas = 0;
@@ -49,7 +54,11 @@ export function nuevaPartida(coop) {
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
   Z.limpiar(); limpiarFx();
-  Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
+  const extra = G.cobro.extra || { vidas: 0, botiquines: 0, granadas: 0 }; // kit de supervivencia
+  Cb.reiniciar(Cb.VIDAS + extra.vidas); Gr.reiniciar();
+  Cb.C.botiquinesMax = 2 + extra.botiquines; Cb.C.botiquines += extra.botiquines;
+  Gr.inv.granadas += extra.granadas;
+  if (G.cobro.municionIlimitada) for (const w of G.inv) w.reserva = Infinity;
   G.estado = 'juego';
   H.resetHud();
   H.hudCaido(false);
@@ -82,8 +91,8 @@ export function iniciarOleada(n) {
   let sub = t(n === 1 ? 'juego.aguanta' : 'juego.recibiste');
   for (const w of G.inv) {
     if (w.def.oleada === n && n > 1 && prev < n) {
-      if (disponibilidad(w.def, n, G.app) === 'ok') sub = t('juego.nuevaArma', { arma: w.def.nombre });
-      else if (w.def.soloApp && !G.app) sub = t('juego.armaEnApp', { arma: w.def.nombre });
+      if (disponibilidad(w.def, n, G.app, G.cobro) === 'ok') sub = t('juego.nuevaArma', { arma: w.def.nombre });
+      else if (!G.app && disponibilidad(w.def, n, G.app, G.cobro) === 'app') sub = t('juego.armaEnApp', { arma: w.def.nombre });
     }
   }
   const ban = G.modo && G.modo.banner ? G.modo.banner(n, sub) : null;
@@ -175,6 +184,7 @@ export function seguir() {
 
 export function salir() {
   G.estado = 'titulo';
+  cerrarPartida();
   G.coop = false;
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
   G.modo = null; G.sinFin = false;
@@ -245,6 +255,7 @@ export function matarJugador() { if (G.estado === 'juego' && !G.caido) { G.hp = 
 export function finPartida() {
   if (G.estado === 'fin' || G.estado === 'titulo') return;
   G.estado = 'fin';
+  cerrarPartida();
   G.gatillo = false; G.apuntando = false;
   const best = record();
   const total = G.coop && G.red ? G.puntos + G.red.puntosCompanero() : G.puntos;
@@ -264,7 +275,8 @@ export function cambiarArma(i) {
   if (G.estado !== 'juego' || G.caido) return;
   const w = G.inv[i];
   if (!w) return;
-  const disp = disponibilidad(w.def, Math.max(1, G.oleada), G.app);
+  const disp = disponibilidad(w.def, Math.max(1, G.oleada), G.app, G.cobro);
+  if (disp === 'pase') { H.hudAviso(bloqueo('arma', w.def.nombre), 2600); return; } // sin abrir nada en plena partida
   if (disp === 'app') { if (G.ui) G.ui.app(w.def); return; }
   if (disp === 'oleada') { H.hudAviso(t('juego.armaBloqueada', { arma: w.def.nombre, n: w.def.oleada })); return; }
   if (i === G.cur) return;
@@ -277,7 +289,7 @@ export function ciclarArma(dir) {
   const n = G.inv.length;
   for (let k = 1; k < n; k++) {
     const i = (G.cur + dir * k + n * 4) % n;
-    if (disponibilidad(G.inv[i].def, Math.max(1, G.oleada), G.app) === 'ok') { cambiarArma(i); return; }
+    if (disponibilidad(G.inv[i].def, Math.max(1, G.oleada), G.app, G.cobro) === 'ok') { cambiarArma(i); return; }
   }
   H.hudAviso(t('juego.sinOtraArma'));
 }
@@ -294,7 +306,7 @@ export function recargar() {
 
 function disparar() {
   const w = armaActual(), def = w.def;
-  w.cargador--;
+  if (!G.cobro || !G.cobro.municionIlimitada) w.cargador--;
   G.fuegoCd = def.cadencia;
   G.kick = 1;
   G.shake = Math.min(18, G.shake + def.sacudida);
@@ -450,7 +462,7 @@ export function actualizarHud() {
   H.hudPuntos(G.puntos, G.mult);
   if (G.modo && G.modo.hud) G.modo.hud(quedan());
   else H.hudOleada(Math.max(1, G.oleada), quedan());
-  H.hudArmas(G.inv, G.cur, Math.max(1, G.oleada), G.app);
+  H.hudArmas(G.inv, G.cur, Math.max(1, G.oleada), G.app, G.cobro);
   H.hudMunicion(armaActual());
   H.hudVidas(Cb.C);
   H.hudEquipo(Cb.C, Gr.inv, Gr.mano.activo);

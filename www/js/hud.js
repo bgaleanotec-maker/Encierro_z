@@ -58,12 +58,13 @@ export function hudOleada(n, quedan) {
   set('quedan', el.quedan, quedan === 1 ? t('hud.queda1') : t('hud.quedan', { n: quedan }));
 }
 
-export function hudArmas(inv, cur, oleada, app) {
+export function hudArmas(inv, cur, oleada, app, permisos) {
   for (let i = 0; i < inv.length; i++) {
     const w = inv[i], s = el.slots[i];
-    const disp = disponibilidad(w.def, oleada, app);
+    const disp = disponibilidad(w.def, oleada, app, permisos);
     let txt;
     if (disp === 'app') txt = t('hud.soloApp');
+    else if (disp === 'pase') txt = t('hud.pase');
     else if (disp === 'oleada') txt = t('hud.oleada', { n: w.def.oleada });
     else txt = `${w.cargador}/${w.reserva === Infinity ? '∞' : w.reserva}`;
     const k = `${disp}|${i === cur}|${txt}`;
@@ -74,7 +75,7 @@ export function hudArmas(inv, cur, oleada, app) {
     s.b.classList.toggle('bloqueada', disp !== 'ok');
     s.b.classList.toggle('app', disp === 'app');
     s.lock.hidden = disp === 'ok';
-    const estado = disp === 'ok' ? txt : (disp === 'app' ? t('hud.armaEnApp') : t('hud.armaEnOleada', { n: w.def.oleada }));
+    const estado = disp === 'ok' ? txt : (disp === 'app' ? t('hud.armaEnApp') : disp === 'pase' ? t('hud.armaEnPase') : t('hud.armaEnOleada', { n: w.def.oleada }));
     s.b.setAttribute('aria-label', t('hud.armaAria', { arma: w.def.nombre, estado }));
   }
 }
