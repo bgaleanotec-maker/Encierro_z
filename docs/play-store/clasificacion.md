@@ -1,61 +1,67 @@
-# Clasificación de contenido (IARC) — Encierro Z
+# Edad, clasificación y anuncios: respuestas propuestas
 
-Play Console → *Política y programas → Contenido de la app → Clasificación del contenido*. Todas las apps necesitan una clasificación IARC; mentir en el cuestionario puede llevar a la eliminación o suspensión de la app (https://support.google.com/googleplay/android-developer/answer/9898843).
+Son declaraciones de Brian: las revisa y las envía él. Responde siempre según el paquete que subes. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
 
-Las preguntas exactas las genera el cuestionario según la categoría y pueden cambiar de redacción. Abajo están las respuestas sugeridas por tema; responde según lo que **la versión que subes** realmente contiene.
+## Decisión de Brian: una sola edad
 
-## Datos iniciales
+**Propuesta: 16 años en adelante.** Está puesta igual en la ficha, la política y el mensaje a los probadores. Falta que la confirmes.
 
-| Pregunta | Respuesta sugerida |
+| Opción | A favor | En contra |
+|---|---|---|
+| **16+** (recomendada) | Encaja con zombis heridos, sangre y jugadores que se eliminan entre sí. Llega a más gente que 18+. | Parte del público es menor de edad. En Brasil, Texas y California hay reglas para tratar esa edad. |
+| 18+ | Menos obligaciones con menores. Se puede pedir a Google que no la muestre a quienes identifica como menores. | Pierdes adolescentes, que juegan mucho este género. |
+| 13+ | El público más amplio. | Google no considera apto para 13 a 15 lo que hace atractiva la violencia. No la recomiendo. |
+
+Si eliges otra, cambia `edad` en `datos.json`, corre `render.py` y ajusta esta página y `prueba-cerrada.md`.
+
+La edad que declaras y la clasificación por país son cosas distintas. La segunda la calcula el cuestionario y puede salir 12, 16 o 18 según el país. Si sale más alta que la tuya, sube la tuya.
+
+## Público objetivo (*Target audience and content*)
+
+- Edades: marca **16 a 17** y **18 o más**. Ninguna menor.
+- Restringir a menores: no aplica, solo existe si marcas únicamente 18 o más.
+- La ficha no usa dibujos infantiles ni personajes para niños.
+
+## Cuestionario de clasificación (IARC)
+
+Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
+
+| Tema | Prueba (versión 1.0) | Lanzamiento | Qué se ve en el juego |
+|---|---|---|---|
+| Violencia | **Sí** | **Sí** | Se dispara a zombis y a otros jugadores. |
+| Contra seres con apariencia humana | **Sí** | **Sí** | Los zombis tienen forma humana. En Todos contra todos y Equipos los demás jugadores se ven como soldados y **se eliminan entre sí**. |
+| Estilo | Dibujado, no parece real | Igual | Figuras planas con sombras. Si pide escoger, no es realista. |
+| Sangre | **Sí** | **Sí** | Manchas en los zombis, partículas al acertar, también en jugadores. En la versión 2, gotas en el borde de la pantalla al sangrar. |
+| Desmembramiento o mutilación | No | No | Ningún cuerpo se parte. |
+| Heridas del jugador | No | **Sí** | Brazo, pierna y sangrado, con vendas y botiquines. |
+| Violencia cuerpo a cuerpo | No | **Sí, si entra** el golpe con arma, puño o patada que pidió Brian | |
+| Premia matar o apuntar a la cabeza | **Sí** | **Sí** | Da puntos por eliminar y más por acertar en la cabeza. |
+| Miedo o terror | **Sí** | **Sí** | Zombis que se acercan, oscuridad, sustos y sirenas. |
+| Armas de fuego y explosivos | **Sí** | **Sí** | Pistola, escopeta, rifle y magnum. La versión 2 suma granadas. No enseña a usar armas reales. |
+| Violencia sexual o tortura | No | No | |
+| Sexo, desnudez, groserías, drogas, alcohol | No | No | Los nombres de jugador los escribe cada persona. |
+| Apuestas o azar pagado | No | No | No hay cajas sorpresa ni monedas. |
+| Las personas interactúan | **Sí** | **Sí** | Salas de 2 a 8 por enlace. Ven los nombres de los demás. |
+| Chat, voz, fotos o video entre personas | No | No | |
+| Comparte la ubicación con otros | No | No | No la usa. |
+| Compras digitales | **No** | **Sí** | Pase y paquetes por Google Play. La 1.0 no vende nada. |
+
+**Lo que puede salir**, como estimación y no como promesa: entre 12 y 16 en el sistema general, *Teen* en Estados Unidos y Canadá, y 16 en Europa y Alemania. La sangre y la Guerra entre jugadores empujan hacia arriba.
+
+Ante la duda, responde lo más estricto. Google puede retirar una app por respuestas falsas, y una edad más alta cuesta mucho menos.
+
+## Anuncios
+
+- ¿Contiene anuncios? **No.**
+- ¿Usa el identificador de publicidad? **No.** El manifiesto no pide ese permiso.
+
+## Otras declaraciones
+
+| Pregunta | Respuesta |
 |---|---|
-| Correo para el certificado | [PENDIENTE: correo de soporte] (llegan ahí los certificados y las apelaciones) |
-| Categoría | **Juego** (Game) — no «Entretenimiento» ni «Utilidad» |
+| Acceso a la app | Todo disponible sin usuario ni contraseña |
+| Nota para el revisor | «Para ver el modo con amigos: Jugar con alguien > Crear sala > Copiar enlace, y ábrelo en otro celular.» |
+| Función financiera, salud, noticias, gobierno, VPN | No |
+| Permisos especiales que exijan formulario | Ninguno |
 
-## Respuestas sugeridas
-
-| Tema | Respuesta | Por qué |
-|---|---|---|
-| ¿Hay violencia? | **Sí** | Se dispara a zombis y mueren. |
-| Tipo de violencia | **Violencia contra personajes de fantasía** (fantasy violence), **no** violencia realista contra humanos | Los objetivos son zombis, criaturas ficticias; no hay humanos vivos ni civiles como blancos; los jugadores no se pueden herir entre sí. Ver la nota de riesgo abajo. |
-| ¿Violencia contra personajes de apariencia humana realista? | **No**, si los zombis son estilizados (dibujados, no fotorrealistas). **Sí**, si se ven como personas reales heridas. | Es la pregunta que más mueve la edad. Decídelo mirando los sprites finales. |
-| ¿Sangre? | **Sí** — partículas de sangre al impactar | Hay que declararla aunque sea poca. |
-| ¿Sangre realista / charcos / salpicaduras que permanecen? | **No** | Son partículas breves que desaparecen. |
-| ¿Gore, desmembramiento, mutilación? | **No** | No hay partes del cuerpo que se separen. |
-| ¿Violencia sexual, tortura? | **No** | — |
-| ¿Contenido que da miedo / terror? | **Sí** | Es un juego de terror: zombis que aparecen por la espalda, sustos. |
-| Armas | **Sí, armas de fuego** (pistola, escopeta, rifle, mágnum) usadas contra zombis | No hay instrucciones de armas reales ni venta. |
-| Lenguaje soez / groserías | **No** (confirmar en textos y audios del juego) | — |
-| Contenido sexual o desnudos | **No** | — |
-| Drogas, alcohol, tabaco | **No** | — |
-| Apuestas o simulación de apuestas | **No** | No hay cajas de botín, monedas ni premios. |
-| Compras dentro de la app / artículos digitales | **No** | — |
-| ¿Los usuarios pueden interactuar o intercambiar contenido? | **Sí** | En cooperativo, dos jugadores juegan juntos por internet y ven el nombre que el otro escribió. |
-| ¿Hay chat de texto, voz o video entre usuarios? | **No** | Solo se comparten el nombre de jugador y el estado de la partida. |
-| ¿Se comparten fotos, la cámara o contenido creado por el usuario? | **No** | La imagen de la cámara nunca sale del celular. |
-| ¿Se comparte la ubicación del usuario con otros usuarios? | **No** | No se usa ubicación. (La conexión WebRTC sí intercambia direcciones IP, pero el juego no muestra ninguna ubicación.) |
-| ¿La app permite comprar bienes digitales? | **No** | — |
-| ¿Contiene publicidad? | **No** | — |
-| ¿Es un navegador web o buscador? | **No** | — |
-
-### Nota de riesgo: «fantasía» frente a «realista»
-Los sistemas como PEGI tratan la violencia contra personajes **de apariencia humana** (y un zombi lo es) con más rigor que la de fantasía. Si los zombis se ven humanos y sangran, el cuestionario puede llevarlo a 16+ aunque sean ficticios. Marcar «fantasía» cuando el arte es realista sería una declaración falsa; si dudas, responde la opción más estricta: subir de 12 a 16 cuesta poco, una suspensión cuesta la app.
-
-## Rango de clasificación esperado
-
-Con las respuestas de arriba (zombis estilizados, sangre en partículas, terror, interacción entre usuarios):
-
-| Autoridad / región | Lo más probable | Posible si los zombis se ven realistas |
-|---|---|---|
-| IARC genérica (Colombia y la mayoría de países sin sistema propio) | 12+ | 16+ |
-| ESRB (EE. UU., Canadá) | Teen (T) — Violencia, Sangre | Mature 17+ (poco probable sin gore) |
-| PEGI (Europa) | 12 — Violencia, Miedo | 16 |
-| USK (Alemania) | 12 | 16 |
-| ClassInd (Brasil) | 12 | 14 o 16 |
-| Descriptor de interacción | «Los usuarios interactúan» (Users Interact) | Igual |
-
-**Incertidumbre:** es una estimación a partir de cómo suelen clasificar juegos parecidos; la edad real la calcula IARC al enviar el cuestionario y puede salir un escalón por encima o por debajo. Si sale más alta de lo esperado y crees que está mal, se puede apelar desde el enlace del correo del certificado.
-
-## Coherencia con el resto de la consola
-- **Público objetivo**: 13–15, 16–17 y 18+ (sin franjas menores de 13). Si IARC da 16+, deja solo 16–17 y 18+.
-- La ficha no debe atraer a niños (nada de dibujos infantiles en ícono ni capturas).
-- Si más adelante agregas chat, compras o anuncios, **hay que rehacer el cuestionario** antes de publicar esa versión.
+Fuentes, leídas el 22 de diciembre de 2026: [clasificación](https://support.google.com/googleplay/android-developer/answer/9859655), [definiciones por edad](https://globalratings.com/ratings-definitions/), [público objetivo](https://support.google.com/googleplay/android-developer/answer/9867159).

@@ -1,0 +1,14 @@
+{
+  "_nota": "Datos de la publicación que mandan sobre marca.json. Lo que empieza por PENDIENTE lo pone Brian. No subas aquí cédula, dirección ni teléfono: el repositorio es público; pásalos solo al generar la versión que se publica.",
+  "desarrollador": "Cumpliasoft Games",
+  "responsable": "",
+  "direccion": "",
+  "telefono": "",
+  "email_soporte": "",
+  "domicilio": "Bogotá D.C., Colombia",
+  "url_privacidad": "https://encierro-z.onrender.com/privacidad.html",
+  "edad": "16",
+  "verificador_compras": "",
+  "fecha": "22 de diciembre de 2026",
+  "fecha_en": "December 22, 2026"
+}

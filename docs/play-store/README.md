@@ -1,45 +1,33 @@
-# Documentos para Google Play
+# Encierro Z en Google Play
 
-Todo lo necesario para la ficha y las declaraciones de Play Console. Fecha de revisión: 21 de diciembre de 2026.
+Empieza por `checklist-publicacion.md`. Revisado con la ayuda oficial el 22 de diciembre de 2026.
 
-| Archivo | Qué es |
+| Archivo | Para qué |
 |---|---|
-| `ficha.md` | Título, descripción breve y completa (es-419 y en-US), categoría, etiquetas, contacto, recursos gráficos y conteo de caracteres |
-| `privacidad.html` | Política de privacidad (Ley 1581 de 2012 y Política de Datos del Usuario de Google Play), español e inglés, página autónoma |
-| `clasificacion.md` | Respuestas sugeridas al cuestionario IARC y rango de edad esperado |
-| `seguridad-datos.md` | Respuestas para Seguridad de los datos, justificación de permisos y texto del aviso de cámara |
-| `checklist-publicacion.md` | Pasos para publicar, con fuentes de Google |
-| `plantillas/` | Los mismos documentos con marcadores `{{...}}` |
-| `render.py` | Genera los documentos de esta carpeta a partir de `plantillas/` y `marca.json`, y verifica los límites de caracteres |
+| `checklist-publicacion.md` | Guía paso a paso, calendario, países y lo que queda permanente |
+| `prueba-cerrada.md` | Mensajes de WhatsApp, lista diaria de 14 días y borrador para pedir producción |
+| `ficha.md` | Textos ES y EN de la prueba y del lanzamiento, palabras de búsqueda e imágenes |
+| `graficos/` | Ícono, gráfico destacado y capturas |
+| `privacidad.html` | Borrador de la política para la prueba, sin compras |
+| `privacidad-lanzamiento.html` | El mismo borrador con compras y versión 2 |
+| `seguridad-datos.md` | Respuestas propuestas de seguridad de los datos |
+| `clasificacion.md` | Respuestas propuestas de edad, clasificación y anuncios |
+| `pendientes-del-juego.md` | Lo que el código debe corregir para pasar la revisión |
 
-## Cambiar el nombre del juego
+## Decide Brian
 
-Los archivos de esta carpeta son la versión **ya generada** con el nombre actual. En `plantillas/` el nombre aparece siempre como el marcador `{{nombre}}`, así que renombrar es un buscar y reemplazar.
+1. Edad: 16+ propuesta.
+2. Nombre de desarrollador: Cumpliasoft Games propuesto.
+3. Correo, dirección y teléfono públicos.
+4. Aprobar la política.
+5. Países de la primera ola.
 
-**Forma recomendada:**
-1. Cambia `"nombre"` (y si hace falta el correo, la URL de privacidad, el paquete o el desarrollador) en `/home/user/survivor/marca.json`.
-2. Ejecuta `python3 /home/user/survivor/docs/play-store/render.py`.
-3. Revisa la tabla de conteo: si el título pasa de 30 caracteres, el script falla y dice por cuánto. Con los textos actuales el nombre puede tener hasta 11 caracteres en el título en español y 13 en inglés; si es más largo, deja solo el nombre como título.
+## Volver a generar
 
-**A mano:** copia los archivos de `plantillas/` y reemplaza `{{nombre}}` por el nombre nuevo (y los demás marcadores). No edites a mano los archivos generados, porque `render.py` los sobrescribe.
+```bash
+python3 docs/play-store/render.py          # ficha y política, desde plantillas/, marca.json y datos.json
+```
 
-Marcadores y de dónde salen:
+Los datos personales no van en este repositorio, que es público. Ponlos en un archivo aparte y corre `DATOS_PRIVADOS=/ruta/privado.json python3 docs/play-store/render.py`; después no subas el resultado, salvo la política ya aprobada.
 
-| Marcador | Clave en `marca.json` | Si falta |
-|---|---|---|
-| `{{nombre}}` | `nombre` | «Encierro Z» (recomendado en `docs/nombre.md`) |
-| `{{desarrollador}}` | `desarrollador` | «Cumpliasoft S.A.S.» |
-| `{{email_soporte}}` | `email_soporte` | queda `[PENDIENTE]` |
-| `{{url_privacidad}}` | `url_privacidad` | queda `[PENDIENTE]` |
-| `{{paquete}}` | `paquete` | queda `[PENDIENTE]` |
-| `{{sitio_web}}` | `sitio_web` | queda `[PENDIENTE]` |
-| `{{domicilio}}` | `domicilio` | «Bogotá D.C., Colombia» |
-
-El script también acepta claves en inglés (`name`, `developer`, `support_email`, `privacy_url`, `package`, `website`, `address`).
-
-**Estado al generar esta versión:** `marca.json` todavía no existía, así que se usaron los valores de respaldo y quedaron pendientes el correo de soporte, la URL de privacidad, el sitio web y el paquete. Cuando exista `marca.json`, vuelve a ejecutar `render.py`.
-
-## Antes de publicar
-- **La política de privacidad debe estar en una URL pública** (activa, sin inicio de sesión, sin bloqueo por país, no PDF) antes de enviar la app: Google la exige en Play Console y dentro de la app. Sube `privacidad.html` (por ejemplo a GitHub Pages o a un sitio estático) y pon la URL en `marca.json`.
-- El correo de soporte de ejemplo debe cambiarse por uno real que alguien responda.
-- Si la cuenta de Play Console es personal, el desarrollador que figura en la ficha y en la política debe ser el dueño de la cuenta (ver punto 0 de `checklist-publicacion.md`).
+Imágenes: `fuentes/cuarto.py` dibuja los cuartos inventados, `fuentes/capturas.mjs` hace las capturas con el código del juego y `fuentes/graficos.py` arma el ícono y el gráfico destacado. Medidas usadas: capturas con el cuarto a 540 × 960, inclinación -0.16 y altura 1.6 (prueba) o 1.35 (lanzamiento), campo visual 1.2217 rad; destacado a 1024 × 500 e inclinación -0.08.
