@@ -12,5 +12,5 @@
 ## gltf.min.js
 
 - `GLTFLoader` y `MeshoptDecoder` de `three@0.178.0` (`examples/jsm`), unidos y minificados con esbuild; importa `./three.module.min.js`.
-- Licencia: MIT (three.js y meshoptimizer, © Arseny Kapoulkine).
+- Licencia: MIT (three.js y meshoptimizer, © Arseny Kapoulkine). El aviso de meshoptimizer va en `LICENSE-meshoptimizer.txt` (texto original del paquete npm `meshoptimizer@0.22.0`); el juego construido lo junta en `licencias.txt`.
 - Uso: solo las armas 3D (`www/js/armas3d/`), cargado cuando la capa 3D se activa.
