@@ -1,0 +1,46 @@
+// Une mallas y texturas en un GLB. node empacar.mjs trabajo salida.glb calidadColor calidadNormal [ladoMano]
+import { Document, NodeIO } from '@gltf-transform/core';
+import { EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization } from '@gltf-transform/extensions';
+import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import { reorder, quantize, weld } from '@gltf-transform/functions';
+import fs from 'node:fs';
+const [, , T, sal] = process.argv;
+const partes = JSON.parse(fs.readFileSync(T + '/partes.json')), mallas = JSON.parse(fs.readFileSync(T + '/mallas.json'));
+await MeshoptEncoder.ready; await MeshoptDecoder.ready;
+const d = new Document(), buf = d.createBuffer(), esc = d.createScene('arma');
+d.getRoot().getAsset().generator = 'Encierro Z, tools/armas3d'; d.getRoot().getAsset().copyright = 'Diseño propio de Encierro Z';
+d.createExtension(EXTTextureWebP).setRequired(true);
+const mats = {};
+for (const a of ['arma', 'mano']) {
+  const tex = (n) => d.createTexture(a + '_' + n).setMimeType('image/webp').setImage(fs.readFileSync(`${T}/${a}_${n}.webp`));
+  mats[a] = d.createMaterial(a).setBaseColorTexture(tex('color')).setNormalTexture(tex('normal')).setRoughnessFactor(1).setMetallicFactor(1);
+  const orm = tex('orm'); mats[a].setMetallicRoughnessTexture(orm).setOcclusionTexture(orm);
+}
+const grupos = new Map();
+for (const n in partes) {
+  const p = partes[n], extra = ['mira', 'cargador_largo', 'silenciador', 'contrapeso'].includes(n);
+  const g = extra ? n : p.atlas === 'mano' ? 'mano' : n === 'gatillo' ? 'gatillo' : p.grupo;
+  if (!grupos.has(g)) grupos.set(g, { mueve: n === 'gatillo' ? 'gatillo' : p.grupo, atlas: p.atlas, piezas: [], extra });
+  grupos.get(g).piezas.push(n);
+}
+let tri = 0; const cuenta = {};
+for (const [g, q] of grupos) {
+  const P = [], N = [], U = [], I = [];
+  for (const n of q.piezas) {
+    const b = fs.readFileSync(`${T}/${n}.uv`), m = mallas[n], f = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + m.nv * 32)), t = new Uint32Array(b.buffer.slice(b.byteOffset + m.nv * 32, b.byteOffset + m.nv * 32 + m.nt * 12));
+    const o = P.length / 3;
+    for (let i = 0; i < m.nv; i++) { P.push(f[i * 8], f[i * 8 + 1], -f[i * 8 + 2]); N.push(f[i * 8 + 3], f[i * 8 + 4], -f[i * 8 + 5]); U.push(f[i * 8 + 6], f[i * 8 + 7]); }
+    for (let i = 0; i < m.nt; i++) I.push(o + t[i * 3], o + t[i * 3 + 2], o + t[i * 3 + 1]); // el espejo en z voltea las caras
+  }
+  const acc = (tipo, arr) => d.createAccessor().setType(tipo).setArray(arr).setBuffer(buf);
+  const pr = d.createPrimitive().setAttribute('POSITION', acc('VEC3', new Float32Array(P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(N))).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(U))).setIndices(acc('SCALAR', new Uint16Array(I))).setMaterial(mats[q.atlas]);
+  esc.addChild(d.createNode(g).setMesh(d.createMesh(g).addPrimitive(pr)).setExtras({ mueve: q.mueve, ...(q.extra ? { mejora: g } : {}) }));
+  tri += I.length / 3; cuenta[g] = I.length / 3;
+}
+await d.transform(weld(), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12, quantizationVolume: 'scene' }));
+d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+fs.writeFileSync(sal, await io.writeBinary(d));
+const w = ['arma', 'mano'].flatMap((a) => ['color', 'normal', 'orm'].map((n) => [a + '_' + n, fs.statSync(`${T}/${a}_${n}.webp`).size]));
+const tot = fs.statSync(sal).size, tx = w.reduce((a, b) => a + b[1], 0);
+console.log(JSON.stringify({ total: tot, texturas: tx, geometria: tot - tx, triangulos: tri, cuenta, w: Object.fromEntries(w) }));

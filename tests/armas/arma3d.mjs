@@ -1,0 +1,26 @@
+// Arma 3D sin navegador: peso, contenido del .glb, licencia y respaldo al dibujo 2D.
+import fs from 'node:fs';
+const R = new URL('../../', import.meta.url).pathname;
+let mal = 0, n = 0; const ok = (c, t) => { n++; if (!c) { mal++; console.log('FALLA', t); } };
+const b = fs.readFileSync(R + 'www/modelos/pistola/pistola.glb');
+ok(b.toString('latin1', 0, 4) === 'glTF', 'es un GLB');
+ok(b.length < 750000, 'pesa menos de 750 KB: ' + b.length);
+const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)));
+const nom = j.nodes.map((x) => x.name);
+for (const k of ['base', 'corredera', 'cargador', 'gatillo', 'mano', 'mira', 'cargador_largo', 'silenciador', 'contrapeso']) ok(nom.includes(k), 'pieza ' + k);
+ok(j.images.every((i) => i.mimeType === 'image/webp') && j.images.length === 6, 'seis texturas WebP');
+const tri = j.meshes.reduce((a, m) => a + j.accessors[m.primitives[0].indices].count / 3, 0);
+ok(tri < 16000, 'menos de 16.000 triángulos: ' + tri);
+ok(fs.existsSync(R + 'www/modelos/pistola/LICENCIA.md'), 'licencia al lado del modelo');
+const { instalar } = await import('../juego/dom.mjs');
+const { view } = instalar({ W: 412, H: 780, url: 'http://localhost:8080/', nativo: true, storage: {} });
+const G = await import('../../www/js/gun.js'), V = await import('../../www/js/armas3d/visor.js');
+const e = { id: 'pistola', ads: 0, kick: 0, mejoras: null, recarga: -1, cambio: 1, t: 1, swayX: 0, swayY: 0, flash: false }, x = view.getContext('2d');
+const { cam } = await import('../../www/js/world.js'); cam.W = 412; cam.H = 780;
+const pinta = () => { x.clearRect(0, 0, view.width, view.height); G.dibujarArma(x, e); const d = x.getImageData(0, 0, view.width, view.height).data; let c = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) c++; return c; };
+const base = pinta(); ok(base > 5000, 'sin capa 3D se dibuja en 2D');
+ok(await V.activar() === false, 'sin WebGL2 no se activa'); ok(G.capa3d.dibujar === null, 'y deja el dibujo 2D');
+let d0 = null; G.capa3d.dibujar = (c, d) => { d0 = d; return true; }; ok(pinta() < base / 4, 'con 3D no se dibuja además el arma 2D'); ok(d0 && d0.grupos.length >= 8 && d0.F > 0, 'recibe la pose');
+G.capa3d.dibujar = () => false; ok(pinta() > 5000, 'mientras descarga sigue el 2D');
+G.capa3d.dibujar = () => { throw new Error('x'); }; ok(pinta() > 5000 && G.capa3d.dibujar === null, 'si falla, vuelve al 2D y se apaga');
+console.log(`${n - mal}/${n} bien`); process.exit(mal ? 1 : 0);

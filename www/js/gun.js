@@ -585,6 +585,18 @@ function proy(x, y, z, out, i) {
   out[i + 1] = CYs - (y / zz) * F;
 }
 
+// Capa 3D opcional (armas3d/visor.js). Si está puesta y tiene lista el arma pedida, dibuja ella el arma con
+// esta misma pose; si no, devuelve false y se usa el dibujo de siempre. Así nunca hay un cuadro sin arma.
+export const capa3d = { dibujar: null };
+const datos3d = { id: '', mejoras: null, grupos: null, GM: null, GP: null, GO: null, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0 };
+function dibujar3d(ctx, id, mejoras) {
+  if (!capa3d.dibujar) return false;
+  const d = datos3d;
+  d.id = id; d.mejoras = mejoras; d.grupos = GR; d.GM = GM; d.GP = GP; d.GO = GO; d.F = F; d.W = cam.W; d.H = cam.H;
+  d.flash = luzFlash; d.flX = flX; d.flY = flY; d.flZ = flZ;
+  try { return capa3d.dibujar(ctx, d); } catch (err) { capa3d.dibujar = null; return false; }
+}
+
 // ================================================================ luz y color
 const LK = norm([-0.42, 0.82, -0.38]);
 const LF = norm([0.75, -0.15, -0.55]);
@@ -1271,7 +1283,8 @@ function dibujarArma0(ctx, e, espejo) {
   const partes = m.partes;
   // la mano de apoyo suelta el arma mientras la izquierda recarga
   const sinApoyo = rec > 0.08 && rec < 0.92 && (id === 'rifle' || id === 'escopeta');
-  for (let i = 0; i < partes.length; i++) {
+  const en3d = dibujar3d(ctx, id, e.mejoras);
+  if (!en3d) for (let i = 0; i < partes.length; i++) {
     if (sinApoyo && partes[i].apoyo) continue;
     dibujarPieza(ctx, partes[i]);
   }
@@ -1280,7 +1293,7 @@ function dibujarArma0(ctx, e, espejo) {
     const P = piezasMano(id);
     for (let i = 0; i < P.length; i++) dibujarPieza(ctx, P[i]);
   }
-  if (m.mira === 'punto' || m.mira === 'holo') dibujarPuntoRojo(ctx, m);
+  if (m.mira === 'punto' || m.mira === 'holo') dibujarPuntoRojo(ctx, m, en3d);
 
   dibujarCasquillos(ctx, dt);
   luzFlash = 0;
@@ -1389,7 +1402,7 @@ function piezasMano(id) {
   return P;
 }
 
-function dibujarPuntoRojo(ctx, m) {
+function dibujarPuntoRojo(ctx, m, soloPunto) {
   const tm = m.tuboMira;
   const g = GR[0];
   xfn(g, 0, 0, -1);
@@ -1404,7 +1417,7 @@ function dibujarPuntoRojo(ctx, m) {
   ctx.save();
   ctx.beginPath(); ctx.arc(TMP[0], TMP[1], rr, 0, 6.2832);
   ctx.clip();
-  // interior oscuro del tubo y lente delantera recortada
+  if (!soloPunto) { // interior oscuro del tubo y lente delantera recortada (la mira 3D ya trae su marco)
   ctx.fillStyle = 'rgba(10,12,14,0.95)';
   ctx.fillRect(TMP[0] - rr, TMP[1] - rr, rr * 2, rr * 2);
   ctx.globalCompositeOperation = 'destination-out';
@@ -1415,6 +1428,7 @@ function dibujarPuntoRojo(ctx, m) {
   ctx.strokeStyle = 'rgba(200,240,255,0.22)'; ctx.lineWidth = Math.max(1, rf * 0.05);
   ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf * 0.8, 3.7, 4.5); ctx.stroke();
   ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf, 0, 6.2832); ctx.clip();
+  }
   const pr = Math.max(2, F * 0.0024);
   ctx.globalCompositeOperation = 'lighter';
   if (m.mira === 'holo') { // retícula holográfica: anillo + punto
