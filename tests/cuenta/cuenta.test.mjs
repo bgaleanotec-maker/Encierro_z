@@ -60,10 +60,10 @@ await prueba('sin almacenamiento sigue funcionando', () => {
 await prueba('isPremium es false por defecto y lee la caché con vencimiento', () => {
   const ahora = Date.parse('2027-01-01T00:00:00Z');
   assert.equal(C.isPremium(ahora), false);
-  C.aplicarPase({ activo: true, plan: 'pase_trimestral', expira: '2027-03-01T00:00:00Z', fuente: 'play' });
+  C.aplicarPase({ activo: true, plan: 'pase_encierro', expira: '2027-03-01T00:00:00Z', fuente: 'play' });
   assert.equal(C.isPremium(ahora), true);
   assert.equal(C.isPremium(Date.parse('2027-03-02T00:00:00Z')), false, 'vencido');
-  C.aplicarPase({ activo: false, plan: 'pase_trimestral', expira: null });
+  C.aplicarPase({ activo: false, plan: 'pase_encierro', expira: null });
   assert.equal(C.isPremium(ahora), false);
   storage.setItem('sv.pase.v1', '{basura');
   assert.equal(C.isPremium(ahora), false, 'JSON roto no da premium');
@@ -86,23 +86,21 @@ await prueba('onEntitlementChange avisa solo cuando cambia y permite darse de ba
   const vistos = [];
   const baja = C.onEntitlementChange((p, pase) => vistos.push([p, pase && pase.plan]));
   C.onEntitlementChange(() => { throw new Error('oyente roto'); });
-  C.aplicarPase({ activo: true, plan: 'pase_anual', expira: null });
-  C.aplicarPase({ activo: true, plan: 'pase_anual', expira: null }); // sin cambio
+  C.aplicarPase({ activo: true, plan: 'pase_encierro', expira: null });
+  C.aplicarPase({ activo: true, plan: 'pase_encierro', expira: null }); // sin cambio
   C.aplicarPase(null);
-  assert.deepEqual(vistos, [[true, 'pase_anual'], [false, null]]);
+  assert.deepEqual(vistos, [[true, 'pase_encierro'], [false, null]]);
   baja();
   C.aplicarPase({ activo: true, expira: null });
   assert.equal(vistos.length, 2);
   assert.equal(typeof C.onEntitlementChange(null), 'function');
 });
 
-await prueba('stubs responden no-configurado y no tocan la red', async () => {
+await prueba('sin tienda conectada responde no-configurado y no toca la red', async () => {
   const fetchOriginal = globalThis.fetch;
   globalThis.fetch = () => { throw new Error('no debe usar la red'); };
   try {
-    assert.deepEqual(await C.purchase('pase_trimestral'), { ok: false, reason: 'no-configurado' });
-    assert.deepEqual(await C.purchase('gratis'), { ok: false, reason: 'plan-desconocido' });
-    assert.deepEqual(await C.purchase('__proto__'), { ok: false, reason: 'plan-desconocido' });
+    assert.deepEqual(await C.purchase('pase_encierro'), { ok: false, reason: 'no-configurado' });
     assert.deepEqual(await C.restore(), { ok: false, reason: 'no-configurado' });
     assert.deepEqual(await C.signInWithGoogle(), { ok: false, reason: 'no-configurado' });
     assert.deepEqual(C.estadoProveedores(), { pagos: null, auth: null });
@@ -110,10 +108,15 @@ await prueba('stubs responden no-configurado y no tocan la red', async () => {
   } finally { globalThis.fetch = fetchOriginal; }
 });
 
-await prueba('planes del Pase', () => {
-  assert.deepEqual(Object.keys(C.PLANES), ['pase_mensual', 'pase_trimestral', 'pase_anual']);
-  assert.equal(C.PLANES.pase_trimestral.periodo, 'P3M');
-  assert.ok(Object.isFrozen(C.PLANES.pase_trimestral));
+await prueba('con tienda conectada pasa la orden y traduce la respuesta', async () => {
+  const vistos = [];
+  C.conectarPagos({ nombre: 'simulado', comprar: async (id) => { vistos.push(id); return { ok: false, razon: 'cancelado' }; }, restaurar: async () => ({ ok: true, recuperadas: 1 }) });
+  assert.deepEqual(await C.purchase('pase_encierro'), { ok: false, reason: 'cancelado' });
+  assert.deepEqual(await C.restore(), { ok: true });
+  assert.deepEqual(vistos, ['pase_encierro']);
+  assert.equal(C.estadoProveedores().pagos, 'simulado');
+  C.conectarPagos({ nombre: 'roto' });
+  assert.equal(C.estadoProveedores().pagos, null, 'una tienda incompleta no se conecta');
 });
 
 console.log(`\n${pasadas} pruebas pasaron`);

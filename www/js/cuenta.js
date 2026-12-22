@@ -1,27 +1,17 @@
-// Cuenta del jugador y "Pase" (suscripción). Módulo sin red y sin proveedor fijo.
+// Cuenta del jugador: id anónimo, nombre y si tiene Pase. Módulo sin red.
 //
-// Hoy hace tres cosas, todas en el dispositivo:
 //   1. getPlayer(): id anónimo local + nombre elegido (el invitado de WhatsApp juega así, sin login).
-//   2. isPremium(): lee el derecho "Pase" guardado en caché (lo escribirá el proveedor de pagos).
-//   3. purchase()/restore()/signInWithGoogle(): responden {ok:false, reason:'no-configurado'}
-//      hasta que se conecte un proveedor (ver docs/monetizacion.md y docs/autenticacion.md).
+//   2. isPremium(): si hay Pase vigente. Lo escribe la tienda (www/js/tienda/) con aplicarPase().
+//   3. purchase()/restore(): pasan la orden a la tienda. Sin tienda responden 'no-configurado'.
+//   4. signInWithGoogle(): 'no-configurado' hasta integrar Firebase (docs/autenticacion.md).
 //
-// Seguridad: la caché local solo sirve para pintar la interfaz. En la app, la fuente de verdad
-// es RevenueCat (que valida el token de compra contra Google Play en su servidor). En la web no
-// se vende nada, así que editar localStorage en el navegador no da acceso a nada que se cobre.
+// Qué se vende, la prueba y las reglas están en www/js/tienda/config.js. Los precios los da Google Play.
+// Seguridad: lo guardado aquí es una copia para pintar la interfaz; la fuente de verdad es Google
+// Play (docs/monetizacion.md). En la web no se vende nada.
 
 const KEY_JUGADOR = 'sv.cuenta.v1';
 const KEY_PASE = 'sv.pase.v1';
 const KEY_AJUSTES = 'sv.ajustes.v1'; // nombre que ya guarda settings.js (solo lectura)
-
-// Planes del Pase (precioCOP es solo referencia: el precio que ve el usuario lo da Play).
-// Los ids deben coincidir con los productos/planes base de Play Console
-// y con los paquetes de la "offering" de RevenueCat.
-export const PLANES = Object.freeze({
-  pase_mensual: Object.freeze({ id: 'pase_mensual', periodo: 'P1M', precioCOP: 7900 }),
-  pase_trimestral: Object.freeze({ id: 'pase_trimestral', periodo: 'P3M', precioCOP: 19900 }),
-  pase_anual: Object.freeze({ id: 'pase_anual', periodo: 'P1Y', precioCOP: 59900 }),
-});
 
 export const NOMBRE_MIN = 2;
 export const NOMBRE_MAX = 16;
@@ -138,7 +128,7 @@ export function onEntitlementChange(fn) {
   return () => oyentes.delete(fn);
 }
 
-// Lo llama SOLO el código del proveedor de pagos (RevenueCat) tras leer customerInfo.
+// Lo llama SOLO la tienda (www/js/tienda/index.js) cuando cambia lo comprado.
 // pase = { activo, plan, expira (ms o ISO, null si no vence), fuente } o null para borrar.
 export function aplicarPase(pase) {
   const antes = isPremium();
@@ -164,44 +154,27 @@ export function aplicarPase(pase) {
   return ahora;
 }
 
-// ---------- proveedores (aún sin configurar) ----------
+// ---------- proveedores ----------
 const NO_CONFIG = Object.freeze({ ok: false, reason: 'no-configurado' });
-
-// Configuración que se llenará al integrar. Mientras sea null, todo responde 'no-configurado'.
 const proveedores = { pagos: null, auth: null };
 
 export function estadoProveedores() {
   return { pagos: proveedores.pagos ? proveedores.pagos.nombre : null, auth: proveedores.auth ? proveedores.auth.nombre : null };
 }
 
-// Compra un plan del Pase. Solo dentro de la app (Google Play Billing). Nunca en la web.
-export async function purchase(planId) {
-  if (!Object.prototype.hasOwnProperty.call(PLANES, planId)) return { ok: false, reason: 'plan-desconocido' };
-  if (!proveedores.pagos) return { ...NO_CONFIG };
-  // TODO(RevenueCat): con @revenuecat/purchases-capacitor:
-  //   1. Al iniciar la app (solo si window.Capacitor.isNativePlatform()):
-  //        await Purchases.configure({ apiKey: 'goog_…' /* clave pública Android de RevenueCat */,
-  //                                    appUserID: getPlayer().id /* o el uid de Firebase */ });
-  //   2. Aquí: const { current } = await Purchases.getOfferings();
-  //        const pkg = current.availablePackages.find(p => p.product.identifier.startsWith(planId));
-  //        const { customerInfo } = await Purchases.purchasePackage({ aPackage: pkg });
-  //   3. const e = customerInfo.entitlements.active['premium'];
-  //        aplicarPase(e ? { activo: true, plan: e.productIdentifier, expira: e.expirationDate, fuente: 'play' } : null);
-  //   4. Si el usuario cancela, devolver { ok:false, reason:'cancelado' }.
-  //   Validación: RevenueCat verifica el token con la Google Play Developer API (cuenta de servicio)
-  //   y recibe las renovaciones/cancelaciones por notificaciones en tiempo real (Pub/Sub).
-  // TODO(alternativa sin RevenueCat): @capgo/native-purchases + backend propio que valide el
-  //   purchaseToken con purchases.subscriptionsv2.get y haga acknowledge en ≤3 días.
-  return { ...NO_CONFIG };
+// La tienda se registra aquí al arrancar: { nombre, comprar(id), restaurar() }. null la desconecta.
+export function conectarPagos(p) {
+  proveedores.pagos = p && typeof p.comprar === 'function' && typeof p.restaurar === 'function' ? p : null;
 }
+const comoAntes = (r) => (r && r.ok ? { ok: true } : { ok: false, reason: (r && r.razon) || 'error' });
 
+// Compra un producto por su id de Play Console (p. ej. 'pase_encierro'). Nunca en la web.
+export async function purchase(id) {
+  return proveedores.pagos ? comoAntes(await proveedores.pagos.comprar(id)) : { ...NO_CONFIG };
+}
 // Restaura compras (reinstalación o celular nuevo con la misma cuenta de Google Play).
 export async function restore() {
-  if (!proveedores.pagos) return { ...NO_CONFIG };
-  // TODO(RevenueCat): const { customerInfo } = await Purchases.restorePurchases();
-  //   luego aplicarPase(...) igual que en purchase(). Llamar también Purchases.getCustomerInfo()
-  //   al abrir la app para refrescar la caché (renovación, cancelación, reembolso).
-  return { ...NO_CONFIG };
+  return proveedores.pagos ? comoAntes(await proveedores.pagos.restaurar()) : { ...NO_CONFIG };
 }
 
 // Inicio de sesión opcional con Google (para guardar progreso entre dispositivos).
@@ -212,7 +185,7 @@ export async function signInWithGoogle() {
   //   (requiere android/app/google-services.json y las huellas SHA-1/SHA-256 en Firebase).
   //   En la web: signInWithPopup(getAuth(), new GoogleAuthProvider()) del SDK web de Firebase.
   //   Luego: jugador.proveedor = 'google'; jugador.id = r.user.uid; escribirJSON(KEY_JUGADOR, jugador);
-  //   y Purchases.logIn({ appUserID: r.user.uid }) para unir el Pase a la cuenta.
+  //   El Pase no depende de esto: va con la cuenta de Google Play del celular.
   //   No guardar correo ni foto aquí: solo el uid y el nombre de jugador.
   return { ...NO_CONFIG };
 }
@@ -221,4 +194,5 @@ export async function signInWithGoogle() {
 export function _reiniciarParaPruebas() {
   jugador = null;
   oyentes.clear();
+  proveedores.pagos = null;
 }
