@@ -96,6 +96,9 @@ de un celular):
 - **Brillo de la cámara**: se copia un cuadro del video cada 3 s con buena imagen (antes cada segundo).
 - **Sonidos**: tope de 48, 36 o 24 fuentes a la vez según la calidad. `tests/rendimiento/sonidos.mjs`.
 
+- **Pistola en 3D** (`armas3d/`): se prueba sola en cada celular y se apaga si va peor. Usa la misma foto. Medidas y reglas en
+  `docs/v2/armas/realismo.md`.
+
 ## Otras medidas que ya tiene el juego
 
 - Todo lo que se crea en juego sale de reservas de tamaño fijo (sin basura por cuadro).

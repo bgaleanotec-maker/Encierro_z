@@ -17,3 +17,5 @@ node empacar.mjs TRABAJO ../../www/modelos/pistola/pistola.glb
 - **Agregar un arma:** archivo como `pistola.py`, con las medidas de esa arma en `gun.js`, y un renglón en `MODELOS` (`visor.js`).
 - **Modelo hecho en Blender o comprado:** sirve igual si exporta GLB con los mismos nombres de nodo y `extras.mueve` / `extras.mejora`.
 - `capturas.mjs` saca antes y después sin navegador (necesita el paquete `gl` y `xvfb-run`).
+- `medir.mjs` compara la fluidez en simulación con el dibujo de siempre y con el 3D.
+- La versión liviana sale igual, con las texturas de `arma` a 512 y `texturas.py TRABAJO 80 84 76 512 256`.

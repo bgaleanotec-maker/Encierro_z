@@ -1,6 +1,6 @@
 # Armas que se vean reales con poco peso
 
-Rama `v2-armas-reales`, sale de `v2` (3124f01). Muestra con la pistola. **No está unida ni encendida en el juego.**
+Comparación y muestra: rama `v2-armas-reales`. Pistola adaptada a la versión unida: rama `v2-pistola-3d`, sale de `v2` (d4fc15f). **Se prende sola en los celulares que pueden; los demás siguen con el dibujo de siempre.**
 
 ## Recomendación
 
@@ -54,34 +54,44 @@ Diseño y texturas propios, hechos por código; ver `www/modelos/pistola/LICENCI
 
 ## Etapas
 
-**Antes de la prueba cerrada: nada obligatorio.** El lanzamiento no depende de esto. Si ingeniería termina con tiempo, puede entrar la pistola 3D apagada por defecto, para medirla en 3 o 4 celulares de los probadores.
+**Antes de la prueba cerrada: nada obligatorio.** El lanzamiento no depende de esto. La pistola 3D puede entrar para medirla en los celulares de los probadores: si uno no puede, vuelve sola al dibujo de siempre.
 
 1. **Medir (primera actualización de la prueba):** pistola 3D en gama baja, media y alta. Pasa si mantiene la fluidez de hoy (meta 50 a 60 cuadros por segundo) y no calienta. Si no pasa, versión de 347 KB; si tampoco, queda el 2D en ese celular.
 2. **Completar (actualización siguiente):** escopeta, rifle y magnum; mano izquierda de recarga, puño y patada en 3D, que hoy siguen en 2D; aspectos de la tienda como cambio de color y textura.
 3. **Después del lanzamiento:** KTX2, sombra sobre la mano y zombis con el mismo método.
 
-## Para integrar (una sola persona, después de `v2-ingenieria`)
+## Cómo funciona en el juego
 
-Archivos existentes que cambian:
+- **Encendido (`www/js/armas3d/encender.js`):** ya jugando con la pistola, mide 6 segundos con el dibujo de siempre; descarga Three y el modelo; espera 3 segundos y mide otros 6 en 3D. Si el cuadro dura 12 % más y baja de 54 por segundo, vuelve al 2D y lo recuerda hasta la próxima versión.
+- **No se intenta:** sin WebGL2, con menos de 3 GB de memoria, con ahorro de datos, en 2G o 3G, o con "Ahorro de batería".
+- **Se pausa:** si el gobernador de calidad baja dos escalones. Vuelve tras 15 segundos bien; a la tercera pausa queda en 2D.
+- **Versión liviana:** con 4 GB o menos usa `pistola-ligera.glb` (347 KB) y pinta menos píxeles.
+- **Foto del arma:** se conserva. Quieta, el 3D se pinta una vez dentro de la foto y se copia. Al disparar, recargar o girar rápido se pinta directo.
+- **Luz:** usa la muestra de 32 × 18 que `camera.js` ya toma; no vuelve a leer el video. En las primeras capturas de la muestra la medición no estaba actuando: el arma salía con la luz mínima. Aquí ya responde al brillo y al color.
 
-- `www/js/gun.js`: `capa3d` y `dibujar3d()` antes de "luz y color"; el bucle de piezas de `dibujarArma0` pregunta primero por la capa 3D; `dibujarPuntoRojo` recibe `soloPunto`.
-- `www/js/armas-niveles.js`: `ASPECTOS` lleva también `cargador: n >= 2`.
-- `www/vendor/three/README.md`: explica `gltf.min.js`.
+![La misma pistola con tres luces](realismo/pistola-luz.jpg)
 
-Falta conectar, a propósito, porque toca archivos de ingeniería:
+- **Modo AR:** es otra página (`ar.html`). Al salir del juego se suelta el WebGL, así que nunca hay dos.
+- **Memoria:** se suelta tras 30 segundos en el menú o si Android se la lleva; se recarga hasta dos veces.
+- **Interruptor general:** `ARMAS_3D = 'no'` en `encender.js`. En la web, `?armas3d=no` o `?armas3d=si`.
+- **Para medir en la prueba cerrada:** Ajustes, "Mostrar FPS". La línea agrega "3D" cuando el arma se ve en 3D.
 
-- Encender en `main.js`, ya en partida y fuera del escalón de ahorro: `import('./armas3d/visor.js').then(async (v) => { if (await v.activar()) v.pedir('pistola'); })`.
-- Pasarle la cámara cuando `verCamara()` sea cierto: `v.luzDesde(video, video.videoWidth, video.videoHeight)`; sin cámara, `v.luzDesde(null)`.
-- `rendimiento.js`: en los escalones 2 en adelante, `v.desactivar()` o `v.ponerPixeles(350000)`.
-- Al volver al menú: `v.soltar()`.
-- Minificado: no renombrar `modelos/` ni separar `gltf.min.js` de los otros dos archivos de Three; que el empaquetado copie `www/modelos/`.
-- Modo AR: no tener dos contextos WebGL a la vez; llamar `v.desactivar()` y `v.soltar()` al entrar.
+Archivos de otros que cambian: `gun.js` (capa 3D y foto), `camera.js` (guarda la última muestra), `game.js` (marca "3D" en los FPS), `main.js` (una línea de arranque) y `armas-niveles.js` (`cargador` en los aspectos).
 
-Riesgo por comprobar en teléfono: copiar el lienzo 3D al del juego en cada cuadro. Si resulta lento en algún equipo, se deja como capa propia entre el juego y los controles.
+## Fluidez en simulación
+
+`tools/armas3d/medir.mjs`, pistola, 360 × 800, sin zombis. JavaScript del juego completo por cuadro:
+
+| | Dibujo de siempre | 3D |
+|---|---|---|
+| En reposo | 0,07 ms; 7 órdenes | 0,08 ms; 7 órdenes; se repinta 0,4 veces por segundo |
+| Jugando: girar, apuntar, 2 tiros por segundo | 0,58 ms; 281 órdenes y 35 degradados | 0,22 ms; 13 órdenes, 3 degradados y 2,5 dibujos WebGL; se repinta 30 veces por segundo |
+
+El procesador trabaja menos. **La carga de la tarjeta gráfica no se puede medir aquí** (con WebGL por software, jugando sube a 1,1 ms): por eso el juego se prueba solo en cada celular.
 
 ## Pruebas
 
-`tests/armas/arma3d.mjs` (21 comprobaciones): peso, piezas, licencia y respaldo al 2D. Las 18 pruebas del juego corren con estos cambios; `tests/juego/coop.mjs` falla a veces ("vuelve con 35 de vida") y falla igual en `v2` sin tocar. Las capturas salen del juego real con WebGL por software, con el doble de resolución.
+`tests/armas/arma3d.mjs` (52 comprobaciones): peso, piezas, licencia, respaldo al 2D, foto y encendido automático. Todas las pruebas de Node pasan con estos cambios (`npm run probar`; dos necesitan navegador y se omiten). El camino completo (medir, descargar, probar, quedarse) también se corrió con el juego de `www/` y con el construido, con WebGL por software: el arma apareció a los 7 segundos. Las capturas salen del juego real con WebGL por software, con el doble de resolución.
 
 ## Fuentes
 
