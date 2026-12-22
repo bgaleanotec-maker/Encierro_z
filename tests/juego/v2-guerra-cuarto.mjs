@@ -229,7 +229,7 @@ async function selector() {
   ok(ids[0] === 'guerra' && ids[1] === 'zombis', `selector: Guerra primero, Zombis segundo (${ids.join(', ')})`);
   const h = M.html();
   ok(/data-con="solo"/.test(h) && /data-con="amigos"/.test(h) && /data-con="cuarto"/.test(h) && /data-con="remoto"/.test(h), 'tarjetas con un toque: Zombis (Solo, Con amigos), Guerra (Mismo cuarto, A distancia)');
-  ok(/primario[^>]*data-modo="guerra" data-con="cuarto"/.test(h), 'la primera vez, el botón principal es Guerra · Mismo cuarto');
+  ok(/primario[^>]*data-modo="guerra" data-con="remoto"/.test(h), 'la primera vez, el botón principal es Guerra · A distancia (duelo por enlace)');
   ok(h.indexOf('data-modo="guerra"') < h.indexOf('data-modo="zombis"'), 'Guerra aparece antes que Zombis en la pantalla');
   M.jugar('zombis', 'solo');
   ok(/primario[^>]*data-modo="zombis" data-con="solo"/.test(M.html()), 'el último modo usado queda como botón principal');

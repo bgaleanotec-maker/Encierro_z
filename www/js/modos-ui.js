@@ -3,7 +3,8 @@
 // Aquí se registran Zombis y Guerra; Polígono lo registra su propio módulo (se carga aparte, si existe).
 // El último modo usado queda resaltado (botón principal), para repetir con un toque.
 // Orden (Brian, 22 dic): Guerra es la línea principal y va primero; Zombis va segundo. Quien entra por
-// primera vez ve Guerra "Mismo cuarto" como botón principal.
+// primera vez ve Guerra "A distancia" (duelo por enlace) como botón principal: propuesta de la estrategia,
+// sin aprobar aún por Brian. "Mismo cuarto" sigue a un toque.
 import { registrarModo, listarModos, botonesDe, alCambiar } from './modos/registro.js';
 import { t, onLang } from './i18n.js';
 
@@ -33,7 +34,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
 
 function ultimo() {
   try { const o = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (o && o.id) return o; } catch (e) { /* nada */ }
-  return { id: 'guerra', con: 'cuarto' };
+  return { id: 'guerra', con: 'remoto' };
 }
 function guardarUltimo(id, con) { try { localStorage.setItem(CLAVE, JSON.stringify({ id, con })); } catch (e) { /* nada */ } }
 

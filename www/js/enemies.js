@@ -8,8 +8,10 @@ import { settings } from './settings.js';
 import * as FJ from './fisica-juego.js';
 import { sombras } from './rendimiento.js';
 
-// temblor de pantalla por las pisadas de los brutos (píxeles)
+// temblor por las pisadas de los brutos (píxeles). Ya no mueve el mundo (marea si la imagen de la cámara
+// se queda quieta): game.js lo pasa al arma al 30 % (comodo.js), y se apaga con el ajuste "Temblor de pantalla".
 let temblor = 0;
+export function temblorActual() { return settings.temblor !== false ? temblor : 0; }
 
 export const TIPOS = {
   walker: { id: 'walker', hp: 60, vel: 1.35, alto: 1.78, ancho: 0.52, dano: 10, ataque: 1.2, puntos: 100, empujeRes: 1 },
@@ -218,10 +220,6 @@ function cabezaLocalY(T, alto) { return -(alto * 0.81 + alto * HR * 1.25) + enco
 // Calcula posiciones en pantalla y formas de impacto. Llamar tras ponerCamara.
 export function maquetar() {
   const W = cam.W, H = cam.H;
-  if (temblor > 0.2 && settings.temblor !== false) { // temblor de pantalla (no es "Sacudir para recargar")
-    cam.cx += (Math.random() - 0.5) * temblor;
-    cam.cy += (Math.random() - 0.5) * temblor * 0.7;
-  }
   for (let i = 0; i < enemigos.length; i++) {
     const e = enemigos[i];
     const T = e.T;

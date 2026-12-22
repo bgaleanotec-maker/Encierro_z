@@ -1,6 +1,6 @@
 // Núcleo del juego: estado, bucle, disparo, oleadas y dibujo.
 import { aim, actualizarPunteria, arrastrar, wrap } from './aim.js';
-import { cam, ponerCamara } from './world.js';
+import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
 import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde } from './fx.js';
 import { dibujarArma, forzarCalidadArma, luzEscena } from './gun.js';
@@ -34,7 +34,7 @@ export const G = {
   oleadaActiva: false, entreT: -1, clearEnviado: false,
   inv: crearInventario(), cur: 0, cambioK: 1, recargaT: -1, recargaFase: 0, fuegoCd: 0,
   gatillo: false, latch: false, apuntando: false, ads: 0,
-  kick: 0, shake: 0, flashT: 0, dolor: 0, retroP: 0, retroY: 0, marcaT: 0, marcaMuerte: false,
+  kick: 0, shake: 0, retX: 0, retY: 0, sacX: 0, sacY: 0, flashT: 0, dolor: 0, retroP: 0, retroY: 0, marcaT: 0, marcaMuerte: false,
   caido: false, t: 0,
   red: null, // ganchos de coop: onKill, onDown, onWaveClear, onEnd
   modo: null, // ganchos del modo multijugador (www/js/modos/*): actualizar, dibujar, disparo, morir, hud…
@@ -368,7 +368,7 @@ function disparar() {
   for (let p = 0; p < def.perdigones; p++) {
     const ax = gauss() * spread, ay = gauss() * spread;
     // brazo herido: la mira se mece y la bala sale por donde está la mira
-    const px = cam.cx + Cb.C.swayX + Math.tan(ax) * f, py = cam.cy + Cb.C.swayY + Math.tan(ay) * f;
+    const px = cam.cx + G.retX + Cb.C.swayX + Math.tan(ax) * f, py = cam.cy + G.retY + Cb.C.swayY + Math.tan(ay) * f;
     if (md && md.disparo(px, py, def)) continue; // el perdigón dio en otro jugador
     Z.disparo(px, py, def.perfora, def.dano, def.empuje, cbImpacto);
   }
@@ -648,9 +648,13 @@ function dibujar(dt) {
   H.hudDolor(Math.max(G.dolor * 0.9, lowHp));
 
   const fov = FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
-  const sx = (Math.random() - 0.5) * G.shake, sy = (Math.random() - 0.5) * G.shake;
-  ponerCamara(aim.yaw + G.retroY, aim.pitch + G.retroP, W, Hh, fov, sx, sy);
-  Esc.alinearVideo(fov, FOV_HIP, sx, sy); // el video hace el mismo zoom y sacudida que el mundo
+  // Contra el mareo (comodo.js): el retroceso y la sacudida ya no mueven el mundo, que con cámara se
+  // despegaba de la imagen real. El retroceso sube la mira (la bala sale por ahí) y la sacudida va al arma, al 30 %.
+  ponerCamara(aim.yaw, aim.pitch, W, Hh, fov, 0, 0);
+  Esc.alinearVideo(fov, FOV_HIP, 0, 0); // el video hace el mismo zoom que el mundo
+  retrocesoEnPantalla();
+  const sac = settings.temblor !== false ? (G.shake + Z.temblorActual()) * Comodo.SACUDIDA_ARMA : 0;
+  G.sacX = (Math.random() - 0.5) * sac; G.sacY = (Math.random() - 0.5) * sac * 0.8;
 
   ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
   if (Esc.verCamara()) ctx.clearRect(0, 0, W, Hh);
@@ -687,8 +691,8 @@ function dibujar(dt) {
         id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: Niv.aspecto(w.def.id, skinTienda),
         recarga: G.recargaT >= 0 ? G.recargaT / tiempoRecarga(w) : -1,
         cambio: Math.min(G.cambioK, 1 - 0.75 * baja), t: G.t,
-        swayX: Math.max(-0.02, Math.min(0.02, -aim.deltaYaw * 0.6)) + Math.sin(G.t * 0.9) * 0.002 + Cb.C.swayX * 0.0006,
-        swayY: Math.max(-0.02, Math.min(0.02, aim.deltaPitch * 0.6)) - Cb.C.swayY * 0.0006,
+        swayX: Math.max(-0.02, Math.min(0.02, -aim.deltaYaw * 0.6)) + Math.sin(G.t * 0.9) * 0.002 + (Cb.C.swayX + G.sacX) * 0.0006,
+        swayY: Math.max(-0.02, Math.min(0.02, aim.deltaPitch * 0.6)) - (Cb.C.swayY + G.sacY) * 0.0006,
         flash: G.flashT > 0,
       });
       dibujarMira(ctx, w);
@@ -700,8 +704,20 @@ function dibujar(dt) {
   }
 }
 
+// Dónde queda en pantalla la dirección del retroceso (mira + retroceso), con el mundo quieto.
+const pRet = { x: 0, y: 0, d: 0, s: 0 };
+function retrocesoEnPantalla() {
+  G.retX = 0; G.retY = 0;
+  if (!G.retroP && !G.retroY) return;
+  const a = aim.yaw + G.retroY, p = aim.pitch + G.retroP, cp = Math.cos(p);
+  if (proyectar(Math.sin(a) * cp, Math.sin(p), Math.cos(a) * cp, pRet, 0.01)) {
+    G.retX = Math.max(-cam.W, Math.min(cam.W, pRet.x - cam.cx));
+    G.retY = Math.max(-cam.H, Math.min(cam.H, pRet.y - cam.cy));
+  }
+}
+
 function dibujarMira(ctx, w) {
-  const cx = G.W / 2 + Cb.C.swayX, cy = G.H / 2 + Cb.C.swayY;
+  const cx = G.W / 2 + G.retX + Cb.C.swayX, cy = G.H / 2 + G.retY + Cb.C.swayY;
   const spread = w.def.dispersion * (1 - 0.6 * G.ads) + w.bloom + Cb.dispersionExtra();
   const r = Math.max(10, Math.tan(spread) * cam.focal + 8) * (1 - G.ads * 0.5);
   const a = 1 - G.ads * 0.75;

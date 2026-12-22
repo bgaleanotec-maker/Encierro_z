@@ -1,14 +1,23 @@
 // Comodidad contra el mareo (pedido de Brian, 22 dic): en Zombis los enemigos aparecen al frente
 // y no alrededor, y unas ayudas ligeras para quien se marea al girar con el celular.
-//   giro (ajuste): 'frente' (por defecto, ~110° al frente), 'amplio' (~200°) o '360' (todo alrededor).
+//   giro (ajuste): ancho total del arco al frente: '90', '120' (por defecto), '180' o '360' (todo alrededor).
 //   comodo (ajuste, encendido por defecto): oscurece los bordes de la imagen mientras giras rápido
 //   (viñeta de giro, técnica usual en realidad virtual) y propone un descanso cada 20 minutos.
 // El frente se fija al empezar la partida, donde mira el celular: los zombis no lo persiguen al girar.
 import { settings } from './settings.js';
 
 /** Medio ángulo (rad) del arco de aparición según el ajuste. */
-export const ARCOS = { frente: 0.95, amplio: 1.75, '360': Math.PI };
-export function arcoAjuste(v) { return ARCOS[v] != null ? ARCOS[v] : ARCOS.frente; }
+export const ARCOS = { '90': Math.PI / 4, '120': Math.PI / 3, '180': Math.PI / 2, '360': Math.PI };
+export function arcoAjuste(v) { return ARCOS[v] != null ? ARCOS[v] : ARCOS['120']; }
+
+/** Sacudida de pantalla: va al arma (no mueve el mundo ni la imagen de la cámara) y solo al 30 %. */
+export const SACUDIDA_ARMA = 0.3;
+
+/** "Me mareo": deja todo en lo más cómodo, al instante. Devuelve el medio ángulo nuevo. */
+export function meMareo(s) {
+  s.giro = '90'; s.temblor = false; s.comodo = true;
+  return ARCOS['90'];
+}
 
 const DESCANSO_S = 20 * 60;
 const c = { v: 0, juego: 0, proximo: DESCANSO_S };

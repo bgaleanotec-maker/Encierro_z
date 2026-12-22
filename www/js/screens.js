@@ -20,6 +20,8 @@ import { ponerModo as ponerCalidad } from './rendimiento.js';
 import { aplicarLuz, BRILLO_MIN, BRILLO_MAX } from './luz.js';
 import { esInvitadoWeb } from './acceso.js';
 import * as Inv from './invitado.js';
+import * as Comodo from './comodo.js';
+import { mundo as mundoZombis } from './enemies.js';
 
 const $ = (id) => document.getElementById(id);
 const PANTALLAS = ['pTitulo', 'pTutorial', 'pPausa', 'pFin', 'pNombre', 'pSala', 'pApp', 'pPresenta'];
@@ -119,7 +121,7 @@ function pintarAjustes() {
     selector('ajustes.mano', settings.mano, [['der', 'ajustes.manoDer'], ['izq', 'ajustes.manoIzq']], cambiarMano);
     selector('ajustes.calidad', settings.calidad, [['auto', 'ajustes.calidadAuto'], ['alta', 'ajustes.calidadAlta'], ['ahorro', 'ajustes.calidadAhorro']], (v) => { settings.calidad = v; ponerCalidad(v); });
     // Zombis al frente o alrededor (contra el mareo; se aplica en la próxima partida). Ver comodo.js.
-    selector('ajustes.giro', settings.giro, [['frente', 'ajustes.giroFrente'], ['amplio', 'ajustes.giroAmplio'], ['360', 'ajustes.giro360']], (v) => { settings.giro = v; });
+    selector('ajustes.giro', settings.giro, [['90', 'ajustes.giro90'], ['120', 'ajustes.giro120'], ['180', 'ajustes.giro180'], ['360', 'ajustes.giro360']], (v) => { settings.giro = v; });
     // Idioma
     const li = document.createElement('label');
     li.className = 'opcion';
@@ -382,9 +384,23 @@ export function alternarPausa() {
 }
 
 // Pausa: botón "Activar cámara" (si está apagada y el escenario la usa) y confirmación de salida del anfitrión.
-let btnCamPausa = null, confirmaSalir = null, pausaPorRed = false, confirmarInicio = false;
+let btnCamPausa = null, confirmaSalir = null, pausaPorRed = false, confirmarInicio = false, btnMareo = null;
+/** "Me mareo" en la pausa: un toque deja todo en lo más cómodo (comodo.js), también en la partida en curso. */
+export function meMareo() {
+  mundoZombis.arco = Comodo.meMareo(settings);
+  guardar();
+  pintarAjustes();
+  if (btnMareo) { texto(btnMareo, 'pausa.mareoListo'); btnMareo.disabled = true; }
+}
 function crearPausa() {
   const seguirB = $('btnSeguir');
+  if (!btnMareo && seguirB && seguirB.after) {
+    btnMareo = document.createElement('button');
+    btnMareo.id = 'btnMareo'; btnMareo.type = 'button'; btnMareo.className = 'btn secundario';
+    texto(btnMareo, 'pausa.meMareo');
+    btnMareo.addEventListener('click', meMareo);
+    seguirB.after(btnMareo);
+  }
   if (!btnCamPausa && seguirB && seguirB.after) {
     btnCamPausa = document.createElement('button');
     btnCamPausa.id = 'btnCamPausa'; btnCamPausa.type = 'button'; btnCamPausa.className = 'btn secundario';
@@ -415,6 +431,7 @@ function pedirConfirmarSalida(on) {
 }
 function pintarPausa() {
   pedirConfirmarSalida(false);
+  if (btnMareo) { const ya = settings.giro === '90' && settings.temblor === false && settings.comodo !== false; texto(btnMareo, ya ? 'pausa.mareoListo' : 'pausa.meMareo'); btnMareo.disabled = ya; }
   if (!btnCamPausa) return;
   const usa = Permisos.escenarioQuiereCamara();
   btnCamPausa.hidden = camara.activa || !usa || camara.error === 'sin-api' || camara.error === 'NotFoundError';

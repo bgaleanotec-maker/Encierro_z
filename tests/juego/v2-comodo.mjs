@@ -20,19 +20,20 @@ const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI
 const maxDesvio = (f) => Math.max(...Z.enemigos.filter((e) => !e.muerto).map((e) => Math.abs(wrap(e.a - f))));
 
 console.log('ajustes');
-ok(settings.giro === 'frente' && settings.comodo === true, 'por defecto: zombis al frente y viñeta de giro encendida');
-ok(C.arcoAjuste('frente') < 1 && C.arcoAjuste('amplio') > 1.5 && C.arcoAjuste('360') === Math.PI && C.arcoAjuste('otro') === C.arcoAjuste('frente'), 'arcos: frente ~110°, amplio ~200°, 360°; valor raro = frente');
+ok(settings.giro === '120' && settings.comodo === true, 'por defecto: zombis al frente (120°) y viñeta de giro encendida');
+const gr = (v) => Math.round(C.arcoAjuste(v) * 2 * 180 / Math.PI);
+ok(gr('90') === 90 && gr('120') === 120 && gr('180') === 180 && gr('360') === 360 && gr('otro') === 120, 'arcos: 90°, 120°, 180° y 360°; valor raro = 120°');
 
 console.log('aparición al frente');
 Z.limpiar();
-Z.mundo.frente = 0.4; Z.mundo.arco = C.arcoAjuste('frente');
+Z.mundo.frente = 0.4; Z.mundo.arco = C.arcoAjuste('120');
 let peor = 0;
 for (let i = 0; i < 400; i++) {
   const e = Z.generar('walker', Math.random() * 6 - 3, Math.PI, 18, 28);
   if (!e) { Z.limpiar(); continue; }
   peor = Math.max(peor, Math.abs(wrap(e.a - 0.4)));
 }
-ok(peor <= Z.mundo.arco + 1e-9, `400 zombis pedidos alrededor: todos al frente (máx ${(peor * 180 / Math.PI).toFixed(0)}° de 54°)`);
+ok(peor <= Z.mundo.arco + 1e-9, `400 zombis pedidos alrededor: todos al frente (máx ${(peor * 180 / Math.PI).toFixed(0)}° de 60°)`);
 Z.limpiar();
 const rmin = Z.mundo.rangoMin; Z.mundo.rangoMin = Math.PI; // Apagón: antes, siempre alrededor
 for (let i = 0; i < 30; i++) Z.generar('runner', 2.5, 0.2, 18, 28);
@@ -58,9 +59,9 @@ ok(maxDesvio(0.4) > 2, `con 360° aparecen alrededor (hasta ${(maxDesvio(0.4) * 
 Z.limpiar();
 
 console.log('partida real');
-settings.giro = 'frente';
+settings.giro = '120';
 game.nuevaPartida(false);
-ok(Z.mundo.frente === null && Z.mundo.arco === C.arcoAjuste('frente'), 'al empezar, el frente se fija con el primer zombi');
+ok(Z.mundo.frente === null && Z.mundo.arco === C.arcoAjuste('120'), 'al empezar, el frente se fija con el primer zombi');
 aim.dragYaw = 1.2; aim.dragPitch = -0.1;
 game.iniciarOleada(6); // oleada alta: antes ya pedía casi 360°
 for (let i = 0; i < 60 * 8; i++) { paso(1 / 60); if (i > 150) aim.dragYaw = wrap(1.2 + Math.sin(i / 25) * 0.8); } // luego gira mientras juega
@@ -69,7 +70,7 @@ ok(Z.enemigos.some((e) => !e.muerto) && maxDesvio(Z.mundo.frente) <= Z.mundo.arc
 settings.giro = '360';
 game.nuevaPartida(false);
 ok(Z.mundo.arco === Math.PI, 'con "Todo alrededor" la partida usa 360°');
-settings.giro = 'frente';
+settings.giro = '120';
 G.estado = 'titulo'; paso(1 / 60);
 ok(Z.mundo.frente === null, 'en el título no queda frente fijo');
 
@@ -94,6 +95,32 @@ ok(avisos === 1, 'un aviso de descanso a los 20 minutos de juego');
 C.reiniciar();
 for (let i = 0; i < 25 * 60; i++) if (C.actualizar(1, 0, false)) avisos++;
 ok(avisos === 1, 'en el menú o en pausa no cuenta');
+
+console.log('retroceso y sacudida no mueven el mundo');
+const { cam } = await imp('/js/world.js');
+game.nuevaPartida(false); G.estado = 'juego';
+Z.limpiar(); aim.dragYaw = 0.3; aim.dragPitch = 0;
+const e0 = Z.generar('walker', 0.3, 0, 8, 8); e0.a = 0.3; e0.d = 8; e0.pacifico = true;
+G.retroP = 0; G.retroY = 0; G.shake = 0; paso(1 / 60);
+const quieto = { cx: cam.cx, cy: cam.cy, yaw: cam.yaw, pitch: cam.pitch };
+G.retroP = 0.08; G.retroY = 0.03; G.shake = 18; paso(1 / 60);
+ok(cam.yaw === quieto.yaw && cam.pitch === quieto.pitch && cam.cx === quieto.cx && cam.cy === quieto.cy, 'con retroceso y sacudida fuertes, la vista del mundo no se mueve (sigue pegada a la cámara)');
+ok(G.retY < -20 && G.retX > 5, `el retroceso sube la mira (${G.retX.toFixed(0)}, ${G.retY.toFixed(0)} px): la bala sale por ahí`);
+ok(Math.abs(G.sacX) <= 18 * C.SACUDIDA_ARMA * 0.5 + 1e-9 && Math.abs(G.sacY) <= 18 * C.SACUDIDA_ARMA * 0.5, 'la sacudida va al arma, al 30 %');
+settings.temblor = false; G.shake = 18; paso(1 / 60);
+ok(G.sacX === 0 && G.sacY === 0, 'con "Temblor de pantalla" apagado: sin sacudida (disparos, granadas y zombis grandes)');
+settings.temblor = true;
+G.retroP = 0; G.retroY = 0; G.shake = 0;
+const fuente = (await import('node:fs')).readFileSync(new URL('../../www/js/enemies.js', import.meta.url), 'utf8');
+ok(!/cam\.c[xy]\s*\+=/.test(fuente), 'los pasos de los zombis grandes ya no mueven el mundo');
+
+console.log('Me mareo (pausa)');
+const scr = await imp('/js/screens.js');
+settings.giro = '360'; settings.temblor = true; settings.comodo = false;
+game.nuevaPartida(false); Z.mundo.frente = 0;
+scr.meMareo();
+ok(settings.giro === '90' && settings.temblor === false && settings.comodo === true && Z.mundo.arco === C.arcoAjuste('90'), 'un toque: 90° al frente ya en esta partida, sin temblor y con viñeta');
+settings.giro = '120'; settings.temblor = true;
 
 ok(errores.length === 0, `sin errores (${errores.length})`);
 console.log(process.exitCode ? '\nFALLÓ' : '\nTODO BIEN');
