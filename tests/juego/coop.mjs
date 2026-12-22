@@ -43,19 +43,22 @@ await B.cmd('png', { ruta: `/tmp/coop-juego-lienzo-${W}x${H}.png` });
 await B.cmd('ayuda'); await espera(300);
 a = await A.cmd('estado');
 ok(/Ana necesita ayuda/.test(a.alerta), 'botón ¡Ayuda! muestra alerta al compañero: ' + a.alerta);
-// B cae, A sigue
-await B.cmd('rendirse');
-t0 = Date.now();
-while (Date.now() - t0 < 8000) { b = await B.cmd('estado'); if (b.caido || b.estado === 'fin') break; await espera(200); }
+// B cae, A sigue (el bot de A se detiene un momento: con 5 bajas seguidas lo levantaría antes de poder mirar)
+await A.cmd('bot', { on: false });
+b = await B.cmd('rendirse');
 ok(b.caido && b.estado === 'juego', 'invitado queda "caído" y mira');
 await espera(400);
 a = await A.cmd('estado');
 ok(a.compEstado === 'Caído' && a.estado === 'juego', 'anfitrión ve al compañero caído y sigue');
-// A limpia la oleada -> B vuelve con 50
+// A sigue peleando -> B vuelve (con 5 bajas del equipo o al liberar la zona)
 t0 = Date.now();
 const ol = a.oleada;
-while (Date.now() - t0 < 40000) { b = await B.cmd('estado'); if (b.oleada > ol) break; await espera(300); }
-ok(b.oleada > ol && !b.caido && b.hp >= 50, `al terminar la oleada vuelve con ${b.hp} de vida (oleada ${b.oleada})`);
+await A.cmd('bot', { on: true });
+while (Date.now() - t0 < 40000) { b = await B.cmd('estado'); if (!b.caido) break; await espera(50); }
+ok(!b.caido && b.estado === 'juego' && b.hp >= 50, `el equipo lo levanta con ${b.hp} de vida`);
+await B.cmd('bot', { on: true });
+while (Date.now() - t0 < 60000) { b = await B.cmd('estado'); if (b.oleada > ol) break; await espera(300); }
+ok(b.oleada > ol && b.estado === 'juego', `y juega la zona siguiente (oleada ${b.oleada})`);
 // ambos caen -> fin
 await A.cmd('bot', { on: false }); await B.cmd('bot', { on: false });
 await B.cmd('rendirse'); await A.cmd('rendirse');

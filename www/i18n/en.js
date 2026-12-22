@@ -648,4 +648,11 @@ export default {
   'ajustes.comoJugar': 'How to play',
   'ajustes.temblor': 'Screen shake',
   'red.reconectando': 'Reconnecting to the host…',
+
+  // Network: different versions in the same room (www/js/net.js)
+  'red.error.version-vieja': 'Your version and the room\'s are different. Update the app or reload the page.',
+  'red.error.version-sala': 'Your version and the room\'s are different. Ask whoever invited you to update the app.',
+  'red.error.version-anfitrion': 'A friend could not join because your version is older than theirs. Update the app.',
+  'red.error.version-invitado': 'A friend could not join because their version is older. Ask them to update or reload the page.',
+  'red.error.cancelado': 'You left before joining the room.',
 };

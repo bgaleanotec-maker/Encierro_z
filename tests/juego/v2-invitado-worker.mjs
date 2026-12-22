@@ -34,7 +34,7 @@ const J = globalThis.__juego;
 const { G } = J;
 // Dibujo apagado (más rápido): las pruebas miran estado y pantallas.
 const grad = { addColorStop() {} };
-G.ctx = new Proxy({}, { get: (t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern') ? () => grad : (k === 'getTransform' ? () => ({ a: 1 }) : () => {}), set: () => true });
+G.ctx = new Proxy({}, { get: (t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern') ? () => grad : k === 'measureText' ? () => ({ width: 10 }) : (k === 'getTransform' ? () => ({ a: 1 }) : () => {}), set: () => true });
 let corriendo = true;
 setInterval(() => { if (corriendo) for (let i = 0; i < 4; i++) J.paso(1 / 60); }, 16);
 

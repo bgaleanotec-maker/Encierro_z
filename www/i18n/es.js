@@ -650,4 +650,11 @@ export default {
   'ajustes.comoJugar': 'Cómo jugar',
   'ajustes.temblor': 'Temblor de pantalla',
   'red.reconectando': 'Reconectando con el anfitrión…',
+
+  // Red: versiones distintas en una misma sala (www/js/net.js)
+  'red.error.version-vieja': 'Tu versión y la de la sala son distintas. Actualiza la app o recarga la página.',
+  'red.error.version-sala': 'Tu versión y la de la sala son distintas. Pídele a quien te invitó que actualice la app.',
+  'red.error.version-anfitrion': 'Un amigo no pudo entrar porque tu versión es anterior a la suya. Actualiza la app.',
+  'red.error.version-invitado': 'Un amigo no pudo entrar porque su versión es anterior. Pídele que actualice o recargue la página.',
+  'red.error.cancelado': 'Saliste antes de entrar a la sala.',
 };

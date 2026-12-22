@@ -523,6 +523,7 @@ async function enviarNombre(ev) {
       salaAnfitrion(code);
     }
   } catch (e) {
+    if (e && e.code === 'cancelado') return; // tocó Volver antes de entrar: ya está en otra pantalla
     const vencida = modoNombre === 'unirse' && e && e.code === 'sala-no-existe';
     if (INVITADO && modoNombre === 'unirse' && e && (e.code === 'sala-no-existe' || e.code === 'sala-llena')) {
       // Sin la app y sin una sala a la cual entrar: presentación con el motivo (y pedir otro enlace).

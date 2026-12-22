@@ -5,7 +5,7 @@
 // "Guerra en el mismo cuarto" (modo 'cuarto') usa todo esto con personas reales: posiciones del marco
 // compartido (guerra-cuarto.js) en vez de la arena, sin avatares y con validación por cono + confirmación.
 // El herido aplica el daño y, si muere, avisa a todos {t:'frag'}. El anfitrión decide el fin (límite o tiempo).
-import { coop, enviar, enviarA, conectados, nombreDe } from '../coop.js';
+import { coop, enviar, enviarA, conectados, nombreDe, permitido, numero } from '../coop.js';
 import { G, nuevaPartida, armasPara, contarUso, prepararZombis, finPartida, actualizarHud, avisarHerida } from '../game.js';
 import { aim, wrap } from '../aim.js';
 import { cam } from '../world.js';
@@ -139,7 +139,7 @@ export function empezar(m) {
   yo.equipo = v.equipos[coop.myId] | 0;
   for (const f of coop.jugadores.values()) {
     f.equipo = v.equipos[f.id] | 0; f.frags = 0; f.muertes = 0; f.vivo = true; f.conPos = false;
-    f.vidas = v.vidas > 0 ? v.vidas : -1; f.eliminado = false;
+    f.vidas = f.vidasFrag = v.vidas > 0 ? v.vidas : -1; f.eliminado = false; // vidasFrag: contando solo sus caídas
   }
   const pos = v.cuarto ? m.lugares : m.salidas;
   const s = (pos && pos[coop.myId]) || [0, -RADIO_SALIDA];
@@ -347,15 +347,18 @@ function enviarPose() {
 export function recibir(m, from, f) {
   switch (m.t) {
     case 'ps': {
-      const x = +m.x, z = +m.z;
-      if (!isFinite(x) || !isFinite(z)) break;
-      f.tx = x; f.tz = z; f.ta = +m.a || 0; f.tp = +m.p || 0;
+      const tope = v.cuarto ? 30 : ARENA + 2; // nadie está fuera de la arena
+      const x = numero(m.x, -tope, tope), z = numero(m.z, -tope, tope);
+      if (x === undefined || z === undefined) break;
+      f.tx = x; f.tz = z; f.ta = numero(m.a, -7, 7, 0); f.tp = numero(m.p, -2, 2, 0);
       if (!f.conPos) { f.x = x; f.z = z; f.a = f.ta; f.conPos = true; }
-      f.hp = m.hp | 0; f.inv = !!m.i;
-      const vivo = !!m.v;
+      f.hp = numero(m.hp, 0, 200, 0) | 0; f.inv = !!m.i;
+      // las vidas solo bajan (se acepta la cuenta del otro, pero no que se las devuelva)
+      if (v.vidas > 0 && typeof m.l === 'number' && m.l >= 0 && m.l < f.vidas) f.vidas = m.l | 0;
+      const vivo = !!m.v && !(v.vidas > 0 && f.vidas === 0);
       if (vivo && !f.vivo) { f.x = x; f.z = z; } // reapareció: sin deslizarse por la arena
       f.vivo = vivo;
-      if (m.l !== undefined) { f.vidas = m.l | 0; f.eliminado = f.vidas === 0 && !vivo; }
+      f.eliminado = v.vidas > 0 && f.vidas === 0;
       if (m.s > 0) f.flash = 0.09;
       if (v.cuarto) Cuarto.alPose(f, m);
       break;
@@ -364,21 +367,38 @@ export function recibir(m, from, f) {
       if (v.cuarto) Cuarto.recibir(m, from);
       break;
     case 'gr': { // granada o bengala de otro jugador: se ve y se oye (el daño lo decide quien la lanzó)
-      const p = aLocal(+m.x, +m.z), q = aLocalVec(+m.vx, +m.vz);
-      if (![p[0], p[1], q[0], q[1], +m.y, +m.vy, +m.f].every(isFinite)) break;
-      Gr.agregarRemota(m.k === 'bengala' ? 'bengala' : 'granada', p[0], +m.y, p[1], q[0], +m.vy, q[1], +m.f);
+      if (!permitido(f, 'gr', 7, 1500)) break;
+      const p = aLocal(numero(m.x, -40, 40), numero(m.z, -40, 40)), q = aLocalVec(numero(m.vx, -40, 40), numero(m.vz, -40, 40));
+      const y = numero(m.y, -3, 5), vy = numero(m.vy, -40, 40), mecha = numero(m.f, 0.1, 12);
+      if (![p[0], p[1], q[0], q[1], y, vy, mecha].every(isFinite)) break;
+      Gr.agregarRemota(m.k === 'bengala' ? 'bengala' : 'granada', p[0], y, p[1], q[0], vy, q[1], mecha);
       break;
     }
     case 'hit':
       recibirImpacto(from, f, m);
       break;
     case 'frag':
-      registrarFrag(String(m.by || ''), String(m.v || from), String(m.k || ''), String(m.w || ''), m.l === undefined ? undefined : m.l | 0);
+      recibirFrag(m, from, f);
       break;
     case 'vfin':
       if (from === 'host' && Array.isArray(m.tabla)) finalizar(String(m.razon || ''), m.tabla);
       break;
   }
+}
+
+/**
+ * "Me eliminaron": cada quien avisa solo de su propia caída. Un navegador modificado no puede matar a otro, ni
+ * regalar bajas sin fin para terminar la partida: se cae como mucho una vez cada REAPARECER segundos.
+ */
+function recibirFrag(m, from, f) {
+  if (m.v !== undefined && m.v !== from) return;
+  if ((v.vidas > 0 && f.vidasFrag === 0) || (typeof m.k === 'string' && v.fragsVistos.has(m.k))) return;
+  if (!permitido(f, 'frag', 4, REAPARECER * 1000)) return; // 4 seguidas: lo que pudo juntar un corte de red
+  const by = m.by === coop.myId || coop.jugadores.has(m.by) ? m.by : '';
+  // vidas que le quedan: las que dice, pero siempre una menos que antes
+  let l = -1;
+  if (v.vidas > 0) { const max = Math.max(0, f.vidasFrag - 1); l = numero(m.l, 0, max, max) | 0; f.vidasFrag = l; }
+  registrarFrag(by, from, typeof m.k === 'string' ? m.k.slice(0, 24) : '', typeof m.w === 'string' ? m.w.slice(0, 12) : '', l);
 }
 
 // ------------------------------------------------------------ impactos recibidos: límites
@@ -388,6 +408,8 @@ export function recibir(m, from, f) {
 const ventanaImpactos = new Map(); // id -> tiempos (ms) de las balas aceptadas
 const VENTANA_MS = 1000;
 const CADENCIA_MIN = Math.min(...WEAPONS.map((w) => w.cadencia));
+const topeArma = (w) => w.dano * w.perdigones * DANO_PVP * CABEZA * 1.1;
+const TOPE_MAX = Math.max(...WEAPONS.map(topeArma)); // arma que esta versión no conoce
 /**
  * ¿Es posible este impacto? f: ficha del que dispara { vivo, tm, eliminado }; m: mensaje 'hit'; ahora: ms.
  * Devuelve '' si vale o el motivo del rechazo. Registra el impacto aceptado.
@@ -397,11 +419,14 @@ export function impactoValido(from, f, m, ahora) {
   const granada = m.z === 'granada' || m.w === 'granada';
   // muerto o eliminado (tolerancia: un disparo que salió justo antes de caer llega un poco después)
   if (f.eliminado || (!f.vivo && (f.tm || 0) > 0.5 && !granada)) return 'no-vivo';
-  if (granada) return (+m.d || 0) <= DANO_GRANADA * 1.05 ? '' : 'dano';
+  if (granada) {
+    if (!(numero(m.d, 0, Infinity, 0) <= DANO_GRANADA * 1.05)) return 'dano';
+    return permitido(f, 'granada', 5, 4000) ? '' : 'cadencia'; // en la mano caben 5
+  }
   const def = WEAPONS.find((w) => w.id === m.w);
   const cadencia = def ? def.cadencia : CADENCIA_MIN;
-  const tope = def ? def.dano * def.perdigones * DANO_PVP * CABEZA * 1.1 : 250;
-  if ((+m.d || 0) > tope || (m.b !== undefined && (+m.b || 0) > tope)) return 'dano';
+  const tope = def ? topeArma(def) : TOPE_MAX;
+  if ((+m.d || 0) > tope || (m.b !== undefined && (+m.b || 0) > tope / CABEZA)) return 'dano';
   let l = ventanaImpactos.get(from);
   if (!l) { l = []; ventanaImpactos.set(from, l); }
   while (l.length && ahora - l[0] > VENTANA_MS) l.shift();
@@ -659,7 +684,7 @@ function finalizar(razon, tabla) {
   if (v.terminado) return;
   v.terminado = true;
   v.razon = razon;
-  v.tabla = tabla.slice(0, 8).map((r) => ({
+  v.tabla = tabla.filter((r) => r && typeof r === 'object').slice(0, 8).map((r) => ({
     id: String(r.id), nombre: String(r.nombre || '').slice(0, 24), frags: r.frags | 0, muertes: r.muertes | 0, equipo: r.equipo | 0,
     vidas: r.vidas === undefined ? -1 : r.vidas | 0,
   }));
@@ -700,6 +725,9 @@ function resumen() {
 export function alSalirJugador(id, nombre) {
   if (G.estado !== 'juego' && G.estado !== 'pausa') return;
   H.hudAviso(t('zona.salio', { jugador: nombre }), 2600);
+  ventanaImpactos.delete(id);
+  if (v.cuarto) Cuarto.alSalirJugador(id);
+  if (v.observando === id) v.observando = '';
   if (coop.host) revisarFin();
 }
 

@@ -17,8 +17,34 @@ Código: `www/js/net.js`. Usa PeerJS (`www/vendor/peerjs.min.js`, licencia MIT),
   (cada mensaje a 6 invitados). Los mensajes viajan como texto JSON y se serializan una sola vez por difusión.
   Mantén los mensajes pequeños (estado resumido, no el mundo completo).
 - Si la sala no existe o el anfitrión se fue: "No encontramos esa sala. Pide un enlace nuevo." (en ~5–10 s).
-- Cada 3 s los celulares se avisan que siguen ahí; 8 s sin noticias = ese jugador salió (`peer-leave`; si es el anfitrión, `host-left`).
-  Si un jugador se va a WhatsApp y el navegador duerme la pestaña, también cuenta como salida: debe volver a abrir el enlace.
+- Cada 3 s los celulares se avisan que siguen ahí. A los 4 s sin noticias del anfitrión el invitado ve "Reconectando con el
+  anfitrión…"; a los 20 s sin noticias, ese jugador salió (`peer-leave`; si es el anfitrión, `host-left`).
+  Quien sale con el botón o cierra la página se despide y sale al instante.
+
+## Reconexión (wifi a datos, un corte corto)
+- El invitado abre un canal nuevo si el actual se cierra o si lleva 6 s callado, y vuelve a la **misma sala con su mismo id**,
+  aunque la partida ya haya empezado. Sigue intentando hasta completar los 20 s.
+- Para volver usa una llave aleatoria de 128 bits que solo conocen él y el anfitrión (`tk`). Con otra llave: "La partida ya empezó.".
+- Lo que se perdió en el corte se reenvía en orden y una sola vez. Lo que ya no sirve (posiciones, estados, impactos, avisos) no
+  se reenvía: volver no cuesta la vida por disparos viejos. El juego y los modos no se enteran.
+- Si el canal se cerró sin despedida, el anfitrión guarda el puesto 9 s. En la sala de espera llena, ese puesto se cede a quien llega.
+- **Recargar la página** borra la partida de ese celular: en la sala de espera vuelve a entrar; con la partida empezada ve
+  "La partida ya empezó." y puede entrar cuando termine. Para readmitirlo habría que guardar la llave en `sessionStorage` y que
+  el anfitrión le mande el estado del modo (zona, vidas, marcador). No está hecho.
+
+## Versiones distintas
+`PROTOCOLO` (en `net.js`, hoy 1) viaja en el saludo y la bienvenida; sin número cuenta como 1. Si no coinciden no se entra y cada
+lado lee quién debe actualizar. **Súbelo solo si un cambio impide jugar con la versión anterior**, porque la web se actualiza sola
+y la app no: al subirlo, las apps viejas y la web nueva dejan de jugar juntas.
+
+## Qué se le cree a otro jugador
+Solo el anfitrión empieza, cambia la sala, abre zonas y termina la partida. Los límites están donde se recibe cada mensaje:
+- Red: solo texto de hasta 16 KB; 120 mensajes por segundo (ráfaga de 400); quien insiste sale de la sala. El remitente lo pone el anfitrión.
+- Zombis: 25 bajas seguidas y luego 6 por segundo; vida y puntos dentro de rangos. Si todos los que siguen en pie llevan 60 s en
+  pausa y hay caídos esperando, la partida termina.
+- Guerra: cada quien avisa solo de su propia caída (una cada 3 s, y las vidas solo bajan); daño y cadencia máximos por arma;
+  5 granadas seguidas y una más cada 4 s.
+- No se puede evitar sin un servidor: que un navegador modificado no acepte el daño que recibe, o que apunte solo.
 
 ## Qué datos viajan
 - **Entre cada invitado y el anfitrión (directo, cifrado por WebRTC):** el nombre del jugador y el estado del juego (posiciones, disparos, zombis).
@@ -66,6 +92,7 @@ TURN barato: coturn en una VM pequeña, o un servicio TURN con capa gratuita. Us
 | `on(evento, fn)` / `off` / `close()` | Eventos y cierre. |
 
 Eventos: `peer-join {id, name}`, `peer-leave {id, name}`, `message (obj, fromId)`, `error` (Error con `code`),
+`host-silent {ms}` / `host-back {}` (solo invitados: el anfitrión calla o se está reconectando / volvió),
 `host-left {id, name}` (solo invitados: el anfitrión se fue; antes llegan `peer-leave` de los demás y del anfitrión).
 Al entrar, el invitado recibe un `peer-join` por cada jugador que ya estaba (incluido el anfitrión).
 Los eventos que llegan antes de suscribirse se guardan y se entregan al suscribirse.
@@ -98,5 +125,8 @@ Para otros controles (p. ej. deslizar en `input.js`): `import { mover, esquivar 
 - Cuarto: `ps` a 10/s con `h` (altura del celular), `e` (error m), `sc` (1 = en combate), `fu` ('g'|'a'), `ts` · `{t:'cs', k:'ventana'|'sinc'|'desinc'|'lugar'|'ya'}` (sincronizar y empezar) · `hit` lleva `b` (daño base) y `cf` (rayo: x, z, h, a, p, tol) para que el herido confirme.
 - Si un invitado sale, desaparece de la lista y la partida sigue (en zonas, si queda uno solo, sigue con oleadas normales).
   Si el anfitrión sale, la partida termina para todos con el mensaje "El anfitrión salió. La partida terminó.".
+
+Otras pruebas: `node tests/net/reconexion.mjs` y `node tests/net/mensajes.mjs` (PeerJS de mentira, sin internet) y
+`node tests/net/sala-juego.mjs` (tres páginas: fin, vidas, pausas, listos y mensajes falsos).
 
 Prueba: `node tests/juego/modos.mjs [zonas|todos|equipos]` (4 páginas en hilos sobre `?net=local`; capturas en `docs/capturas/modo-*.png`).
