@@ -55,6 +55,9 @@ export function jugar(id, con) {
 /** HTML del selector (exportado para pruebas). */
 export function html() {
   const u = ultimo();
+  // Dato viejo o de un modo que ya no existe: se resalta "Zombis · Solo" (siempre hay un botón principal).
+  const du = listarModos().find((m) => m.id === u.id);
+  if (!du) { u.id = 'zombis'; u.con = 'solo'; } else if (!botonesDe(du).some((b) => b.id === u.con)) u.con = botonesDe(du)[0].id;
   let h = '';
   for (const def of listarModos()) {
     const lock = candado ? candado(def, null) : null;
