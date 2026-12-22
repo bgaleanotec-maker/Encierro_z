@@ -10,7 +10,11 @@ import * as Z from './enemies.js';
 import { iniciarCrecimiento } from './crecimiento/index.js';
 import { avisoLuces } from './armas/aviso.js';
 import { iniciarLuz } from './luz.js';
+import { iniciarSistema } from './sistema.js';
+import { iniciarAtras } from './atras.js';
+import { iniciarVersion } from './version.js';
 
+if (window.__errores) window.__errores.ponerVersion(`${CONFIG.version} (${CONFIG.versionCode})`);
 const raiz = document.documentElement;
 if (CONFIG.colorPrimario) raiz.style.setProperty('--primario', CONFIG.colorPrimario);
 document.title = CONFIG.nombre || document.title;
@@ -26,6 +30,9 @@ prepararGolpe();
 iniciarLuz(); // brillo de la cámara, aviso de poca luz y contraste sobre fondos oscuros
 avisoLuces(() => {}); // una sola vez; no frena nada: mientras no se responde, no hay flash
 iniciarBucle(document.getElementById('view'));
+iniciarSistema(); // pantalla encendida, segundo plano, permiso real de la cámara, enlaces de sala
+iniciarAtras(); // botón Atrás
+iniciarVersion(); // app de Android: ¿hay que actualizar? No espera ni frena el menú
 
 // Acceso para pruebas automáticas (no afecta el juego).
 window.__juego = { G, aim, Z, paso };

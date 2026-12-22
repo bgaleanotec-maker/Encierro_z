@@ -650,4 +650,16 @@ export default {
   'ajustes.comoJugar': 'Cómo jugar',
   'ajustes.temblor': 'Temblor de pantalla',
   'red.reconectando': 'Reconectando con el anfitrión…',
+  // App de Android: Atrás, enlaces de sala, versión mínima e informe de fallos
+  'crec.perm.abrirAjustes': 'Abrir los ajustes',
+  'atras.sala': 'Toca Atrás otra vez para salir de la sala.',
+  'atras.salaAnfitrion': 'Toca Atrás otra vez para cerrar la sala. Saldrán todos.',
+  'enlace.espera': 'Te invitaron a otra sala. Te llevamos cuando vuelvas al menú.',
+  'enlace.enApp': 'Ya tengo la app: abrir ahí',
+  'version.titulo': 'Actualiza el juego',
+  'version.texto': 'Esta versión ya no funciona. Actualízala en Google Play para seguir jugando.',
+  'version.actualizar': 'Actualizar',
+  'errores.copiar': 'Copiar informe de fallos',
+  'errores.copiado': 'Informe copiado. Pégalo en el mensaje que nos escribas.',
+  'errores.noCopio': 'No se pudo copiar el informe.',
 };
