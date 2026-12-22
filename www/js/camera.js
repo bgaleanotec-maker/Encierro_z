@@ -226,6 +226,8 @@ export function reiniciarIntento() { if (!camara.activa && !enCurso) { camara.in
 
 // ------------------------------------------------------------------ salud de la imagen
 let lienzo = null, lctx = null;
+/** Última muestra de la cámara (32 × 18, RGBA), para quien necesite el color de la luz sin volver a leer el video. */
+export const muestraColor = { d: null, w: 32, h: 18, n: 0 };
 /**
  * Muestra del video: { luz: brillo medio 0..1 (-1 si no se pudo leer), firma: número que cambia si cambia
  * la imagen }. Se puede reemplazar en las pruebas con ponerMuestreo().
@@ -239,6 +241,7 @@ function muestrearLienzo(video) {
     }
     lctx.drawImage(video, 0, 0, 32, 18);
     const d = lctx.getImageData(0, 0, 32, 18).data;
+    muestraColor.d = d; muestraColor.n++;
     let s = 0, f = 0;
     for (let i = 0, k = 1; i < d.length; i += 4, k++) {
       const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];

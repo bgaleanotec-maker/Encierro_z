@@ -585,6 +585,27 @@ function proy(x, y, z, out, i) {
   out[i + 1] = CYs - (y / zz) * F;
 }
 
+// Capa 3D opcional (armas3d/). Si está puesta y tiene lista el arma pedida, la dibuja ella con esta misma pose,
+// también dentro de la foto; si no, o si falla, se usa el dibujo de siempre. Nunca hay un cuadro sin arma.
+//   dibujar(ctx, d, escala) · medir(d, r) pone r.x0 y0 x1 y1 en px de pantalla · lista(d) · luz(): cambia si cambió la luz
+export const capa3d = { dibujar: null, medir: null, lista: null, luz: null, activa: false };
+const datos3d = { id: '', mejoras: null, grupos: null, GM: null, GP: null, GO: null, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0 };
+const caja3d = { x0: 0, y0: 0, x1: 0, y1: 0 };
+function apagar3d() { capa3d.dibujar = null; capa3d.activa = false; foto.ok = false; }
+function preparar3d(id, mejoras) {
+  if (!capa3d.dibujar) return false;
+  const d = datos3d;
+  d.id = id; d.mejoras = mejoras; d.grupos = GR; d.GM = GM; d.GP = GP; d.GO = GO; d.F = F; d.W = cam.W; d.H = cam.H;
+  d.flash = luzFlash; d.flX = flX; d.flY = flY; d.flZ = flZ;
+  try { return !!capa3d.lista(d); } catch (e) { apagar3d(); return false; }
+}
+function dibujar3d(ctx, m, rapido, sinApoyo, quieta) {
+  try {
+    if (quieta && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, false, true)) return true;
+    return capa3d.dibujar(ctx, datos3d, ctx.canvas ? ctx.canvas.width / cam.W : 1) === true;
+  } catch (e) { apagar3d(); return false; }
+}
+
 // ================================================================ luz y color
 const LK = norm([-0.42, 0.82, -0.38]);
 const LF = norm([0.75, -0.15, -0.55]);
@@ -1274,7 +1295,9 @@ function dibujarArma0(ctx, e, espejo) {
   // quieta = no se mueve ninguna pieza respecto a las otras ni la alumbra el fogonazo: sirve la foto
   const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 1 && Math.abs(est.tamborObj - est.tambor) < 0.003;
   const rapido = vaRapido();
-  if (!((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente))) {
+  // el arma 3D manda si está lista; si no, la foto; si tampoco, pieza por pieza
+  capa3d.activa = preparar3d(id, e.mejoras) && dibujar3d(ctx, m, rapido, sinApoyo, quieta);
+  if (!capa3d.activa && !((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente, false))) {
     dibujarPartes(ctx, m.partes, sinApoyo);
     if (lente) dibujarLente(ctx, m);
   }
@@ -1303,7 +1326,7 @@ function dibujarPartes(ctx, partes, sinApoyo) {
 // Con mira de punto rojo se usa siempre: el hueco de la lente se recorta en la foto y no en la pantalla (antes
 // borraba también al zombi que estaba en la mira).
 const MARGEN = 48; // px alrededor de la pantalla que se guardan (al balancearse, esa parte entra)
-const foto = { ok: false, m: null, esc: 0, F: 0, W: 0, H: 0, cal: -1, luz: 0, x0: 0, y0: 0, w: 0, h: 0, G: new Float64Array(6), pose: { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }, hechas: 0, usadas: 0 };
+const foto = { ok: false, m: null, esc: 0, F: 0, W: 0, H: 0, cal: -1, luz: 0, tres: false, mj: null, luz3d: 0, x0: 0, y0: 0, w: 0, h: 0, G: new Float64Array(6), pose: { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }, hechas: 0, usadas: 0 };
 const guia = new Float64Array(6);
 const antes = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }; // pose del cuadro anterior
 /** Retroceso o giro brusco: la foto serviría menos de seis cuadros y hacerla cuesta más que dibujar directo. */
@@ -1325,9 +1348,9 @@ function puntosGuia(m) { // boca, abajo del agarre y a un lado: dicen cómo se m
   xf(GR[0], m.pivote[0], m.pivote[1] - 0.06, 0.05); proy(pt[0], pt[1], pt[2], guia, 2);
   xf(GR[0], m.pivote[0] + 0.08, m.pivote[1], 0.05); proy(pt[0], pt[1], pt[2], guia, 4);
 }
-function sirveFoto(m, esc) {
+function sirveFoto(m, esc, tres) {
   const p = foto.pose;
-  return foto.ok && foto.m === m && foto.esc === esc && foto.F === F && foto.W === cam.W && foto.H === cam.H
+  return foto.ok && foto.tres === tres && (!tres || (foto.mj === datos3d.mejoras && foto.luz3d === capa3d.luz())) && foto.m === m && foto.esc === esc && foto.F === F && foto.W === cam.W && foto.H === cam.H
     && foto.cal === calidad * 4 + calidadFx() && Math.abs(foto.luz - luzAmbiente.contraste) < 0.06
     && Math.abs(pose.pitch - p.pitch) < 0.006 && Math.abs(pose.yaw - p.yaw) < 0.006 && Math.abs(pose.roll - p.roll) < 0.05
     && Math.abs(pose.x - p.x) < 0.003 && Math.abs(pose.y - p.y) < 0.003 && Math.abs(pose.z - p.z) < 0.003;
@@ -1344,34 +1367,40 @@ function medirPartes(partes, sinApoyo) { // rectángulo que ocupa el arma en la 
       if (bp[1] < y0) y0 = bp[1]; if (bp[1] > y1) y1 = bp[1];
     }
   }
+  return encuadrar(x0, y0, x1, y1);
+}
+function medir3d() { const c = caja3d; return capa3d.medir(datos3d, c) && encuadrar(c.x0, c.y0, c.x1, c.y1); }
+function encuadrar(x0, y0, x1, y1) {
   foto.x0 = Math.floor(Math.max(-MARGEN, x0 - 4)); foto.y0 = Math.floor(Math.max(-MARGEN, y0 - 4));
   foto.w = Math.ceil(Math.min(cam.W + MARGEN, x1 + 4)) - foto.x0; foto.h = Math.ceil(Math.min(cam.H + MARGEN, y1 + 4)) - foto.y0;
   return foto.w > 0 && foto.h > 0;
 }
 /** Dibuja el arma desde la foto (la rehace si hace falta). false = no se pudo: se dibuja directo. */
-function dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente) {
+function dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente, tres) {
   const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0; // píxeles del lienzo por px de pantalla
   if (!(esc > 0) || typeof document === 'undefined') return false;
   const Q = foto.G;
-  if (!quieta || !sirveFoto(m, esc)) {
+  if (!quieta || !sirveFoto(m, esc, tres)) {
     if (rapido && !lente) return false;
     if (lienzo === null) {
       try { lienzo = document.createElement('canvas'); lienzo.id = 'lienzoArma'; lctx = lienzo.getContext('2d'); } catch (e) { lctx = null; }
       if (!lctx) lienzo = false;
     }
-    if (!lienzo || !medirPartes(m.partes, sinApoyo)) return false;
+    if (!lienzo || !(tres ? medir3d() : medirPartes(m.partes, sinApoyo))) return false;
+    foto.ok = false; // si falla a medio dibujar, esta foto no se usa
     const w = Math.ceil(foto.w * esc), h = Math.ceil(foto.h * esc);
     // crece de a bloques y solo se achica si sobra mucho (cambio de orientación o de calidad)
     if (lienzo.width < w || lienzo.height < h || lienzo.width * lienzo.height > w * h * 3) { lienzo.width = Math.ceil(w / 64) * 64; lienzo.height = Math.ceil(h / 64) * 64; }
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.clearRect(0, 0, lienzo.width, lienzo.height);
     lctx.setTransform(esc, 0, 0, esc, -foto.x0 * esc, -foto.y0 * esc);
-    dibujarPartes(lctx, m.partes, sinApoyo);
+    if (tres) { if (capa3d.dibujar(lctx, datos3d, esc) !== true) return false; } else dibujarPartes(lctx, m.partes, sinApoyo);
     if (lente) dibujarLente(lctx, m);
     puntosGuia(m);
     Q.set(guia);
     const p = foto.pose; p.x = pose.x; p.y = pose.y; p.z = pose.z; p.pitch = pose.pitch; p.yaw = pose.yaw; p.roll = pose.roll;
     foto.m = m; foto.esc = esc; foto.F = F; foto.W = cam.W; foto.H = cam.H; foto.cal = calidad * 4 + calidadFx(); foto.luz = luzAmbiente.contraste;
+    foto.tres = tres; foto.mj = datos3d.mejoras; foto.luz3d = tres ? capa3d.luz() : 0;
     foto.ok = quieta; foto.hechas++;
   }
   puntosGuia(m);
