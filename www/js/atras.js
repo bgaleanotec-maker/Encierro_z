@@ -35,7 +35,8 @@ export function atras(ahora = Date.now()) {
 
   switch (pantallaActual()) {
     case null:
-      if (G.estado === 'juego') alternarPausa();
+      // en pausa sin menú (reconectando con el anfitrión) abre el menú, para poder salir
+      if (G.estado === 'juego' || G.estado === 'pausa') alternarPausa();
       return true; // jugando, o en el segundo entre morir y el resultado
     case 'pPausa':
       if (visible('#confirmaSalir')) { mostrar('pPausa'); return true; } // solo cierra la pregunta
