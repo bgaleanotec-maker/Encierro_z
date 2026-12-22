@@ -1,27 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- appCategory="game": con targetSdk 36, Android 16 ignora la orientación elegida en tabletas y
+         plegables, salvo en los juegos declarados así. isGame es lo mismo para Android 7 y anteriores. -->
     <application
         android:allowBackup="true"
+        android:appCategory="game"
+        android:isGame="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- configChanges: estos cambios NO recrean la actividad (se perdería la partida). density y
+             fontScale: abrir o cerrar un plegable, o cambiar el tamaño de letra con el juego en pausa. -->
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|fontScale|layoutDirection"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
             android:screenOrientation="fullUser"
             android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Enlaces de invitación https://<sitio>/?sala=XXXXX. El sitio sale de marca.json > webUrl
+                 (hostEnlaces en build.gradle). Mientras no exista /.well-known/assetlinks.json, Android 12+
+                 los sigue abriendo en el navegador (igual que antes) y Android 11 o anterior pregunta con
+                 cuál abrir. Ver docs/enlaces-app.md. Solo la página principal, no /privacidad.html. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${hostEnlaces}" />
+                <data android:path="/" />
             </intent-filter>
 
         </activity>

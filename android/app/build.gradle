@@ -22,6 +22,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0.0"
+        // Sitio de los enlaces de invitación (AndroidManifest.xml). Lo escribe `npm run marca` desde webUrl.
+        manifestPlaceholders = [hostEnlaces: "encierro-z.onrender.com"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -46,7 +48,9 @@ android {
             } else {
                 logger.warn("Sin llave de firma: el release saldrá SIN firmar (ver docs/compilar.md).")
             }
-            minifyEnabled false
+            // R8 (encoger y ofuscar el Java) apagado a propósito: ver docs/compilar.md > R8.
+            // Para probarlo sin cambiar nada: ./gradlew assembleRelease -Pr8
+            minifyEnabled project.hasProperty('r8')
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
