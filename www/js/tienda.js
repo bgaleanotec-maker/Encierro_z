@@ -10,7 +10,7 @@ import { COBRO, PRECIOS_REFERENCIA, pase } from './cobro-config.js';
 import * as Cuenta from './cuenta.js';
 import { PLAY_BILLING } from './cuenta.js';
 import * as App from './tienda-app.js';
-import { esDesarrollo, PUBLICADO } from './entorno.js';
+import { esDesarrollo } from './entorno.js';
 import { esTWA } from './acceso.js';
 
 // Precios de referencia de la demo web: viven en cobro-config.js (único bloque con cifras de precio).
@@ -105,7 +105,7 @@ export async function detectarProveedor({ confirmar, cfg = CONFIG, cobro = COBRO
     return Cuenta.crearProveedorPronto(st === 'sin-conexion' ? 'sin-conexion' : 'pronto');
   }
   if (esAppSinPuente()) return Cuenta.crearProveedorPronto(activado ? 'sin-conexion' : 'pronto');
-  if (!PUBLICADO && (esDesarrollo() || (cfg && cfg.tiendaSimulada === true && !esTWA()))) return Cuenta.crearProveedorSimulado({ confirmar });
+  if (typeof __PUBLICADO__ === 'undefined' && (esDesarrollo() || (cfg && cfg.tiendaSimulada === true && !esTWA()))) return Cuenta.crearProveedorSimulado({ confirmar });
   return Cuenta.crearProveedorWeb();
 }
 

@@ -10,7 +10,7 @@ if (/[?&]depurar=1/.test(location.search) || location.hash === '#depurar') {
     if (!caja.isConnected && document.body) document.body.appendChild(caja);
   };
   for (const t of ['error', 'warn']) { const orig = console[t].bind(console); console[t] = (...a) => { anotar(t, a); orig(...a); }; }
-  addEventListener('error', (e) => anotar('excepción', [`${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`]));
+  addEventListener('error', (e) => anotar('excepción', [`${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno})`]));
   addEventListener('unhandledrejection', (e) => anotar('promesa', [e.reason]));
   addEventListener('DOMContentLoaded', () => { if (caja.textContent && !caja.isConnected) document.body.appendChild(caja); });
 }

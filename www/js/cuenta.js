@@ -21,7 +21,7 @@
 // Aquí no hay precios: los da Google Play en la moneda del jugador. Los precios de referencia de la
 // demo web viven solo en www/js/cobro-config.js (PRECIOS_REFERENCIA), igual que el catálogo y las reglas.
 import * as Prueba from './prueba.js';
-import { esDesarrollo, PUBLICADO } from './entorno.js';
+import { esDesarrollo } from './entorno.js';
 import { COBRO, idsTienda, pase as productoPase } from './cobro-config.js';
 
 const KEY_JUGADOR = 'sv.cuenta.v1';
@@ -139,13 +139,13 @@ export function setNombre(n) {
 const oyentes = new Set();
 
 function esLocalDev() {
-  if (PUBLICADO) return false; // en el juego construido esto desaparece del código
+  if (typeof __PUBLICADO__ !== 'undefined') return false; // en el juego construido esto desaparece del código
   try { return esDesarrollo() && /[?&]premium=1(?:&|$)/.test(globalThis.location.search || ''); } catch (e) { return false; }
 }
 
 function paseVigente(p, ahora) {
   if (!p || p.activo !== true) return false;
-  if (PUBLICADO && p.fuente !== 'play') return false; // un Pase de la demo, o escrito a mano, no vale en el juego publicado
+  if (typeof __PUBLICADO__ !== 'undefined' && p.fuente !== 'play') return false; // un Pase de la demo, o escrito a mano, no vale en el juego publicado
   if (p.ausente > 0 && ahora - p.ausente >= GRACIA_MS) return false; // Google dejó de listarlo: venció o se reembolsó
   // Sin servidor no hay fecha: vale mientras Google lo liste, y hay que poder preguntarle cada cierto tiempo.
   if (p.expira == null) return p.fuente !== 'play' || ahora - (p.revisado || 0) <= SIN_CONEXION_MS;
@@ -344,6 +344,7 @@ function sumarMeses(ms, n) {
  * "Compra de prueba — no se cobra nada" y devolver true/false.
  */
 export function crearProveedorSimulado({ confirmar, ahora = () => Date.now() } = {}) {
+  if (typeof __PUBLICADO__ !== 'undefined') return crearProveedorWeb(); // aunque alguien la llame: en el juego construido no hay demo
   return {
     nombre: 'simulado', puedeComprar: true, simulado: true,
     async precios() { return new Map(); }, // la tienda usa los precios de referencia

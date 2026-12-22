@@ -27,9 +27,10 @@ const HORA = 3600 * 1000;
 
 export const COBRO = congelar({
   // ------------------------------------------------------------------ interruptor
-  // 'simulado': sin cobros reales. En localhost (o con tiendaSimulada en marca.json) la tienda hace
-  //             compras de prueba con el aviso «Compra de prueba — no se cobra nada»; en la app dice
-  //             «Disponible pronto»; en la web pública, «Disponible en la app».
+  // 'simulado': sin cobros reales. En http://localhost, en el PC (o en www/ con tiendaSimulada en marca.json), la
+  //             tienda hace compras de prueba con el aviso «Compra de prueba — no se cobra nada»; en la app
+  //             dice «Disponible pronto»; en la web pública, «Disponible en la app». El juego construido
+  //             (npm run construir) no trae la tienda de prueba.
   // 'play':     cobra con Google Play. El camino se escoge solo, según dónde corre el juego:
   //               - app de Android (Capacitor): desde el celular, SIN servidor (tienda-app.js).
   //                 Antes hay que correr una vez «npm run cobro:app» (agrega la pieza de Google).
@@ -111,7 +112,7 @@ export const COBRO = congelar({
 // Lo que se copia en Play Console (la tienda del juego usa www/i18n). Límites de Google: nombre hasta
 // 55 caracteres (se recomiendan 25), descripción de producto único hasta 200, suscripción hasta 4
 // beneficios de 40 caracteres que no mencionan precio ni prueba gratis.
-export const FICHAS_PLAY = congelar({
+export const FICHAS_PLAY = /* @__PURE__ */ congelar({
   pase_encierro: {
     es: { nombre: 'Pase Encierro 3 meses', beneficios: ['Todas las armas', 'Todos los modos, Guerra incluida', 'Todos los escenarios', 'Crea salas para tus amigos'] },
     en: { nombre: 'Encierro Pass 3 months', beneficios: ['Every weapon', 'Every mode, War included', 'Every scenario', 'Create rooms for your friends'] },
@@ -148,7 +149,7 @@ export const PRECIOS_REFERENCIA = congelar({
 // Sugeridos para escribir en Play Console por país (la app no lee esta tabla). pase / paquete
 // (munición y kit) / aspecto. Colombia y el Pase en dólares: decisión de Brian; el resto, sugerencia.
 // porConfirmar: no abrir ese país hasta revisarlo (impuesto o moneda).
-export const PRECIOS_PLAY_CONSOLE = congelar([
+export const PRECIOS_PLAY_CONSOLE = /* @__PURE__ */ congelar([
   { pais: 'CO', nombre: 'Colombia', moneda: 'COP', pase: 9900, paquete: 5000, aspecto: 3900 },
   { pais: 'US', nombre: 'Estados Unidos', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
   { pais: 'EC', nombre: 'Ecuador', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
