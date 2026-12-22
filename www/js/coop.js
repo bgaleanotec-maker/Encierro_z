@@ -26,6 +26,7 @@ function fichaNueva(id, nombre) {
   return {
     id, nombre: nombre || '', hp: 100, kills: 0, score: 0, alive: true, caido: false, arma: '',
     conectado: true, lento: false, visto: performance.now(), listo: false,
+    cupos: null, pausaDesde: 0, reviveT: 0, // límites de mensajes; en pausa desde (ms); levantado por el anfitrión (ms)
     equipo: 0, frags: 0, muertes: 0,
     // versus: posición en la arena virtual (x, z en metros), hacia dónde mira (a), objetivo de interpolación
     x: 0, z: 0, a: 0, p: 0, tx: 0, tz: 0, ta: 0, tp: 0, conPos: false, vivo: true, inv: 0, flash: 0, tiros: 0,
@@ -48,6 +49,13 @@ export const coop = {
 };
 
 let intervalo = 0;
+let intento = 0; // cada entrada, creación o cierre de sala; lo que responda tarde ya no cuenta
+// Si el jugador se devolvió mientras la sala se abría, la que llega tarde se cierra (antes aparecía sola).
+function vigente(n, s) {
+  if (n === intento) return s;
+  try { s.close(); } catch (e) { /* nada */ }
+  const e = new Error(net.MENSAJES.cancelado); e.code = 'cancelado'; throw e;
+}
 let ultimaAyuda = 0;
 
 export function otros() { return Array.from(coop.jugadores.values()); }
@@ -75,7 +83,8 @@ export async function crear(nombre, opts) {
   coop.vidas = Versus.vidasValidas(o.vidas);
   ponerGuerra(o);
   coop.max = Math.max(2, Math.min(MAX_JUGADORES, (o.max | 0) || MAX_JUGADORES));
-  coop.s = await net.createRoom({ name: nombre, max: coop.max });
+  const n = intento;
+  coop.s = vigente(n, await net.createRoom({ name: nombre, max: coop.max }));
   coop.host = true;
   coop.codigo = coop.s.code;
   coop.myId = coop.s.myId;
@@ -86,7 +95,8 @@ export async function crear(nombre, opts) {
 export async function unirse(codigo, nombre) {
   cerrar();
   coop.nombre = nombre;
-  coop.s = await net.joinRoom(codigo, { name: nombre });
+  const n = intento;
+  coop.s = vigente(n, await net.joinRoom(codigo, { name: nombre }));
   coop.host = false;
   coop.codigo = coop.s.code || codigo;
   coop.myId = coop.s.myId;
@@ -246,19 +256,39 @@ function latido() {
   else Versus.latido();
 }
 
+/**
+ * Límite por jugador y tipo de mensaje: 'rafaga' seguidos y después uno cada 'cadaMs'. Devuelve false si se pasa.
+ * Con ráfaga porque la red (o una reconexión) puede juntar mensajes legítimos.
+ */
+export function permitido(f, tipo, rafaga, cadaMs) {
+  const ahora = performance.now();
+  const c = f.cupos || (f.cupos = new Map());
+  let x = c.get(tipo);
+  if (!x) { x = { n: rafaga, t: ahora }; c.set(tipo, x); }
+  x.n = Math.min(rafaga, x.n + (ahora - x.t) / cadaMs); x.t = ahora;
+  if (x.n < 1) return false;
+  x.n--;
+  return true;
+}
+/** Número dentro de [min, max]; 'def' si no es un número. */
+export function numero(x, min, max, def) {
+  if (typeof x !== 'number' || x !== x) return def;
+  return x < min ? min : x > max ? max : x;
+}
+
 function recibir(m, from) {
   const f = coop.jugadores.get(from);
   if (f) { f.visto = performance.now(); f.conectado = true; }
   switch (m.t) {
     case 'sala':
-      if (coop.host) return;
+      if (coop.host || from !== 'host') return; // las opciones de la sala solo las cambia el anfitrión
       if (MODOS.includes(m.modo)) coop.modo = m.modo;
       coop.mixto = !!m.mixto;
       if (m.esc) Esc.elegir(m.esc, { temporal: true }); // escenario del anfitrión
       if (m.vidas !== undefined) coop.vidas = Versus.vidasValidas(m.vidas);
-      if (m.max) coop.max = m.max | 0;
+      if (m.max) coop.max = Math.max(2, Math.min(MAX_JUGADORES, m.max | 0));
       ponerGuerra(m);
-      if (m.listos) for (const id in m.listos) { const x = coop.jugadores.get(id); if (x) x.listo = !!m.listos[id]; }
+      if (m.listos && typeof m.listos === 'object') for (const id in m.listos) { const x = coop.jugadores.get(id); if (x) x.listo = !!m.listos[id]; }
       if (coop.alSala) coop.alSala();
       return;
     case 'listo':
@@ -270,6 +300,7 @@ function recibir(m, from) {
       empezarLocal(m);
       return;
     case 'ping':
+      if (!f || !permitido(f, 'ping', 1, 2500)) return; // no se puede llenar de alertas a los demás
       if (coop.enPartida && G.estado !== 'titulo') {
         H.hudAlerta(t('coop.necesitaAyuda', { jugador: f ? f.nombre : t('hud.companero') }));
         sfxAviso();
@@ -287,7 +318,10 @@ function reiniciarFichas() {
   for (const f of coop.jugadores.values()) {
     f.hp = 100; f.kills = 0; f.score = 0; f.alive = true; f.caido = false; f.lento = false;
     f.frags = 0; f.muertes = 0; f.vivo = true; f.conPos = false; f.inv = 0; f.flash = 0;
+    f.listo = false; // para la próxima: se pide otra vez al volver a la sala
+    f.cupos = null; f.pausaDesde = 0; f.reviveT = 0;
   }
+  coop.listo = false;
 }
 
 function empezarLocal(m) {
@@ -327,8 +361,8 @@ export function volverASala() {
   if (coop.enPartida) { if (coop.modoPartida === 'zonas') Zonas.limpiar(); else Versus.limpiar(); }
   coop.enPartida = false;
   coop.modoPartida = '';
-  coop.listo = false;
-  for (const f of coop.jugadores.values()) f.listo = false;
+  // Los "listo" se borran al empezar la partida, no aquí: un invitado puede volver a la sala y marcarse listo
+  // antes que el anfitrión, y no debe perderse.
   if (coop.host && coop.s) { coop.s.setLocked(false); enviar(mensajeSala()); }
 }
 
@@ -342,6 +376,7 @@ export function pedirAyuda() {
 }
 
 export function cerrar() {
+  intento++;
   clearInterval(intervalo);
   if (coop.enPartida) {
     if (coop.modoPartida === 'zonas') Zonas.limpiar(); else Versus.limpiar();

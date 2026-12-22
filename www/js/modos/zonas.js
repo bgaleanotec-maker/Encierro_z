@@ -3,7 +3,7 @@
 // del equipo (según cuántos juegan). Cada quien pelea con los zombis que le salen en su propio lugar; las bajas
 // van al anfitrión, que cuenta, avisa el avance y abre la siguiente zona (más difícil).
 // Si alguien cae, vuelve cuando el equipo suma REVIVIR_BAJAS bajas o al liberar la zona. Si caen todos, se acaba.
-import { coop, enviar, conectados, total } from '../coop.js';
+import { coop, enviar, conectados, total, permitido, numero } from '../coop.js';
 import { G, nuevaPartida, iniciarOleada, finPartida, pasarASolo } from '../game.js';
 import * as Z from '../enemies.js';
 import * as H from '../hud.js';
@@ -16,6 +16,9 @@ import { reapareciendo } from '../combate.js';
 export const ZONAS = ['casa', 'calle', 'mercado', 'hospital', 'estacion'];
 export const REVIVIR_BAJAS = 5;
 const PAUSA_ZONA_MS = 3000;
+export const ESPERA_PAUSADOS_MS = 60000; // si todos los que quedan en pie llevan esto en pausa, se acaba
+// Bajas que se le creen a un invitado: 25 seguidas (una granada, o lo que juntó un corte de red) y luego 6 por segundo.
+const BAJAS_RAFAGA = 25, BAJA_CADA_MS = 165;
 
 /** Bajas que pide la zona n con 'jugadores' en la sala. */
 export function cuota(n, jugadores) {
@@ -70,7 +73,11 @@ function prepararRed() {
     onDown() { enviar({ t: 'down' }); if (coop.host) alCaer(coop.myId); },
     onWaveClear() { /* las zonas las cierra el anfitrión */ },
     onEnd() { enviar({ t: 'end' }); },
-    companeroVivo() { return conectados().some((p) => !p.caido); },
+    // Solo el anfitrión decide si cayeron todos. Un invitado que cae siempre queda "caído" y espera su respuesta:
+    // con lo que él sabe podía darse por perdido justo cuando al otro lo levantaban, y su partida terminaba
+    // mientras la del anfitrión seguía esperándolo para siempre. Con la zona recién liberada nadie pierde: al
+    // abrir la siguiente se levantan todos.
+    companeroVivo() { return coop.host ? z.limpia || conectados().some((p) => !p.caido) : conectados().length > 0; },
     companeroListo() { return true; },
     puntosCompanero() { let s = 0; for (const p of coop.jugadores.values()) s += p.score | 0; return s; },
     hud() { pintarEquipo(); },
@@ -101,7 +108,7 @@ function pintarEquipo() {
 export function empezar(m) {
   clearTimeout(z.timer);
   z.n = 1; z.k = 0; z.q = (m && m.q) || cuota(1, total());
-  z.limpia = false; z.victoria = false; z.razon = ''; z.invulT = 0;
+  z.limpia = false; z.victoria = false; z.razon = ''; z.invulT = 0; miPausa = 0;
   z.revivir.clear();
   for (const k in ultimos) delete ultimos[k];
   prepararRed();
@@ -115,7 +122,7 @@ function empezarZona(n, q) {
   clearTimeout(z.timer);
   z.n = n; z.k = 0; z.q = q || cuota(n, total()); z.limpia = false;
   z.revivir.clear();
-  for (const p of coop.jugadores.values()) { p.caido = false; p.alive = true; }
+  for (const p of coop.jugadores.values()) { p.caido = false; p.alive = true; p.reviveT = performance.now(); }
   if (G.estado === 'juego' || G.estado === 'pausa') iniciarOleada(n); // también levanta al que estaba caído
 }
 
@@ -124,18 +131,22 @@ export function recibir(m, from, f) {
   if (G.modo !== modo && m.t !== 'state') return; // ya no hay zonas (p. ej. quedó solo)
   switch (m.t) {
     case 'state':
-      f.hp = +m.hp || 0; f.kills = m.kills | 0; f.score = m.score | 0; f.alive = !!m.alive;
-      f.arma = String(m.weapon || '').slice(0, 16);
-      f.caido = !f.alive;
+      f.hp = numero(m.hp, 0, 200, 0); f.kills = numero(m.kills, 0, 99999, 0) | 0; f.score = numero(m.score, 0, 99999999, 0) | 0;
+      f.arma = typeof m.weapon === 'string' ? m.weapon.slice(0, 16) : '';
+      f.pausaDesde = m.pz ? f.pausaDesde || performance.now() : 0;
+      // Recién levantado: un estado que salió antes de enterarse todavía dice "caído"; no cuenta.
+      if (!m.alive && performance.now() - (f.reviveT || -9999) < 1500) break;
+      f.alive = !!m.alive; f.caido = !f.alive;
       break;
     case 'kill':
+      if (!permitido(f, 'kill', BAJAS_RAFAGA, BAJA_CADA_MS)) break;
       f.kills++;
       if (coop.host) contarBaja(from);
       break;
     case 'down':
-      f.caido = true; f.alive = false; f.hp = 0;
+      if (!permitido(f, 'down', 3, 1500)) break;
+      f.caido = true; f.alive = false; f.hp = 0; f.reviveT = 0;
       if (G.coop && G.estado === 'juego') {
-        if (G.caido && !conectados().some((p) => !p.caido)) { finPartida(); return; }
         H.hudAviso(t('zona.cayo', { jugador: f.nombre, n: REVIVIR_BAJAS }), 3200);
       }
       if (coop.host) alCaer(from);
@@ -152,7 +163,7 @@ export function recibir(m, from, f) {
     case 'revive':
       if (from !== 'host') break;
       if (m.id === coop.myId) revivirme();
-      else { const p = coop.jugadores.get(m.id); if (p) { p.caido = false; p.alive = true; H.hudAviso(t('zona.volvio', { jugador: p.nombre }), 2200); } }
+      else levantarFicha(m.id);
       break;
     case 'victoria':
       if (from === 'host') victoria();
@@ -160,9 +171,9 @@ export function recibir(m, from, f) {
     case 'end': // fin de la partida: solo lo decide el anfitrión (un invitado con el navegador modificado no la termina)
       if (from === 'host') { if (G.coop && (G.estado === 'juego' || G.estado === 'pausa')) finPartida(); break; }
       // De otro jugador solo significa "yo caí" (su partida terminó): cuenta como caído y se revisa si cayeron todos.
-      f.caido = true; f.alive = false; f.hp = 0;
+      if (!permitido(f, 'down', 3, 1500)) break;
+      f.caido = true; f.alive = false; f.hp = 0; f.reviveT = 0;
       if (coop.host) alCaer(from);
-      else if (G.coop && G.caido && !conectados().some((p) => !p.caido) && (G.estado === 'juego' || G.estado === 'pausa')) finPartida();
       break;
   }
 }
@@ -170,10 +181,29 @@ export function recibir(m, from, f) {
 export function latido() {
   if (!G.coop) return;
   // quien está por reaparecer (le quedan vidas) cuenta como en pie para el equipo
-  enviar({ t: 'state', hp: Math.round(G.hp), kills: G.bajas, score: G.puntos, alive: !G.caido || reapareciendo(), weapon: G.inv[G.cur].def.nombre });
+  enviar({ t: 'state', hp: Math.round(G.hp), kills: G.bajas, score: G.puntos, alive: !G.caido || reapareciendo(), weapon: G.inv[G.cur].def.nombre, pz: G.estado === 'pausa' ? 1 : 0 });
+  if (coop.host) revisarPausados();
 }
 
 // ------------------------------------------------------------ anfitrión
+// Los caídos no pueden hacer nada y nadie más está jugando: quien queda en pie dejó el juego en pausa (o el celular
+// en el bolsillo) y todos esperarían sin fin. Pasado un minuto, se acaba.
+let miPausa = 0;
+function revisarPausados() {
+  const ahora = performance.now();
+  miPausa = G.estado === 'pausa' ? miPausa || ahora : 0;
+  if (z.limpia) return;
+  let caidos = 0, desde = 0; // desde: la pausa más reciente de los que siguen en pie
+  if (heCaido()) caidos++;
+  else if (miPausa) desde = miPausa;
+  else return;
+  for (const p of conectados()) {
+    if (p.caido) caidos++;
+    else if (p.pausaDesde) desde = Math.max(desde, p.pausaDesde);
+    else return;
+  }
+  if (caidos && desde && ahora - desde > ESPERA_PAUSADOS_MS) finPartida();
+}
 function contarBaja(fromId) {
   if (G.modo !== modo || z.limpia || G.estado === 'fin' || G.estado === 'titulo') return;
   z.k++;
@@ -186,12 +216,15 @@ function contarBaja(fromId) {
   if (z.k >= z.q) zonaLimpia();
 }
 
+// Caído de verdad: sin vidas. Mientras corre la cuenta para reaparecer sigo en la partida (antes, si el invitado
+// caía justo en esos 3 segundos, se acababa para los dos aunque al anfitrión le quedaran vidas).
+function heCaido() { return G.caido && !reapareciendo(); }
+
 function alCaer(id) {
   if (z.limpia) return;
   z.revivir.set(id, 0);
   // ¿cayeron todos? (por si los avisos se cruzaron)
-  const yoCaido = G.caido;
-  const todos = yoCaido && conectados().every((p) => p.caido);
+  const todos = heCaido() && conectados().every((p) => p.caido);
   if (todos && (G.estado === 'juego' || G.estado === 'pausa')) finPartida();
 }
 
@@ -199,7 +232,13 @@ function levantar(id) {
   z.revivir.delete(id);
   enviar({ t: 'revive', id });
   if (id === coop.myId) revivirme();
-  else { const p = coop.jugadores.get(id); if (p) { p.caido = false; p.alive = true; H.hudAviso(t('zona.volvio', { jugador: p.nombre }), 2200); } }
+  else levantarFicha(id);
+}
+function levantarFicha(id) {
+  const p = coop.jugadores.get(id);
+  if (!p) return;
+  p.caido = false; p.alive = true; p.reviveT = performance.now();
+  H.hudAviso(t('zona.volvio', { jugador: p.nombre }), 2200);
 }
 
 function zonaLimpia() {
@@ -258,7 +297,7 @@ export function alSalirJugador(id, nombre) {
   }
   H.hudAviso(t('zona.salio', { jugador: nombre }), 3000);
   if (coop.host) {
-    if (G.caido && conectados().every((p) => p.caido)) finPartida();
+    if (heCaido() && !z.limpia && conectados().every((p) => p.caido)) finPartida();
   }
 }
 

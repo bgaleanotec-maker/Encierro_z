@@ -244,6 +244,14 @@ function revisarListos() {
   else pintar();
 }
 
+/** Alguien salió de la sala: si solo faltaba esa persona, los demás empiezan. */
+export function alSalirJugador(id) {
+  if (!cu.activo) return;
+  cu.listos.delete(id); cu.sincIds.delete(id);
+  if (coop.host && !cu.empezo && cu.listos.size >= 2) revisarListos();
+  else pintar();
+}
+
 function arrancar() {
   if (cu.empezo) return;
   cu.empezo = true;

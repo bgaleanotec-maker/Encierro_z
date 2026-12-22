@@ -7,7 +7,10 @@
 //   Eventos: 'peer-join' {id,name} | 'peer-leave' {id,name} | 'message' (obj, fromId) | 'error' Error{code}
 //            'host-left' {id,name} (solo invitados: el anfitrión se fue, la partida termina)
 //            'host-silent' {ms} (solo invitados: el anfitrión lleva AVISO_MS sin dar señales; p. ej. su celular
-//                               se congeló con una llamada) · 'host-back' {} (volvió antes de SILENCIO_MS)
+//                               se congeló con una llamada, o se cortó el canal y se está reconectando)
+//            'host-back' {} (volvió o se reconectó antes de SILENCIO_MS)
+// Si el canal se corta (p. ej. el celular pasa de wifi a datos) el invitado vuelve solo a la misma sala, con su
+// mismo id, y se reenvía lo que se perdió: el juego no se entera. Ver "Reconexión" más abajo.
 //
 // Transporte real: PeerJS (WebRTC). Con ?net=local en la URL se usa BroadcastChannel (pestañas del mismo
 // navegador) para pruebas sin internet. Detalles en docs/multijugador.md.
@@ -20,6 +23,21 @@ const LATIDO_MS = 3000;    // cada cuánto se avisa "sigo aquí" (solo si no se 
 export const SILENCIO_MS = 20000;
 export const AVISO_MS = 4000;   // a los 4 s sin noticias del anfitrión: "Reconectando con el anfitrión…"
 const REINTENTOS_CODIGO = 5;
+/**
+ * Versión del protocolo de la sala (mensajes de red y de juego). La web se actualiza sola y la app no, así que en
+ * una misma sala puede haber versiones distintas. SÚBELO SOLO cuando un cambio impida jugar con la versión
+ * anterior: con números distintos no se entra y se dice quién debe actualizar. Sin número = 1.
+ */
+export const PROTOCOLO = 1;
+// Tiempos (ms). Las pruebas los acortan con _tiempos.
+const T = {
+  silencio: SILENCIO_MS, aviso: AVISO_MS, latido: LATIDO_MS, paso: 1000,
+  reintento: 6000, // sin noticias del anfitrión: además de esperar, se abre un canal nuevo
+  gracia: 9000,    // canal cortado sin despedida: cuánto se espera a que vuelva (y nunca más de 'silencio' en total)
+  intento: 7000,   // máximo por intento de reconexión
+  pausa: 700,      // entre intentos
+};
+export const _tiempos = T;
 const MAX_JUGADORES = 8;
 const ID_ANFITRION = 'host';
 
@@ -31,7 +49,12 @@ export const MENSAJES = {
   'conexion': 'La sala no responde. Revisa tu conexión o pide un enlace nuevo.',
   'navegador': 'Este navegador no permite jugar con amigos. Prueba con Chrome.',
   'ocupado': 'No pudimos crear la sala. Intenta de nuevo.',
-  'carga': 'No se pudo cargar el módulo de red. Revisa tu internet.'
+  'carga': 'No se pudo cargar el módulo de red. Revisa tu internet.',
+  'version-vieja': 'Tu versión y la de la sala son distintas. Actualiza la app o recarga la página.',
+  'version-sala': 'Tu versión y la de la sala son distintas. Pídele a quien te invitó que actualice la app.',
+  'version-anfitrion': 'Un amigo no pudo entrar porque tu versión es anterior a la suya. Actualiza la app.',
+  'version-invitado': 'Un amigo no pudo entrar porque su versión es anterior. Pídele que actualice o recargue la página.',
+  'cancelado': 'Saliste antes de entrar a la sala.'
 };
 function fallo(code, vars) {
   let t = MENSAJES[code] || MENSAJES.conexion;
@@ -95,38 +118,129 @@ function emisor() {
 // ---------- Enlace con latido sobre una conexión {send(texto), onData, onClose, close} ----------
 // Todo viaja como texto JSON (se serializa una vez por mensaje, incluso al difundir a varios).
 // Protocolo:
-//   invitado -> anfitrión: {t:'h',name} saludo · {t:'d',d,to?} dato (sin to = a todos)
-//   anfitrión -> invitado: {t:'w',id,name,max,roster} bienvenida · {t:'j',id,name} entró · {t:'l',id,name} salió
-//                          {t:'d',f,d} dato de f · {t:'full',max} · {t:'lock'}
-//   ambos: {t:'p'} latido · {t:'bye'} despedida
+//   invitado -> anfitrión: {t:'h',name,v,tk} saludo (v = PROTOCOLO, tk = llave secreta para volver)
+//                          {t:'h',v,tk,re:1,n} volver a la sala tras un corte (n = último mensaje recibido)
+//                          {t:'d',d,to?} dato (sin to = a todos)
+//   anfitrión -> invitado: {t:'w',id,name,max,roster,v,r:1} bienvenida (r = se puede volver tras un corte)
+//                          {t:'w',re:1,n,s} de vuelta (n = último recibido, s = número del primero que se reenvía)
+//                          {t:'j',id,name} entró · {t:'l',id,name} salió
+//                          {t:'d',f,d} dato de f · {t:'full',max} · {t:'lock'} · {t:'ver',v} otra versión
+//   ambos: {t:'p'} latido · {t:'a',n} recibí hasta el n · {t:'x',k} k mensajes sin interés · {t:'bye'} despedida
 const LATIDO = '{"t":"p"}';
-// op (opcional): { silencio, aviso, paso (ms), alCallar(ms), alVolver() } — alCallar cuando el otro lleva
-// 'aviso' ms sin mandar nada; alVolver cuando vuelve a llegar algo antes de 'silencio'.
+const MAX_TEXTO = 16384; // ningún mensaje del juego pasa de ~2 KB
+// op (opcional): { silencio, aviso, paso (ms), alCallar(ms), alVolver(), alPaso(ms) } — alCallar cuando el otro
+// lleva 'aviso' ms sin mandar nada; alVolver cuando vuelve a llegar algo antes de 'silencio'; alPaso cada 'paso'.
+// onFin(causa): 'silencio' | 'corte' (se cerró el canal) | 'orden' (fin() o despedida).
 function enlace(conn, onMsg, onFin, op) {
   const o = op || {};
-  const silencio = o.silencio || SILENCIO_MS, aviso = o.aviso || AVISO_MS;
+  const silencio = o.silencio || T.silencio, aviso = o.aviso || T.aviso;
   let ultimo = Date.now(), enviado = 0, vivo = true, callado = false;
   const reloj = setInterval(() => {
     const sin = Date.now() - ultimo;
-    if (sin > silencio) return fin();
+    if (sin > silencio) return cerrar('silencio');
     if (!callado && sin >= aviso) { callado = true; if (o.alCallar) { try { o.alCallar(sin); } catch (e) { console.error(e); } } }
-    if (Date.now() - enviado >= LATIDO_MS) putRaw(LATIDO);
-  }, o.paso || 1000);
+    if (Date.now() - enviado >= T.latido) putRaw(LATIDO);
+    if (o.alPaso && vivo) o.alPaso(sin);
+  }, o.paso || T.paso);
   conn.onData(x => {
+    if (!vivo) return;
     ultimo = Date.now();
-    if (callado) { callado = false; if (vivo && o.alVolver) { try { o.alVolver(); } catch (e) { console.error(e); } } }
-    if (!vivo || x === LATIDO) return;
-    let m = x;
-    if (typeof x === 'string') { try { m = JSON.parse(x); } catch (e) { return; } }
+    if (callado) { callado = false; if (o.alVolver) { try { o.alVolver(); } catch (e) { console.error(e); } } }
+    // Solo texto y de tamaño razonable: lo demás no lo manda el juego.
+    if (typeof x !== 'string' || x === LATIDO || x.length > MAX_TEXTO) return;
+    let m;
+    try { m = JSON.parse(x); } catch (e) { return; }
     if (m && typeof m === 'object' && m.t !== 'p') onMsg(m);
   });
-  conn.onClose(fin);
+  conn.onClose(() => cerrar('corte'));
   function putRaw(s) { if (!vivo) return; enviado = Date.now(); try { conn.send(s); } catch (e) { /* se detecta por silencio */ } }
-  function fin() { if (!vivo) return; vivo = false; clearInterval(reloj); conn.close(); onFin(); }
-  return { putRaw, put: (m) => putRaw(JSON.stringify(m)), fin, despedir() { putRaw('{"t":"bye"}'); setTimeout(fin, 150); } };
+  function soltar() { if (!vivo) return false; vivo = false; clearInterval(reloj); conn.close(); return true; }
+  function cerrar(causa) { if (soltar()) onFin(causa); }
+  return {
+    putRaw, put: (m) => putRaw(JSON.stringify(m)), fin: () => cerrar('orden'),
+    soltar, // cierra sin avisar (lo reemplaza otro canal)
+    ultimo: () => ultimo,
+    despedir() { putRaw('{"t":"bye"}'); setTimeout(() => cerrar('orden'), 150); }
+  };
 }
 /** Solo para pruebas (tests/juego/v2-invitado.mjs). */
 export const _enlace = enlace;
+
+// ---------- Reconexión: lo que se perdió en un corte se reenvía ----------
+// Cada lado numera (sin mandar el número: el canal es ordenado) los mensajes 'd', 'j', 'l' y 'x', guarda los que el
+// otro aún no confirma ({t:'a',n} cada ~2 s) y, al volver por un canal nuevo, reenvía desde donde quedó.
+const MAX_PENDIENTES = 4000; // ~20 s de una sala de 8 llena; si se pasa, ya no se puede volver
+// Posiciones, estados, impactos y avisos: viejos no sirven (y volver no debe costar la vida por tiros de hace 10 s).
+const EFIMERO = /"d":\{"t":"(ps|state|hit|gr|ping|zona)"/;
+function registro() {
+  let buf = [], base = 1;            // buf[0] es el mensaje número 'base'
+  let recibido = 0, proximo = 1, confirmado = 0, pasos = 0;
+  return {
+    activo: false,
+    get recibido() { return recibido; },
+    guardar(txt) {
+      if (!this.activo) return;
+      buf.push(txt);
+      if (buf.length > MAX_PENDIENTES) { const k = MAX_PENDIENTES >> 2; buf.splice(0, k); base += k; }
+    },
+    /** El otro confirma que tiene hasta el n. */
+    acusar(n) {
+      if (!Number.isInteger(n)) return;
+      const k = Math.min(buf.length, n - base + 1);
+      if (k > 0) { buf.splice(0, k); base += k; }
+    },
+    /** Llegó un mensaje numerado: ¿es nuevo? (tras volver, los primeros pueden repetirse) */
+    llego(k) {
+      const n = proximo + (k || 1) - 1;
+      proximo = n + 1;
+      if (n <= recibido) return false;
+      recibido = n;
+      return true;
+    },
+    /** El otro empezará a reenviar desde el número s. */
+    desde(s) { if (Number.isInteger(s) && s >= 1) proximo = s; },
+    /** Textos que faltan después del n, o null si ya no se tienen todos. Lo efímero se resume en {t:'x',k}. */
+    faltantes(n) {
+      if (!Number.isInteger(n) || n < base - 1 || n > base + buf.length - 1) return null;
+      const r = []; let x = 0;
+      const cerrarX = () => { if (x) { r.push(JSON.stringify({ t: 'x', k: x })); x = 0; } };
+      for (let i = n - base + 1; i < buf.length; i++) {
+        if (EFIMERO.test(buf[i])) x++; else { cerrarX(); r.push(buf[i]); }
+      }
+      cerrarX();
+      return r;
+    },
+    /** Cada paso del reloj del enlace: confirma lo recibido cada dos pasos, si hay algo nuevo. */
+    confirmar(e) {
+      if (!this.activo || ++pasos % 2 || confirmado === recibido) return;
+      confirmado = recibido; e.put({ t: 'a', n: recibido });
+    },
+  };
+}
+export const _registro = registro;
+/** Llave secreta para volver a la sala: solo la conocen este celular y el anfitrión. */
+function llave() {
+  const b = new Uint8Array(16);
+  if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+}
+const llaveValida = (k) => typeof k === 'string' && /^[0-9a-f]{32}$/.test(k);
+const versionDe = (m) => (m.v === undefined ? 1 : m.v | 0);
+
+// ---------- Límite de mensajes por invitado (anfitrión) ----------
+// Un jugador normal manda menos de 40 por segundo. Uno modificado podría inundar la sala: el anfitrión reenvía todo
+// a los demás. Lo que pasa del límite no se reparte y, si insiste, sale de la sala.
+const MSG_POR_S = 120, MSG_RAFAGA = 400, MSG_EXPULSA = 2000;
+function limitador() {
+  let fichas = MSG_RAFAGA, t = Date.now(), malos = 0;
+  return () => { // '' pasa · 'sobra' se descarta · 'fuera' se expulsa
+    const a = Date.now();
+    if (a > t) { fichas = Math.min(MSG_RAFAGA, fichas + (a - t) * MSG_POR_S / 1000); t = a; }
+    if (fichas >= 1) { fichas--; if (malos > 0) malos -= 0.05; return ''; }
+    return ++malos > MSG_EXPULSA ? 'fuera' : 'sobra';
+  };
+}
 
 // ---------- Transporte local (BroadcastChannel) ----------
 function connLocal(ch, yo, otro, alCerrar) {
@@ -212,12 +326,12 @@ function peerNet(Peer) {
     listen(code, onConn, onError) {
       return new Promise((resolve, reject) => {
         const peer = new Peer(roomId(code), opcionesPeer());
-        let abierto = false;
+        let abierto = false, avisar = true; // un aviso por caída del servidor, no uno por reintento
         const t = setTimeout(() => { if (!abierto) { peer.destroy(); reject(fallo('sin-servidor')); } }, ESPERA_MS);
-        peer.on('open', () => { abierto = true; clearTimeout(t); resolve({ close: () => peer.destroy() }); });
+        peer.on('open', () => { abierto = true; avisar = true; clearTimeout(t); resolve({ close: () => peer.destroy() }); });
         peer.on('error', e => {
           if (!abierto) { clearTimeout(t); peer.destroy(); reject(fallo(tipoError(e.type))); }
-          else if (e.type !== 'peer-unavailable') onError(fallo(tipoError(e.type)));
+          else if (e.type !== 'peer-unavailable' && avisar) { avisar = false; onError(fallo(tipoError(e.type))); }
         });
         // Si se cae el servidor de salas, la partida sigue (es P2P); reintentamos para nuevos ingresos.
         peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 2000));
@@ -267,60 +381,108 @@ export async function createRoom(opts = {}) {
   const net = await transporte();
   const ev = emisor();
   const yo = { id: ID_ANFITRION, name: nombre, isHost: true };
-  const conexiones = new Map();          // id -> invitado (incluye los que aún no saludan)
-  const jugadores = new Map([[yo.id, yo]]); // los que ya están dentro, en orden de llegada
-  let siguiente = 1, cerrando = false, bloqueada = false, cerrada = false;
+  const conexiones = new Map();             // id -> invitado que ya saludó (también si está reconectándose)
+  const jugadores = new Map([[yo.id, yo]]); // los que están dentro, en orden de llegada
+  const enPuerta = new Set();               // enlaces abiertos que aún no saludan
+  let siguiente = 1, cerrando = false, bloqueada = false, cerrada = false, avisoVersion = 0;
 
+  function mandar(g, txt) { g.reg.guardar(txt); if (g.enlace) g.enlace.putRaw(txt); }
   // Envía el mismo texto a todos los invitados dentro, menos 'excepto'.
   function difundir(txt, excepto) {
-    for (const g of conexiones.values()) if (g.dentro && g !== excepto) g.enlace.putRaw(txt);
+    for (const g of conexiones.values()) if (g !== excepto) mandar(g, txt);
   }
   const hayOtros = (excepto) => jugadores.size > (excepto ? 2 : 1);
 
-  function rechazar(conn, m) {
-    try { conn.send(JSON.stringify(m)); } catch (e) { /* nada */ }
-    setTimeout(() => conn.close(), 300);
+  function sacar(g) {
+    clearTimeout(g.reloj);
+    if (conexiones.get(g.id) !== g) return;
+    conexiones.delete(g.id); jugadores.delete(g.id);
+    if (g.enlace) { const e = g.enlace; g.enlace = null; e.soltar(); }
+    if (cerrando) return;
+    difundir(JSON.stringify({ t: 'l', id: g.id, name: g.name }));
+    ev.emit('peer-leave', { id: g.id, name: g.name });
+  }
+  // Se cortó el canal sin despedida: si el invitado sabe volver, se le guarda el puesto unos segundos.
+  function perder(g, causa, ultimo) {
+    g.enlace = null;
+    if (causa !== 'corte' || !g.reg.activo || cerrando) return sacar(g);
+    const queda = Math.min(T.gracia, T.silencio - (Date.now() - ultimo));
+    if (queda <= 0) return sacar(g);
+    clearTimeout(g.reloj);
+    g.reloj = setTimeout(() => sacar(g), queda);
+  }
+
+  function repartir(g, m) {
+    const to = m.to;
+    if (to == null) {
+      ev.emit('message', m.d, g.id);
+      if (hayOtros(g)) difundir(JSON.stringify({ t: 'd', f: g.id, d: m.d }), g);
+    } else if (to === ID_ANFITRION) ev.emit('message', m.d, g.id);
+    else {
+      const x = conexiones.get(to);
+      if (x && x !== g) mandar(x, JSON.stringify({ t: 'd', f: g.id, d: m.d }));
+    }
   }
 
   function alConectar(conn) {
-    if (cerrando) return conn.close();
-    if (bloqueada) return rechazar(conn, { t: 'lock' });
-    if (conexiones.size + 1 >= max) return rechazar(conn, { t: 'full', max });
-    const g = { id: 'j' + (siguiente++), name: '', isHost: false, dentro: false, enlace: null, reloj: 0 };
-    conexiones.set(g.id, g);
-    g.enlace = enlace(conn, m => {
-      if (m.t === 'd') {
-        if (!g.dentro) return;
-        const to = m.to;
-        if (to == null) {
-          ev.emit('message', m.d, g.id);
-          if (hayOtros(g)) difundir(JSON.stringify({ t: 'd', f: g.id, d: m.d }), g);
-        } else if (to === ID_ANFITRION) ev.emit('message', m.d, g.id);
-        else {
-          const x = conexiones.get(to);
-          if (x && x.dentro && x !== g) x.enlace.putRaw(JSON.stringify({ t: 'd', f: g.id, d: m.d }));
-        }
-      } else if (m.t === 'h' && !g.dentro) {
-        clearTimeout(g.reloj);
-        if (bloqueada) { g.enlace.put({ t: 'lock' }); return setTimeout(() => g.enlace.fin(), 300); }
-        g.dentro = true; g.name = limpiarNombre(m.name);
-        g.enlace.put({ t: 'w', id: g.id, name: nombre, max, roster: Array.from(jugadores.values(), ficha) });
-        difundir(JSON.stringify({ t: 'j', id: g.id, name: g.name }), g);
-        jugadores.set(g.id, g);
-        ev.emit('peer-join', { id: g.id, name: g.name });
-      } else if (m.t === 'bye') g.enlace.fin();
-    }, () => {
-      clearTimeout(g.reloj);
-      if (conexiones.get(g.id) === g) conexiones.delete(g.id);
-      if (g.dentro) {
-        jugadores.delete(g.id);
-        if (!cerrando) {
-          difundir(JSON.stringify({ t: 'l', id: g.id, name: g.name }));
-          ev.emit('peer-leave', { id: g.id, name: g.name });
-        }
+    // El puesto se decide al saludar (puede ser alguien que vuelve): aquí solo se limita a quien no dice nada.
+    if (cerrando || enPuerta.size >= 16) return conn.close();
+    let g = null, reloj = 0;
+    const pasa = limitador();
+    const e = enlace(conn, m => {
+      if (m.t === 'bye') return e.fin();
+      if (!g) { if (m.t === 'h') saludo(m); return; }
+      const v = pasa();
+      if (v === 'fuera') return e.fin();
+      if (m.t === 'a') return g.reg.acusar(m.n);
+      if (m.t !== 'd' && m.t !== 'x') return;
+      if (!g.reg.llego(m.t === 'x' ? Math.max(1, Math.min(MAX_PENDIENTES, m.k | 0)) : 1)) return;
+      if (m.t === 'd' && !v) repartir(g, m);
+    }, causa => {
+      clearTimeout(reloj); enPuerta.delete(e);
+      if (g && g.enlace === e) perder(g, causa, e.ultimo());
+    }, { alPaso() { if (g) g.reg.confirmar(e); } });
+    enPuerta.add(e);
+    reloj = setTimeout(() => e.fin(), ESPERA_MS); // no saludó a tiempo
+
+    function rechazar(m) { g = null; clearTimeout(reloj); e.put(m); setTimeout(() => e.fin(), 300); }
+    function saludo(m) {
+      clearTimeout(reloj);
+      const v = versionDe(m);
+      if (v !== PROTOCOLO) {
+        rechazar({ t: 'ver', v: PROTOCOLO });
+        if (Date.now() - avisoVersion < 10000) return;
+        avisoVersion = Date.now();
+        return ev.emit('error', fallo(v > PROTOCOLO ? 'version-anfitrion' : 'version-invitado'));
       }
-    });
-    g.reloj = setTimeout(() => g.enlace.fin(), ESPERA_MS); // no saludó a tiempo
+      const tk = llaveValida(m.tk) ? m.tk : '';
+      if (m.re) { // vuelve después de un corte: mismo id, aunque la partida ya haya empezado
+        let x = null;
+        if (tk) for (const c of conexiones.values()) if (c.tk === tk) x = c;
+        const faltan = x && x.reg.faltantes(m.n);
+        if (!faltan) return rechazar({ t: 'lock' });
+        const viejo = x.enlace;
+        clearTimeout(x.reloj);
+        g = x; x.enlace = e; enPuerta.delete(e);
+        if (viejo) viejo.soltar();
+        x.reg.desde(x.reg.recibido + 1);
+        e.put({ t: 'w', re: 1, n: x.reg.recibido, s: m.n + 1 });
+        for (const txt of faltan) e.putRaw(txt);
+        return;
+      }
+      if (bloqueada) return rechazar({ t: 'lock' });
+      if (jugadores.size >= max) { // si alguien se cortó en la sala de espera, su puesto es para quien llega
+        for (const c of conexiones.values()) if (!c.enlace) { sacar(c); break; }
+        if (jugadores.size >= max) return rechazar({ t: 'full', max });
+      }
+      g = { id: 'j' + (siguiente++), name: limpiarNombre(m.name), isHost: false, enlace: e, reloj: 0, tk, reg: registro() };
+      enPuerta.delete(e);
+      g.reg.activo = !!tk;
+      e.put({ t: 'w', id: g.id, name: nombre, max, roster: Array.from(jugadores.values(), ficha), v: PROTOCOLO, r: tk ? 1 : 0 });
+      difundir(JSON.stringify({ t: 'j', id: g.id, name: g.name }), g);
+      conexiones.set(g.id, g); jugadores.set(g.id, g);
+      ev.emit('peer-join', { id: g.id, name: g.name });
+    }
   }
 
   let sala = null, code = null;
@@ -335,14 +497,15 @@ export async function createRoom(opts = {}) {
     send(obj) { if (!cerrada && hayOtros()) difundir(JSON.stringify({ t: 'd', f: yo.id, d: obj })); },
     sendTo(id, obj) {
       const g = !cerrada && conexiones.get(id);
-      if (g && g.dentro) g.enlace.putRaw(JSON.stringify({ t: 'd', f: yo.id, d: obj }));
+      if (g) mandar(g, JSON.stringify({ t: 'd', f: yo.id, d: obj }));
     },
     players() { return Array.from(jugadores.values(), ficha); },
     /** true: rechaza nuevos ingresos ('La partida ya empezó.'); false: vuelve a aceptar. */
     setLocked(v) { bloqueada = !!v; return bloqueada; }
   }, ev, () => {
     cerrada = true; cerrando = true;
-    for (const g of conexiones.values()) g.enlace.despedir();
+    for (const g of conexiones.values()) { clearTimeout(g.reloj); if (g.enlace) g.enlace.despedir(); }
+    for (const e of [...enPuerta]) e.fin();
     setTimeout(() => sala.close(), 200);
   });
 }
@@ -355,34 +518,138 @@ export async function joinRoom(rawCode, opts = {}) {
   const net = await transporte();
   const conn = await net.connect(code, espera);
   const ev = emisor();
+  const tk = llave(), reg = registro();
 
   return new Promise((resolve, reject) => {
     const jugadores = new Map(); // todos, incluido yo, en orden de llegada
     let yo = null, anfitrion = null, listo = false, cerrando = false, reloj = null;
-    const falla = (c, vars) => { if (listo) return; listo = true; clearTimeout(reloj); l.fin(); reject(fallo(c, vars)); };
-    const l = enlace(conn, m => {
+    let l = null;                 // canal en uso (null = cortado, buscando otro)
+    let silencio = false;         // ya se avisó 'host-silent'
+    let volviendo = false, limite = 0, relojLimite = 0;
+    const falla = (c, vars) => { if (listo) return; listo = true; clearTimeout(reloj); l.soltar(); reject(fallo(c, vars)); };
+
+    const callar = (ms) => { if (yo && !cerrando && !silencio && anfitrion) { silencio = true; ev.emit('host-silent', { ms }); } };
+    const volver = () => { if (yo && !cerrando && silencio) { silencio = false; ev.emit('host-back', {}); } };
+    const mandar = (txt) => { reg.guardar(txt); if (l) l.putRaw(txt); };
+
+    // Sin anfitrión no hay sala: salen todos. 'host-left' va al final para que el juego cierre la partida.
+    function terminar() {
+      clearTimeout(relojLimite); volviendo = false;
+      if (!anfitrion) return;
+      const h = anfitrion; anfitrion = null;
+      if (l) { const x = l; l = null; x.soltar(); }
+      const quedaban = Array.from(jugadores.values()).filter(p => p !== yo && p !== h);
+      jugadores.clear(); if (yo) jugadores.set(yo.id, yo);
+      if (cerrando) return;
+      for (const p of quedaban) ev.emit('peer-leave', { id: p.id, name: p.name });
+      ev.emit('peer-leave', { id: h.id, name: h.name });
+      ev.emit('host-left', { id: h.id, name: h.name });
+    }
+
+    function abrirCanal(c) {
+      const e = enlace(c, m => alMensaje(m, e), causa => {
+        if (!listo) return falla('sala-no-existe');
+        if (e !== l) return;
+        l = null;
+        if (causa !== 'corte' || !reg.activo || cerrando) return terminar();
+        // Canal cortado sin despedida: se busca otro, con un límite.
+        limite = Math.min(Date.now() + T.gracia, e.ultimo() + T.silencio);
+        if (limite <= Date.now()) return terminar();
+        callar(Date.now() - e.ultimo());
+        clearTimeout(relojLimite);
+        relojLimite = setTimeout(terminar, limite - Date.now());
+        recuperar();
+      }, {
+        alCallar: (ms) => { if (e === l) callar(ms); },
+        alVolver: () => { if (e === l) volver(); },
+        alPaso: (sin) => {
+          if (e !== l) return;
+          reg.confirmar(e);
+          if (sin >= T.reintento) recuperar(); // el canal viejo puede volver: se intentan los dos caminos
+        },
+      });
+      return e;
+    }
+
+    async function recuperar() {
+      if (volviendo || !reg.activo || cerrando || !anfitrion) return;
+      volviendo = true;
+      const hace = () => volviendo && !cerrando && anfitrion && (!l || Date.now() - l.ultimo() >= T.aviso);
+      while (hace()) {
+        let c = null;
+        try { c = await net.connect(code, T.intento); } catch (e) { c = null; }
+        if (!c) { await new Promise(r => setTimeout(r, T.pausa)); continue; }
+        if (!hace()) { c.close(); break; }
+        const res = await probar(c);
+        if (res === 'si') break;
+        if (res === 'no') { terminar(); break; } // el anfitrión ya nos sacó
+        await new Promise(r => setTimeout(r, T.pausa));
+      }
+      volviendo = false;
+    }
+    // Saluda por el canal nuevo. 'si' = ya es el canal en uso; 'no' = la sala no nos recibe; '' = no contestó.
+    function probar(c) {
+      return new Promise(res => {
+        let hecho = false;
+        const fin = (r) => { if (hecho) return; hecho = true; clearTimeout(t); if (r !== 'si') nuevo.soltar(); res(r); };
+        const t = setTimeout(() => fin(''), T.intento);
+        const nuevo = abrirCanal(c);
+        candidato = { e: nuevo, fin };
+        c.onClose(() => fin(''));
+        nuevo.put({ t: 'h', re: 1, v: PROTOCOLO, tk, n: reg.recibido });
+      });
+    }
+    let candidato = null;
+    function deVuelta(m, e) {
+      const faltan = reg.faltantes(m.n);
+      const x = candidato; candidato = null;
+      if (!faltan || cerrando || !anfitrion) { x.fin('no'); return; }
+      const viejo = l;
+      l = e;
+      if (viejo) viejo.soltar();
+      clearTimeout(relojLimite);
+      reg.desde(m.s);
+      for (const txt of faltan) e.putRaw(txt);
+      x.fin('si');
+      volver();
+    }
+
+    function alMensaje(m, e) {
+      if (candidato && candidato.e === e) {
+        if (m.t === 'w' && m.re) deVuelta(m, e);
+        else if (m.t === 'lock' || m.t === 'full' || m.t === 'ver' || m.t === 'bye') { const x = candidato; candidato = null; x.fin('no'); }
+        return;
+      }
+      if (e !== l) return;
       switch (m.t) {
+        case 'a': reg.acusar(m.n); return;
+        case 'x': if (yo) reg.llego(Math.max(1, Math.min(MAX_PENDIENTES, m.k | 0))); return;
         case 'd':
-          if (yo) ev.emit('message', m.d, m.f || ID_ANFITRION);
+          if (yo && reg.llego()) ev.emit('message', m.d, m.f || ID_ANFITRION);
           break;
         case 'j':
-          if (yo && m.id !== yo.id && !jugadores.has(m.id)) {
+          if (yo && reg.llego() && m.id !== yo.id && !jugadores.has(m.id)) {
             const p = { id: String(m.id), name: limpiarNombre(m.name), isHost: false };
             jugadores.set(p.id, p);
             ev.emit('peer-join', { id: p.id, name: p.name });
           }
           break;
         case 'l': {
-          const p = yo && m.id !== yo.id && jugadores.get(m.id);
+          if (!yo || !reg.llego()) break;
+          const p = m.id !== yo.id && jugadores.get(m.id);
           if (p && !p.isHost) { jugadores.delete(p.id); ev.emit('peer-leave', { id: p.id, name: p.name }); }
           break;
         }
         case 'w': {
           if (yo || listo) break;
+          const v = versionDe(m);
+          if (v !== PROTOCOLO) { falla(v > PROTOCOLO ? 'version-vieja' : 'version-sala'); break; }
           listo = true; clearTimeout(reloj);
+          reg.activo = !!m.r; // un anfitrión de una versión anterior no sabe recibir a quien vuelve
           yo = { id: String(m.id || 'yo'), name: nombre, isHost: false };
           const lista = Array.isArray(m.roster) && m.roster.length ? m.roster : [{ id: ID_ANFITRION, name: m.name, isHost: true }];
           for (const r of lista) {
+            if (!r || typeof r !== 'object') continue;
             const p = { id: String(r.id), name: limpiarNombre(r.name), isHost: !!r.isHost || r.id === ID_ANFITRION };
             if (p.isHost) anfitrion = p;
             jugadores.set(p.id, p);
@@ -391,38 +658,28 @@ export async function joinRoom(rawCode, opts = {}) {
           const otros = Array.from(jugadores.values());
           jugadores.set(yo.id, yo);
           resolve(sesion({
-            code, isHost: false, myId: yo.id, max: Number(m.max) || MAX_JUGADORES, locked: false,
-            send(obj) { if (yo) l.put({ t: 'd', d: obj }); },
-            sendTo(id, obj) {
-              if (!yo || id === yo.id) return;
-              l.put(id === ID_ANFITRION ? { t: 'd', to: ID_ANFITRION, d: obj } : { t: 'd', to: id, d: obj });
-            },
+            code, isHost: false, myId: yo.id, max: limiteJugadores(m.max), locked: false,
+            send(obj) { if (anfitrion) mandar(JSON.stringify({ t: 'd', d: obj })); },
+            sendTo(id, obj) { if (anfitrion && id !== yo.id) mandar(JSON.stringify({ t: 'd', to: id, d: obj })); },
             players() { return Array.from(jugadores.values(), ficha); },
             setLocked() { return false; } // solo el anfitrión decide
-          }, ev, () => { cerrando = true; l.despedir(); }));
+          }, ev, () => {
+            cerrando = true; clearTimeout(relojLimite);
+            if (candidato) { const x = candidato; candidato = null; x.fin(''); }
+            if (l) l.despedir();
+          }));
           for (const p of otros) ev.emit('peer-join', { id: p.id, name: p.name });
           break;
         }
         case 'full': falla('sala-llena', { n: Number(m.max) || MAX_JUGADORES }); break;
         case 'lock': falla('partida-empezada'); break;
-        case 'bye': l.fin(); break;
+        case 'ver': falla(versionDe(m) > PROTOCOLO ? 'version-vieja' : 'version-sala'); break;
+        case 'bye': if (listo) terminar(); else falla('sala-no-existe'); break;
       }
-    }, () => {
-      if (!listo) return falla('sala-no-existe');
-      if (!anfitrion) return;
-      const h = anfitrion; anfitrion = null;
-      const quedaban = Array.from(jugadores.values()).filter(p => p !== yo && p !== h);
-      jugadores.clear(); if (yo) jugadores.set(yo.id, yo);
-      if (cerrando) return;
-      // Sin anfitrión no hay sala: salen todos. 'host-left' va al final para que el juego cierre la partida.
-      for (const p of quedaban) ev.emit('peer-leave', { id: p.id, name: p.name });
-      ev.emit('peer-leave', { id: h.id, name: h.name });
-      ev.emit('host-left', { id: h.id, name: h.name });
-    }, {
-      alCallar: (ms) => { if (yo && !cerrando) ev.emit('host-silent', { ms }); },
-      alVolver: () => { if (yo && !cerrando) ev.emit('host-back', {}); },
-    });
+    }
+
+    l = abrirCanal(conn);
     reloj = setTimeout(() => falla('sala-no-existe'), espera);
-    l.put({ t: 'h', name: nombre });
+    l.put({ t: 'h', name: nombre, v: PROTOCOLO, tk });
   });
 }
