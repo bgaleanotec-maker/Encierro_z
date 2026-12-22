@@ -7,7 +7,7 @@
 // Se guarda solo en el teléfono. Los ángulos del giroscopio cambian de origen al reiniciar la
 // app, así que las direcciones valen para esta sesión; en otra sesión se conserva el tamaño
 // del cuarto (la mediana de las distancias) sin direcciones ni puerta.
-import { wrap, aim } from './aim.js';
+import { wrap, aim, centrarArrastre } from './aim.js';
 import { OJO, distanciaPiso, cam, proyectar } from './world.js';
 import { t, onLang, getLang } from './i18n.js';
 
@@ -258,6 +258,7 @@ function pintarDistancia(forzar) {
  */
 export function abrir(fin, alAbrir) {
   crearCapa();
+  centrarArrastre(); // lo arrastrado con el dedo daría una distancia equivocada a la pared
   cal.activa = true;
   cal.mensaje = '';
   alTerminar = fin || null;

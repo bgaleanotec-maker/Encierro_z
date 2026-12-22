@@ -12,6 +12,7 @@ for (let i = 0; i < 18; i++) {
   POSTES.push({ a, d: 26 + (Math.sin(i * 3.1) + 1) * 8, h: 3 + (Math.sin(i * 5.7) + 1) * 2.5, w: 0.35 + (i % 3) * 0.15, arbol: i % 3 !== 0 });
 }
 
+export function rehacerDibujos() { niebla = null; }
 function crearNiebla() {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
