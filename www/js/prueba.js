@@ -11,10 +11,9 @@
 //   - IndexedDB 'encierroz' / 'kv' (copia: sobrevive a quien borra solo el localStorage).
 //   Al arrancar se juntan las dos copias y gana la más restrictiva (el inicio más antiguo).
 //
-// Límite honesto: quien borra TODOS los datos de la app (o del sitio) puede volver a empezar la
-// prueba. En la app de Play la defensa fuerte es la prueba gratis del propio Pase en Google Play,
-// que Play da una sola vez por cuenta de Google (ver docs/monetizacion.md). Si se ve abuso, se
-// puede agregar después una verificación anónima del dispositivo (Play Integrity); hoy no.
+// Límite honesto: quien borra TODOS los datos de la app (o la reinstala) puede volver a empezar la
+// prueba. Se acepta al lanzar: impedirlo pide un servidor y guardar un identificador del dispositivo
+// (ver docs/monetizacion.md).
 //
 // Reloj: se guarda el último momento visto. Si alguien atrasa el reloj del celular, la cuenta
 // sigue desde el último momento visto (atrasar la hora no devuelve días de prueba).
@@ -118,6 +117,17 @@ function marcarVisto(ahora) {
   const e = cargar();
   if (ahora > (e.visto || 0)) { e.visto = ahora; guardar(); }
 }
+
+/**
+ * Hora para vencimientos de lo comprado: si alguien atrasó el reloj, cuenta desde el último momento
+ * visto. Un salto de más de 60 días es un reloj dañado: se ignora, para no quitarle nada a quien pagó.
+ */
+export function horaSegura(real = Date.now()) {
+  const v = cargar().visto || 0;
+  return v > real && v - real < 60 * 24 * 3600e3 ? v : real;
+}
+/** Recuerda la hora actual (al empezar cualquier partida). */
+export function marcarHora(ahora = Date.now()) { marcarVisto(ahora); }
 
 // ---------- consulta ----------
 /** 'no-iniciada' | 'activa' | 'terminada' */

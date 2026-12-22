@@ -472,6 +472,7 @@ function cerrarApp() {
 // ------------------------------------------------------------ coop
 function pedirNombre(modo, codigo) {
   if (modo === 'crear' && INVITADO) { mostrar('pTitulo'); return; } // sin la app no se crean salas
+  if (modo === 'crear' && TiendaUI.salaBloqueada()) { mostrar('pTitulo'); return; } // tras la prueba, crear salas viene con el Pase
   modoNombre = modo;
   codigoInvitacion = codigo || null;
   pedirEnlaceModo = false;

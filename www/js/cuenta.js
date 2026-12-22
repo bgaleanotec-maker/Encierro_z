@@ -6,34 +6,39 @@
 //      aspectos de arma (cosméticos: valen en todos los modos).
 //   3. Proveedores de compra (los elige www/js/tienda.js):
 //        'simulado' → demo web en localhost: pide confirmación "Compra de prueba — no se cobra nada";
-//        'play'     → TWA con Google Play Billing (Digital Goods API + Payment Request);
-//        'pronto'   → app Capacitor: la tienda se ve, pero dice "Disponible pronto" (no cobra);
+//        'play'     → Google Play. Dos caminos: la app de Android (tienda-app.js, sin servidor) y la app
+//                     abierta con Chrome o TWA (aquí, exige servidor);
+//        'pronto'   → app sin cobro activado: la tienda se ve, pero dice "Disponible pronto" (no cobra);
 //        'web'      → web pública: "Disponible en la app".
 //
-// Seguridad: la caché local solo sirve para pintar la interfaz. En Play la fuente de verdad es el
-// servidor que verifica cada compra con la Google Play Developer API (ver docs/monetizacion.md).
-// Sin ese servidor el proveedor 'play' NO abre el cobro, porque Google reembolsa las compras que
-// no se confirman (acknowledge) en 3 días.
+// Orden de una compra: pagar → comprobar (si hay servidor) → guardar en el celular → cerrar con Google
+// (confirmar o gastar). Google devuelve el dinero de lo que nadie confirma en 3 días, y un paquete gastado
+// antes de guardarse se perdería si el celular se apaga justo ahí. Lo que falle se repite al abrir la app.
+//
+// Seguridad: la copia local pinta la interfaz y sirve sin internet. Sin servidor, quien sepa modificar la
+// app puede engañarla en su propio celular; no le cobra a nadie ni afecta a otros (ver docs/monetizacion.md).
 //
 // Aquí no hay precios: los da Google Play en la moneda del jugador. Los precios de referencia de la
 // demo web viven solo en www/js/cobro-config.js (PRECIOS_REFERENCIA), igual que el catálogo y las reglas.
 import * as Prueba from './prueba.js';
-import { COBRO, idsTienda } from './cobro-config.js';
+import { COBRO, idsTienda, pase as productoPase } from './cobro-config.js';
 
 const KEY_JUGADOR = 'sv.cuenta.v1';
 const KEY_PASE = 'sv.pase.v1';
 const KEY_TIENDA = 'sv.tienda.v1';
 const KEY_AJUSTES = 'sv.ajustes.v1'; // nombre que ya guarda settings.js (solo lectura)
 const HORA = 3600 * 1000;
+const GRACIA_MS = COBRO.horasGracia * HORA, SIN_CONEXION_MS = COBRO.diasSinConexion * 24 * HORA;
+const hora = () => Prueba.horaSegura();
 
 // ---------- catálogo y reglas: vienen de www/js/cobro-config.js (el ÚNICO lugar para cambiarlos) ----------
-// tipo: 'suscripcion' (se renueva hasta cancelar en Play) | 'consumible' (se puede volver a
+// tipo: 'suscripcion' (el Pase; prepago o con renovación, según plan.renovable) | 'consumible' (se puede volver a
 // comprar; se "consume" en Play) | 'permanente' (se compra una vez y queda).
 // Los productos retirados (activo: false) siguen en CATALOGO para que quien ya los compró los
 // conserve al restaurar; solo salen de ORDEN_TIENDA.
 function entrada(p) {
   const e = { id: p.id, tipo: p.tipo, clave: p.clave, activo: p.activo === true };
-  if (p.tipo === 'suscripcion') { e.periodo = p.plan.periodo; e.plan = p.plan.id; }
+  if (p.tipo === 'suscripcion') { e.periodo = p.plan.periodo; e.plan = p.plan.id; e.renovable = p.plan.renovable === true; }
   if (p.horas > 0) e.duracionMs = p.horas * HORA;
   if (p.cargas > 0) e.cargas = p.cargas;
   if (p.da && p.da.ventaja) e.ventaja = p.da.ventaja;
@@ -43,6 +48,7 @@ function entrada(p) {
 }
 export const CATALOGO = Object.freeze(Object.fromEntries(COBRO.productos.map((p) => [p.id, entrada(p)])));
 export const ORDEN_TIENDA = Object.freeze(idsTienda());
+export const ID_PASE = productoPase().id;
 
 // Reglas de acceso. Modos: 'zombis' (solo y cooperativo), 'guerra' (versus) y 'poligono' (práctica).
 // Las ventajas pagadas solo cuentan en Zombis; en Guerra, solo cosméticos (ver cobro-config.js).
@@ -142,19 +148,21 @@ function esLocalDev() {
 
 function paseVigente(p, ahora) {
   if (!p || p.activo !== true) return false;
-  if (p.expira == null) return true; // compra única sin vencimiento
+  if (p.ausente > 0 && ahora - p.ausente >= GRACIA_MS) return false; // Google dejó de listarlo: venció o se reembolsó
+  // Sin servidor no hay fecha: vale mientras Google lo liste, y hay que poder preguntarle cada cierto tiempo.
+  if (p.expira == null) return p.fuente !== 'play' || ahora - (p.revisado || 0) <= SIN_CONEXION_MS;
   const t = typeof p.expira === 'number' ? p.expira : Date.parse(p.expira);
   return Number.isFinite(t) && t > ahora;
 }
 
 // true si hay un Pase vigente en caché, o en desarrollo con ?premium=1 en localhost (http).
-export function isPremium(ahora = Date.now()) {
+export function isPremium(ahora = hora()) {
   if (esLocalDev()) return true;
   return paseVigente(leerJSON(KEY_PASE), ahora);
 }
 
 /** Todo desbloqueado: Pase vigente, o la prueba de 3 días no ha terminado (aún sin empezar o en curso). */
-export function todoDesbloqueado(ahora = Date.now()) {
+export function todoDesbloqueado(ahora = hora()) {
   return isPremium(ahora) || Prueba.estado(ahora) !== 'terminada';
 }
 
@@ -173,9 +181,9 @@ export function onEntitlementChange(fn) {
 }
 
 // Lo llama SOLO el código del proveedor de pagos tras una compra verificada.
-// pase = { activo, plan, expira (ms o ISO, null si no vence), fuente } o null para borrar.
-export function aplicarPase(pase) {
-  const antes = isPremium();
+// pase = { activo, plan, expira (ms o ISO; null = sin fecha conocida), fuente, token } o null para borrar.
+export function aplicarPase(pase, momento = hora()) {
+  const antes = isPremium(momento), previo = getPase();
   if (pase == null) {
     const s = almacen();
     try { if (s) s.removeItem(KEY_PASE); } catch (e) { /* nada */ }
@@ -185,11 +193,12 @@ export function aplicarPase(pase) {
       plan: typeof pase.plan === 'string' ? pase.plan : null,
       expira: pase.expira == null ? null : pase.expira,
       fuente: typeof pase.fuente === 'string' ? pase.fuente : 'desconocida',
-      revisado: Date.now(),
+      token: typeof pase.token === 'string' ? pase.token : null,
+      revisado: momento, ausente: 0,
     });
   }
-  const ahora = isPremium();
-  if (ahora !== antes) avisar();
+  const ahora = isPremium(momento), p = getPase();
+  if (ahora !== antes || (previo && p && (previo.expira !== p.expira || (previo.token || null) !== p.token))) avisar();
   return ahora;
 }
 
@@ -201,7 +210,8 @@ function avisar() {
 }
 
 // ---------- paquetes, consumibles y aspectos (caché local) ----------
-// { activos: { municionInfinita: hastaMs }, consumibles: { kit: cargas }, aspectos: [ids], aspecto: id|null }
+// { activos: { municionInfinita: hastaMs }, consumibles: { kit: cargas }, aspectos: [ids], aspecto: id|null,
+//   entregados: [tokens de consumibles ya dados], ausentes: { id de aspecto: desde cuándo Google no lo lista } }
 function tienda() {
   const d = leerJSON(KEY_TIENDA) || {};
   const activos = {}, consumibles = {};
@@ -209,12 +219,15 @@ function tienda() {
   if (d.consumibles && typeof d.consumibles === 'object') for (const [k, v] of Object.entries(d.consumibles)) if (Number.isInteger(v) && v > 0) consumibles[k] = v;
   const aspectos = Array.isArray(d.aspectos) ? d.aspectos.filter((x) => CATALOGO[x] && CATALOGO[x].cosmetico) : [];
   const aspecto = aspectos.includes(d.aspecto) ? d.aspecto : null;
-  return { activos, consumibles, aspectos, aspecto };
+  const entregados = Array.isArray(d.entregados) ? d.entregados.filter((x) => typeof x === 'string').slice(-60) : [];
+  const ausentes = {};
+  if (d.ausentes && typeof d.ausentes === 'object') for (const x of aspectos) if (d.ausentes[x] > 0) ausentes[x] = d.ausentes[x];
+  return { activos, consumibles, aspectos, aspecto, entregados, ausentes };
 }
 function guardarTienda(s) { escribirJSON(KEY_TIENDA, s); avisar(); }
 
 /** Paquetes temporales vigentes: [{ ventaja, hasta, restanteMs }]. */
-export function activos(ahora = Date.now()) {
+export function activos(ahora = hora()) {
   const s = tienda();
   return Object.entries(s.activos).filter(([, h]) => h > ahora).map(([ventaja, hasta]) => ({ ventaja, hasta, restanteMs: hasta - ahora }));
 }
@@ -223,7 +236,7 @@ export function activos(ahora = Date.now()) {
 export function consumibles() { return { ...tienda().consumibles }; }
 
 /** ¿La ventaja vale en este modo ahora? Las ventajas pagadas solo cuentan en Zombis. */
-export function tieneVentaja(id, modo, ahora = Date.now()) {
+export function tieneVentaja(id, modo, ahora = hora()) {
   if (!esModoConVentajas(modo)) return false;
   const s = tienda();
   if (Number.isFinite(s.activos[id]) && s.activos[id] > ahora) return true;
@@ -255,15 +268,23 @@ export function aspectoArma(modo) {
   return s.aspecto ? { id: s.aspecto, ...CATALOGO[s.aspecto].colores } : null;
 }
 
-/** Entrega lo comprado. info: { expira (ms, Pase), fuente }. Lo llaman los proveedores. */
-export function otorgar(id, info = {}, ahora = Date.now()) {
+/**
+ * Entrega lo comprado y lo guarda. info: { expira (ms, Pase), fuente, token }. Un consumible con el mismo
+ * token se entrega una sola vez, aunque Google lo vuelva a listar porque no alcanzó a gastarse.
+ */
+export function otorgar(id, info = {}, ahora = hora()) {
   const p = CATALOGO[id];
   if (!p || !Object.prototype.hasOwnProperty.call(CATALOGO, id)) return false;
   if (p.tipo === 'suscripcion') {
-    aplicarPase({ activo: true, plan: id, expira: info.expira == null ? null : info.expira, fuente: info.fuente || 'desconocida' });
+    aplicarPase({ activo: true, plan: id, expira: info.expira == null ? null : info.expira, fuente: info.fuente || 'desconocida', token: info.token }, ahora);
     return true;
   }
   const s = tienda();
+  if (p.tipo === 'consumible' && info.token) {
+    if (s.entregados.includes(info.token)) return false;
+    s.entregados.push(info.token);
+  }
+  delete s.ausentes[id];
   if (p.duracionMs) {
     // Comprar otra vez suma 24 h más desde donde iba (no se pierden horas).
     s.activos[p.ventaja] = Math.max(ahora, s.activos[p.ventaja] || 0) + p.duracionMs;
@@ -278,19 +299,27 @@ export function otorgar(id, info = {}, ahora = Date.now()) {
 }
 
 // ---------- qué está bloqueado ----------
-/** null si se puede usar; 'pase' si hace falta el Pase. modo: 'zombis' | 'guerra' | 'poligono'. */
-export function bloqueoArma(def, modo, ahora = Date.now()) {
+/**
+ * null si se puede usar; 'pase' si hace falta el Pase. modo: 'zombis' | 'guerra' | 'poligono'.
+ * salaAjena: juega en la sala de un amigo (lleva al menos las armas del invitado de la web).
+ */
+export function bloqueoArma(def, modo, ahora = hora(), salaAjena = false) {
   if (!def) return null;
   if (REGLAS.armasLibresEn.includes(modo)) return null;
   if (todoDesbloqueado(ahora)) return null;
+  if (salaAjena && REGLAS.armasSalaAjena.includes(def.id)) return null;
   return REGLAS.armasGratis.includes(def.id) ? null : 'pase';
 }
-export function escenarioPermitido(id, ahora = Date.now()) {
+export function escenarioPermitido(id, ahora = hora()) {
   return REGLAS.escenariosGratis.includes(id) || todoDesbloqueado(ahora);
 }
-/** ¿Puede CREAR una partida/sala de este modo? Unirse por invitación siempre es gratis. */
-export function modoPermitido(id, ahora = Date.now()) {
+/** ¿Puede jugar este modo por su cuenta? Unirse por invitación siempre es gratis. */
+export function modoPermitido(id, ahora = hora()) {
   return REGLAS.modosGratis.includes(id) || todoDesbloqueado(ahora);
+}
+/** ¿Puede CREAR salas? Tras la prueba vienen con el Pase. */
+export function salaPermitida(ahora = hora()) {
+  return REGLAS.crearSalaGratis === true || todoDesbloqueado(ahora);
 }
 
 // ---------- proveedores de compra ----------
@@ -325,20 +354,26 @@ export function crearProveedorSimulado({ confirmar, ahora = () => Date.now() } =
       const ok = typeof confirmar === 'function' ? await confirmar(p) : false;
       if (!ok) return { ok: false, reason: 'cancelado' };
       const info = { fuente: 'simulado' };
-      if (p.tipo === 'suscripcion') info.expira = sumarMeses(ahora(), 3);
+      if (p.tipo === 'suscripcion') { // comprarlo otra vez suma 3 meses al final, como hace Google
+        const t = ahora(), v = getPase();
+        info.expira = sumarMeses(paseVigente(v, t) && v.expira > t ? v.expira : t, 3);
+      }
       return { ok: true, info };
     },
     async restaurar() { return { ok: true, restaurados: [] }; },
   };
 }
 
-/** App Capacitor: se ve la tienda pero aún no se puede comprar (sin cobros falsos). */
-export function crearProveedorPronto() {
+/**
+ * App sin compras por ahora (sin cobros falsos). motivo 'pronto': el cobro no está activado;
+ * 'sin-conexion': está activado, pero Google Play no respondió.
+ */
+export function crearProveedorPronto(motivo = 'pronto') {
   return {
-    nombre: 'pronto', puedeComprar: false, motivo: 'pronto',
+    nombre: 'pronto', puedeComprar: false, motivo,
     async precios() { return new Map(); },
-    async comprar() { return { ok: false, reason: 'pronto' }; },
-    async restaurar() { return { ok: false, reason: 'pronto' }; },
+    async comprar() { return { ok: false, reason: motivo }; },
+    async restaurar() { return { ok: false, reason: motivo }; },
   };
 }
 
@@ -367,7 +402,7 @@ export const PLAY_BILLING = 'https://play.google.com/billing';
 export function crearProveedorPlay(svc, { verificar = null, PaymentRequestCtor = globalThis.PaymentRequest } = {}) {
   const tipoDe = (id) => (CATALOGO[id] ? CATALOGO[id].tipo : null);
   return {
-    nombre: 'play', puedeComprar: !!verificar, motivo: verificar ? null : 'sin-servidor',
+    nombre: 'play', camino: 'chrome', puedeComprar: !!verificar, motivo: verificar ? null : 'sin-servidor',
     // Precio local tal como lo da Play (moneda del jugador, impuestos según su país). Nada se convierte aquí.
     async precios(ids) {
       const lista = await svc.getDetails(ids);
@@ -399,6 +434,11 @@ export function crearProveedorPlay(svc, { verificar = null, PaymentRequestCtor =
       const purchaseToken = resp && resp.details && resp.details.purchaseToken;
       let v = { ok: false };
       try { v = purchaseToken ? await verificar({ itemId: id, purchaseToken, tipo: tipoDe(id) }) : v; } catch (e) { v = { ok: false }; }
+      if (v && !v.ok && v.razon === 'sin-conexion') {
+        // Ya pagó y no pudimos preguntarle al servidor: no se le pide pagar otra vez. Se entrega al abrir la app.
+        try { await resp.complete('unknown'); } catch (e) { /* nada */ }
+        return { ok: false, reason: 'por-comprobar' };
+      }
       if (v && !v.ok && v.razon === 'pendiente') {
         // Pago en proceso (efectivo, PSE…): no se entrega nada hasta que Google lo apruebe; el
         // servidor lo confirma después y «Restaurar compras» (o el siguiente arranque) lo entrega.
@@ -409,26 +449,36 @@ export function crearProveedorPlay(svc, { verificar = null, PaymentRequestCtor =
         try { await resp.complete('fail'); } catch (e) { /* nada */ }
         return { ok: false, reason: 'verificacion' };
       }
-      if (tipoDe(id) === 'consumible') { try { await svc.consume(purchaseToken); } catch (e) { /* se reintenta al restaurar */ } }
       try { await resp.complete('success'); } catch (e) { /* nada */ }
-      return { ok: true, info: { fuente: 'play', expira: v.expira == null ? null : v.expira } };
+      return { ok: true, info: { fuente: 'play', token: purchaseToken, expira: v.expira == null ? null : v.expira } };
     },
-    // Compras que el jugador ya tiene (Pase activo, aspectos, consumibles sin consumir).
-    async restaurar() {
+    // Compras que el jugador ya tiene (Pase activo, aspectos, consumibles sin gastar).
+    async restaurar({ entregado = () => false } = {}) {
       if (!verificar) return { ok: false, reason: 'sin-servidor' };
       const lista = await svc.listPurchases();
-      const restaurados = [];
+      const restaurados = [], presentes = [];
+      let pendientes = 0;
       for (const p of lista || []) {
-        if (!p || !CATALOGO[p.itemId]) continue;
+        if (!p || !tipoDe(p.itemId)) continue;
         let v = null;
-        try { v = await verificar({ itemId: p.itemId, purchaseToken: p.purchaseToken, tipo: tipoDe(p.itemId) }); } catch (e) { v = null; }
+        if (entregado(p.purchaseToken)) v = { ok: true };
+        else { try { v = await verificar({ itemId: p.itemId, purchaseToken: p.purchaseToken, tipo: tipoDe(p.itemId) }); } catch (e) { v = { ok: false, razon: 'sin-conexion' }; } }
+        if (v && v.razon === 'pendiente') { pendientes++; continue; }
+        if (v && (v.ok || v.razon === 'sin-conexion')) presentes.push(p.itemId);
         if (!v || !v.ok) continue;
-        if (tipoDe(p.itemId) === 'consumible') { try { await svc.consume(p.purchaseToken); } catch (e) { continue; } }
-        restaurados.push({ id: p.itemId, info: { fuente: 'play', expira: v.expira == null ? null : v.expira } });
+        restaurados.push({ id: p.itemId, info: { fuente: 'play', token: p.purchaseToken, expira: v.expira == null ? null : v.expira } });
       }
-      return { ok: true, restaurados };
+      return { ok: true, restaurados, presentes, pendientes };
     },
+    // Confirmar es del servidor: esta API no lo permite. Aquí solo se gastan los consumibles.
+    async cerrar(id, token) { if (tipoDe(id) === 'consumible') await svc.consume(token); },
   };
+}
+
+// Confirma o gasta en Google lo que ya quedó guardado. Si falla, se repite en la próxima restauración.
+async function cerrar(prov, id, token) {
+  if (!token || typeof prov.cerrar !== 'function') return;
+  try { await prov.cerrar(id, token); } catch (e) { /* sin red: Google lo sigue listando */ }
 }
 
 /** Compra un producto del catálogo con el proveedor actual y entrega lo comprado. */
@@ -438,20 +488,67 @@ export async function purchase(id) {
   if (!prov) return { ...NO_CONFIG };
   let r;
   try { r = await prov.comprar(id); } catch (e) { r = { ok: false, reason: 'error' }; }
+  if (r && r.reason === 'ya-lo-tienes') { // comprado antes y sin entregar aquí: se recupera, no se cobra otra vez
+    const x = await restore();
+    if (x.ok && x.ids.includes(id)) return { ok: true, id };
+  }
   if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || 'error' };
-  otorgar(id, r.info || {});
+  const info = r.info || {};
+  otorgar(id, info);
+  await cerrar(prov, id, info.token);
   return { ok: true, id };
 }
 
-/** Restaura compras (reinstalación o celular nuevo con la misma cuenta de Google Play). */
-export async function restore() {
-  const prov = proveedores.pagos;
-  if (!prov) return { ...NO_CONFIG };
+let restaurando = null;
+/**
+ * Pregunta qué tiene esta cuenta y lo entrega (reinstalación, celular nuevo, pago aprobado después…).
+ * Se llama sola al abrir la app y con «Restaurar compras».
+ * { ok, n, ids, nuevos (lo que no tenía en este celular), pendientes }.
+ */
+export function restore() {
+  if (!proveedores.pagos) return Promise.resolve({ ...NO_CONFIG });
+  if (!restaurando) restaurando = hacerRestore(proveedores.pagos).finally(() => { restaurando = null; });
+  return restaurando;
+}
+async function hacerRestore(prov) {
+  const dados = new Set(tienda().entregados);
   let r;
-  try { r = await prov.restaurar(); } catch (e) { r = { ok: false, reason: 'error' }; }
+  try { r = await prov.restaurar({ entregado: (x) => dados.has(x) }); } catch (e) { r = { ok: false, reason: 'error' }; }
   if (!r || !r.ok) return { ok: false, reason: (r && r.reason) || 'error' };
-  for (const x of r.restaurados || []) otorgar(x.id, x.info || {});
-  return { ok: true, n: (r.restaurados || []).length };
+  const ids = [], habia = new Set(aspectos().comprados);
+  if (isPremium()) habia.add(getPase() && getPase().plan);
+  let nuevos = 0;
+  for (const x of r.restaurados || []) {
+    const info = x.info || {};
+    if (otorgar(x.id, info)) { ids.push(x.id); if (!habia.has(x.id)) nuevos++; }
+    await cerrar(prov, x.id, info.token);
+  }
+  let enLinea = true;
+  try { enLinea = !globalThis.navigator || globalThis.navigator.onLine !== false; } catch (e) { /* nada */ }
+  if (r.presentes && enLinea) revisarAusentes(new Set(r.presentes));
+  return { ok: true, n: ids.length, ids, nuevos, pendientes: r.pendientes || 0 };
+}
+
+// Lo que Google dejó de listar se quita tras COBRO.horasGracia. Lo de la demo se quita ya: no es una compra.
+function revisarAusentes(presentes, ahora = hora()) {
+  const p = getPase();
+  if (p && !presentes.has(p.plan)) {
+    if (p.fuente !== 'play') aplicarPase(null);
+    else if (!(p.ausente > 0)) escribirJSON(KEY_PASE, { ...p, ausente: ahora });
+    else if (ahora - p.ausente >= GRACIA_MS) { aplicarPase(null); avisar(); }
+  }
+  const s = tienda();
+  let cambio = false;
+  for (const id of s.aspectos.slice()) {
+    if (presentes.has(id)) continue;
+    if (!s.ausentes[id]) { s.ausentes[id] = ahora; cambio = true; continue; }
+    if (ahora - s.ausentes[id] < GRACIA_MS) continue;
+    s.aspectos = s.aspectos.filter((x) => x !== id);
+    delete s.ausentes[id];
+    if (s.aspecto === id) s.aspecto = null;
+    cambio = true;
+  }
+  if (cambio) guardarTienda(s);
 }
 
 // Inicio de sesión opcional con Google (para guardar progreso entre dispositivos).
@@ -465,6 +562,6 @@ export async function signInWithGoogle() {
 export function _reiniciarParaPruebas() {
   jugador = null;
   oyentes.clear();
-  proveedores.pagos = null;
+  proveedores.pagos = null; restaurando = null;
   Prueba._reiniciarParaPruebas();
 }

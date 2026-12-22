@@ -2,14 +2,14 @@
 // arma lo que muestra la interfaz (www/js/tienda-ui.js). Sin DOM y sin módulos del juego, para
 // poder probarlo en Node (tests/tienda/).
 //
-// Precios: en la app los da Google Play (Digital Goods API) en la moneda del jugador y con sus
-// impuestos. La app NUNCA fija un precio. PRECIOS_REFERENCIA es solo para la demo web y siempre se
-// muestra marcado como "precio de referencia". El interruptor y la URL del verificador están en
-// www/js/cobro-config.js.
+// Precios: en la app los da Google Play en la moneda del jugador y con sus impuestos. La app NUNCA fija
+// un precio. PRECIOS_REFERENCIA es solo para la demo web y siempre se muestra marcado como "precio de
+// referencia". El interruptor y la URL del verificador están en www/js/cobro-config.js.
 import { CONFIG } from './config.js';
-import { COBRO, PRECIOS_REFERENCIA } from './cobro-config.js';
+import { COBRO, PRECIOS_REFERENCIA, pase } from './cobro-config.js';
 import * as Cuenta from './cuenta.js';
 import { PLAY_BILLING } from './cuenta.js';
+import * as App from './tienda-app.js';
 
 // Precios de referencia de la demo web: viven en cobro-config.js (único bloque con cifras de precio).
 export { PRECIOS_REFERENCIA };
@@ -48,6 +48,7 @@ function esLocal() {
  * Verificador de compras con el servidor propio (COBRO.verificarUrl). null si no hay.
  * Contrato (docs/monetizacion.md):
  *   POST verificarUrl { paquete, itemId, purchaseToken, tipo, jugador }
+ *   Sin respuesta: { ok: false, razon: 'sin-conexion' } (el pago ya se hizo: se vuelve a preguntar después).
  *   200 { ok: true, expira: ms|null } · 200 { ok: false, razon: 'pendiente'|'reembolsada'|'invalida' }
  */
 export function crearVerificador(cobro = COBRO, fetchFn = globalThis.fetch, appId = CONFIG.appId) {
@@ -62,35 +63,41 @@ export function crearVerificador(cobro = COBRO, fetchFn = globalThis.fetch, appI
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: corte ? corte.signal : undefined,
         body: JSON.stringify({ paquete: appId, itemId, purchaseToken, tipo, jugador: Cuenta.getPlayer().id }),
       });
-      if (!r || !r.ok) return { ok: false };
+      if (!r || !r.ok) return { ok: false, razon: 'sin-conexion' };
       const d = await r.json();
       if (d && d.ok === true) return { ok: true, expira: Number.isFinite(d.expira) ? d.expira : null };
       return d && d.razon === 'pendiente' ? { ok: false, razon: 'pendiente' } : { ok: false };
-    } catch (e) { return { ok: false }; } finally { if (reloj) clearTimeout(reloj); }
+    } catch (e) { return { ok: false, razon: 'sin-conexion' }; } finally { if (reloj) clearTimeout(reloj); }
   };
 }
 
 /**
  * Elige el proveedor:
  *   1. COBRO.proveedor === 'play' y Digital Goods API de Play disponible (TWA, Chrome 101+) → 'play'
- *   2. App (Capacitor, o TWA con el interruptor aún en 'simulado') → 'pronto' (sin cobros)
+ *      'play' en la app de Android (Capacitor, con la pieza instalada) → 'play', sin servidor
+ *   2. App con el interruptor aún en 'simulado', o sin la pieza de cobro → 'pronto' (sin cobros)
  *   3. localhost o CONFIG.tiendaSimulada === true → 'simulado' (demo, no cobra nada)
  *   4. web pública → 'web' (se compra en la app)
  * confirmar(producto) → Promise<boolean>: diálogo de la compra de prueba (solo 'simulado').
  */
 export async function detectarProveedor({ confirmar, cfg = CONFIG, cobro = COBRO, verificar } = {}) {
   const g = globalThis;
+  const activado = !!cobro && cobro.proveedor === 'play';
+  const conServidor = () => (verificar === undefined ? crearVerificador(cobro) : verificar);
   if (typeof g.getDigitalGoodsService === 'function') {
     let svc = null;
     try { svc = await g.getDigitalGoodsService(PLAY_BILLING); } catch (e) { svc = null; /* no es una TWA de Play */ }
     if (svc) {
-      if (cobro && cobro.proveedor === 'play') {
-        return Cuenta.crearProveedorPlay(svc, { verificar: verificar === undefined ? crearVerificador(cobro) : verificar });
-      }
+      if (activado) return Cuenta.crearProveedorPlay(svc, { verificar: conServidor() });
       return Cuenta.crearProveedorPronto(); // app de Play sin cobro activado: nada de compras de mentira
     }
   }
-  if (esCapacitor()) return Cuenta.crearProveedorPronto();
+  if (esCapacitor()) {
+    if (!activado) return Cuenta.crearProveedorPronto();
+    const st = await App.disponible();
+    if (st === 'lista') return App.crearProveedorApp({ verificar: conServidor(), jugador: () => Cuenta.getPlayer().id });
+    return Cuenta.crearProveedorPronto(st === 'sin-conexion' ? 'sin-conexion' : 'pronto');
+  }
   if (esLocal() || (cfg && cfg.tiendaSimulada === true)) return Cuenta.crearProveedorSimulado({ confirmar });
   return Cuenta.crearProveedorWeb();
 }
@@ -99,7 +106,7 @@ export async function detectarProveedor({ confirmar, cfg = CONFIG, cobro = COBRO
  * Precios a mostrar: Map id → { texto, fuente: 'play' | 'referencia' | null }.
  * - 'play': el precio local de Google Play, tal cual.
  * - 'referencia': solo en la web (simulado o pública), con la tabla de arriba.
- * - null: sin precio todavía ("—"), p. ej. en la app Capacitor o si Play no responde.
+ * - null: sin precio todavía ("—"): el cobro no está activado o Play no responde.
  */
 export async function cargarPrecios(prov, { locale, moneda } = {}) {
   const ids = Cuenta.ORDEN_TIENDA.slice();
@@ -110,7 +117,7 @@ export async function cargarPrecios(prov, { locale, moneda } = {}) {
     try { m = await prov.precios(ids); } catch (e) { m = new Map(); }
     for (const [id, p] of m) {
       if (!out.has(id)) continue;
-      out.set(id, { texto: formatearPrecio(p.valor, p.moneda, locale), fuente: 'play', valor: p.valor, moneda: p.moneda, pruebaGratis: p.pruebaGratis || null });
+      out.set(id, { texto: p.texto || formatearPrecio(p.valor, p.moneda, locale), fuente: 'play', valor: p.valor, moneda: p.moneda, pruebaGratis: p.pruebaGratis || null });
     }
     return out;
   }
@@ -150,8 +157,8 @@ export function regresiva(ms) {
   return { h: Math.floor(s / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
 }
 
-/** Enlace de Play para gestionar o cancelar la suscripción (documentado por Google). */
+/** Página de Google Play con el Pase: hasta cuándo va, extenderlo o cancelarlo (documentada por Google). */
 export function enlaceSuscripciones(appId = CONFIG.appId) {
-  const sku = (COBRO.productos.find((p) => p.tipo === 'suscripcion') || { id: '' }).id;
+  const sku = pase().id;
   return `https://play.google.com/store/account/subscriptions?sku=${encodeURIComponent(sku)}&package=${encodeURIComponent(appId || '')}`;
 }

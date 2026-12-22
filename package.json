@@ -4,6 +4,8 @@
   "description": "Juego de disparos en realidad aumentada (cámara + giroscopio) para Android, con Capacitor.",
   "scripts": {
     "marca": "node scripts/marca.mjs",
+    "cobro:app": "node scripts/cobro-app.mjs",
+    "cobro:lista": "node scripts/productos-play.mjs",
     "iconos": "python3 scripts/iconos.py",
     "sync": "npm run marca && npx cap sync android",
     "android": "npm run sync && npx cap open android",

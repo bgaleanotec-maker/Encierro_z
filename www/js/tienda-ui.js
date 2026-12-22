@@ -17,6 +17,7 @@ import * as Esc from './escenarios.js';
 import * as H from './hud.js';
 import { t, texto, getLang, onLang } from './i18n.js';
 import * as ModosUI from './modos-ui.js';
+import { coop } from './coop.js';
 
 const $ = (id) => document.getElementById(id);
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
@@ -55,7 +56,8 @@ function estilos() {
 .tnd-ref{font-style:italic}
 .tnd-item .btn{min-height:44px}
 .tnd-legal{font-size:12.5px!important;opacity:.85}
-.tnd-msg{margin:0;min-height:1.2em;font-weight:700;color:#9fe0b0}
+.tnd-msg{position:sticky;top:0;z-index:1;margin:0;padding:9px 12px;border-radius:12px;font-size:14.5px;line-height:1.35;font-weight:700;color:#d6f5de;background:#17341f;border:1px solid #2f6b40}
+.tnd-msg:empty{display:none}
 .tnd-acciones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .tnd-dlg{position:fixed;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px}
 .tnd-dlg .tarjeta{width:min(420px,94vw);text-align:center}
@@ -79,9 +81,12 @@ function textoDa(id) {
   return t('tienda.item.' + p.clave + '.da', p.contenido || null);
 }
 function textoDura(id) {
+  if (id === Cuenta.ID_PASE) return textoCobroPase();
   const [k, params] = Tienda.claveDuracion(id);
   return t(k, params);
 }
+// Cómo se cobra el Pase (un solo pago o renovación): sale de plan.renovable en cobro-config.js.
+function textoCobroPase() { return t(Cuenta.CATALOGO[Cuenta.ID_PASE].renovable ? 'tienda.pase.renueva' : 'tienda.pase.unPago'); }
 function precioDe(id) { return precios.get(id) || { texto: '—', fuente: null }; }
 function finoPuntero() { try { return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches); } catch (e) { return false; } }
 function enfocar(sel) {
@@ -95,7 +100,7 @@ function textoEstado() {
     const p = Cuenta.getPase();
     const ms = p && p.expira != null ? (typeof p.expira === 'number' ? p.expira : Date.parse(p.expira)) : NaN;
     if (Number.isFinite(ms)) return t('tienda.paseActivo', { fecha: new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) });
-    return t('tienda.paseActivoSin');
+    return t(p && p.fuente === 'play' ? 'tienda.paseActivoPlay' : 'tienda.paseActivoSin');
   }
   return Prueba.textoRestante();
 }
@@ -114,7 +119,8 @@ function textoActivos() {
 function botonCompra(id) {
   const p = Cuenta.CATALOGO[id];
   const pr = precioDe(id);
-  if (p.tipo === 'suscripcion' && Cuenta.isPremium()) return `<button class="btn secundario" disabled>${esc(t('tienda.activo'))}</button>`;
+  const sumar = p.tipo === 'suscripcion' && !p.renovable && Cuenta.isPremium(); // prepago: comprar otra vez suma 3 meses
+  if (p.tipo === 'suscripcion' && Cuenta.isPremium() && !(sumar && prov && prov.puedeComprar)) return `<button class="btn secundario" disabled>${esc(t('tienda.activo'))}</button>`;
   if (p.cosmetico) {
     const a = Cuenta.aspectos();
     if (a.comprados.includes(id)) {
@@ -131,7 +137,7 @@ function botonCompra(id) {
   if (!prov.puedeComprar) return `<button class="btn secundario" disabled>${esc(t('tienda.prontoBoton'))}</button>`;
   const dis = ocupado || pr.fuente === null ? ' disabled' : '';
   const aria = esc(t('tienda.comprarAria', { producto: nombreProd(id), precio: pr.texto }));
-  return `<button class="btn primario" data-acc="comprar" data-id="${id}" aria-label="${aria}"${dis}>${esc(t('tienda.comprar'))}</button>`;
+  return `<button class="btn ${sumar ? 'secundario' : 'primario'}" data-acc="comprar" data-id="${id}" aria-label="${aria}"${dis}>${esc(t(sumar ? 'tienda.sumar' : 'tienda.comprar'))}</button>`;
 }
 
 function htmlItem(id) {
@@ -145,7 +151,7 @@ function htmlItem(id) {
 
 function htmlAviso() {
   if (!prov) return '';
-  const k = prov.nombre === 'simulado' ? 'tienda.demo' : prov.nombre === 'pronto' ? 'tienda.pronto'
+  const k = prov.nombre === 'simulado' ? 'tienda.demo' : prov.motivo === 'sin-conexion' ? 'tienda.sinConexion' : prov.nombre === 'pronto' ? 'tienda.pronto'
     : prov.nombre === 'web' ? 'tienda.enApp' : (!prov.puedeComprar ? 'tienda.sinServidor' : '');
   return k ? `<p class="tnd-aviso" role="note">${esc(t(k))}</p>` : '';
 }
@@ -157,19 +163,20 @@ function htmlActivos() {
 function pintar() {
   if (!cuerpo) return;
   const gestionar = prov && prov.nombre === 'play' && Cuenta.isPremium()
-    ? `<a class="btn texto" href="${esc(Tienda.enlaceSuscripciones())}" target="_blank" rel="noopener">${esc(t('tienda.gestionar'))}</a>` : '';
+    ? `<a class="btn texto" href="${esc(Tienda.enlaceSuscripciones())}" target="_blank" rel="noopener">${esc(t(Cuenta.CATALOGO[Cuenta.ID_PASE].renovable ? 'tienda.gestionar' : 'tienda.verEnPlay'))}</a>` : '';
   const restaurar = prov && (prov.nombre === 'play' || prov.nombre === 'simulado')
     ? `<button class="btn texto" data-acc="restaurar"${ocupado ? ' disabled' : ''}>${esc(t('tienda.restaurar'))}</button>` : '';
   cuerpo.innerHTML =
     `<div class="tnd-cab"><h2 id="tndTitulo">${esc(t('tienda.titulo'))}</h2>` +
     `<button class="tnd-x" data-acc="cerrar" aria-label="${esc(t('tienda.cerrarAria'))}">✕</button></div>` +
+    // Pegado arriba: se ve al llegar desde un candado y al comprar algo de más abajo
+    `<p class="tnd-msg" role="status" aria-live="polite">${esc(mensaje)}</p>` +
     htmlAviso() +
     `<p class="tnd-estado">${esc(textoEstado())}</p>` +
     `<ul class="tnd-activos" aria-live="off">${htmlActivos()}</ul>` +
     `<ul class="tnd-lista">${Cuenta.ORDEN_TIENDA.map(htmlItem).join('')}</ul>` +
-    `<p class="tnd-msg" role="status" aria-live="polite">${esc(mensaje)}</p>` +
     `<p class="tnd-legal">${esc(t('tienda.ventajasNota'))}</p>` +
-    `<p class="tnd-legal">${esc(t('tienda.legal'))}</p>` +
+    `<p class="tnd-legal">${esc(t('tienda.legal', { pase: textoCobroPase() }))}</p>` +
     `<div class="tnd-acciones">${restaurar}${gestionar}</div>` +
     `<button class="btn secundario grande" data-acc="cerrar">${esc(t('tienda.cerrar'))}</button>` +
     (dialogo ? htmlDialogo() : '');
@@ -217,8 +224,11 @@ async function comprar(id) {
   ocupado = false;
   if (r.ok) {
     mensaje = t('tienda.gracias', { producto: nombreProd(id) });
-    aplicarEnPartida(id);
+    aplicarEnPartida(Cuenta.CATALOGO[id].ventaja || null);
   } else if (r.reason === 'cancelado') mensaje = t('tienda.cancelado');
+  else if (r.reason === 'no-completada') mensaje = t('tienda.noCompletada');
+  else if (r.reason === 'por-comprobar') mensaje = t('tienda.porComprobar');
+  else if (r.reason === 'sin-conexion') mensaje = t('tienda.sinConexion');
   else if (r.reason === 'pronto') mensaje = t('tienda.pronto');
   else if (r.reason === 'en-app') mensaje = t('tienda.enApp');
   else if (r.reason === 'sin-servidor') mensaje = t('tienda.sinServidor');
@@ -232,7 +242,8 @@ async function restaurar() {
   ocupado = true; mensaje = ''; pintar();
   const r = await Cuenta.restore();
   ocupado = false;
-  mensaje = r.ok ? (r.n ? t('tienda.restaurados', { n: r.n }) : t('tienda.nadaRestaurar')) : t('tienda.error');
+  mensaje = !r.ok ? t(r.reason === 'sin-conexion' ? 'tienda.sinConexion' : 'tienda.error')
+    : r.pendientes ? t('tienda.pendiente') : r.n ? t('tienda.restaurados', { n: r.n }) : t('tienda.nadaRestaurar');
   pintar();
 }
 
@@ -246,7 +257,7 @@ function alClic(e) {
   else if (acc === 'restaurar') restaurar();
   else if (acc === 'dlg-si') cerrarDialogo(true);
   else if (acc === 'dlg-no') cerrarDialogo(false);
-  else if (acc === 'fin-pase') { cerrarFin(); abrir({ enfoque: 'pase_3m' }); }
+  else if (acc === 'fin-pase') { cerrarFin(); abrir({ enfoque: Cuenta.ID_PASE }); }
   else if (acc === 'fin-gratis') cerrarFin();
 }
 
@@ -258,7 +269,7 @@ function alTecla(e) {
 }
 
 // ---------------------------------------------------------------- abrir / cerrar
-/** Abre la tienda. opts.enfoque: id del producto a resaltar (p. ej. 'pase_3m'). */
+/** Abre la tienda. opts.enfoque: id del producto a resaltar (p. ej. Cuenta.ID_PASE). */
 export function abrir(opts = {}) {
   if (!capa) return;
   enfoque = opts.enfoque || null;
@@ -268,7 +279,7 @@ export function abrir(opts = {}) {
   capa.hidden = false;
   pintar();
   enfocar('.tnd-x');
-  recargarPrecios();
+  if (prov && prov.motivo === 'sin-conexion') conectar(); else recargarPrecios();
 }
 
 export function cerrar() {
@@ -296,7 +307,7 @@ function pintarFin() {
     `<p>${esc(t('prueba.fin.texto', { d: Prueba.DIAS }))}</p>` +
     `<p><b>${esc(t('prueba.fin.gratis'))}</b></p>` +
     `<ul><li>${esc(t('prueba.fin.g1'))}</li><li>${esc(t('prueba.fin.g2'))}</li><li>${esc(t('prueba.fin.g3'))}</li></ul>` +
-    `<p>${esc(t('prueba.fin.pase', { precio: precioDe('pase_3m').texto }))}</p>` +
+    `<p>${esc(t('prueba.fin.pase', { precio: precioDe(Cuenta.ID_PASE).texto, cobro: textoCobroPase() }))}</p>` +
     `<button class="btn primario grande" data-acc="fin-pase">${esc(t('prueba.fin.verPase'))}</button>` +
     `<button class="btn secundario" data-acc="fin-gratis">${esc(t('prueba.fin.seguirGratis'))}</button></div>`;
 }
@@ -328,18 +339,22 @@ function pintarLinea() {
 // ---------------------------------------------------------------- partida: prueba y ventajas
 /**
  * Ventajas pagadas en la partida actual (solo cuentan en Zombis).
- * solo: null al empezar la partida (munición y una carga del kit); o el id recién comprado.
+ * solo: null al empezar la partida (munición y una carga del kit); o la ventaja recién comprada.
+ * Lo que se aplica dura toda la partida, aunque el paquete venza a la mitad.
  */
 export function aplicarEnPartida(solo = null) {
   if (G.estado !== 'juego' && G.estado !== 'pausa') return;
   const cat = Tienda.categoriaModo(G);
   let algo = false;
-  if ((!solo || solo === 'municion_24h') && Cuenta.tieneVentaja('municionInfinita', cat)) {
-    for (const w of G.inv) if (w.reserva !== Infinity) { w.reserva = Infinity; algo = true; }
+  if ((!solo || solo === 'municionInfinita') && Cuenta.tieneVentaja('municionInfinita', cat)) {
+    // Ni se acaba ni se recarga: con solo reserva infinita, quien juega gratis con la pistola (que ya la
+    // tiene) pagaría por nada.
+    G.municionLibre = true; G.recargaT = -1; algo = true;
+    for (const w of G.inv) { w.reserva = Infinity; w.cargador = w.def.cargador; }
   }
-  if ((!solo || solo === 'kit_supervivencia') && Cuenta.gastarConsumible('kit', cat)) {
-    const c = Cuenta.CATALOGO.kit_supervivencia.contenido;
-    Cb.C.vendas += c.vendas; Cb.C.botiquines += c.botiquines; Gr.inv.granadas += c.granadas;
+  if ((!solo || solo === 'kit') && Cuenta.gastarConsumible('kit', cat)) {
+    const c = Object.values(Cuenta.CATALOGO).find((p) => p.ventaja === 'kit').contenido;
+    Cb.C.vendas += c.vendas | 0; Cb.C.botiquines += c.botiquines | 0; Gr.inv.granadas += c.granadas | 0; Cb.sumarVidas(c.vidas | 0);
     H.hudAviso(t('tienda.kitUsado', { n: Cuenta.consumibles().kit || 0 }), 3200);
     algo = true;
   }
@@ -349,6 +364,7 @@ export function aplicarEnPartida(solo = null) {
 let abiertoEnPartida = false; // si la prueba vence en medio de una partida, esa partida sigue con todo
 function alEmpezar() {
   abiertoEnPartida = Cuenta.todoDesbloqueado();
+  Prueba.marcarHora();
   // Los modos ponen G.modo justo después de nuevaPartida(): se espera a que terminen.
   const ir = () => {
     const cat = Tienda.categoriaModo(G);
@@ -366,19 +382,27 @@ function alEmpezar() {
 // ---------------------------------------------------------------- bloqueos
 function filtroArmas(def) {
   if (abiertoEnPartida && (G.estado === 'juego' || G.estado === 'pausa')) return null;
-  return Cuenta.bloqueoArma(def, Tienda.categoriaModo(G));
+  return Cuenta.bloqueoArma(def, Tienda.categoriaModo(G), undefined, !!coop.s && !coop.host);
 }
 
-// Candado del selector de modos (modos-ui.js): tras la prueba y sin Pase, Guerra pide el Pase.
-// Unirse a la sala de un amigo por enlace no pasa por aquí: siempre es gratis.
-function candadoModo(def) {
-  if (!def || def.gratisSiempre || Cuenta.modoPermitido(def.id)) return null;
-  return { texto: t('tienda.modoCandado'), alTocar: () => abrir({ enfoque: 'pase_3m', mensaje: t('tienda.modoConPase') }) };
+// Candado del selector de modos (modos-ui.js): tras la prueba y sin Pase, Guerra y crear salas piden el
+// Pase. Unirse a la sala de un amigo por enlace no pasa por aquí: siempre es gratis.
+function candadoModo(def, con) {
+  if (!def) return null;
+  if (con === 'amigos' && !Cuenta.salaPermitida()) return { texto: t('tienda.modoCandado'), alTocar: () => salaBloqueada() };
+  if (def.gratisSiempre || Cuenta.modoPermitido(def.id)) return null;
+  return { texto: t('tienda.modoCandado'), alTocar: () => abrir({ enfoque: Cuenta.ID_PASE, mensaje: t('tienda.modoConPase') }) };
+}
+/** true si crear una sala necesita el Pase (y abre la tienda en él). La llama screens.js antes de crearla. */
+export function salaBloqueada() {
+  if (!capa || Cuenta.salaPermitida()) return false;
+  abrir({ enfoque: Cuenta.ID_PASE, mensaje: t('tienda.salaConPase') });
+  return true;
 }
 function repintarCandado() { if (typeof ModosUI.ponerCandado === 'function') ModosUI.ponerCandado(candadoModo); }
 
 function abrirPorArma(def) {
-  abrir({ enfoque: 'pase_3m', mensaje: t('tienda.armaConPase', { arma: def ? def.nombre : '' }) });
+  abrir({ enfoque: Cuenta.ID_PASE, mensaje: t('tienda.armaConPase', { arma: def ? def.nombre : '' }) });
 }
 
 // Escenario: si el elegido (no el que pone el anfitrión de una sala) necesita el Pase, se vuelve
@@ -390,7 +414,7 @@ function vigilarEscenario(silencioso) {
   if (Cuenta.escenarioPermitido(id)) return;
   const libre = Cuenta.REGLAS.escenariosGratis.includes(Esc.porDefecto()) ? Esc.porDefecto() : Cuenta.REGLAS.escenariosGratis[0];
   Esc.elegir(libre);
-  if (!silencioso) abrir({ enfoque: 'pase_3m', mensaje: t('tienda.escenarioConPase') });
+  if (!silencioso) abrir({ enfoque: Cuenta.ID_PASE, mensaje: t('tienda.escenarioConPase') });
 }
 
 // ---------------------------------------------------------------- inicio
@@ -464,11 +488,28 @@ export async function iniciar() {
   if (reloj && typeof reloj.unref === 'function') reloj.unref(); // Node (pruebas): no retiene el proceso
 
   await Prueba.sincronizar();
-  prov = await Tienda.detectarProveedor({ confirmar: confirmarDemo });
-  Cuenta.usarProveedorPagos(prov);
+  await conectar();
   pintarLinea();
   revisarFin();
+  // Al volver a la app se pregunta de nuevo: un pago en proceso pudo aprobarse mientras tanto.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !ocupado) sincronizar(); });
+}
+
+async function conectar() {
+  prov = await Tienda.detectarProveedor({ confirmar: confirmarDemo });
+  Cuenta.usarProveedorPagos(prov);
+  if (abierta) pintar();
   recargarPrecios();
+  await sincronizar();
+}
+
+// Entrega pagos aprobados después, repite confirmaciones que fallaron y quita lo reembolsado. En silencio.
+let ultimaSync = 0;
+async function sincronizar() {
+  if (!prov || prov.nombre !== 'play' || Date.now() - ultimaSync < 30000) return;
+  ultimaSync = Date.now();
+  const r = await Cuenta.restore();
+  if (r.ok && r.nuevos && abierta && !mensaje) { mensaje = t('tienda.restaurados', { n: r.nuevos }); pintar(); }
 }
 
 /** Solo para pruebas. */

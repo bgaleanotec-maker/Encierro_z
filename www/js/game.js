@@ -37,6 +37,7 @@ export const G = {
   caido: false, t: 0,
   red: null, // ganchos de coop: onKill, onDown, onWaveClear, onEnd
   modo: null, // ganchos del modo multijugador (www/js/modos/*): actualizar, dibujar, disparo, morir, hud…
+  municionLibre: false, // munición ilimitada de la tienda en ESTA partida: no gasta balas ni recarga (solo Zombis)
   sinFin: false, // zombis sin cupo: la zona/partida la termina el modo, no la oleada
   ui: null,  // ganchos de interfaz: fin(stats), app(def)
   W: 1, H: 1, dpr: 1, ctx: null, canvas: null,
@@ -84,6 +85,7 @@ export function nuevaPartida(coop) {
   G.gatillo = false; G.latch = false; G.apuntando = false; G.ads = 0;
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
+  G.municionLibre = false;
   Z.limpiar(); limpiarFx(); FJ.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos();
   Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
   G.estado = 'juego';
@@ -341,7 +343,7 @@ export function recargar() {
 function disparar() {
   const w = armaActual(), def = w.def;
   const asp = Niv.aspecto(def.id);
-  w.cargador--;
+  if (!(G.municionLibre && !enGuerra())) w.cargador--;
   G.fuegoCd = def.cadencia;
   G.kick = 1;
   // retroceso con patrón propio de cada arma (sube y se va de lado; la empuñadura lo reduce fuera de Guerra)
@@ -591,8 +593,8 @@ export function actualizarHud() {
   H.hudPuntos(G.puntos, G.mult);
   if (G.modo && G.modo.hud) G.modo.hud(quedan());
   else H.hudOleada(Math.max(1, G.oleada), quedan());
-  H.hudArmas(G.inv, G.cur, oleadaEf(), appEf());
-  H.hudMunicion(armaActual());
+  H.hudArmas(G.inv, G.cur, oleadaEf(), appEf(), G.municionLibre && !enGuerra());
+  H.hudMunicion(armaActual(), G.municionLibre && !enGuerra());
   H.hudVidas(Cb.C);
   H.hudEquipo(Cb.C, Gr.inv, Gr.mano.activo);
   if (G.red && G.coop) G.red.hud();

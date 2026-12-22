@@ -1,7 +1,7 @@
 // La configuración de cobro (www/js/cobro-config.js) manda: catálogo, reglas, días de prueba,
 // interruptor y textos de Play Console. Uso: node tests/cuenta/cobro-config.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const datos = new Map();
 Object.defineProperty(globalThis, 'localStorage', {
@@ -49,12 +49,14 @@ await prueba('cuenta.js arma el catálogo, el orden y las reglas desde la config
 });
 
 await prueba('ids estables de Play Console', () => {
-  assert.deepEqual(COBRO.productos.map((p) => p.id), ['pase_3m', 'municion_24h', 'kit_supervivencia', 'skin_oxido', 'skin_camuflaje', 'skin_oro']);
-  assert.equal(K.producto('pase_3m').plan.id, 'cada-3-meses');
-  assert.equal(K.producto('pase_3m').plan.renovable, true);
-  assert.deepEqual(K.producto('pase_3m').ofertas.slice(), [], 'sin oferta de prueba de Play al lanzar');
-  assert.deepEqual(COBRO.productos.filter((p) => p.tipo === 'consumible').map((p) => p.id), ['municion_24h', 'kit_supervivencia']);
-  assert.ok(COBRO.productos.filter((p) => p.tipo === 'permanente').every((p) => /^skin_/.test(p.id)));
+  assert.deepEqual(COBRO.productos.map((p) => p.id), ['pase_encierro', 'municion_ilimitada', 'kit_supervivencia', 'aspecto_oxido', 'aspecto_camuflaje', 'aspecto_oro']);
+  assert.equal(K.producto('pase_encierro').plan.id, 'prepago-3m');
+  assert.equal(K.producto('pase_encierro').plan.renovable, false, 'un solo pago: no se renueva solo');
+  assert.equal(C.ID_PASE, 'pase_encierro');
+  assert.ok(COBRO.productos.every((p) => !/\d/.test(p.id)), 'ningún id dice precio ni duración: Google no deja cambiarlos');
+  assert.deepEqual(K.producto('pase_encierro').ofertas.slice(), [], 'un plan prepago no admite ofertas');
+  assert.deepEqual(COBRO.productos.filter((p) => p.tipo === 'consumible').map((p) => p.id), ['municion_ilimitada', 'kit_supervivencia']);
+  assert.ok(COBRO.productos.filter((p) => p.tipo === 'permanente').every((p) => /^aspecto_/.test(p.id)));
 });
 
 await prueba('la prueba dura lo que diga la configuración, y los textos lo dicen', () => {
@@ -75,20 +77,23 @@ await prueba('revisar() detecta configuraciones que romperían el cobro o las re
   assert.ok(mal((c) => { c.reglas.ventajasEn.push('guerra'); }).some((x) => /Guerra/.test(x)));
   assert.ok(mal((c) => { c.reglas.armasLibresEn = ['poligono']; }).some((x) => /Guerra/.test(x)));
   assert.ok(mal((c) => { c.reglas.modosGratis = ['zombis']; }).some((x) => /Polígono/.test(x)));
+  assert.ok(mal((c) => { c.productos[0].ofertas = [{ id: 'prueba-3d' }]; }).some((x) => /prepago no admite ofertas/.test(x)));
+  assert.ok(mal((c) => { c.productos[0].activo = false; }).some((x) => /un solo Pase/.test(x)));
+  assert.ok(mal((c) => { c.diasSinConexion = 0; }).some((x) => /diasSinConexion/.test(x)));
   assert.ok(mal((c) => { c.productos[1].id = 'Municion-24H'; }).some((x) => /id inválido/.test(x)));
   assert.ok(mal((c) => { c.productos[1].id = 'android.test.x'; }).some((x) => /id inválido/.test(x)));
   assert.ok(mal((c) => { c.productos[2].id = c.productos[1].id; }).some((x) => /repetido/.test(x)));
-  assert.ok(mal((c) => { c.productos[0].plan.id = 'cada_3_meses'; }).some((x) => /plan base/.test(x)));
+  assert.ok(mal((c) => { c.productos[0].plan.id = 'prepago_3m'; }).some((x) => /plan base/.test(x)));
   assert.ok(mal((c) => { c.productos[1].horas = 0; }).some((x) => /sin horas ni cargas/.test(x)));
   assert.ok(mal((c) => { c.productos.push({ id: 'nuevo', tipo: 'consumible', clave: 'x', horas: 1, da: {} }); }).some((x) => /ficha/.test(x)));
   const f = copia(K.FICHAS_PLAY);
-  f.municion_24h.es.descripcion = 'x'.repeat(201);
-  f.pase_3m.en.beneficios = ['a', 'b', 'c', 'd', 'e'];
-  f.skin_oro.es.nombre = 'x'.repeat(56);
+  f.municion_ilimitada.es.descripcion = 'x'.repeat(201);
+  f.pase_encierro.en.beneficios = ['a', 'b', 'c', 'd', 'e'];
+  f.aspecto_oro.es.nombre = 'x'.repeat(56);
   const e = K.revisar(COBRO, f);
-  assert.ok(e.some((x) => /municion_24h\.es: descripción/.test(x)));
-  assert.ok(e.some((x) => /pase_3m\.en: hasta 4 beneficios/.test(x)));
-  assert.ok(e.some((x) => /skin_oro\.es: nombre/.test(x)));
+  assert.ok(e.some((x) => /municion_ilimitada\.es: descripción/.test(x)));
+  assert.ok(e.some((x) => /pase_encierro\.en: hasta 4 beneficios/.test(x)));
+  assert.ok(e.some((x) => /aspecto_oro\.es: nombre/.test(x)));
 });
 
 await prueba('precios: referencia para cada producto y lista de Play Console con las decisiones de Brian', () => {
@@ -100,8 +105,11 @@ await prueba('precios: referencia para cada producto y lista de Play Console con
   for (const x of K.PRECIOS_PLAY_CONSOLE) for (const k of ['pase', 'paquete', 'aspecto']) assert.ok(x[k] > 0, `${x.pais}.${k}`);
 });
 
-await prueba('docs/play-store/productos-play-console.md tiene cada id, plan y texto de la configuración', () => {
-  const md = readFileSync(new URL('../../docs/play-store/productos-play-console.md', import.meta.url), 'utf8');
+await prueba('docs/monetizacion.md es el único documento y su lista de productos sale de la configuración', async () => {
+  const md = readFileSync(new URL('../../docs/monetizacion.md', import.meta.url), 'utf8');
+  const L = await import(new URL('../../scripts/productos-play.mjs', import.meta.url).href);
+  assert.equal(L.conTablas(md), md, 'desactualizado: corre npm run cobro:lista');
+  assert.equal(existsSync(new URL('../../docs/play-store/productos-play-console.md', import.meta.url)), false);
   for (const p of COBRO.productos) {
     assert.ok(md.includes('`' + p.id + '`'), `falta el id ${p.id}`);
     if (p.plan) assert.ok(md.includes('`' + p.plan.id + '`'), `falta el plan ${p.plan.id}`);

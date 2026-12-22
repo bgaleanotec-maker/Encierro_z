@@ -50,7 +50,7 @@ export function reiniciar() {
 }
 /** Nueva oleada o zona: +1 granada; cada 2 oleadas, +1 bengala. */
 export function reponer(n) {
-  inv.granadas = Math.min(MAX_GRANADAS, inv.granadas + 1);
+  if (inv.granadas < MAX_GRANADAS) inv.granadas++;
   if (n % 2 === 0) inv.bengalas = Math.min(MAX_BENGALAS, inv.bengalas + 1);
 }
 /** Versus: al reaparecer vuelves con al menos 2 granadas y 1 bengala. */

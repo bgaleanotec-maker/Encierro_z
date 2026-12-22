@@ -48,7 +48,7 @@ N.alternarSilenciador('pistola');
 ok(N.silenciadorPuesto('pistola'), 'y se vuelve a poner');
 
 // ---------------------------------------------------------------- aspecto comprado sobre nivel 5
-const sk = { id: 'skin_oxido', cuerpo: '#7a4a2a', detalle: '#c46a2e' };
+const sk = { id: 'aspecto_oxido', cuerpo: '#7a4a2a', detalle: '#c46a2e' };
 const conSkin = N.aspecto('rifle', sk);
 ok(conSkin.mira && conSkin.silenciador && conSkin.empunadura && conSkin.acabado === sk, 'aspecto comprado + nivel 5: accesorios del nivel y colores de la tienda');
 const d5 = Gun.datosModelo('rifle', N.aspecto('rifle')), dSk = Gun.datosModelo('rifle', conSkin), d0 = Gun.datosModelo('rifle', null);
@@ -58,7 +58,7 @@ ok(dSk.piezas === d5.piezas && dSk.piezas > d0.piezas && dSk.silenciado, `el mod
 const foto = () => JSON.stringify(WEAPONS.map((w) => [N.nivel(w.id), N.xp(w.id), N.silenciadorPuesto(w.id)]));
 const antes = foto();
 const T0 = Date.now();
-Cuenta.aplicarPase({ activo: true, plan: 'pase_3m', expira: T0 + 90 * 864e5, fuente: 'prueba' });
+Cuenta.aplicarPase({ activo: true, plan: 'pase_encierro', expira: T0 + 90 * 864e5, fuente: 'prueba' });
 N.recargarDatos(); const conPase = foto();
 Cuenta.aplicarPase(null); // vence el Pase
 N.recargarDatos(); const sinPase = foto();

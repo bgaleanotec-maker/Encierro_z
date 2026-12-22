@@ -30,8 +30,8 @@ await prueba('web pública: proveedor "web" (se compra en la app), con precio de
   assert.equal(p.nombre, 'web');
   assert.equal(p.puedeComprar, false);
   const m = await T.cargarPrecios(p, { locale: 'es-CO', moneda: 'COP' });
-  assert.equal(m.get('pase_3m').fuente, 'referencia');
-  assert.match(m.get('pase_3m').texto, /^\$\s?9\.900$/u);
+  assert.equal(m.get('pase_encierro').fuente, 'referencia');
+  assert.match(m.get('pase_encierro').texto, /^\$\s?9\.900$/u);
 });
 
 await prueba('localhost: proveedor simulado (demo, no cobra)', async () => {
@@ -55,13 +55,13 @@ await prueba('app Capacitor: "pronto", sin precios y sin cobros', async () => {
   assert.ok([...m.values()].every((x) => x.texto === '—' && x.fuente === null), 'sin precios inventados');
 });
 
-await prueba('TWA con Digital Goods: proveedor "play" y precios locales tal cual', async () => {
+await prueba('TWA con Digital Goods: proveedor "play" (camino chrome) y precios locales tal cual', async () => {
   let pedido = null;
   globalThis.getDigitalGoodsService = async (url) => {
     pedido = url;
     return {
       async getDetails(ids) {
-        return ids.filter((id) => id !== 'skin_oro').map((id) => ({ itemId: id, title: id, price: { currency: 'PEN', value: id === 'pase_3m' ? '16.90' : '5.50' }, freeTrialPeriod: id === 'pase_3m' ? 'P3D' : '' }));
+        return ids.filter((id) => id !== 'aspecto_oro').map((id) => ({ itemId: id, title: id, price: { currency: 'PEN', value: id === 'pase_encierro' ? '16.90' : '5.50' }, freeTrialPeriod: id === 'pase_encierro' ? 'P3D' : '' }));
       },
     };
   };
@@ -69,15 +69,16 @@ await prueba('TWA con Digital Goods: proveedor "play" y precios locales tal cual
   const p = await T.detectarProveedor({ cfg: {}, cobro: { proveedor: 'play' }, verificar: async () => ({ ok: true }) });
   assert.equal(pedido, 'https://play.google.com/billing');
   assert.equal(p.nombre, 'play');
+  assert.equal(p.camino, 'chrome');
   assert.equal(p.puedeComprar, true);
   const m = await T.cargarPrecios(p, { locale: 'es-PE' });
-  assert.equal(m.get('pase_3m').fuente, 'play');
-  assert.equal(m.get('pase_3m').moneda, 'PEN');
-  assert.equal(m.get('pase_3m').valor, 16.9);
-  assert.match(m.get('pase_3m').texto, /16[.,]90/);
-  assert.equal(m.get('pase_3m').pruebaGratis, 'P3D');
-  assert.equal(m.get('skin_oro').texto, '—', 'si Play no lo devuelve: "—", nunca un precio de referencia');
-  assert.equal(m.get('skin_oro').fuente, null);
+  assert.equal(m.get('pase_encierro').fuente, 'play');
+  assert.equal(m.get('pase_encierro').moneda, 'PEN');
+  assert.equal(m.get('pase_encierro').valor, 16.9);
+  assert.match(m.get('pase_encierro').texto, /16[.,]90/);
+  assert.equal(m.get('pase_encierro').pruebaGratis, 'P3D');
+  assert.equal(m.get('aspecto_oro').texto, '—', 'si Play no lo devuelve: "—", nunca un precio de referencia');
+  assert.equal(m.get('aspecto_oro').fuente, null);
 });
 
 await prueba('Play que falla al cargar: todo queda en "—"', async () => {
@@ -103,11 +104,11 @@ await prueba('moneda de referencia y formato', () => {
 });
 
 await prueba('referencia: Pase 9.900 COP o 4,99 USD; paquetes 5.000 COP; aspectos desde 3.900 COP', () => {
-  assert.equal(T.PRECIOS_REFERENCIA.COP.pase_3m, 9900);
-  assert.equal(T.PRECIOS_REFERENCIA.USD.pase_3m, 4.99);
-  assert.equal(T.PRECIOS_REFERENCIA.COP.municion_24h, 5000);
+  assert.equal(T.PRECIOS_REFERENCIA.COP.pase_encierro, 9900);
+  assert.equal(T.PRECIOS_REFERENCIA.USD.pase_encierro, 4.99);
+  assert.equal(T.PRECIOS_REFERENCIA.COP.municion_ilimitada, 5000);
   assert.equal(T.PRECIOS_REFERENCIA.COP.kit_supervivencia, 5000);
-  assert.equal(Math.min(T.PRECIOS_REFERENCIA.COP.skin_oro, T.PRECIOS_REFERENCIA.COP.skin_oxido, T.PRECIOS_REFERENCIA.COP.skin_camuflaje), 3900);
+  assert.equal(Math.min(T.PRECIOS_REFERENCIA.COP.aspecto_oro, T.PRECIOS_REFERENCIA.COP.aspecto_oxido, T.PRECIOS_REFERENCIA.COP.aspecto_camuflaje), 3900);
   for (const mon of Object.keys(T.PRECIOS_REFERENCIA)) assert.deepEqual(Object.keys(T.PRECIOS_REFERENCIA[mon]).sort(), C.ORDEN_TIENDA.slice().sort(), `${mon}: un precio por producto`);
 });
 
@@ -129,16 +130,16 @@ await prueba('verificador: solo con URL https (cobro-config) y manda paquete, pr
     enviado = { url, op };
     return { ok: true, json: async () => ({ ok: true, expira: 123 }) };
   }, 'co.x');
-  assert.deepEqual(await v({ itemId: 'pase_3m', purchaseToken: 'tok', tipo: 'suscripcion' }), { ok: true, expira: 123 });
+  assert.deepEqual(await v({ itemId: 'pase_encierro', purchaseToken: 'tok', tipo: 'suscripcion' }), { ok: true, expira: 123 });
   const cuerpo = JSON.parse(enviado.op.body);
   assert.equal(enviado.url, 'https://api.ejemplo/compras');
   assert.equal(cuerpo.paquete, 'co.x');
   assert.equal(cuerpo.purchaseToken, 'tok');
   assert.ok(enviado.op.signal, 'con tiempo límite');
   const malo = T.crearVerificador({ verificarUrl: 'https://api.ejemplo/compras' }, async () => ({ ok: false }));
-  assert.deepEqual(await malo({}), { ok: false });
+  assert.deepEqual(await malo({}), { ok: false, razon: 'sin-conexion' }, 'servidor caído');
   const caido = T.crearVerificador({ verificarUrl: 'https://api.ejemplo/compras' }, async () => { throw new Error('sin red'); });
-  assert.deepEqual(await caido({}), { ok: false }, 'sin red: no verificada (se reintenta al restaurar)');
+  assert.deepEqual(await caido({}), { ok: false, razon: 'sin-conexion' }, 'sin red: se vuelve a preguntar después');
   const pend = T.crearVerificador({ verificarUrl: 'https://api.ejemplo/compras' }, async () => ({ ok: true, json: async () => ({ ok: false, razon: 'pendiente' }) }));
   assert.deepEqual(await pend({}), { ok: false, razon: 'pendiente' });
 });
@@ -154,14 +155,14 @@ await prueba('interruptor en "simulado": la TWA de Play no cobra (dice "pronto")
   assert.equal((await T.detectarProveedor({ cfg: {} })).nombre, 'pronto');
 });
 
-await prueba('enlace para cancelar el Pase en Play', () => {
-  assert.equal(T.enlaceSuscripciones('co.cumpliasoft.encierroz'), 'https://play.google.com/store/account/subscriptions?sku=pase_3m&package=co.cumpliasoft.encierroz');
+await prueba('enlace del Pase en Google Play', () => {
+  assert.equal(T.enlaceSuscripciones('co.cumpliasoft.encierroz'), 'https://play.google.com/store/account/subscriptions?sku=pase_encierro&package=co.cumpliasoft.encierroz');
 });
 
 await prueba('ningún precio fijo fuera de la tabla de referencia', () => {
   const www = new URL('../../www/', import.meta.url).pathname;
   const precio = /\b(?:19[.,]?900|9[.,]900|9900|3[.,]900|3900)\b/; // en todo www/
-  const decimal = /\b(?:4[.,]99|1[.,]49|0[.,]99)\b/; // solo en la tienda, la cuenta, la prueba, i18n y el HTML
+  const decimal = /\b(?:4[.,]99|1[.,]99|1[.,]49|0[.,]99)\b/; // solo en la tienda, la cuenta, la prueba, i18n y el HTML
   const moneda = /(?:\$\s?\d|\d[\d.,]*\s?(?:COP|USD|MXN|PEN|CLP|ARS|EUR|pesos|d[oó]lares|dollars)\b|\b(?:COP|USD|US\$)\s?\d)/i;
   const archivos = [];
   const recorrer = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) { if (f !== 'vendor') recorrer(p); } else if (/\.(js|html)$/.test(f)) archivos.push(p); } };

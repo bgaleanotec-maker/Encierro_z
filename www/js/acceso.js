@@ -4,7 +4,7 @@
 // enlace de sala ve la presentación del juego con el botón de descarga. Detalles: docs/v2/invitado.md.
 //
 // Es una barrera de mercadeo, NO de seguridad: cualquiera puede agregar ?origen=app a la dirección.
-// Lo que se cobra se protege en el servidor que verifica cada compra (docs/monetizacion.md).
+// Las compras no dependen de esto: solo existen dentro de la app, con Google Play (docs/monetizacion.md).
 //
 // Cómo se reconoce la app:
 //   1. Capacitor nativo: window.Capacitor.isNativePlatform().

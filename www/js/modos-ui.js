@@ -63,7 +63,8 @@ export function html() {
       (lock && lock.texto ? `<em class="ms-lock">${esc(lock.texto)}</em>` : '') + '</div><div class="ms-bts">';
     for (const b of botonesDe(def)) {
       const prim = def.id === u.id && b.id === u.con;
-      h += `<button type="button" class="btn ${prim ? 'primario' : 'secundario'}" data-modo="${esc(def.id)}" data-con="${esc(b.id)}">${esc(t(b.key))}</button>`;
+      const lb = !lock && candado ? candado(def, b.id) : null; // solo este botón pide el Pase (crear sala)
+      h += `<button type="button" class="btn ${prim ? 'primario' : 'secundario'}" data-modo="${esc(def.id)}" data-con="${esc(b.id)}">${esc(t(b.key))}${lb && lb.texto ? `<em class="ms-lock ms-lock-b">${esc(lb.texto)}</em>` : ''}</button>`;
     }
     h += '</div></div>';
   }
@@ -121,6 +122,8 @@ function estilos() {
 .ms-txt b{font:800 20px/1.1 system-ui,sans-serif;letter-spacing:.02em}
 .ms-txt small{font-size:13px;opacity:.8}
 .ms-lock{font-style:normal;font-size:12px;color:#ffcf4a}
+.ms-bts .btn{flex-direction:column;gap:2px}
+.ms-lock-b{font-weight:600}
 .ms-bts{display:flex;gap:8px}
 .ms-bts .btn{flex:1;min-height:46px;margin:0}
 @media (orientation:landscape) and (max-height:500px){.ms-lista{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-width:none}.ms-modo{padding:8px}.ms-txt b{font-size:17px}}

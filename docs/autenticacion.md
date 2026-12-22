@@ -5,8 +5,8 @@ Revisado el 21 dic 2026.
 ## Decisión
 
 1. **Anónimo por defecto, sin red y sin registro.** Al abrir el juego se crea un id aleatorio en el dispositivo y el jugador escoge un nombre (`www/js/cuenta.js`). Así entra el invitado de WhatsApp y así juega cualquiera, en la web o en la app.
-2. **El Pase no exige login.** Google Play ata la compra a la cuenta de Google del celular. RevenueCat la valida y `restore()` la recupera al reinstalar o cambiar de celular.
-3. **Login opcional «Guardar con Google» con Firebase Authentication.** Se ofrece para guardar el progreso entre dispositivos y unir el Pase a una cuenta. El id de RevenueCat pasa a ser el uid de Firebase.
+2. **El Pase no exige login.** Google Play ata la compra a la cuenta de Google del celular. `restore()` la recupera al reinstalar o cambiar de celular.
+3. **Login opcional «Guardar con Google» con Firebase Authentication.** Se ofrece para guardar el progreso entre dispositivos y unir el Pase a una cuenta.
 4. **Play Games Services: después, y solo para logros y tablas de puntaje.** Google indica que no se use como sistema principal de identidad del juego ([Android](https://developer.android.com/games/pgs/signin)).
 5. **Supabase: descartado.** Su plan gratis también da 50.000 usuarios activos al mes, pero **pausa el proyecto tras una semana sin actividad**, y el plan Pro cuesta desde USD 25 al mes ([Supabase](https://supabase.com/pricing.md)).
 
@@ -14,7 +14,7 @@ Revisado el 21 dic 2026.
 
 - **No se guardan contraseñas.** No hay registro con correo y clave; Google hace la autenticación (OAuth 2.0 / OpenID Connect). Así no hay base de claves que se pueda filtrar ni flujo de «olvidé mi contraseña» que se pueda atacar.
 - **Tokens firmados y de vida corta.** Firebase entrega un ID token (JWT) que vence en una hora. Si algún día hay un servidor propio, este verifica la firma con las claves públicas de Google y nunca confía en lo que diga el cliente.
-- **El Pase lo decide un servidor, no el celular.** RevenueCat valida el token de compra contra la Google Play Developer API y recibe renovaciones, cancelaciones y reembolsos. La caché local (`sv.pase.v1`) solo sirve para pintar la interfaz y se refresca al abrir la app.
+- **El Pase lo lleva Google Play.** La app le pregunta al abrir. Un servidor propio que compruebe cada compra es opcional en la app de Android (`docs/monetizacion.md`).
 - **La web no vende**, así que alterar el almacenamiento del navegador no da nada que se cobre.
 - **Riesgo aceptado:** el juego es P2P (sin servidor de juego). Un jugador que modifique su app puede hacer trampa en su propia partida o fingirse premium dentro de ella. Eso no le quita plata a nadie ni expone datos. Si se vuelve un problema, se mueve la validación de salas privadas al servidor de señalización.
 - **Nombre del jugador:** `setNombre()` quita caracteres de control, signos menor y mayor, comillas, acento grave y barra invertida, y lo limita a 2–16 caracteres, porque otros jugadores lo ven.
@@ -32,7 +32,7 @@ Revisado el 21 dic 2026.
 
 Fuentes: [Identity Platform](https://cloud.google.com/identity-platform/pricing), [Firebase](https://firebase.google.com/pricing.md.txt), [Supabase](https://supabase.com/pricing.md).
 
-Como el invitado web no toca Firebase y solo una parte de los suscriptores usaría «Guardar con Google», el costo de autenticación es **0 COP** en los tres escenarios de `docs/monetizacion.md` (hasta 10.000 suscriptores).
+Como el invitado web no toca Firebase y solo una parte de los suscriptores usaría «Guardar con Google», el costo de autenticación es **0 COP** hasta 50.000 usuarios activos al mes.
 
 ## Datos personales (Ley 1581 de 2012 y Decreto 1377 de 2013)
 
@@ -45,8 +45,8 @@ Como el invitado web no toca Firebase y solo una parte de los suscriptores usar�
 
   Se deja registro de la aceptación.
 - **Política de tratamiento** publicada en la web. Play también exige una URL de política de privacidad y el formulario de **Seguridad de los datos** (Data safety).
-- **Eliminación de cuenta.** Play exige que las apps que permiten crear cuentas ofrezcan borrarlas desde la app y desde un enlace web. Implementar «Borrar mi cuenta»: borra el usuario en Firebase y en RevenueCat, y explica que la suscripción se cancela en Play.
-- **Transferencia internacional.** Firebase y RevenueCat guardan datos en EE. UU. Revisar el nivel adecuado de protección según la SIC (Circular Externa 005 de 2017) o incluir la autorización expresa en el aviso.
+- **Eliminación de cuenta.** Play exige que las apps que permiten crear cuentas ofrezcan borrarlas desde la app y desde un enlace web. Implementar «Borrar mi cuenta»: borra el usuario en Firebase, y explica que el Pase es de la cuenta de Google Play.
+- **Transferencia internacional.** Firebase guarda datos en EE. UU. Revisar el nivel adecuado de protección según la SIC (Circular Externa 005 de 2017) o incluir la autorización expresa en el aviso.
 - **Menores.** Es un juego de disparos; clasificarlo como mayor de 13/16 en la encuesta IARC y no dirigirlo a niños (programa «Familias» de Play). Si un menor usa login, aplica el artículo 7 de la Ley 1581.
 - **RNBD.** El registro de bases ante la SIC aplica a sociedades con activos de más de 100.000 UVT (Decreto 090 de 2018). Hoy no aplica; revisarlo cuando la SAS crezca.
 
@@ -77,28 +77,14 @@ Hacerlo con la cuenta de Google con la que se publicará el juego (personal hoy;
 6. Para la web: en Authentication → Settings → Dominios autorizados, agregar el dominio real del juego (reemplaza `encierroz.example.com` de `marca.json`).
 7. En Google Cloud Console → APIs y servicios → Credenciales, restringir la clave de API de Android al paquete y SHA-1. En la pantalla de consentimiento OAuth, poner nombre, logo, correo de soporte y URL de la política de privacidad.
 
-### B. Google Play y RevenueCat (cobro del Pase)
+### B. Google Play (cobro del Pase)
 
-1. En Play Console → Configuración → **Perfil de pagos**: crear el perfil de comerciante con cuenta bancaria en Colombia y datos tributarios (RUT y, si aplica, NIT de responsable de IVA).
-2. Subir al menos una versión a prueba interna (los productos solo se activan con un `.aab` que tenga el permiso de facturación; lo agrega el plugin).
-3. Crear la suscripción **`pase`** con planes base:
-   - `trimestral` (P3M, 19.900 COP);
-   - `mensual` (P1M, 7.900);
-   - `anual` (P1Y, 59.900).
-
-   Opcional: 3 días de prueba gratis en el trimestral.
-4. En Google Cloud: crear una **cuenta de servicio**, invitarla en Play Console → Usuarios y permisos con acceso financiero y de pedidos, y descargar su JSON.
-5. Crear la cuenta en https://app.revenuecat.com (gratis).
-   - Proyecto → app de Play Store con el paquete; subir el JSON de la cuenta de servicio.
-   - Activar las **notificaciones en tiempo real** (tema de Pub/Sub que RevenueCat indica).
-   - Crear el derecho **`premium`** y la offering con los tres paquetes.
-   - Copiar la **clave pública de Android (`goog_…`)**: esa clave pública es la única que va en la app.
-6. Agregar las cuentas de prueba como **testers de licencias** en Play Console, para comprar sin cobro real.
+Ver `docs/monetizacion.md`. Es el único documento del cobro.
 
 ### C. Documentos
 
 - Política de privacidad y de tratamiento de datos.
-- Términos del Pase: renovación automática, cómo cancelar en Play, qué incluye.
+- Términos del Pase: un solo pago por 3 meses, qué incluye, reembolsos.
 - URL de eliminación de cuenta.
 - Formulario Data safety.
 - Correo de soporte real (reemplaza `soporte@cumpliasoft.example`).
@@ -108,10 +94,10 @@ Hacerlo con la cuenta de Google con la que se publicará el juego (personal hoy;
 - Instalar los plugins y sincronizar:
 
   ```
-  npm i @revenuecat/purchases-capacitor @capacitor-firebase/authentication firebase
+  npm i @capacitor-firebase/authentication firebase
   npx cap sync android
   ```
 
-- Llenar los TODO de `www/js/cuenta.js`: `purchase`, `restore` y `signInWithGoogle`. Llamar `aplicarPase()` con el `customerInfo` de RevenueCat al abrir la app y después de cada compra.
+- Llenar el TODO de `signInWithGoogle` en `www/js/cuenta.js`.
 - Agregar «Borrar mi cuenta» y el aviso de privacidad antes del login.
-- Probar con testers de licencias: compra, renovación acelerada, cancelación y restauración en un segundo celular.
+- El cobro se activa aparte: `docs/monetizacion.md`.
