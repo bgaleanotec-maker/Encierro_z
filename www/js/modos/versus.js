@@ -4,7 +4,7 @@
 // Disparo: lo decide quien dispara (hitscan contra cabeza/cuerpo de los avatares) y manda {t:'hit'} al herido.
 // El herido aplica el daño y, si muere, avisa a todos {t:'frag'}. El anfitrión decide el fin (límite o tiempo).
 import { coop, enviar, enviarA, conectados, nombreDe } from '../coop.js';
-import { G, nuevaPartida, prepararZombis, finPartida, actualizarHud, avisarHerida } from '../game.js';
+import { G, nuevaPartida, armasPara, contarUso, prepararZombis, finPartida, actualizarHud, avisarHerida } from '../game.js';
 import { aim, wrap } from '../aim.js';
 import { cam } from '../world.js';
 import * as Z from '../enemies.js';
@@ -130,6 +130,7 @@ export function empezar(m) {
   nuevaPartida(false);
   Cb.reiniciar(v.vidas); // 0 = sin límite de vidas
   G.modo = modo;
+  armasPara('guerra'); // los niveles solo cambian el aspecto
   G.oleada = 5; // armas disponibles desde el inicio (las de la app siguen pidiendo la app)
   mirarAlCentro();
   if (v.mixto) prepararZombis(3, true);
@@ -251,6 +252,7 @@ function disparo(px, py, def) {
   a.dano += dano; a.cabeza = a.cabeza || cabeza; a.pierna = a.pierna || pierna; a.arma = def.id;
   v.acc.set(mejor.id, a);
   marcaImpacto(cabeza, false);
+  contarUso(cabeza, false);
   if (settings.numerosDano) textoFlotante(px, py - 20, String(Math.round(dano)), cabeza ? '#ffcf4a' : '#ffffff');
   const hy = cabeza ? -1.6 + 1.63 : -1.6 + 1.1;
   const kk = (mejor.d - 0.25) / mejor.d;

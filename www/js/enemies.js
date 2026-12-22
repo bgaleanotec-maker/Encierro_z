@@ -101,7 +101,7 @@ export function actualizar(dt, t, cb, pacificos) {
       const k = Math.max(0, 1 - e.d / 16);
       if (k > 0) {
         temblor = Math.max(temblor, 7 * k);
-        sfxPisada(Math.sin(wrap(e.a - cam.yaw)), 0.15 + 0.6 * k);
+        sfxPisada(Math.sin(wrap(e.a - cam.yaw)), 0.15 + 0.6 * k, e);
         if (k > 0.55) haptico('pisada');
       }
     }

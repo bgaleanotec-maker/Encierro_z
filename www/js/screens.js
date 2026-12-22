@@ -37,6 +37,9 @@ export function mostrar(id) {
 const OPCIONES = [
   { k: 'sonido', t: 'ajustes.sonido' },
   { k: 'vibracion', t: 'ajustes.vibracion' },
+  { k: 'flash', t: 'ajustes.flash' },
+  { k: 'destellos', t: 'ajustes.destellos' },
+  { k: 'audio3d', t: 'ajustes.audio3d' },
   { k: 'sacudir', t: 'ajustes.sacudir' },
   { k: 'numerosDano', t: 'ajustes.numerosDano' },
 ];

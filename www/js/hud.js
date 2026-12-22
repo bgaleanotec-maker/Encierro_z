@@ -1,6 +1,7 @@
 // HUD en DOM. Solo toca el DOM cuando un valor cambia.
 import { WEAPONS, disponibilidad } from './weapons.js';
 import { t } from './i18n.js';
+import { pintarNivel } from './armas/hud-nivel.js';
 
 const $ = (id) => document.getElementById(id);
 let el = null;
@@ -81,6 +82,7 @@ export function hudArmas(inv, cur, oleada, app) {
 
 export function hudMunicion(w) {
   set('armaNombre', el.armaNombre, w.def.nombre);
+  pintarNivel(w.def.id);
   set('cargador', el.cargador, String(w.cargador));
   set('reserva', el.reserva, `/ ${w.reserva === Infinity ? '∞' : w.reserva}`);
   const bajo = w.cargador <= Math.ceil(w.def.cargador * 0.25);
