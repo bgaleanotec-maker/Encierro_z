@@ -61,7 +61,8 @@ const porId = (id) => nodos.find((n) => n.attrs.id === id);
 const creados = [];
 const ce = document.createElement.bind(document);
 document.createElement = (t) => { const e = ce(t); creados.push(e); return e; };
-const textoAjustes = () => creados.filter((e) => e.className === 'opcion').slice(-7).map((e) => e.innerHTML).join(' ');
+// Ajustes pintados desde la posición 'desde' de 'creados' (cada repintado agrega filas nuevas).
+const textoAjustes = (desde) => creados.slice(desde || 0).filter((e) => e.className === 'opcion').map((e) => e.innerHTML).join(' ');
 
 await import(pathToFileURL(base + '/js/main.js').href);
 const I = await import(pathToFileURL(base + '/js/i18n.js').href);
@@ -71,13 +72,14 @@ ok(I.getLang() === 'es', `idioma inicial sin preferencia ni navigator.language: 
 ok(porId('btnSolo').textContent === 'Jugar solo' && porId('btnCoop').textContent === 'Jugar con alguien', `título en español: "${porId('btnSolo').textContent}" / "${porId('btnCoop').textContent}"`);
 const lemaEs = el('tituloLema').textContent;
 const ajEs = textoAjustes();
+const antesEn = creados.length;
 
 I.setLang('en');
 ok(I.getLang() === 'en' && document.documentElement.lang === 'en', `setLang('en') cambia <html lang>: ${document.documentElement.lang}`);
 ok(porId('btnSolo').textContent === 'Play solo' && porId('btnCoop').textContent === 'Play with a friend', `título en inglés sin recargar: "${porId('btnSolo').textContent}" / "${porId('btnCoop').textContent}"`);
 ok(el('tituloLema').textContent !== lemaEs && el('tituloLema').textContent.length > 0, `lema traducido: "${el('tituloLema').textContent}"`);
 ok(el('tituloNombre').textContent === (await import(pathToFileURL(base + '/js/config.js').href)).CONFIG.nombre, `marca sin traducir: "${el('tituloNombre').textContent}"`);
-const ajEn = textoAjustes();
+const ajEn = textoAjustes(antesEn);
 ok(ajEn !== ajEs && /Language/.test(ajEn) && /Sound/.test(ajEn), 'ajustes repintados en inglés con selector de idioma');
 ok(porId('btnPausa').attrs['aria-label'] === 'Pause', `aria-label traducido: ${porId('btnPausa').attrs['aria-label']}`);
 ok(nodos.find((n) => n.attrs['data-i18n-placeholder']).attrs.placeholder === 'Player', 'placeholder traducido');
@@ -110,3 +112,23 @@ localStorage.setItem('sv.idioma.v1', 'es');
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'en-US' }, configurable: true });
 const M2 = await import(pathToFileURL(base + '/js/i18n.js').href + '?caso=guardado');
 ok(M2.getLang() === 'es', 'la preferencia guardada gana sobre el idioma del celular');
+
+// ---------------------------------------------------------------- 5. detección con navigator.languages (webviews)
+// Webviews dentro de otras apps (WhatsApp, Facebook…) a veces ponen en-US primero aunque el teléfono tenga
+// español más abajo en la lista. elegirIdioma(datos, zonaHoraria) es lo que usa el arranque.
+const casosLista = [
+  [{ languages: ['en-US', 'es-CO'], language: 'en-US' }, '', 'UTC', 'es', "['en-US','es-CO'] → es"],
+  [{ languages: ['es-419'], language: 'es-419' }, '', 'UTC', 'es', 'es-419 (español latinoamericano) → es'],
+  [{ language: 'en' }, '', 'UTC', 'en', "webview con solo 'en' → en"],
+  [{ languages: ['en-US'], language: 'en-US' }, '', 'America/Bogota', 'en', "solo 'en' aunque esté en Bogotá → en (se respeta el inglés explícito)"],
+  [{ language: 'en-US' }, 'es-CO', 'UTC', 'es', 'navigator dice en-US pero la región de Intl es es-CO → es'],
+  [{}, '', 'UTC', 'es', 'sin ningún dato de idioma → es'],
+  [{ languages: [], language: '' }, '', 'America/Lima', 'es', 'lista vacía → es'],
+  [{ language: 'pt-BR' }, '', 'America/Sao_Paulo', 'en', 'pt-BR en Brasil → en (no hay portugués; Brasil no está en la lista de zonas hispanas)'],
+  [{ language: 'fr-FR' }, '', 'America/Bogota', 'es', 'idioma que el juego no tiene, en Colombia → es'],
+  [{ language: 'de-DE' }, '', 'Europe/Berlin', 'en', 'idioma que el juego no tiene, fuera de América Latina → en'],
+];
+for (const [nav, intl, zona, esperado, txt] of casosLista) {
+  const r = I.elegirIdioma(I.idiomasDelEquipo(nav, intl), zona);
+  ok(r === esperado, `${txt} (${r})`);
+}

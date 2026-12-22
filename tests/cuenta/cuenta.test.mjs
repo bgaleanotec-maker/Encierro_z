@@ -96,13 +96,14 @@ await prueba('onEntitlementChange avisa solo cuando cambia y permite darse de ba
   assert.equal(typeof C.onEntitlementChange(null), 'function');
 });
 
-await prueba('stubs responden no-configurado y no tocan la red', async () => {
+await prueba('sin proveedor: no-configurado y sin red', async () => {
   const fetchOriginal = globalThis.fetch;
   globalThis.fetch = () => { throw new Error('no debe usar la red'); };
   try {
-    assert.deepEqual(await C.purchase('pase_trimestral'), { ok: false, reason: 'no-configurado' });
-    assert.deepEqual(await C.purchase('gratis'), { ok: false, reason: 'plan-desconocido' });
-    assert.deepEqual(await C.purchase('__proto__'), { ok: false, reason: 'plan-desconocido' });
+    assert.deepEqual(await C.purchase('pase_3m'), { ok: false, reason: 'no-configurado' });
+    assert.deepEqual(await C.purchase('pase_trimestral'), { ok: false, reason: 'producto-desconocido' }, 'el plan viejo ya no existe');
+    assert.deepEqual(await C.purchase('__proto__'), { ok: false, reason: 'producto-desconocido' });
+    assert.deepEqual(await C.purchase(42), { ok: false, reason: 'producto-desconocido' });
     assert.deepEqual(await C.restore(), { ok: false, reason: 'no-configurado' });
     assert.deepEqual(await C.signInWithGoogle(), { ok: false, reason: 'no-configurado' });
     assert.deepEqual(C.estadoProveedores(), { pagos: null, auth: null });
@@ -110,10 +111,235 @@ await prueba('stubs responden no-configurado y no tocan la red', async () => {
   } finally { globalThis.fetch = fetchOriginal; }
 });
 
-await prueba('planes del Pase', () => {
-  assert.deepEqual(Object.keys(C.PLANES), ['pase_mensual', 'pase_trimestral', 'pase_anual']);
-  assert.equal(C.PLANES.pase_trimestral.periodo, 'P3M');
-  assert.ok(Object.isFrozen(C.PLANES.pase_trimestral));
+await prueba('catálogo: Pase de 3 meses, paquetes, kit y aspectos, sin precios en el código', () => {
+  assert.deepEqual(C.ORDEN_TIENDA.slice(), ['pase_3m', 'municion_24h', 'kit_supervivencia', 'skin_oxido', 'skin_camuflaje', 'skin_oro']);
+  assert.equal(C.CATALOGO.pase_3m.periodo, 'P3M');
+  assert.equal(C.CATALOGO.pase_3m.tipo, 'suscripcion');
+  assert.equal(C.CATALOGO.municion_24h.duracionMs, 24 * 3600e3);
+  assert.ok(Object.isFrozen(C.CATALOGO.kit_supervivencia));
+  for (const p of Object.values(C.CATALOGO)) {
+    assert.equal(JSON.stringify(p).match(/precio|cop|usd/i), null, `${p.id} no trae precio`);
+    assert.match(p.id, /^[a-z0-9][a-z0-9_.]*$/, 'id válido para Play Console');
+  }
+});
+
+const H = 3600e3, DIA = 24 * H;
+const T0 = Date.parse('2027-01-10T12:00:00Z');
+
+await prueba('regla Zombis/Guerra: las ventajas pagadas solo cuentan en Zombis', () => {
+  C.otorgar('municion_24h', {}, T0);
+  assert.equal(C.tieneVentaja('municionInfinita', 'zombis', T0 + H), true);
+  assert.equal(C.tieneVentaja('municionInfinita', 'guerra', T0 + H), false, 'en Guerra no');
+  assert.equal(C.tieneVentaja('municionInfinita', 'poligono', T0 + H), false);
+  C.otorgar('kit_supervivencia', {}, T0);
+  assert.equal(C.gastarConsumible('kit', 'guerra'), false, 'en Guerra no se gasta');
+  assert.equal(C.consumibles().kit, 3);
+  assert.equal(C.gastarConsumible('kit', 'zombis'), true);
+  assert.equal(C.consumibles().kit, 2);
+  assert.deepEqual(C.REGLAS.ventajasEn.slice(), ['zombis'], 'la regla vive en un solo lugar');
+});
+
+await prueba('paquete de 24 h: vence a las 24 h y comprar otra vez suma', () => {
+  C.otorgar('municion_24h', {}, T0);
+  assert.equal(C.tieneVentaja('municionInfinita', 'zombis', T0 + 24 * H - 1), true);
+  assert.equal(C.tieneVentaja('municionInfinita', 'zombis', T0 + 24 * H), false, 'vencido');
+  const a = C.activos(T0 + H);
+  assert.equal(a.length, 1);
+  assert.equal(a[0].restanteMs, 23 * H);
+  C.otorgar('municion_24h', {}, T0 + 2 * H); // aún activo: suma desde donde iba
+  assert.equal(C.activos(T0 + 2 * H)[0].hasta, T0 + 48 * H);
+  C.otorgar('municion_24h', {}, T0 + 100 * H); // ya vencido: cuenta desde ahora
+  assert.equal(C.activos(T0 + 100 * H)[0].hasta, T0 + 124 * H);
+  assert.deepEqual(C.activos(T0 + 200 * H), []);
+});
+
+await prueba('kit: 3 cargas, se agotan y desaparece', () => {
+  C.otorgar('kit_supervivencia', {}, T0);
+  for (let i = 0; i < 3; i++) assert.equal(C.gastarConsumible('kit', 'zombis'), true);
+  assert.equal(C.gastarConsumible('kit', 'zombis'), false);
+  assert.deepEqual(C.consumibles(), {});
+  assert.deepEqual({ ...C.CATALOGO.kit_supervivencia.contenido }, { vendas: 2, botiquines: 1, granadas: 2 });
+});
+
+await prueba('aspectos: cosméticos en todos los modos, se ponen solo si se compraron', () => {
+  assert.equal(C.ponerAspecto('skin_oro'), false);
+  C.otorgar('skin_oro', {}, T0);
+  assert.deepEqual(C.aspectos(), { comprados: ['skin_oro'], puesto: 'skin_oro' });
+  assert.equal(C.aspectoArma('guerra').id, 'skin_oro', 'en Guerra sí valen');
+  C.otorgar('skin_oxido', {}, T0);
+  assert.equal(C.aspectos().puesto, 'skin_oro', 'no cambia el puesto al comprar otro');
+  assert.equal(C.ponerAspecto('skin_oxido'), true);
+  assert.equal(C.aspectoArma('zombis').cuerpo, C.CATALOGO.skin_oxido.colores.cuerpo);
+  assert.equal(C.ponerAspecto(null), true);
+  assert.equal(C.aspectoArma('zombis'), null);
+});
+
+await prueba('caché de la tienda rota o manipulada no da nada', () => {
+  storage.setItem('sv.tienda.v1', '{"activos":{"municionInfinita":"mucho"},"consumibles":{"kit":-5},"aspectos":["skin_falsa"],"aspecto":"skin_falsa"}');
+  assert.equal(C.tieneVentaja('municionInfinita', 'zombis'), false);
+  assert.deepEqual(C.consumibles(), {});
+  assert.deepEqual(C.aspectos(), { comprados: [], puesto: null });
+  storage.setItem('sv.tienda.v1', '{basura');
+  assert.deepEqual(C.activos(), []);
+  assert.equal(C.otorgar('no_existe'), false);
+  assert.equal(C.otorgar('__proto__'), false);
+});
+
+const pistola = { id: 'pistola' }, escopeta = { id: 'escopeta' }, rifle = { id: 'rifle' };
+function pruebaDesde(inicio) { storage.setItem('sv.prueba.v1', JSON.stringify({ inicio, visto: 0, finAvisado: false })); }
+
+await prueba('bloqueos: antes y durante la prueba todo abierto; después, pistola en Zombis', () => {
+  // sin empezar: todo abierto (la primera partida empieza la prueba)
+  assert.equal(C.bloqueoArma(rifle, 'zombis', T0), null);
+  assert.equal(C.todoDesbloqueado(T0), true);
+  pruebaDesde(T0);
+  C._reiniciarParaPruebas();
+  assert.equal(C.bloqueoArma(escopeta, 'zombis', T0 + 2 * DIA), null, 'durante la prueba');
+  const fin = T0 + 3 * DIA;
+  assert.equal(C.todoDesbloqueado(fin), false);
+  assert.equal(C.bloqueoArma(pistola, 'zombis', fin), null, 'la pistola siempre');
+  assert.equal(C.bloqueoArma(escopeta, 'zombis', fin), 'pase');
+  assert.equal(C.bloqueoArma(rifle, 'zombis', fin), 'pase');
+  assert.equal(C.bloqueoArma(rifle, 'poligono', fin), null, 'Polígono: todas las armas gratis');
+  assert.equal(C.bloqueoArma(rifle, 'guerra', fin), null, 'Guerra: mismo arsenal para todos');
+  assert.equal(C.escenarioPermitido('apagon', fin), true);
+  assert.equal(C.escenarioPermitido('niebla', fin), true);
+  assert.equal(C.escenarioPermitido('hospital', fin), false);
+  assert.equal(C.modoPermitido('zonas', fin), true, 'sala cooperativa por invitación');
+  assert.equal(C.modoPermitido('poligono', fin), true);
+  assert.equal(C.modoPermitido('guerra', fin), false);
+  // con Pase vuelve todo
+  C.otorgar('pase_3m', { expira: fin + 90 * DIA, fuente: 'play' }, fin);
+  assert.equal(C.bloqueoArma(rifle, 'zombis', fin + DIA), null);
+  assert.equal(C.modoPermitido('guerra', fin + DIA), true);
+  assert.equal(C.escenarioPermitido('hospital', fin + DIA), true);
+});
+
+await prueba('proveedor simulado: confirma, entrega; cancelar no entrega nada', async () => {
+  let pedido = null;
+  let respuesta = false;
+  C.usarProveedorPagos(C.crearProveedorSimulado({ confirmar: async (p) => { pedido = p.id; return respuesta; }, ahora: () => T0 }));
+  assert.deepEqual(C.estadoProveedores().pagos, 'simulado');
+  assert.deepEqual(await C.purchase('kit_supervivencia'), { ok: false, reason: 'cancelado' });
+  assert.equal(pedido, 'kit_supervivencia');
+  assert.deepEqual(C.consumibles(), {}, 'cancelado: nada');
+  respuesta = true;
+  assert.deepEqual(await C.purchase('pase_3m'), { ok: true, id: 'pase_3m' });
+  const p = C.getPase();
+  assert.equal(p.fuente, 'simulado');
+  assert.equal(p.expira, Date.parse('2027-04-10T12:00:00Z'), '3 meses de calendario');
+  assert.equal(C.isPremium(T0 + DIA), true);
+  // sin diálogo de confirmación no compra
+  C.usarProveedorPagos(C.crearProveedorSimulado({}));
+  assert.deepEqual(await C.purchase('skin_oro'), { ok: false, reason: 'cancelado' });
+});
+
+await prueba('proveedores "pronto" (Capacitor) y "web": nunca cobran', async () => {
+  C.usarProveedorPagos(C.crearProveedorPronto());
+  assert.deepEqual(await C.purchase('pase_3m'), { ok: false, reason: 'pronto' });
+  assert.deepEqual(await C.restore(), { ok: false, reason: 'pronto' });
+  C.usarProveedorPagos(C.crearProveedorWeb());
+  assert.deepEqual(await C.purchase('municion_24h'), { ok: false, reason: 'en-app' });
+  assert.equal(C.isPremium(), false);
+  assert.deepEqual(C.activos(), []);
+});
+
+// ---- Google Play (Digital Goods API) con un servicio falso
+function servicioFalso() {
+  const s = {
+    consumidos: [],
+    async getDetails(ids) {
+      s.pedidos = ids;
+      return [
+        { itemId: 'pase_3m', title: 'Pase', price: { currency: 'MXN', value: '89.00' }, type: 'subscription', subscriptionPeriod: 'P3M', freeTrialPeriod: 'P3D' },
+        { itemId: 'municion_24h', title: 'Munición', price: { currency: 'MXN', value: '29.00' } },
+        { itemId: 'otro_producto', title: 'X', price: { currency: 'MXN', value: '1' } },
+      ];
+    },
+    async listPurchases() { return [{ itemId: 'pase_3m', purchaseToken: 'tok-pase' }, { itemId: 'kit_supervivencia', purchaseToken: 'tok-kit' }, { itemId: 'desconocido', purchaseToken: 'x' }]; },
+    async consume(tok) { s.consumidos.push(tok); },
+  };
+  return s;
+}
+function PaymentRequestFalso(registro, { token = 'tok-1', error = null } = {}) {
+  return function PR(metodos, detalles) {
+    registro.metodos = metodos; registro.detalles = detalles;
+    this.show = async () => {
+      if (error) { const e = new Error('x'); e.name = error; throw e; }
+      return { details: { purchaseToken: token }, complete: async (r) => { registro.completo = r; } };
+    };
+  };
+}
+
+await prueba('Play: precios locales tal cual los da Google (sin convertir)', async () => {
+  const svc = servicioFalso();
+  const prov = C.crearProveedorPlay(svc, {});
+  const m = await prov.precios(['pase_3m', 'municion_24h']);
+  assert.deepEqual(svc.pedidos, ['pase_3m', 'municion_24h']);
+  assert.deepEqual(m.get('pase_3m'), { valor: 89, moneda: 'MXN', titulo: 'Pase', periodo: 'P3M', pruebaGratis: 'P3D', fuente: 'play' });
+  assert.equal(m.get('municion_24h').moneda, 'MXN');
+});
+
+await prueba('Play sin servidor de verificación: no abre el cobro', async () => {
+  const reg = {};
+  const prov = C.crearProveedorPlay(servicioFalso(), { PaymentRequestCtor: PaymentRequestFalso(reg) });
+  assert.equal(prov.puedeComprar, false);
+  C.usarProveedorPagos(prov);
+  assert.deepEqual(await C.purchase('pase_3m'), { ok: false, reason: 'sin-servidor' });
+  assert.equal(reg.metodos, undefined, 'PaymentRequest ni se creó');
+  assert.deepEqual(await C.restore(), { ok: false, reason: 'sin-servidor' });
+});
+
+await prueba('Play con verificación: Payment Request con el sku, consume solo consumibles', async () => {
+  const svc = servicioFalso();
+  const reg = {};
+  const verificados = [];
+  const verificar = async (x) => { verificados.push(x); return { ok: true, expira: T0 + 90 * DIA }; };
+  C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar, PaymentRequestCtor: PaymentRequestFalso(reg, { token: 'tok-municion' }) }));
+  assert.deepEqual(await C.purchase('municion_24h'), { ok: true, id: 'municion_24h' });
+  assert.deepEqual(reg.metodos, [{ supportedMethods: 'https://play.google.com/billing', data: { sku: 'municion_24h' } }]);
+  assert.equal(reg.completo, 'success');
+  assert.deepEqual(verificados[0], { itemId: 'municion_24h', purchaseToken: 'tok-municion', tipo: 'consumible' });
+  assert.deepEqual(svc.consumidos, ['tok-municion']);
+  assert.equal(C.tieneVentaja('municionInfinita', 'zombis'), true);
+  // suscripción: no se consume y el vencimiento lo da el servidor
+  C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar, PaymentRequestCtor: PaymentRequestFalso(reg, { token: 'tok-pase' }) }));
+  assert.deepEqual(await C.purchase('pase_3m'), { ok: true, id: 'pase_3m' });
+  assert.deepEqual(svc.consumidos, ['tok-municion'], 'el Pase no se consume');
+  assert.equal(C.getPase().expira, T0 + 90 * DIA);
+  assert.equal(C.getPase().fuente, 'play');
+});
+
+await prueba('Play: cancelar o verificación fallida no entrega nada', async () => {
+  const svc = servicioFalso();
+  const reg = {};
+  C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar: async () => ({ ok: true }), PaymentRequestCtor: PaymentRequestFalso(reg, { error: 'AbortError' }) }));
+  assert.deepEqual(await C.purchase('kit_supervivencia'), { ok: false, reason: 'cancelado' });
+  C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar: async () => ({ ok: false }), PaymentRequestCtor: PaymentRequestFalso(reg) }));
+  assert.deepEqual(await C.purchase('kit_supervivencia'), { ok: false, reason: 'verificacion' });
+  assert.equal(reg.completo, 'fail');
+  assert.deepEqual(svc.consumidos, [], 'nada consumido');
+  assert.deepEqual(C.consumibles(), {});
+});
+
+await prueba('Play: pago en proceso (pendiente) no entrega nada ni consume', async () => {
+  const svc = servicioFalso();
+  const reg = {};
+  C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar: async () => ({ ok: false, razon: 'pendiente' }), PaymentRequestCtor: PaymentRequestFalso(reg) }));
+  assert.deepEqual(await C.purchase('municion_24h'), { ok: false, reason: 'pendiente' });
+  assert.equal(reg.completo, 'unknown');
+  assert.deepEqual(svc.consumidos, []);
+  assert.equal(C.tieneVentaja('municionInfinita', 'zombis'), false);
+});
+
+await prueba('Play: restaurar verifica cada compra y consume los consumibles pendientes', async () => {
+  const svc = servicioFalso();
+  const verificar = async ({ itemId }) => ({ ok: itemId !== 'desconocido', expira: itemId === 'pase_3m' ? T0 + 30 * DIA : null });
+  C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar }));
+  assert.deepEqual(await C.restore(), { ok: true, n: 2 });
+  assert.equal(C.isPremium(T0), true);
+  assert.equal(C.consumibles().kit, 3);
+  assert.deepEqual(svc.consumidos, ['tok-kit']);
 });
 
 console.log(`\n${pasadas} pruebas pasaron`);

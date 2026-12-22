@@ -18,3 +18,7 @@ Ambos son idempotentes. El paquete Java (`co.cumpliasoft.survivor`) es interno y
 ## Compilar
 
 Ver [docs/compilar.md](docs/compilar.md) (GitHub Actions o Android Studio, firma y Play App Signing).
+
+## Política de privacidad (interruptor único)
+`marca.json > politicaPublicada` vale `false` mientras falten los datos de Brian. Así la política no se copia a `www/` ni aparece enlazada en el juego.
+Para publicarla: completa los datos en `docs/play-store/` (correo, responsable), pon `"politicaPublicada": true` y corre `npm run marca`. El script falla si la política aún dice PENDIENTE o borrador. La prueba `tests/marca/sin-borrador.mjs` vigila que `www/` nunca lleve esos textos.

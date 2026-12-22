@@ -66,9 +66,9 @@ export async function escenario(abrir, { modo, conSilencio = true, esperaInexist
       if (conSilencio) {
         if (!(D.congelar && D.congelar() !== null)) await D.run('mute');
         const t0 = Date.now();
-        await hasta(async () => (await eventos(A, 'peer-leave')).length === 2, 14000, 'peer-leave por silencio');
+        await hasta(async () => (await eventos(A, 'peer-leave')).length === 2, 26000, 'peer-leave por silencio');
         const s = (Date.now() - t0) / 1000;
-        assert.ok(s >= 7, `demasiado pronto: ${s}s`);
+        assert.ok(s >= 19, `demasiado pronto: ${s}s`);
         ok(`peer-leave por silencio a los ${s.toFixed(1)} s (latido)`);
       }
 

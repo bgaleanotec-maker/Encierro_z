@@ -4,8 +4,15 @@ const KEY_BEST = 'sv.record.v1';
 
 // orientacion: 'vertical' (por defecto, celular de pie como un arma) | 'horizontal' | 'auto'
 // mano: 'der' (por defecto) | 'izq' — espeja los controles.
-const DEF = { sonido: true, vibracion: true, sacudir: true, sens: 1, tutorialVisto: false, nombre: '', orientacion: 'vertical', mano: 'der' };
-const VALIDOS = { orientacion: ['vertical', 'horizontal', 'auto'], mano: ['der', 'izq'] };
+// flash: LED del celular al disparar y como linterna · destellos: fogonazos fuertes en pantalla ·
+// avisoLuz: ya respondió el aviso de luces (antes de eso no hay LED) · audio3d: sonido con dirección.
+// numerosDano: números de daño sobre los impactos (apagado por defecto).
+// sacudir: sacudir el celular para recargar. temblor: la pantalla tiembla con los pasos de los zombis grandes
+// y las explosiones (son dos ajustes distintos: apagar uno no apaga el otro).
+// brillo: brillo de la imagen de la cámara (0,7 a 1,6; luz.js). mostrarFps: contador de cuadros en pantalla.
+// calidad: 'auto' (el juego se ajusta solo al celular) | 'alta' | 'ahorro' (batería y celulares sencillos). Ver rendimiento.js.
+const DEF = { sonido: true, vibracion: true, sacudir: true, temblor: true, numerosDano: false, flash: true, destellos: true, avisoLuz: false, audio3d: true, brillo: 1, mostrarFps: false, sens: 1, tutorialVisto: false, nombre: '', orientacion: 'vertical', mano: 'der', calidad: 'auto' };
+const VALIDOS = { orientacion: ['vertical', 'horizontal', 'auto'], mano: ['der', 'izq'], calidad: ['auto', 'alta', 'ahorro'] };
 
 function leer() {
   try {

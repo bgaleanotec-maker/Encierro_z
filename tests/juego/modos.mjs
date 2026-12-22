@@ -181,7 +181,8 @@ async function equipos() {
   ok(st.every((x) => /Azul 1 · Rojo 0|Azul 0 · Rojo 1/.test(x.oleadaTexto)), `[equipos] marcador por equipos en el HUD: "${st[3].oleadaTexto}"`);
   // el anfitrión se va sin avisar (se cierra la página): fin para todos por silencio
   A.w.cerrando = true; await A.w.terminate(); A.vivo = false;
-  st = await esperarQue([B, C, D], (s) => s.every((x) => x.estado === 'fin'), 15000);
+  // el anfitrión se da por ido a los 20 s sin noticias (net.js SILENCIO_MS; antes 8 s)
+  st = await esperarQue([B, C, D], (s) => s.every((x) => x.estado === 'fin'), 30000);
   ok(st.every((x) => x.estado === 'fin' && x.vs.razon === 'anfitrion'), '[equipos] el anfitrión desaparece: la partida termina para todos');
   await espera(1100);
   st = await Promise.all([B, C, D].map((p) => p.cmd('estado')));

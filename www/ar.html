@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<title>Encierro Z · Modo AR</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  html,body{margin:0;height:100%;background:#0b0b0d;color:#f2f2f2;font-family:system-ui,sans-serif}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;text-align:center}
+  h1{margin:0;font-size:30px;letter-spacing:.02em}
+  h1 span{color:#c8102e}
+  p{margin:0;max-width:30em;line-height:1.45}
+  .aviso{background:#1b1b20;border-left:4px solid #c8102e;padding:12px 14px;border-radius:8px;text-align:left}
+  .estado{color:#bbb;min-height:1.4em}
+  .error{color:#ff8a8a}
+  button,a.btn{font:inherit;font-size:18px;font-weight:700;border:0;border-radius:999px;padding:15px 30px;cursor:pointer;text-decoration:none}
+  button{background:#c8102e;color:#fff}
+  button[disabled]{opacity:.4}
+  a.btn{background:transparent;color:#ddd;font-weight:400;font-size:16px}
+  .resumen{font-size:15px;color:#ccc}
+</style>
+</head>
+<body>
+<main>
+  <h1>Encierro <span>Z</span> · AR</h1>
+  <p class="estado" id="estado"></p>
+  <p class="aviso" id="seguridad" hidden></p>
+  <button id="entrar" type="button" hidden></button>
+  <p class="resumen" id="resumen"></p>
+  <a class="btn" id="volver" href="index.html"></a>
+</main>
+<script type="module">
+import { arSoportado, iniciarAR, precargarAR, motivoSinAR, tx } from './js/xr/index.js';
+import { esInvitadoWeb } from './js/acceso.js';
+
+// Sin la app (web pública), el modo AR no se abre: se muestra la presentación con la descarga.
+if (esInvitadoWeb()) {
+  location.replace('./');
+  await new Promise(() => {}); // no sigue mientras se va
+}
+
+const $ = (id) => document.getElementById(id);
+$('volver').textContent = tx('volver');
+$('estado').textContent = tx('comprobando');
+$('entrar').textContent = tx('entrar');
+$('seguridad').textContent = tx('seguridad');
+
+const si = await arSoportado();
+if (!si) {
+  $('estado').textContent = motivoSinAR();
+  $('estado').className = 'estado error';
+  if (window.isSecureContext !== false && !navigator.xr) {
+    const p = document.createElement('p');
+    p.textContent = tx('sinChrome');
+    $('estado').after(p);
+  }
+} else {
+  $('estado').textContent = tx('listoAR');
+  $('seguridad').hidden = false;
+  $('entrar').hidden = false;
+  precargarAR();
+}
+
+$('entrar').addEventListener('click', async () => {
+  $('entrar').disabled = true;
+  $('resumen').textContent = '';
+  try {
+    const ar = await iniciarAR({
+      hooks: { onKill: () => { if (navigator.vibrate) navigator.vibrate(25); },
+               onDano: () => { if (navigator.vibrate) navigator.vibrate(60); } },
+    });
+    const r = await ar.terminado;
+    if (r.oleada > 0) $('resumen').textContent = tx('finSub', r);
+  } catch (e) {
+    $('estado').textContent = e && e.codigo === 'no-soportado' ? tx('noSoportado') : tx('rechazado');
+    $('estado').className = 'estado error';
+    console.error('[AR]', e);
+  } finally {
+    $('entrar').disabled = false;
+  }
+});
+</script>
+</body>
+</html>

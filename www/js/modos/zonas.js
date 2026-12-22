@@ -11,6 +11,7 @@ import { sfxAviso } from '../audio.js';
 import { vibrar } from '../settings.js';
 import { t } from '../i18n.js';
 import * as Tarjeta from './tarjeta.js';
+import { reapareciendo } from '../combate.js';
 
 export const ZONAS = ['casa', 'calle', 'mercado', 'hospital', 'estacion'];
 export const REVIVIR_BAJAS = 5;
@@ -139,8 +140,8 @@ export function recibir(m, from, f) {
       }
       if (coop.host) alCaer(from);
       break;
-    case 'zona':
-      if ((m.n | 0) === z.n) { z.k = m.k | 0; z.q = m.q | 0 || z.q; }
+    case 'zona': // progreso de la zona: solo lo cuenta el anfitrión
+      if (from === 'host' && (m.n | 0) === z.n) { z.k = m.k | 0; z.q = m.q | 0 || z.q; }
       break;
     case 'zona-ok':
       if (from === 'host') alZonaOk(m.n | 0);
@@ -156,15 +157,20 @@ export function recibir(m, from, f) {
     case 'victoria':
       if (from === 'host') victoria();
       break;
-    case 'end':
-      if (G.coop && (G.estado === 'juego' || G.estado === 'pausa')) finPartida();
+    case 'end': // fin de la partida: solo lo decide el anfitrión (un invitado con el navegador modificado no la termina)
+      if (from === 'host') { if (G.coop && (G.estado === 'juego' || G.estado === 'pausa')) finPartida(); break; }
+      // De otro jugador solo significa "yo caí" (su partida terminó): cuenta como caído y se revisa si cayeron todos.
+      f.caido = true; f.alive = false; f.hp = 0;
+      if (coop.host) alCaer(from);
+      else if (G.coop && G.caido && !conectados().some((p) => !p.caido) && (G.estado === 'juego' || G.estado === 'pausa')) finPartida();
       break;
   }
 }
 
 export function latido() {
   if (!G.coop) return;
-  enviar({ t: 'state', hp: Math.round(G.hp), kills: G.bajas, score: G.puntos, alive: !G.caido, weapon: G.inv[G.cur].def.nombre });
+  // quien está por reaparecer (le quedan vidas) cuenta como en pie para el equipo
+  enviar({ t: 'state', hp: Math.round(G.hp), kills: G.bajas, score: G.puntos, alive: !G.caido || reapareciendo(), weapon: G.inv[G.cur].def.nombre });
 }
 
 // ------------------------------------------------------------ anfitrión

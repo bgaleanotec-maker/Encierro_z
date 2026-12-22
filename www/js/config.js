@@ -9,8 +9,10 @@ export const CONFIG = {
   colorFondo: "#0b0b0d",
   desarrollador: "Cumpliasoft S.A.S.",
   correoSoporte: "soporte@cumpliasoft.example",
+  playStoreUrl: "",
   version: "1.0.0",
   versionCode: 1,
+  politicaPublicada: false,
   // Servidor de señalización PeerJS. null = servidor público gratuito de PeerJS.
   peer: null
 };

@@ -1,6 +1,10 @@
 // Sonidos sintetizados con WebAudio (sin archivos externos): disparos por capas con eco,
 // mecánica de recarga, casquillos, gemidos con formantes, impactos y latido con poca vida.
 import { settings } from './settings.js';
+import { haptico } from './fx-haptics.js';
+import { generarDisparo, recetaDe, CLAVES, VARIANTES, FREC } from './armas/sintesis.js';
+import { iniciar3D, voz3D, tick3D as mover3D } from './armas/audio3d.js';
+import { cam } from './world.js';
 
 let ctx = null;
 let master = null, seco = null, reverb = null, eco = null;
@@ -52,6 +56,8 @@ export function initAudio() {
     // saturación suave para el golpe grave
     crunch = new Float32Array(1024);
     for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; crunch[i] = Math.tanh(x * 2.6); }
+    iniciar3D(ctx, seco, reverb);
+    prepararDisparos();
   } catch (e) { ctx = null; }
 }
 
@@ -119,44 +125,82 @@ function clic(t, f, q, gain, dest, dur) {
 }
 
 // ------------------------------------------------------------------ disparos
-const RECETAS = {
-  pistola: { click: 0.7, cuerpo: [3600, 600, 0.13, 0.85], grave: [150, 48, 0.16, 0.65], rev: 0.32, eco: 0.25, mec: 'corredera' },
-  escopeta: { click: 0.8, cuerpo: [2400, 160, 0.42, 1.0], grave: [105, 34, 0.34, 1.0], rev: 0.5, eco: 0.45, extra: [900, 120, 0.3, 0.5] },
-  rifle: { click: 0.75, cuerpo: [4600, 700, 0.1, 0.72], grave: [130, 45, 0.12, 0.5], rev: 0.28, eco: 0.22, crack: true },
-  magnum: { click: 0.9, cuerpo: [2800, 150, 0.5, 1.0], grave: [90, 30, 0.42, 1.0], rev: 0.55, eco: 0.5, crack: true, extra: [1200, 140, 0.25, 0.55] },
-};
+// Se generan una vez (armas/sintesis.js) y se guardan. envío a [reverberación, eco] por arma.
+const ENVIO = { pistola: [0.3, 0.22], escopeta: [0.5, 0.45], rifle: [0.26, 0.2], magnum: [0.55, 0.5], 'pistola:sil': [0.08, 0], 'rifle:sil': [0.08, 0] };
+const tiros = new Map(); // 'clave|variante' -> AudioBuffer
 
-export function sfxDisparo(def) {
-  if (!ok()) return;
-  const t = ctx.currentTime;
-  const R = RECETAS[def.id];
-  const s = def.sonido;
-  const v = rnd(0.94, 1.06);
-  if (!R) {
-    const d = salida(0, 0.3, 0.2);
-    ruido(t, s.dur, 'lowpass', s.f0, s.f1, 0.8, s.gain, d);
-    if (s.golpe) tono(t, 0.18 + s.golpe * 0.12, 'sine', s.tono * 1.6, s.tono * 0.5, s.golpe * 0.9, d, true);
-    return;
+// Sonido espacial barato (sirve para cualquier celular): paneo estéreo + la distancia apaga los agudos y el volumen.
+// Con audífonos se nota mucho más de dónde viene cada cosa.
+function espacial(pan, dist, rev, ecoK) {
+  const d = Math.max(0, dist || 0);
+  const dest = salida(pan, rev, ecoK);
+  if (d < 1.5) return dest;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+  lp.frequency.value = Math.max(700, 16000 * Math.exp(-d / 7));
+  const g = ctx.createGain(); g.gain.value = 1 / (1 + (d - 1.5) / 5);
+  lp.connect(g); g.connect(dest);
+  return lp;
+}
+
+function bufferDisparo(clave, v) {
+  const k = clave + '|' + v;
+  let b = tiros.get(k);
+  if (!b) {
+    const d = generarDisparo(clave, v);
+    b = ctx.createBuffer(1, d.length, FREC);
+    b.getChannelData(0).set(d);
+    tiros.set(k, b);
   }
-  const d = salida(0, R.rev, R.eco);
-  // 1. transitorio (chasquido de la pólvora)
-  ruido(t, 0.012, 'highpass', 6000 * v, 3000, 0.7, R.click, d, 0.0005);
-  tono(t, 0.01, 'square', 3200 * v, 1800, 0.12, d);
-  // 2. cuerpo de ruido filtrado
-  const c = R.cuerpo;
-  ruido(t, c[2], 'lowpass', c[0] * v, c[1], 1.1, c[3], d, 0.001);
-  if (R.extra) ruido(t + 0.004, R.extra[2], 'bandpass', R.extra[0] * v, R.extra[1], 0.9, R.extra[3], d);
-  // 3. golpe grave saturado
-  const g = R.grave;
-  tono(t, g[2], 'sine', g[0] * v, g[1], g[3], d, true);
-  // 4. chasquido supersónico
-  if (R.crack) ruido(t, 0.03, 'bandpass', 2800 * v, 2000, 2.5, 0.45, d, 0.0005);
-  // 5. mecanismo: corredera de pistola o cerrojo de rifle
-  if (def.id === 'pistola') { clic(t + 0.045, 2600, 6, 0.22, seco); clic(t + 0.07, 1700, 5, 0.18, seco); }
-  if (def.id === 'rifle') clic(t + 0.03, 3000, 7, 0.14, seco, 0.025);
+  return b;
+}
+// De a uno por turno, para no congelar la pantalla al empezar.
+function prepararDisparos() {
+  const cola = [];
+  for (let v = 0; v < VARIANTES; v++) for (const c of CLAVES) cola.push([c, v]);
+  const uno = () => {
+    const x = cola.shift();
+    if (!x || !ctx) return;
+    try { bufferDisparo(x[0], x[1]); } catch (e) { return; }
+    setTimeout(uno, 15);
+  };
+  setTimeout(uno, 0);
+}
+
+let varAnt = 0;
+/**
+ * Disparo propio, con muestras generadas (armas/sintesis.js): tres variantes por arma, nunca la misma
+ * dos veces seguidas. opc.silenciador (o def.silenciador): versión con silenciador; las armas sin
+ * receta silenciada usan el golpe sordo de disparoSilenciado().
+ */
+export function sfxDisparo(def, opc) {
+  if (!ok()) return;
+  const sil = !!((opc && opc.silenciador) || def.silenciador);
+  const clave = recetaDe(def.id, sil, def);
+  if (sil && !/:sil$/.test(clave)) { disparoSilenciado(def, ctx.currentTime); return; }
+  varAnt = (varAnt + 1 + ((Math.random() * (VARIANTES - 1)) | 0)) % VARIANTES; // nunca la misma dos veces seguidas
+  const src = ctx.createBufferSource();
+  src.buffer = bufferDisparo(clave, varAnt);
+  src.playbackRate.value = rnd(0.96, 1.04);
+  const e = ENVIO[clave];
+  src.connect(salida(0, e[0], e[1]));
+  src.start();
+}
+
+function disparoSilenciado(def, t) {
+  const v = rnd(0.94, 1.06);
+  const fuerte = def.id === 'magnum' || def.id === 'escopeta';
+  const d = salida(0, 0.1, 0.04);
+  ruido(t, 0.05, 'bandpass', 1400 * v, 600, 1.2, fuerte ? 0.6 : 0.42, d, 0.001); // "fup" del gas
+  ruido(t, 0.09, 'lowpass', 900 * v, 200, 0.9, fuerte ? 0.5 : 0.32, d, 0.002);
+  tono(t, 0.07, 'sine', 180 * v, 70, fuerte ? 0.5 : 0.3, d, true);
+  // el mecanismo se oye más que el disparo
+  if (def.id === 'pistola') { clic(t + 0.03, 2600, 6, 0.3, seco); clic(t + 0.055, 1700, 5, 0.24, seco); }
+  else if (def.id === 'rifle') clic(t + 0.025, 3000, 7, 0.22, seco, 0.025);
+  else clic(t + 0.02, 2000, 5, 0.25, seco, 0.03);
 }
 
 export function sfxVacio() {
+  haptico('vacio');
   if (!ok()) return;
   const t = ctx.currentTime;
   clic(t, 3400, 9, 0.5, seco, 0.03);
@@ -240,10 +284,12 @@ function tintineo(t, vol, d) {
 }
 
 // Casquillo que cae al suelo (tipo 'metal' | 'escopeta').
-export function sfxCasquillo(tipo, retraso) {
+// pan y vol opcionales: los casquillos con física suenan al tocar el piso, desde donde cayeron.
+export function sfxCasquillo(tipo, retraso, pan, vol) {
   if (!ok()) return;
   const t = ctx.currentTime + (retraso === undefined ? rnd(0.32, 0.5) : retraso);
-  const d = salida(0.45, 0.05);
+  let d = salida(pan === undefined ? 0.45 : pan, 0.05);
+  if (vol !== undefined) { const g = ctx.createGain(); g.gain.value = Math.max(0.05, Math.min(1, vol)); g.connect(d); d = g; }
   if (tipo === 'escopeta') {
     ruido(t, 0.05, 'bandpass', 700, 500, 3, 0.18, d);
     ruido(t + 0.13, 0.04, 'bandpass', 650, 450, 3, 0.1, d);
@@ -255,6 +301,7 @@ export function sfxCasquillo(tipo, retraso) {
 }
 
 export function sfxCambio() {
+  haptico('cambio');
   if (!ok()) return;
   const t = ctx.currentTime;
   ruido(t, 0.12, 'bandpass', 700, 400, 1.5, 0.18, seco, 0.02); // tela / funda
@@ -263,10 +310,10 @@ export function sfxCambio() {
 }
 
 // ------------------------------------------------------------------ impactos y zombis
-export function sfxImpacto(cabeza, pan) {
+export function sfxImpacto(cabeza, pan, dist) {
   if (!ok()) return;
   const t = ctx.currentTime;
-  const d = salida(pan, 0.05);
+  const d = espacial(pan, dist, 0.05);
   // golpe en carne: grave apagado
   tono(t, 0.09, 'sine', 140, 60, 0.35, d);
   ruido(t, 0.08, 'lowpass', 900, 200, 1.5, 0.35, d);
@@ -286,7 +333,8 @@ const VOCALES = {
 const LISTA_V = ['u', 'o', 'a', 'e'];
 
 // Gemido con fuente glotal + 3 formantes que se deslizan entre vocales.
-export function sfxGemido(tipo, pan, vol) {
+// e: el zombi que gime. Con él, el sonido sale de donde está y lo sigue si se mueve o si giras.
+export function sfxGemido(tipo, pan, vol, e) {
   if (!ok() || groans >= 3) return;
   groans++;
   const t = ctx.currentTime;
@@ -330,20 +378,51 @@ export function sfxGemido(tipo, pan, vol) {
   env.gain.exponentialRampToValueAtTime(v * 1.6, t + (runner ? 0.05 : 0.18));
   env.gain.setValueAtTime(v * 1.6, t + dur * 0.55);
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  sum.connect(lp); lp.connect(env); env.connect(salida(pan, 0.25));
+  sum.connect(lp); lp.connect(env); env.connect((e && voz3D(e, cam.yaw, dur, 0.25)) || salida(pan, 0.25));
   o.start(t); lfo.start(t); src.start(t, Math.random() * 0.5, dur + 0.1);
   o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
   o.onended = () => { groans = Math.max(0, groans - 1); };
 }
 
-// Pisada pesada del bruto.
-export function sfxPisada(pan, vol) {
+// Pisada pesada del bruto. e: el zombi (con dirección 3D si hay audífonos) o la distancia en metros.
+export function sfxPisada(pan, vol, e) {
   if (!ok()) return;
   const t = ctx.currentTime;
-  const d = salida(pan, 0.15);
+  const obj = e && typeof e === 'object';
+  const d = (obj && voz3D(e, cam.yaw, 0.4, 0.15)) || espacial(pan, obj ? e.d : e, 0.15);
   const v = Math.max(0.05, Math.min(1, vol));
   tono(t, 0.22, 'sine', 70, 32, 0.6 * v, d, true);
   ruido(t, 0.14, 'lowpass', 500, 90, 1, 0.35 * v, d);
+}
+
+/** Pie que se arrastra (caminante) o paso rápido (corredor). */
+function sfxPaso(e, vol) {
+  const d = voz3D(e, cam.yaw, 0.35, 0.12);
+  if (!d) return;
+  const t = ctx.currentTime;
+  if (e.T.id === 'runner') {
+    ruido(t, 0.05, 'bandpass', 900 * rnd(0.85, 1.15), 380, 1.4, 0.5 * vol, d);
+    tono(t, 0.05, 'sine', 130, 70, 0.4 * vol, d);
+  } else {
+    ruido(t, 0.2, 'bandpass', 1500 * rnd(0.8, 1.2), 600, 0.9, 0.34 * vol, d, 0.06);
+    tono(t + 0.17, 0.06, 'sine', 105, 60, 0.4 * vol, d);
+  }
+}
+/** Respiración ronca de un zombi que está cerca y a tu espalda: es el aviso para voltear. */
+function sfxAliento(e, vol) {
+  const d = voz3D(e, cam.yaw, 0.9, 0.05);
+  if (!d) return;
+  const t = ctx.currentTime;
+  ruido(t, 0.38, 'bandpass', 700, 1300, 2.2, 0.5 * vol, d, 0.2);
+  ruido(t + 0.42, 0.4, 'bandpass', 1100, 420, 2, 0.6 * vol, d, 0.08);
+}
+/**
+ * Sonido con dirección: llamar en cada cuadro de juego con los zombis. Mueve las voces que están
+ * sonando y agrega los pasos de los tres más cercanos.
+ */
+export function tick3D(enemigos, dt) {
+  if (!ok()) return;
+  mover3D(enemigos, cam.yaw, dt, sfxPaso, sfxAliento);
 }
 
 export function sfxDano() {
@@ -373,6 +452,7 @@ export function latidoSalud(hp, max) {
   if (now < proxLatido) return;
   const urg = 1 - k / 0.3;
   sfxLatido(urg);
+  haptico('latido'); // el corazón también se siente en la mano
   proxLatido = now + 0.95 - 0.4 * urg;
 }
 
@@ -398,4 +478,173 @@ export function sfxBaja() {
   const t = ctx.currentTime;
   tono(t, 0.07, 'triangle', 1400, 1900, 0.07, seco);
   tono(t + 0.06, 0.1, 'triangle', 2100, 2200, 0.05, seco);
+}
+
+// ------------------------------------------------------------------ granadas, bengalas y curación
+// Ruido largo (en bucle) para estruendos de más de medio segundo.
+function ruidoLargo(t, dur, tipo, f0, f1, q, gain, dest, ataque) {
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf; src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = tipo; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + (ataque || 0.004));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(dest);
+  src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
+}
+
+/** Explosión de granada. pan: -1..1; dist: metros (más lejos, más sorda y suave). */
+export function sfxExplosion(pan, dist) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const k = Math.max(0.25, Math.min(1, 1.4 - (dist || 0) / 14));
+  const d = salida(pan * 0.7, 0.7, 0.6);
+  ruido(t, 0.02, 'highpass', 5000, 2500, 0.7, 0.9 * k, d, 0.0004);           // chasquido
+  ruidoLargo(t, 1.7, 'lowpass', 2600 * k, 90, 0.9, 1.0 * k, d, 0.003);       // estruendo
+  tono(t, 0.9, 'sine', 70, 22, 1.0 * k, d, true);                           // golpe grave
+  tono(t + 0.01, 0.5, 'sine', 140, 40, 0.5 * k, d, true);
+  ruidoLargo(t + 0.08, 1.2, 'bandpass', 900, 200, 1.2, 0.25 * k, d, 0.05);   // escombros
+  for (let i = 0; i < 5; i++) clic(t + 0.25 + Math.random() * 0.7, 900 + Math.random() * 1600, 4, 0.12 * k, d, 0.04);
+}
+
+/** Pasador de la granada / tapa de la bengala. */
+export function sfxPin() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  clic(t, 3400, 8, 0.35, seco, 0.03);
+  tono(t + 0.02, 0.35, 'sine', 4200, 4100, 0.05, seco);
+  clic(t + 0.09, 2200, 6, 0.25, seco, 0.03);
+}
+
+/** Lanzamiento (silbido corto del brazo). */
+export function sfxLanzar() {
+  haptico('lanzar');
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  ruido(t, 0.22, 'bandpass', 600, 1800, 1.5, 0.22, seco, 0.04);
+}
+
+/** Rebote metálico contra el piso. vol 0..1 */
+export function sfxRebote(pan, vol) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(pan, 0.2);
+  const v = Math.max(0.05, Math.min(1, vol));
+  clic(t, 1800 + Math.random() * 600, 5, 0.3 * v, d, 0.05);
+  tono(t, 0.08, 'triangle', 380, 260, 0.15 * v, d);
+}
+
+/** Pitido de la granada cocinada que está por explotar. */
+export function sfxPitido() {
+  haptico('pitido');
+  if (!ok()) return;
+  tono(ctx.currentTime, 0.05, 'square', 2200, 2200, 0.06, seco);
+}
+
+/** Bengala encendiéndose (siseo). */
+export function sfxBengala(pan) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(pan, 0.25);
+  ruidoLargo(t, 2.2, 'highpass', 3000, 1600, 0.8, 0.28, d, 0.05);
+  ruido(t, 0.1, 'bandpass', 1200, 600, 2, 0.3, d);
+}
+
+/** Venda (tela que se rasga) o botiquín (cierre y clic). */
+export function sfxCura(tipo) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  if (tipo === 'botiquin') { clic(t, 1500, 4, 0.25, seco, 0.05); clic(t + 0.12, 1100, 4, 0.2, seco, 0.05); return; }
+  for (let i = 0; i < 3; i++) ruido(t + i * 0.13, 0.11, 'bandpass', 2800 + i * 300, 1400, 1.4, 0.18, seco, 0.01);
+}
+
+/** Curación lista. */
+export function sfxCurado() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  tono(t, 0.18, 'sine', 660, 660, 0.08, seco);
+  tono(t + 0.12, 0.26, 'sine', 990, 990, 0.07, seco);
+}
+
+/** Herida nueva (punzada). */
+export function sfxHerida() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  tono(t, 0.25, 'sawtooth', 300, 120, 0.1, seco);
+  ruido(t, 0.18, 'bandpass', 1800, 900, 3, 0.12, seco);
+}
+
+// Contexto y salida general para sonidos de ambiente de los escenarios (escenarios.js).
+// La salida respeta el ajuste de sonido. null si el audio aún no se inició.
+export function salidaAmbiente() { return ctx && master ? { ctx, salida: master, ruido: noiseBuf } : null; }
+
+// ------------------------------------------------------------------ polígono
+/** Impacto en un blanco: 'acero' (campanazo metálico), 'papel' o 'carton' (golpe seco). */
+export function sfxBlanco(tipo, pan, dist) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = espacial(pan, dist, tipo === 'acero' ? 0.4 : 0.1, tipo === 'acero' ? 0.2 : 0);
+  if (tipo === 'acero') {
+    const f = rnd(1100, 1500);
+    for (const [k, a, dur] of [[1, 0.5, 0.9], [2.32, 0.28, 0.6], [3.9, 0.14, 0.35], [5.4, 0.08, 0.2]]) tono(t, dur, 'sine', f * k, f * k * 0.995, a, d);
+    ruido(t, 0.02, 'highpass', 5000, 3000, 0.8, 0.4, d, 0.0005);
+  } else {
+    ruido(t, 0.05, 'bandpass', tipo === 'papel' ? 2400 : 900, 500, 1.4, 0.5, d, 0.001);
+    tono(t, 0.06, 'sine', 160, 80, 0.25, d);
+  }
+}
+/** Blanco que cae al piso. */
+export function sfxBlancoCae(tipo, pan, dist) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = espacial(pan, dist, 0.2);
+  ruido(t, 0.12, 'lowpass', tipo === 'acero' ? 2400 : 700, 120, 1, 0.45, d, 0.003);
+  tono(t, 0.15, 'sine', 95, 45, 0.35, d, true);
+}
+/** Le diste a un rehén: zumbido de error. */
+export function sfxRehen() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  tono(t, 0.32, 'square', 150, 140, 0.18, seco);
+  tono(t, 0.32, 'square', 157, 147, 0.14, seco);
+}
+/** Estrella ganada (n = 1, 2, 3: cada una más aguda). */
+export function sfxEstrella(n) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const f = [660, 880, 1175][Math.max(0, Math.min(2, (n | 0) - 1))];
+  tono(t, 0.5, 'triangle', f, f, 0.22, salida(0, 0.4));
+  tono(t + 0.03, 0.45, 'sine', f * 2, f * 2, 0.08, salida(0, 0.4));
+}
+/** Blanco que aparece (polígono, nivel de reacción). */
+export function sfxAparece(pan) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  const d = salida(pan, 0.1);
+  ruido(t, 0.08, 'bandpass', 600, 1400, 2, 0.25, d, 0.01);
+  clic(t + 0.07, 1800, 6, 0.2, d, 0.03);
+}
+
+/** Golpe cuerpo a cuerpo. fase 0 = el movimiento en el aire; 1 = conecta. */
+export function sfxGolpe(tipo, fase) {
+  if (!ok()) return;
+  const t = ctx.currentTime, d = salida(tipo === 'puno' ? -0.2 : 0.1, 0.08), patada = tipo === 'patada';
+  if (!fase) { ruido(t, 0.16, 'bandpass', patada ? 380 : 620, patada ? 1300 : 2100, 1.3, 0.3, d, 0.05); return; }
+  tono(t, patada ? 0.2 : 0.13, 'sine', patada ? 120 : 165, 48, patada ? 0.95 : 0.7, d, true); // golpe en el cuerpo
+  ruido(t, 0.09, 'lowpass', 1300, 260, 1.2, 0.55, d);
+  ruido(t + 0.01, 0.05, 'bandpass', 2300, 1500, 2.6, 0.22, d);
+  if (tipo === 'cachazo' || tipo === 'culatazo') { clic(t, 1500, 6, 0.4, d, 0.05); clic(t + 0.03, 2500, 8, 0.2, d, 0.04); } // el arma
+}
+
+/** Subir de nivel un arma: tres golpes de metal y un acorde corto. */
+export function sfxNivel() {
+  haptico('nivel');
+  if (!ok()) return;
+  const t = ctx.currentTime, d = salida(0, 0.3);
+  clic(t, 1900, 7, 0.4, d, 0.05); clic(t + 0.09, 2500, 8, 0.45, d, 0.05); clic(t + 0.18, 3100, 9, 0.5, d, 0.05);
+  for (const [i, f] of [392, 523.3, 784].entries()) tono(t + 0.2 + i * 0.05, 0.5, 'triangle', f, f, 0.09, d);
 }

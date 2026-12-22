@@ -8,11 +8,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="format-detection" content="telephone=no">
-<meta name="description" content="Disparos en primera persona sobre tu propia cámara. Juega solo o con alguien por un enlace.">
+<meta name="description" content="Zombis en tu propia casa: apunta moviendo el celular. Juega solo o invita a tus amigos por WhatsApp; entran desde el navegador, sin instalar.">
 <title>Cargando…</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/combate.css">
+<link rel="stylesheet" href="css/poligono.css">
+<link rel="stylesheet" href="css/armas.css">
 </head>
 <body>
 <video id="cam" muted playsinline autoplay aria-hidden="true"></video>
@@ -31,7 +34,9 @@
       <span id="vidaTexto">100</span>
     </div>
     <div class="puntos"><span id="puntosTexto">0</span><b id="comboTexto"></b></div>
+    <div class="estado-j"><span id="vidasIco" class="vidas-ico" role="img" aria-label="Vidas" data-i18n-aria="hud.vidas"></span><span id="heridasIco" class="heridas-ico" role="status"></span></div>
   </div>
+  <ul id="killFeed" class="kill-feed" aria-live="polite"></ul>
 
   <div id="barraArmas" class="hud-tc" role="toolbar" aria-label="Armas" data-i18n-aria="hud.armas"></div>
 
@@ -48,10 +53,15 @@
   <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
   <div id="banner" class="banner" aria-live="polite"><b id="bannerTitulo"></b><span id="bannerSub"></span></div>
   <div id="alerta" class="alerta" role="alert"></div>
+  <div id="reaparicion" class="reaparicion" hidden><b id="reapTitulo"></b><span id="reapSub"></span><span id="reapVidas" class="vidas-ico"></span><button id="btnObservar" class="btn secundario" hidden data-i18n="vs.observarOtro">Ver a otro jugador</button></div>
   <div id="caido" class="caido" hidden><b data-i18n="hud.caido">Caíste</b><span data-i18n="hud.caidoSub">Vuelves en la próxima oleada si tu compañero resiste.</span></div>
 
   <button id="btnApuntar" class="btn-control apuntar" aria-label="Apuntar (mantén)" data-i18n-aria="hud.apuntarAria"><span class="mira-ico"></span><small data-i18n="hud.apuntar">APUNTAR</small></button>
   <button id="btnAyuda" class="btn-ayuda" hidden data-i18n="hud.ayuda">¡Ayuda!</button>
+  <div class="hud-cura">
+    <button id="btnVendar" class="btn-equipo cura" aria-label="Vendar (mantén)" data-i18n-aria="equipo.vendarAria"><span class="ico-venda"></span><b id="vendasN">2</b></button>
+    <button id="btnBotiquin" class="btn-equipo cura" aria-label="Botiquín (mantén)" data-i18n-aria="equipo.botiquinAria"><span class="ico-botiquin"></span><b id="botiquinesN">1</b></button>
+  </div>
 
   <div class="hud-br">
     <div class="municion" aria-live="off">
@@ -59,6 +69,8 @@
       <div><b id="cargadorTexto">12</b><span id="reservaTexto">/ ∞</span></div>
     </div>
     <button id="btnRecargar" class="btn-control recargar" aria-label="Recargar" data-i18n-aria="hud.recargar"><span class="recarga-ico"></span></button>
+    <button id="btnGranada" class="btn-equipo granada" aria-label="Granada (mantén y suelta para lanzar)" data-i18n-aria="equipo.granadaAria"><span class="ico-granada"></span><b id="granadasN">2</b></button>
+    <button id="btnBengala" class="btn-equipo bengala" aria-label="Bengala" data-i18n-aria="equipo.bengalaAria"><span class="ico-bengala"></span><b id="bengalasN">1</b></button>
     <button id="btnDisparar" class="btn-control disparar" aria-label="Disparar" data-i18n-aria="hud.dispararAria"><span class="gatillo-ico"></span><small data-i18n="hud.disparar">DISPARAR</small></button>
   </div>
 </div>
@@ -70,8 +82,10 @@
     <p id="tituloLema" class="lema"></p>
   </div>
   <div class="titulo-acciones">
+    <div id="escenarios" class="esc-lista" role="radiogroup" aria-label="Escenario" data-i18n-aria="esc.titulo"></div>
     <button id="btnSolo" class="btn primario grande" data-i18n="titulo.solo">Jugar solo</button>
     <button id="btnCoop" class="btn secundario grande" data-i18n="titulo.coop">Jugar con alguien</button>
+    <a id="btnAR" class="btn secundario" href="ar.html" hidden>Modo AR</a>
     <p class="record"><span data-i18n="titulo.record">Récord:</span> <b id="recordTexto">0</b></p>
   </div>
   <details class="ajustes" id="ajustesTitulo">
@@ -152,9 +166,27 @@
   </div>
 </section>
 
+<!-- Sin la app (web pública): presentación sin enlace de sala y descarga al terminar (www/js/invitado.js) -->
+<section id="pPresenta" class="pantalla presenta" hidden>
+  <div class="presenta-caja">
+    <h1 id="presNombre"></h1>
+    <p id="presLema" class="lema"></p>
+    <p id="presAviso" class="pres-aviso" role="status" hidden></p>
+    <p id="presMensaje" class="pres-mensaje"></p>
+    <div id="presFotos" class="pres-fotos"></div>
+    <a id="btnPlay" class="btn primario grande btn-play" target="_blank" rel="noopener"></a>
+    <button id="btnPresSala" class="btn secundario grande" type="button" hidden></button>
+    <button id="btnPresEnlace" class="btn whatsapp" type="button" hidden></button>
+    <a id="presPrivacidad" class="btn texto" hidden href="privacidad.html" target="_blank" rel="noopener"></a>
+  </div>
+</section>
+
+<div id="reconectando" class="reconectando" role="status" aria-live="polite" hidden><span class="girando"></span><p id="reconectandoTexto"></p></div>
+
 <div id="girar" class="girar" role="status" aria-live="polite"><div class="girar-ico" aria-hidden="true"></div><p id="girarTexto"></p></div>
 <div id="avisoGlobal" class="aviso global" role="status" aria-live="polite"></div>
 
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/xr/entrada.js"></script>
 </body>
 </html>

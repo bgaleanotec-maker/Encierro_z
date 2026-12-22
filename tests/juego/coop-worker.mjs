@@ -53,10 +53,13 @@ parentPort.on('message', async (m) => {
         el('formNombre').dispatch('submit');
         for (let i = 0; i < 80 && el('pSala').hidden && !el('nombreError').textContent; i++) await espera(100);
         r = estado(); break;
-      case 'empezar': el('btnEmpezar').click(); r = estado(); break;
+      case 'empezar': el('btnEmpezar').click(); if (el('btnEmpezar').textContent === 'Empezar igual') el('btnEmpezar').click(); // C3: confirmar sin todos listos
+        r = estado(); break;
       case 'bot': bot = m.on; r = estado(); break;
       case 'ayuda': el('btnAyuda').click(); r = estado(); break;
       case 'rendirse':
+        // sin vidas extra: cae de una vez (con vidas reaparecería en 3 s)
+        { const Cb = await import(new URL('../../www/js/combate.js', import.meta.url).href); Cb.C.vidas = 1; }
         bot = false; G.gatillo = false; G.hp = 1;
         for (const e of Z.enemigos) if (!e.muerto) e.d = 1.15;
         if (!Z.vivos()) Z.generar('walker', aim.yaw, 0.1, 1.2, 1.3);

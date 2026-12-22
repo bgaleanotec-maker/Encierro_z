@@ -1,21 +1,26 @@
 // Efectos: partículas en el mundo (sangre estilizada, polvo, chispas) y capas de pantalla
 // (marcas de impacto, pulso de baja, viñeta e indicador de dirección del daño, textos flotantes).
 // Todo con pools de tamaño fijo para no crear objetos en cada cuadro.
-import { proyectar, cam } from './world.js';
+import { proyectar, cam, OJO } from './world.js';
 import { wrap } from './aim.js';
 import { vaciarHapticos } from './fx-haptics.js';
+import { factorParticulas } from './rendimiento.js';
+import { pedirDestello, destellosFuertes } from './armas/destello.js';
 
 // ------------------------------------------------------------------ partículas del mundo
-const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4;
-const MAXP = 300;
+const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4, FUEGO = 5, HUMO = 6;
+const MAXP = 380;
 const P = [];
 for (let i = 0; i < MAXP; i++) P.push({ vivo: false, k: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, vida: 1, tam: 0.03, c: 0 });
 let cursor = 0;
 const tmp = { x: 0, y: 0, d: 0, s: 0 };
 const tmp2 = { x: 0, y: 0, d: 0, s: 0 };
-const SUELO = -1.6;
 
+// Con calidad baja (rendimiento.js) se crean menos partículas: las que sobran van a una de descarte.
+const NULA = { vivo: false, k: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, vida: 1, tam: 0, c: 0 };
 function nueva(k, x, y, z, vida, tam) {
+  const f = factorParticulas();
+  if (f < 1 && Math.random() > f) return NULA;
   const p = P[cursor]; cursor = (cursor + 1) % MAXP;
   p.vivo = true; p.k = k; p.x = x; p.y = y; p.z = z; p.t = 0; p.vida = vida; p.tam = tam;
   p.vx = 0; p.vy = 0; p.vz = 0; p.c = Math.random();
@@ -55,12 +60,31 @@ export function impactoSuelo(x, y, z) {
   }
 }
 
+// Impacto en cartón o papel (polígono): polvo y astillas en el punto, sin chispas.
+export function polvoImpacto(x, y, z) {
+  for (let i = 0; i < 2; i++) {
+    const p = nueva(POLVO, x, y, z, 0.35 + Math.random() * 0.3, 0.06 + Math.random() * 0.06);
+    p.vx = (Math.random() - 0.5) * 0.5; p.vz = (Math.random() - 0.5) * 0.5; p.vy = 0.2 + Math.random() * 0.4;
+  }
+  for (let i = 0; i < 3; i++) {
+    const p = nueva(FRAG, x, y, z, 0.5 + Math.random() * 0.3, 0.008 + Math.random() * 0.01);
+    p.vx = (Math.random() - 0.5) * 2; p.vz = (Math.random() - 0.5) * 2; p.vy = 0.5 + Math.random() * 1.5;
+  }
+}
+
 export function actualizarFx(dt) {
   for (let i = 0; i < MAXP; i++) {
     const p = P[i];
     if (!p.vivo) continue;
     p.t += dt;
     if (p.t >= p.vida) { p.vivo = false; continue; }
+    if (p.k === FUEGO || p.k === HUMO) {
+      p.tam += dt * (p.k === FUEGO ? 2.2 : 0.9) * (1 - p.t / p.vida);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const fr = p.k === FUEGO ? 0.86 : 0.95;
+      p.vx *= fr; p.vz *= fr; p.vy = p.vy * fr + (p.k === HUMO ? 0.5 : 0.8) * dt;
+      continue;
+    }
     if (p.k === NIEBLA || p.k === POLVO) {
       p.tam += dt * (p.k === POLVO ? 0.35 : 0.45);
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
@@ -69,12 +93,12 @@ export function actualizarFx(dt) {
     }
     p.vy -= 9.8 * dt;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-    if (p.y < SUELO) { p.y = SUELO; p.vy *= -0.25; p.vx *= 0.4; p.vz *= 0.4; if (p.k === CHISPA) p.vivo = false; }
+    if (p.y < -OJO) { p.y = -OJO; p.vy *= -0.25; p.vx *= 0.4; p.vz *= 0.4; if (p.k === CHISPA) p.vivo = false; }
   }
 }
 
 // sprites (degradados pre-renderizados)
-let sprNiebla = null, sprPolvo = null, sprVineta = null;
+let sprNiebla = null, sprPolvo = null, sprVineta = null, sprFuego = null, sprHumo = null, sprEscudo = null;
 function sprite(r, g, b, a0) {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -89,6 +113,14 @@ function sprite(r, g, b, a0) {
 function sprites() {
   sprNiebla = sprite(120, 8, 12, 0.9);
   sprPolvo = sprite(120, 112, 98, 0.75);
+  sprFuego = sprite(255, 150, 50, 1);
+  sprHumo = sprite(34, 32, 30, 0.85);
+  sprEscudo = document.createElement('canvas');
+  sprEscudo.width = sprEscudo.height = 256;
+  const xe = sprEscudo.getContext('2d');
+  const re = xe.createRadialGradient(128, 128, 80, 128, 128, 182);
+  re.addColorStop(0, 'rgba(120,200,255,0)'); re.addColorStop(0.7, 'rgba(120,200,255,0.18)'); re.addColorStop(1, 'rgba(150,220,255,0.55)');
+  xe.fillStyle = re; xe.fillRect(0, 0, 256, 256);
   sprVineta = document.createElement('canvas');
   sprVineta.width = sprVineta.height = 256;
   const x = sprVineta.getContext('2d');
@@ -101,10 +133,14 @@ export function dibujarFx(ctx) {
   if (!sprNiebla) sprites();
   for (let i = 0; i < MAXP; i++) {
     const p = P[i];
-    if (!p.vivo || p.k === CHISPA) continue;
+    if (!p.vivo || p.k === CHISPA || p.k === FUEGO) continue;
     if (!proyectar(p.x, p.y, p.z, tmp, 0.3)) continue;
     const k = 1 - p.t / p.vida;
-    if (p.k === NIEBLA || p.k === POLVO) {
+    if (p.k === HUMO) {
+      const r = Math.max(3, p.tam * tmp.s);
+      ctx.globalAlpha = 0.7 * Math.min(1, k * 1.5) * Math.min(1, p.t * 6);
+      ctx.drawImage(sprHumo, tmp.x - r, tmp.y - r, r * 2, r * 2);
+    } else if (p.k === NIEBLA || p.k === POLVO) {
       const r = Math.max(2, p.tam * tmp.s);
       ctx.globalAlpha = (p.k === NIEBLA ? 0.55 : 0.4) * k;
       ctx.drawImage(p.k === NIEBLA ? sprNiebla : sprPolvo, tmp.x - r, tmp.y - r, r * 2, r * 2);
@@ -130,6 +166,15 @@ export function dibujarFx(ctx) {
   ctx.lineCap = 'round';
   for (let i = 0; i < MAXP; i++) {
     const p = P[i];
+    if (!p.vivo || p.k !== FUEGO) continue;
+    if (!proyectar(p.x, p.y, p.z, tmp, 0.3)) continue;
+    const k = 1 - p.t / p.vida;
+    const r = Math.max(3, p.tam * tmp.s);
+    ctx.globalAlpha = Math.min(1, k * k * 1.4);
+    ctx.drawImage(sprFuego, tmp.x - r, tmp.y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < MAXP; i++) {
+    const p = P[i];
     if (!p.vivo || p.k !== CHISPA) continue;
     if (!proyectar(p.x, p.y, p.z, tmp, 0.3)) continue;
     if (!proyectar(p.x - p.vx * 0.03, p.y - p.vy * 0.03, p.z - p.vz * 0.03, tmp2, 0.3)) continue;
@@ -145,7 +190,155 @@ export function limpiarFx() {
   for (let i = 0; i < MAXP; i++) P[i].vivo = false;
   for (let i = 0; i < MAXT; i++) T[i].vivo = false;
   for (let i = 0; i < MAXD; i++) DIR[i].t = 9;
-  marca.t = 9; pulso = 0;
+  marca.t = 9; pulso = 0; destello = 0; sangrado = 0; escudo = 0;
+  for (let i = 0; i < MAXQ; i++) Q[i].t = 99;
+  for (let i = 0; i < MAXG; i++) GOT[i].vivo = false;
+}
+
+// ------------------------------------------------------------------ explosión (granadas)
+// Bola de fuego, humo, escombros y chispas en (x, y, z). k: 1 = granada normal.
+export function explosion(x, y, z, k) {
+  const f = k || 1;
+  for (let i = 0; i < 14 * f; i++) {
+    const p = nueva(FUEGO, x + (Math.random() - 0.5) * 0.4, y + 0.15 + Math.random() * 0.3, z + (Math.random() - 0.5) * 0.4, 0.28 + Math.random() * 0.3, 0.25 + Math.random() * 0.3);
+    const a = Math.random() * 6.2832, sp = 1.5 + Math.random() * 4;
+    p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = 0.8 + Math.random() * 3;
+  }
+  for (let i = 0; i < 10 * f; i++) {
+    const p = nueva(HUMO, x + (Math.random() - 0.5) * 0.8, y + 0.3 + Math.random() * 0.5, z + (Math.random() - 0.5) * 0.8, 1.6 + Math.random() * 1.4, 0.35 + Math.random() * 0.35);
+    const a = Math.random() * 6.2832, sp = 0.4 + Math.random() * 1.6;
+    p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = 0.4 + Math.random() * 1.2;
+  }
+  for (let i = 0; i < 26 * f; i++) {
+    const p = nueva(FRAG, x, y + 0.05, z, 0.7 + Math.random() * 0.7, 0.015 + Math.random() * 0.03);
+    const a = Math.random() * 6.2832, sp = 2 + Math.random() * 7;
+    p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = 2 + Math.random() * 6;
+  }
+  for (let i = 0; i < 30 * f; i++) {
+    const p = nueva(CHISPA, x, y + 0.1, z, 0.25 + Math.random() * 0.35, 0);
+    const a = Math.random() * 6.2832, sp = 4 + Math.random() * 9;
+    p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = 1 + Math.random() * 7;
+  }
+  quemadura(x, z);
+}
+
+// Chispas sueltas (bengala encendida).
+export function chispas(x, y, z, n) {
+  for (let i = 0; i < n; i++) {
+    const p = nueva(CHISPA, x, y + 0.05, z, 0.2 + Math.random() * 0.3, 0);
+    p.vx = (Math.random() - 0.5) * 2.4; p.vz = (Math.random() - 0.5) * 2.4; p.vy = 1 + Math.random() * 2.5;
+  }
+  if (Math.random() < 0.35) {
+    const p = nueva(HUMO, x, y + 0.2, z, 1.4 + Math.random(), 0.12 + Math.random() * 0.1);
+    p.vx = (Math.random() - 0.5) * 0.3; p.vz = (Math.random() - 0.5) * 0.3; p.vy = 0.5 + Math.random() * 0.4;
+  }
+}
+
+// Marcas de quemado en el piso (se dibujan antes que los zombis).
+const MAXQ = 5;
+const Q = [];
+for (let i = 0; i < MAXQ; i++) Q.push({ x: 0, z: 0, t: 99, r: 1 });
+let qc = 0;
+export function quemadura(x, z) {
+  const q = Q[qc]; qc = (qc + 1) % MAXQ;
+  q.x = x; q.z = z; q.t = 0; q.r = 0.9 + Math.random() * 0.3;
+}
+export function dibujarSuelo(ctx, dt) {
+  for (let i = 0; i < MAXQ; i++) {
+    const q = Q[i];
+    if (q.t > 12) continue;
+    q.t += dt;
+    const a = Math.min(1, (12 - q.t) / 3) * 0.6;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = '#0d0a08';
+    ctx.beginPath();
+    let n = 0;
+    for (let j = 0; j < 14; j++) {
+      const ang = (j / 14) * 6.2832;
+      const rr = q.r * (0.8 + 0.25 * Math.sin(j * 2.7 + i));
+      if (!proyectar(q.x + Math.cos(ang) * rr, -OJO, q.z + Math.sin(ang) * rr, tmp, 0.3)) continue;
+      if (n++ === 0) ctx.moveTo(tmp.x, tmp.y); else ctx.lineTo(tmp.x, tmp.y);
+    }
+    if (n > 2) { ctx.closePath(); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ------------------------------------------------------------------ capas de pantalla del combate
+let destello = 0, sangrado = 0, escudo = 0;
+/** Destello de explosión en pantalla (0..1). */
+export function destelloPantalla(v) {
+  // entra en el límite de 3 destellos por segundo; sin destellos fuertes, solo un velo leve
+  const k = pedirDestello() && destellosFuertes() ? v : v * 0.12;
+  destello = Math.min(1, Math.max(destello, k));
+}
+/** Intensidad del goteo de sangrado en los bordes (0 = nada). Llamar cada cuadro. */
+export function ponerSangrado(v) { sangrado = v; }
+/** Brillo del escudo al reaparecer (0..1). Llamar cada cuadro. */
+export function ponerEscudo(v) { escudo = v; }
+
+// Gotas que bajan por los bordes de la pantalla mientras se sangra.
+const MAXG = 12;
+const GOT = [];
+for (let i = 0; i < MAXG; i++) GOT.push({ vivo: false, x: 0, y: 0, v: 0, l: 0, w: 0 });
+let gotaT = 0, sangradoVis = 0;
+function dibujarSangrado(ctx, dt) {
+  const W = cam.W, H = cam.H;
+  // visibilidad suavizada: al vendarse, las gotas se desvanecen en ~1 s
+  sangradoVis += ((sangrado > 0.01 ? 1 : 0) - sangradoVis) * Math.min(1, dt * (sangrado > 0.01 ? 4 : 1.5));
+  if (sangrado > 0.01) {
+    gotaT -= dt;
+    if (gotaT <= 0) {
+      gotaT = 0.35 + Math.random() * 0.5;
+      for (let i = 0; i < MAXG; i++) {
+        const g = GOT[i];
+        if (g.vivo) continue;
+        g.vivo = true;
+        const lado = Math.random();
+        g.x = lado < 0.4 ? Math.random() * W * 0.12 : lado < 0.8 ? W - Math.random() * W * 0.12 : Math.random() * W;
+        g.y = -10; g.v = H * (0.05 + Math.random() * 0.08); g.l = 0; g.w = 2.5 + Math.random() * 3.5;
+        break;
+      }
+    }
+    // bordes rojos que laten
+    if (!sprVineta) sprites();
+    ctx.globalAlpha = sangrado * (0.28 + 0.12 * Math.sin(performance.now() / 260));
+    ctx.drawImage(sprVineta, 0, 0, W, H);
+  }
+  ctx.lineCap = 'round';
+  for (let i = 0; i < MAXG; i++) {
+    const g = GOT[i];
+    if (!g.vivo) continue;
+    g.l = Math.min(H * 0.22, g.l + g.v * dt * 0.8);
+    g.y += g.v * dt;
+    if (g.y > H * 0.5 || sangradoVis < 0.02) { g.vivo = false; continue; }
+    const a = Math.max(0, 1 - g.y / (H * 0.5)) * sangradoVis;
+    ctx.globalAlpha = a * 0.85;
+    ctx.strokeStyle = '#6e050a'; ctx.lineWidth = g.w;
+    ctx.beginPath(); ctx.moveTo(g.x, Math.max(0, g.y - g.l)); ctx.lineTo(g.x, g.y); ctx.stroke();
+    ctx.fillStyle = '#8c0b12';
+    ctx.beginPath(); ctx.arc(g.x, g.y, g.w * 0.95, 0, 6.2832); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function dibujarCapasCombate(ctx, dt) {
+  const W = cam.W, H = cam.H;
+  if (escudo > 0.01) {
+    if (!sprEscudo) sprites();
+    ctx.globalAlpha = escudo * (0.55 + 0.25 * Math.sin(performance.now() / 120));
+    ctx.drawImage(sprEscudo, 0, 0, W, H);
+  }
+  dibujarSangrado(ctx, dt);
+  if (destello > 0.01) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.min(1, destello);
+    ctx.fillStyle = 'rgb(255,200,140)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    destello = Math.max(0, destello - dt * 2.6);
+  }
+  ctx.globalAlpha = 1;
 }
 
 // ------------------------------------------------------------------ capas de pantalla
@@ -260,6 +453,7 @@ function dibujarDano(ctx, dt) {
 
 // Dibuja textos y capas de pantalla (al final del cuadro, encima de todo) y manda la vibración del cuadro.
 export function dibujarTextos(ctx, dt, escala) {
+  dibujarCapasCombate(ctx, dt);
   dibujarDano(ctx, dt);
   dibujarMarca(ctx, dt, escala);
   ctx.textAlign = 'center';

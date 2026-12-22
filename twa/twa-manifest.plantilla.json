@@ -1,0 +1,30 @@
+{
+  "packageId": "co.cumpliasoft.encierroz",
+  "host": "{{HOST}}",
+  "name": "{{NOMBRE}}",
+  "launcherName": "{{NOMBRE_CORTO}}",
+  "display": "fullscreen",
+  "orientation": "default",
+  "themeColor": "{{COLOR_FONDO}}",
+  "themeColorDark": "{{COLOR_FONDO}}",
+  "navigationColor": "{{COLOR_FONDO}}",
+  "navigationColorDark": "{{COLOR_FONDO}}",
+  "backgroundColor": "{{COLOR_FONDO}}",
+  "enableNotifications": false,
+  "startUrl": "/?origen=app",
+  "iconUrl": "https://{{HOST}}/icons/icon-512.png",
+  "maskableIconUrl": "https://{{HOST}}/icons/icon-maskable-512.png",
+  "webManifestUrl": "https://{{HOST}}/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "{{RUTA_LLAVE}}",
+    "alias": "upload"
+  },
+  "appVersion": "{{VERSION}}",
+  "appVersionCode": {{VERSION_CODE}},
+  "minSdkVersion": 24,
+  "features": {},
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli"
+}

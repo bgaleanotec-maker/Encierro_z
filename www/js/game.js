@@ -2,8 +2,8 @@
 import { aim, actualizarPunteria, arrastrar, wrap } from './aim.js';
 import { cam, ponerCamara } from './world.js';
 import * as Z from './enemies.js';
-import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos } from './fx.js';
-import { dibujarArma } from './gun.js';
+import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde } from './fx.js';
+import { dibujarArma, forzarCalidadArma, luzEscena } from './gun.js';
 import { dibujarFondo } from './bg.js';
 import { camara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
@@ -11,6 +11,16 @@ import * as S from './audio.js';
 import { settings, record, guardarRecord, vibrar } from './settings.js';
 import * as H from './hud.js';
 import { t } from './i18n.js';
+import * as Cb from './combate.js';
+import * as Gr from './granadas.js';
+import { haptico, reiniciarHapticos } from './fx-haptics.js';
+import { linterna, bloquearLed } from './armas/destello.js';
+import * as Gp from './armas/golpe.js';
+import * as Esc from './escenarios.js';
+import * as Niv from './armas-niveles.js';
+import * as FJ from './fisica-juego.js';
+import * as Rend from './rendimiento.js';
+import { aspectoArma, onEntitlementChange } from './cuenta.js';
 
 const D2R = Math.PI / 180;
 const FOV_HIP = 70 * D2R, FOV_ADS = 48 * D2R;
@@ -23,7 +33,7 @@ export const G = {
   oleadaActiva: false, entreT: -1, clearEnviado: false,
   inv: crearInventario(), cur: 0, cambioK: 1, recargaT: -1, recargaFase: 0, fuegoCd: 0,
   gatillo: false, latch: false, apuntando: false, ads: 0,
-  kick: 0, shake: 0, flashT: 0, dolor: 0, retroP: 0, marcaT: 0, marcaMuerte: false,
+  kick: 0, shake: 0, flashT: 0, dolor: 0, retroP: 0, retroY: 0, marcaT: 0, marcaMuerte: false,
   caido: false, t: 0,
   red: null, // ganchos de coop: onKill, onDown, onWaveClear, onEnd
   modo: null, // ganchos del modo multijugador (www/js/modos/*): actualizar, dibujar, disparo, morir, hud…
@@ -33,28 +43,61 @@ export const G = {
   ultimaArma: '',
 };
 
+// Niveles de armas: en Guerra solo cambian el aspecto (armas-niveles.js).
+export function enGuerra() {
+  const m = G.modo;
+  if (!m) return G.armasModo === 'guerra';
+  return !!m.guerra || m.id === 'versus' || /guerra|cuarto|todos|equipos/.test(String(m.id || ''));
+}
+Niv.contexto.guerra = enGuerra;
+// Aspecto de arma comprado en la tienda (cosmético; vale en todos los modos). Se lee solo cuando cambia.
+let skinTienda = null;
+function leerSkin() { try { skinTienda = aspectoArma(); } catch (e) { skinTienda = null; } }
+leerSkin();
+try { onEntitlementChange(leerSkin); } catch (e) { /* nada */ }
+
 // ------------------------------------------------------------ partida
+// Reglas de armas del modo. Zombis y Polígono: las mejoras de nivel ayudan, hay golpe y flash. Guerra: mismas
+// cifras para todos, sin golpe y sin flash (los jugadores pueden estar en el mismo cuarto).
+// Las cifras de cada arma ya salen en vivo de armas-niveles.js según enGuerra(); aquí solo se encienden o
+// apagan el golpe y el flash. reglasArmas() lo revisa en cada cuadro, así cualquier modo de Guerra queda cubierto.
+let guerraAplicada = null;
+function reglasArmas(guerra) {
+  if (guerraAplicada === guerra) return;
+  guerraAplicada = guerra;
+  Gp.permitirGolpe(!guerra);
+  bloquearLed(guerra);
+}
+export function armasPara(modo) {
+  G.armasModo = modo === 'guerra' ? 'guerra' : 'zombis';
+  reglasArmas(enGuerra());
+}
+
 export function nuevaPartida(coop) {
   G.coop = !!coop;
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
   G.modo = null; G.sinFin = false; // el modo multijugador se vuelve a poner después, si aplica
   G.hp = G.max; G.oleada = 0; G.puntos = 0; G.bajas = 0;
   G.combo = 0; G.comboT = 0; G.mult = 1;
+  armasPara('zombis');
   G.inv = crearInventario(); G.cur = 0; G.cambioK = 0; G.recargaT = -1; G.fuegoCd = 0;
   G.gatillo = false; G.latch = false; G.apuntando = false; G.ads = 0;
-  G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0;
+  G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
-  Z.limpiar(); limpiarFx();
+  Z.limpiar(); limpiarFx(); FJ.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos();
+  Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
   G.estado = 'juego';
   H.resetHud();
   H.hudCaido(false);
+  H.hudReaparicion(null); H.limpiarFeed();
   H.hudCoop(G.coop);
   actualizarHud();
+  if (G.ui && G.ui.alEmpezar) G.ui.alEmpezar(); // prueba de 3 días y paquetes de la tienda (tienda-ui.js)
 }
 
 export function iniciarOleada(n) {
   if (G.estado !== 'juego' && G.estado !== 'pausa') return;
-  if (G.caido) {
+  if (G.caido && !Cb.reapareciendo()) {
     G.caido = false; G.hp = 50; H.hudCaido(false);
     H.hudAviso(t('juego.volviste'));
   }
@@ -69,6 +112,7 @@ export function iniciarOleada(n) {
   if (n > 1) {
     reponerMunicion(G.inv);
     G.hp = Math.min(G.max, G.hp + 15);
+    Cb.reponer(n); Gr.reponer(n); // vendas completas, +1 granada (y cada 2 oleadas, botiquín y bengala)
   }
   S.sfxOleada();
   // armas nuevas
@@ -93,6 +137,7 @@ export function prepararZombis(n, sinFin) {
   let runners = n >= 2 ? Math.round(total * Math.min(0.5, 0.18 + 0.07 * (n - 2))) : 0;
   if (brutes + runners > total) runners = total - brutes;
   G.gen.walker = total - brutes - runners; G.gen.runner = runners; G.gen.brute = brutes;
+  Esc.mezclar(G.gen, n); // el escenario cambia la mezcla (mismo total)
   G.porGenerar = total;
   G.sinFin = !!sinFin;
   G.genT = 1.6;
@@ -149,7 +194,7 @@ export function pasarASolo() {
     G.porGenerar = Math.min(G.porGenerar, 4);
     G.gen.walker = G.porGenerar; G.gen.runner = 0; G.gen.brute = 0;
   }
-  if (G.caido) { finPartida(); return; }
+  if (G.caido && !Cb.reapareciendo()) { finPartida(); return; }
   if (!G.oleadaActiva && G.entreT < 0 && G.estado === 'juego') G.entreT = 2.5;
 }
 
@@ -170,11 +215,21 @@ export function salir() {
   G.coop = false;
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
   G.modo = null; G.sinFin = false;
-  Z.limpiar(); limpiarFx();
+  Z.limpiar(); limpiarFx(); FJ.vaciar();
+  Niv.guardarYa();
 }
 
 function morir() {
+  Gr.cancelar(); Cb.cancelarCura();
   if (G.modo && G.modo.morir && G.modo.morir()) return; // p. ej. versus: reaparece
+  if (Cb.perderVida()) { // quedan vidas: vuelve en unos segundos
+    G.caido = true; G.hp = 0;
+    G.gatillo = false; G.apuntando = false; G.recargaT = -1;
+    H.hudReaparicion(t('vidas.caiste'), t('vidas.reapareces', { n: Math.ceil(Cb.C.respawnT) }), Cb.C.vidas, Cb.C.vidasMax);
+    vibrar([80, 50, 120]);
+    actualizarHud();
+    return;
+  }
   if (G.coop && G.red && G.red.companeroVivo()) {
     G.caido = true; G.hp = 0;
     G.gatillo = false; G.apuntando = false;
@@ -185,17 +240,58 @@ function morir() {
   finPartida();
 }
 
+/** Fin de la cuenta regresiva: vuelve con vida llena, sin heridas y con escudo; los zombis cercanos retroceden. */
+function reaparecer() {
+  Cb.alReaparecer();
+  G.caido = false; G.hp = G.max; G.dolor = 0;
+  H.hudReaparicion(null);
+  for (const e of Z.enemigos) if (!e.muerto && e.d < 7) e.d = Math.min(30, e.d + 8);
+  H.hudAviso(t('vidas.volviste', { n: Cb.C.vidas }), 2200);
+  S.sfxAviso();
+  actualizarHud();
+}
+
+/**
+ * Daño al jugador desde cualquier fuente. info: { fuente: 'zombi'|'granada'|…, tipo (de zombi), yaw (de dónde vino) }.
+ * Aplica escudo, heridas y muerte. Devuelve true si hizo daño.
+ */
+export function danarJugador(dano, info) {
+  if (G.estado !== 'juego' || G.caido || !(dano > 0)) return false;
+  if (Cb.invulnerable() || (G.modo && G.modo.invulnerable && G.modo.invulnerable())) return false;
+  const i = info || {};
+  G.hp -= dano;
+  G.dolor = 1;
+  G.shake = Math.min(24, G.shake + (i.fuente === 'granada' ? 4 : 8));
+  S.sfxDano();
+  if (i.fuente === 'granada' && i.yaw !== undefined) danoDesde(i.yaw, 1.4);
+  vibrar([40, 30, 70]);
+  const h = Cb.tirarHerida(i.fuente === 'zombi' ? i.tipo : i.fuente, dano);
+  if (h) avisarHerida(h);
+  if (G.hp <= 0) { G.hp = 0; morir(); }
+  return true;
+}
+
+export function avisarHerida(h) {
+  H.hudAviso(t('herida.' + h), 2200);
+  S.sfxHerida(); haptico('herida');
+  actualizarHud();
+}
+
+/** Para los modos: el jugador muere (p. ej. sangrado en versus). */
+export function matarJugador() { if (G.estado === 'juego' && !G.caido) { G.hp = 0; morir(); } }
+
 export function finPartida() {
   if (G.estado === 'fin' || G.estado === 'titulo') return;
   G.estado = 'fin';
   G.gatillo = false; G.apuntando = false;
+  H.hudVida(Math.max(0, G.hp), G.max); // al morir la vida se ve en 0 (el HUD se refresca cada 0,1 s y aquí se detiene)
   const best = record();
   const total = G.coop && G.red ? G.puntos + G.red.puntosCompanero() : G.puntos;
   const nuevo = G.puntos > best;
   if (nuevo) guardarRecord(G.puntos);
   if (G.red && G.red.onEnd) G.red.onEnd();
   vibrar([80, 60, 160]);
-  const st = { puntos: G.puntos, equipo: total, oleada: G.oleada, record: Math.max(best, G.puntos), nuevo, coop: G.coop };
+  const st = { puntos: G.puntos, equipo: total, oleada: G.oleada, record: Math.max(best, G.puntos), nuevo, coop: G.coop, bajas: G.bajas };
   if (G.modo && G.modo.fin) Object.assign(st, G.modo.fin());
   if (G.ui) G.ui.fin(st);
 }
@@ -207,10 +303,17 @@ export function cambiarArma(i) {
   if (G.estado !== 'juego' || G.caido) return;
   const w = G.inv[i];
   if (!w) return;
-  const disp = disponibilidad(w.def, Math.max(1, G.oleada), G.app);
-  if (disp === 'app') { if (G.ui) G.ui.app(w.def); return; }
+  const disp = disponibilidad(w.def, oleadaEf(), appEf());
+  if (disp === 'app' || disp === 'pase') { if (G.ui) G.ui.app(w.def, disp); return; } // 'pase': lo ofrece la tienda
   if (disp === 'oleada') { H.hudAviso(t('juego.armaBloqueada', { arma: w.def.nombre, n: w.def.oleada })); return; }
-  if (i === G.cur) return;
+  if (i === G.cur) { // tocar el arma que ya está en la mano pone o quita el silenciador
+    if (G.recargaT >= 0) return;
+    const s = Niv.alternarSilenciador(w.def.id);
+    if (s === null) return;
+    G.cambioK = 0; S.sfxCambio();
+    H.hudAviso(t(s ? 'nivel.silPuesto' : 'nivel.silQuitado'), 1400);
+    return;
+  }
   G.cur = i; G.cambioK = 0; G.recargaT = -1; G.latch = true;
   S.sfxCambio();
   actualizarHud();
@@ -220,7 +323,7 @@ export function ciclarArma(dir) {
   const n = G.inv.length;
   for (let k = 1; k < n; k++) {
     const i = (G.cur + dir * k + n * 4) % n;
-    if (disponibilidad(G.inv[i].def, Math.max(1, G.oleada), G.app) === 'ok') { cambiarArma(i); return; }
+    if (disponibilidad(G.inv[i].def, oleadaEf(), appEf()) === 'ok') { cambiarArma(i); return; }
   }
   H.hudAviso(t('juego.sinOtraArma'));
 }
@@ -237,20 +340,28 @@ export function recargar() {
 
 function disparar() {
   const w = armaActual(), def = w.def;
+  const asp = Niv.aspecto(def.id);
   w.cargador--;
   G.fuegoCd = def.cadencia;
   G.kick = 1;
-  G.shake = Math.min(18, G.shake + def.sacudida);
-  G.flashT = 0.05;
-  G.retroP += 0.012 * def.retroceso * (1 - 0.5 * G.ads);
-  S.sfxDisparo(def);
-  vibrar(def.retroceso > 2 ? 28 : 12);
-  const spread = def.dispersion * (1 - 0.6 * G.ads) + w.bloom;
+  // retroceso con patrón propio de cada arma (sube y se va de lado; la empuñadura lo reduce fuera de Guerra)
+  const kR = Niv.factorRetroceso(def.id) * (1 - 0.5 * G.ads);
+  if (G.t - (w.ultimoT || -9) > Math.max(0.35, def.cadencia * 2.5)) w.racha = 0;
+  const pat = def.patron || [[0.012 * def.retroceso, 0]];
+  const pp = pat[Math.min(w.racha, pat.length - 1)];
+  w.racha++; w.ultimoT = G.t;
+  G.retroP += pp[0] * kR;
+  G.retroY += pp[1] * kR * (0.7 + Math.random() * 0.6);
+  G.shake = Math.min(18, G.shake + def.sacudida * (0.55 + 0.45 * Niv.factorRetroceso(def.id)));
+  G.flashT = asp.silenciador ? 0.02 : 0.05;
+  S.sfxDisparo(def, asp); // la vibración la pide gun.js con el patrón de cada arma
+  const spread = def.dispersion * (1 - 0.6 * G.ads) + w.bloom + Cb.dispersionExtra();
   const f = cam.focal;
   const md = G.modo && G.modo.disparo ? G.modo : null;
   for (let p = 0; p < def.perdigones; p++) {
     const ax = gauss() * spread, ay = gauss() * spread;
-    const px = cam.cx + Math.tan(ax) * f, py = cam.cy + Math.tan(ay) * f;
+    // brazo herido: la mira se mece y la bala sale por donde está la mira
+    const px = cam.cx + Cb.C.swayX + Math.tan(ax) * f, py = cam.cy + Cb.C.swayY + Math.tan(ay) * f;
     if (md && md.disparo(px, py, def)) continue; // el perdigón dio en otro jugador
     Z.disparo(px, py, def.perfora, def.dano, def.empuje, cbImpacto);
   }
@@ -258,12 +369,21 @@ function disparar() {
   if (def.automatica) w.bloom = Math.min(def.dispersionMax || 0.05, w.bloom + (def.crece || 0));
 }
 
+/** Impacto con el arma en la mano: suma XP (armas-niveles.js) por impacto, cabeza y baja. */
+export function contarUso(cabeza, murio) {
+  xpArma('impacto'); if (cabeza) xpArma('cabeza'); if (murio) xpArma('baja');
+}
+
 function gauss() { return ((Math.random() + Math.random() + Math.random()) - 1.5) / 1.5; }
 
-const cbImpacto = {
-  impacto(e, cabeza, murio) {
-    G.marcaT = 0.14; G.marcaMuerte = murio;
-    S.sfxImpacto(cabeza, Math.sin(wrap(e.a - cam.yaw)));
+/** Impacto a un zombi (bala o explosión): marca, sonido, puntaje. zona: 'cabeza'|'torso'|'brazo'|'pierna'|'explosion'. */
+export function impactoZombi(e, cabeza, murio, dano, zona) {
+    const expl = zona === 'explosion' || zona === 'golpe';
+    if (!expl) {
+      G.marcaT = 0.14; G.marcaMuerte = murio; S.sfxImpacto(cabeza, Math.sin(wrap(e.a - cam.yaw)), e.d);
+      contarUso(cabeza, murio);
+    }
+    if (settings.numerosDano && dano > 0 && e.vis && !murio) textoFlotante(e.hx + (Math.random() - 0.5) * 20, e.hy - e.hr * 1.2, String(Math.round(dano)), zona === 'pierna' || zona === 'brazo' ? '#9fd3ff' : '#ffffff');
     if (!murio) return;
     if (G.comboT > 0) G.combo++; else G.combo = 1;
     G.comboT = 2.6;
@@ -271,25 +391,38 @@ const cbImpacto = {
     const pts = Math.round(e.T.puntos * (cabeza ? 1.5 : 1) * G.mult);
     G.puntos += pts;
     G.bajas++;
-    textoFlotante(e.hx, e.hy - e.hr * 1.6, cabeza ? t('juego.cabeza', { n: pts }) : `+${pts}`, cabeza ? '#ffcf4a' : '#ffffff');
+    if (e.vis) textoFlotante(e.hx, e.hy - e.hr * 1.6, cabeza ? t('juego.cabeza', { n: pts }) : `+${pts}`, cabeza ? '#ffcf4a' : '#ffffff');
     S.sfxBaja();
+    // un bruto abatido a veces deja un botiquín
+    if (e.T.id === 'brute' && Math.random() < 0.5 && Cb.darBotiquin()) H.hudAviso(t('equipo.botiquinEncontrado'), 1800);
     if (G.red) G.red.onKill(e.T.id);
-  },
-};
+}
+const cbImpacto = { impacto: impactoZombi };
 
 const cbZombi = {
   atacar(e) {
-    if (G.estado !== 'juego' || G.caido) return;
-    if (G.modo && G.modo.invulnerable && G.modo.invulnerable()) return;
-    G.hp -= e.T.dano;
-    G.dolor = 1;
-    G.shake = Math.min(20, G.shake + 8);
-    S.sfxDano();
-    vibrar([40, 30, 70]);
-    if (G.hp <= 0) { G.hp = 0; morir(); }
+    // un zombi con el brazo herido pega más suave
+    danarJugador(e.T.dano * (e.brazo ? 0.6 : 1), { fuente: 'zombi', tipo: e.T.id });
   },
-  gemido(e, pan, vol) { S.sfxGemido(e.T.id, pan, vol); },
+  gemido(e, pan, vol) { S.sfxGemido(e.T.id, pan, vol, e); },
 };
+
+/** Suma XP al arma en la mano; si sube de nivel, avisa (texto, sonido y vibración). */
+export function xpArma(evento, veces) {
+  const w = armaActual();
+  if (!w) return null;
+  const r = Niv.sumar(w.def.id, evento, veces);
+  if (r) {
+    H.hudAviso(Niv.textoNivel(w.def, r), 3200);
+    S.sfxNivel(); // sonido y vibración propios de subir de nivel
+    H.resetHud(); actualizarHud();
+  }
+  return r;
+}
+
+/** ¿Este modo deja probar todas las armas (polígono)? */
+function appEf() { return G.app || !!(G.modo && G.modo.todasArmas); }
+function oleadaEf() { return G.modo && G.modo.todasArmas ? 99 : Math.max(1, G.oleada); }
 
 // ------------------------------------------------------------ bucle
 let ultimo = 0;
@@ -304,36 +437,95 @@ export function iniciarBucle(canvas) {
   requestAnimationFrame(cuadro);
 }
 
+// Calidad: el gobernador baja / sube la resolución, partículas, sombreado del arma y sombras.
+Rend.alCambiar((q) => { forzarCalidadArma(q.arma); if (G.canvas) redimensionar(); });
+Rend.ponerModo(settings.calidad);
+
 export function redimensionar() {
   const c = G.canvas;
-  G.dpr = Math.min(2, window.devicePixelRatio || 1);
+  G.dpr = Rend.dpr(window.devicePixelRatio || 1);
   G.W = Math.max(1, window.innerWidth); G.H = Math.max(1, window.innerHeight);
   c.width = Math.round(G.W * G.dpr); c.height = Math.round(G.H * G.dpr);
   c.style.width = G.W + 'px'; c.style.height = G.H + 'px';
 }
 
-function cuadro(now) {
-  requestAnimationFrame(cuadro);
-  let dt = (now - ultimo) / 1000;
-  ultimo = now;
-  if (!(dt > 0)) dt = 0.016;
-  if (dt > 0.05) dt = 0.05;
-  paso(dt);
+// ------------------------------------------------------------ paso fijo
+// La simulación avanza en pasos fijos de 1/60 s con un acumulador: si el celular dibuja a 30 o a 15 cuadros por
+// segundo, se hacen 2 o 4 pasos por cuadro y el juego va a su velocidad real (antes, con dt limitado a 0,05 s,
+// todo se veía en cámara lenta por debajo de 20 fps). Más de MAX_SUBPASOS por cuadro no se recupera: ese tiempo
+// se descarta, para que un celular muy lento no entre en una espiral de pasos atrasados.
+export const PASO_FIJO = 1 / 60, MAX_SUBPASOS = 4;
+const reloj = { acumulado: 0, subpasos: 0, descartado: 0 };
+export { reloj as relojJuego };
+
+/** Avanza el juego dtReal segundos de reloj: N pasos fijos de simulación y un solo dibujo. Devuelve N. */
+export function avanzar(dtReal) {
+  let dt = dtReal > 0 ? dtReal : PASO_FIJO;
+  if (dt > 0.5) dt = PASO_FIJO; // volvió de segundo plano: no simular el tiempo dormido
+  reloj.acumulado += dt;
+  let n = 0;
+  while (reloj.acumulado >= PASO_FIJO - 1e-9 && n < MAX_SUBPASOS) { simular(PASO_FIJO); reloj.acumulado -= PASO_FIJO; n++; }
+  if (reloj.acumulado >= PASO_FIJO) { reloj.descartado += reloj.acumulado; reloj.acumulado = 0; }
+  reloj.subpasos = n;
+  dibujar(Math.min(dt, 0.1));
+  medirFps(dt);
+  return n;
 }
 
-// Un paso de simulación + dibujo (exportado para pruebas).
+function cuadro(now) {
+  requestAnimationFrame(cuadro);
+  const dt = (now - ultimo) / 1000;
+  ultimo = now;
+  Rend.medirCuadro(dt * 1000);
+  avanzar(dt);
+}
+
+// Un paso de simulación + dibujo con el dt dado (exportado para pruebas: paso(1/60) = un cuadro a 60 fps).
 export function paso(dt) {
+  simular(dt);
+  dibujar(dt);
+}
+
+function simular(dt) {
   G.t += dt;
   actualizarPunteria(dt);
+  linterna(G.estado === 'juego' && Esc.verCamara() && Esc.actual().capa === 'linterna'); // LED fijo en Apagón
+  Esc.sincronizar(G.estado); // escenario, altura del celular y cuarto calibrado
   if (G.estado === 'juego') actualizar(dt);
   else if (G.estado === 'titulo') atraer(dt);
-  dibujar(dt);
+  else if (G.estado === 'pausa' && (G.coop || (G.modo && G.modo.enPausa))) enPausaConOtros(dt);
+}
+
+// ------------------------------------------------------------ contador de FPS (Ajustes > Mostrar FPS)
+const fps = { el: null, t: 0, n: 0, peor: 0, valor: 0 };
+function medirFps(dt) {
+  if (!settings.mostrarFps) { if (fps.el) fps.el.hidden = true; return; }
+  if (typeof document === 'undefined') return;
+  if (!fps.el) {
+    fps.el = document.getElementById('fps') || document.createElement('div');
+    fps.el.id = 'fps'; fps.el.setAttribute('aria-hidden', 'true');
+    if (!fps.el.parentNode && document.body) document.body.appendChild(fps.el);
+  }
+  fps.el.hidden = false;
+  fps.t += dt; fps.n++; fps.peor = Math.max(fps.peor, dt);
+  if (fps.t >= 0.5) {
+    fps.valor = Math.round(fps.n / fps.t);
+    fps.el.textContent = `${fps.valor} fps · ${Math.round(fps.peor * 1000)} ms · ${Rend.rend.escalon}/${Rend.MINIMO} · x${G.dpr}`;
+    fps.t = 0; fps.n = 0; fps.peor = 0;
+  }
+}
+
+// En una sala, la pausa es solo tuya: los demás siguen jugando. La cuenta para reaparecer sigue
+// corriendo y, al tocar Seguir, reapareces en el acto si ya se cumplió (no se queda esperando).
+function enPausaConOtros(dt) {
+  if (G.coop && Cb.C.respawnT > 0) Cb.C.respawnT = Math.max(0.001, Cb.C.respawnT - dt);
+  if (G.modo && G.modo.enPausa) G.modo.enPausa(dt);
 }
 
 function actualizar(dt) {
   const w = armaActual();
   // aim down sights
-  const objetivo = G.apuntando && G.recargaT < 0 && !G.caido ? 1 : 0;
+  const objetivo = G.apuntando && G.recargaT < 0 && !G.caido && !Cb.C.curando ? 1 : 0;
   G.ads += (objetivo - G.ads) * Math.min(1, dt * 12);
   if (G.cambioK < 1) G.cambioK = Math.min(1, G.cambioK + dt / 0.32);
   if (G.fuegoCd > 0) G.fuegoCd -= dt;
@@ -342,7 +534,7 @@ function actualizar(dt) {
   // recarga
   if (G.recargaT >= 0) {
     G.recargaT += dt;
-    const k = G.recargaT / w.def.recarga;
+    const k = G.recargaT / tiempoRecarga(w);
     if (G.recargaFase === 0 && k > 0.6) { G.recargaFase = 1; S.sfxRecarga(1); }
     if (k >= 1) {
       const n = Math.min(w.def.cargador - w.cargador, w.reserva);
@@ -353,7 +545,7 @@ function actualizar(dt) {
   }
 
   // disparo
-  if (G.gatillo && !G.caido && G.recargaT < 0 && G.cambioK >= 1 && G.fuegoCd <= 0) {
+  if (G.gatillo && !G.caido && !Cb.C.curando && !Gr.mano.activo && Gp.anim.t < 0 && G.recargaT < 0 && G.cambioK >= 1 && G.fuegoCd <= 0) {
     if (w.cargador > 0) {
       if (w.def.automatica || !G.latch) { disparar(); G.latch = true; }
     } else if (!G.latch) {
@@ -368,8 +560,23 @@ function actualizar(dt) {
   // combo
   if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) { G.combo = 0; G.mult = 1; } }
 
+  // vidas, heridas, curación
+  const ev = Cb.actualizar(dt, G);
+  if (ev === 'muere') morir();
+  else if (ev === 'reaparece') reaparecer();
+  else if (ev) { S.sfxCurado(); haptico('curado'); H.hudAviso(t(ev === 'curado:venda' ? 'equipo.vendado' : 'equipo.curado'), 1600); }
+  if (Cb.C.respawnT > 0) H.hudReaparicion(t('vidas.caiste'), t('vidas.reapareces', { n: Math.ceil(Cb.C.respawnT) }), Cb.C.vidas, Cb.C.vidasMax);
+
   generarTick(dt);
+  Gr.antesZombis();
   Z.actualizar(dt, G.t, cbZombi, G.caido);
+  Gr.despuesZombis(dt);
+  Gr.actualizar(dt);
+  FJ.sincronizar(Z.mundo.sala ? Z.mundo.limite : null);
+  FJ.actualizar(dt);
+  reglasArmas(enGuerra()); // Guerra (de cualquier tipo): sin golpe y sin flash
+  Gp.actualizarGolpe(dt, w.def.id, G.recargaT >= 0);
+  S.tick3D(Z.enemigos, dt);
   revisarFinOleada(dt);
   if (G.modo && G.modo.actualizar) G.modo.actualizar(dt);
   actualizarFx(dt);
@@ -384,10 +591,15 @@ export function actualizarHud() {
   H.hudPuntos(G.puntos, G.mult);
   if (G.modo && G.modo.hud) G.modo.hud(quedan());
   else H.hudOleada(Math.max(1, G.oleada), quedan());
-  H.hudArmas(G.inv, G.cur, Math.max(1, G.oleada), G.app);
+  H.hudArmas(G.inv, G.cur, oleadaEf(), appEf());
   H.hudMunicion(armaActual());
+  H.hudVidas(Cb.C);
+  H.hudEquipo(Cb.C, Gr.inv, Gr.mano.activo);
   if (G.red && G.coop) G.red.hud();
 }
+
+/** Tiempo de recarga del arma (la pierna herida lo alarga). */
+export function tiempoRecarga(w) { return w.def.recarga * Cb.factorRecarga(); }
 
 // Pantalla de título: zombis lejanos que deambulan (no atacan).
 function atraer(dt) {
@@ -397,7 +609,7 @@ function atraer(dt) {
     const e = Z.enemigos[i];
     if (e.muerto) continue;
     n++;
-    if (e.d < 6.5) { e.d = 20 + Math.random() * 8; e.a = wrap(aim.yaw + (Math.random() - 0.5) * 0.9); }
+    if (e.d < (Z.mundo.sala ? 1.8 : 6.5)) { e.d = 20 + Math.random() * 8; e.a = wrap(aim.yaw + (Math.random() - 0.5) * 0.9); }
   }
   if (n < 5) {
     const tipos = ['walker', 'walker', 'runner', 'brute', 'walker'];
@@ -405,6 +617,7 @@ function atraer(dt) {
     if (e) { e.pacifico = true; e.T = Object.assign({}, e.T, { vel: e.T.vel * 0.35 }); }
   }
   Z.actualizar(dt, G.t, cbZombi, true);
+  FJ.actualizar(dt);
   actualizarFx(dt);
 }
 
@@ -415,6 +628,7 @@ function dibujar(dt) {
   if (G.flashT > 0) G.flashT -= dt;
   G.shake *= Math.exp(-dt * 12);
   G.retroP *= Math.exp(-dt * 9);
+  G.retroY *= Math.exp(-dt * 7);
   G.dolor = Math.max(0, G.dolor - dt * 1.6);
   if (G.marcaT > 0) G.marcaT -= dt;
   const lowHp = G.estado === 'juego' && !G.caido && G.hp < 30 ? 0.25 + 0.15 * Math.sin(G.t * 6) : 0;
@@ -422,50 +636,59 @@ function dibujar(dt) {
 
   const fov = FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
   const sx = (Math.random() - 0.5) * G.shake, sy = (Math.random() - 0.5) * G.shake;
-  ponerCamara(aim.yaw, aim.pitch + G.retroP, W, Hh, fov, sx, sy);
+  ponerCamara(aim.yaw + G.retroY, aim.pitch + G.retroP, W, Hh, fov, sx, sy);
+  Esc.alinearVideo(fov, FOV_HIP, sx, sy); // el video hace el mismo zoom y sacudida que el mundo
 
   ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
-  if (camara.activa) ctx.clearRect(0, 0, W, Hh);
+  if (Esc.verCamara()) ctx.clearRect(0, 0, W, Hh);
+  else if (G.modo && G.modo.fondo) G.modo.fondo(ctx, G.t); // polígono: campo de tiro
   else dibujarFondo(ctx, G.t);
 
   Z.maquetar();
+  const jugando0 = G.estado === 'juego' || G.estado === 'pausa';
   // Con cámara, el mundo se gira como la imagen real cuando el celular se inclina
   // (horizonte nivelado con la gravedad, en vertical u horizontal). Gira alrededor de la
   // mira, así lo que se ve bajo la mira sigue siendo lo que se le dispara.
-  const giro = camara.activa ? aim.roll : 0;
+  const giro = Esc.verCamara() ? aim.roll : 0;
   if (giro) { ctx.save(); ctx.translate(cam.cx, cam.cy); ctx.rotate(giro); ctx.translate(-cam.cx, -cam.cy); }
+  Esc.dibujarMundo(ctx); // malla del piso al calibrar
+  if (jugando0 || G.estado === 'fin') { dibujarSuelo(ctx, dt); Gr.dibujarLuces(ctx); }
+  if (jugando0 || G.estado === 'fin') FJ.dibujar(ctx); // casquillos y escombros en el piso
   Z.dibujar(ctx);
   const jugando = G.estado === 'juego' || G.estado === 'pausa';
   if (G.modo && G.modo.dibujar && (jugando || G.estado === 'fin')) G.modo.dibujar(ctx, dt);
   dibujarFx(ctx);
+  if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx);
   if (giro) ctx.restore();
+  if (!(G.modo && G.modo.sinCapa)) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
+  luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
 
   if (jugando) {
     Z.indicadores(ctx);
     if (G.modo && G.modo.indicadores) G.modo.indicadores(ctx);
-    if (G.flashT > 0) {
-      ctx.fillStyle = 'rgba(255,190,110,0.07)';
-      ctx.fillRect(0, 0, W, Hh);
-    }
     if (!G.caido) {
       const w = armaActual();
+      const baja = Cb.bajarArma(dt, Gr.mano.activo); // curándose o con la granada: el arma baja
       dibujarArma(ctx, {
-        id: w.def.modelo, ads: G.ads, kick: G.kick,
-        recarga: G.recargaT >= 0 ? G.recargaT / w.def.recarga : -1,
-        cambio: G.cambioK, t: G.t,
-        swayX: Math.max(-0.02, Math.min(0.02, -aim.deltaYaw * 0.6)) + Math.sin(G.t * 0.9) * 0.002,
-        swayY: Math.max(-0.02, Math.min(0.02, aim.deltaPitch * 0.6)),
+        id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: Niv.aspecto(w.def.id, skinTienda),
+        recarga: G.recargaT >= 0 ? G.recargaT / tiempoRecarga(w) : -1,
+        cambio: Math.min(G.cambioK, 1 - 0.75 * baja), t: G.t,
+        swayX: Math.max(-0.02, Math.min(0.02, -aim.deltaYaw * 0.6)) + Math.sin(G.t * 0.9) * 0.002 + Cb.C.swayX * 0.0006,
+        swayY: Math.max(-0.02, Math.min(0.02, aim.deltaPitch * 0.6)) - Cb.C.swayY * 0.0006,
         flash: G.flashT > 0,
       });
       dibujarMira(ctx, w);
+      Gr.dibujarMano(ctx, W, Hh, W / 2 + Cb.C.swayX, Hh / 2 + Cb.C.swayY);
     }
+    ponerSangrado(Cb.C.sangrado && !G.caido ? 1 : 0);
+    ponerEscudo(!G.caido && (Cb.invulnerable() || (G.modo && G.modo.invulnerable && G.modo.invulnerable())) ? 1 : 0);
     dibujarTextos(ctx, G.estado === 'juego' ? dt : 0, Math.max(0.8, Math.min(W, Hh) / 600));
   }
 }
 
 function dibujarMira(ctx, w) {
-  const cx = G.W / 2, cy = G.H / 2;
-  const spread = w.def.dispersion * (1 - 0.6 * G.ads) + w.bloom;
+  const cx = G.W / 2 + Cb.C.swayX, cy = G.H / 2 + Cb.C.swayY;
+  const spread = w.def.dispersion * (1 - 0.6 * G.ads) + w.bloom + Cb.dispersionExtra();
   const r = Math.max(10, Math.tan(spread) * cam.focal + 8) * (1 - G.ads * 0.5);
   const a = 1 - G.ads * 0.75;
   ctx.lineWidth = 2;
@@ -492,7 +715,7 @@ function dibujarMira(ctx, w) {
   }
   // anillo de recarga
   if (G.recargaT >= 0) {
-    const k = Math.min(1, G.recargaT / w.def.recarga);
+    const k = Math.min(1, G.recargaT / tiempoRecarga(w));
     ctx.lineWidth = 5;
     ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath(); ctx.arc(cx, cy, 34, 0, 6.2832); ctx.stroke();
@@ -503,6 +726,28 @@ function dibujarMira(ctx, w) {
     ctx.fillStyle = '#ffcf4a';
     ctx.fillText(t('hud.recargando'), cx, cy + 58);
   }
+  // anillo de curación (vendar / botiquín)
+  if (Cb.C.curando) {
+    const k = Cb.progresoCura();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.arc(cx, cy, 46, 0, 6.2832); ctx.stroke();
+    ctx.strokeStyle = '#5ee08a';
+    ctx.beginPath(); ctx.arc(cx, cy, 46, -Math.PI / 2, -Math.PI / 2 + k * 6.2832); ctx.stroke();
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#5ee08a';
+    ctx.fillText(t(Cb.C.curando === 'venda' ? 'equipo.vendando' : 'equipo.usandoBotiquin'), cx, cy + 72);
+  }
+}
+
+// Golpe cuerpo a cuerpo: puntos y bajas por el mismo camino que un disparo.
+export function prepararGolpe() {
+  Gp.iniciarGolpe({
+    impacto: impactoZombi,
+    puede: () => G.estado === 'juego' && !G.caido && !Cb.C.curando && !Gr.mano.activo,
+    sacudir: (px) => { G.shake = Math.min(18, G.shake + px); },
+  });
 }
 
 export { WEAPONS };

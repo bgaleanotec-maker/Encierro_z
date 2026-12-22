@@ -1,5 +1,5 @@
 // Fondo de respaldo cuando no hay cámara: un lugar oscuro con niebla.
-import { cam, proyectar, OJO } from './world.js';
+import { cam, proyectar, OJO, horizonteY } from './world.js';
 
 const tmp = { x: 0, y: 0, d: 0, s: 0 };
 const tmp2 = { x: 0, y: 0, d: 0, s: 0 };
@@ -26,7 +26,7 @@ function crearNiebla() {
 
 export function dibujarFondo(ctx, t) {
   const W = cam.W, H = cam.H;
-  const hy = cam.cy + Math.tan(cam.pitch) * cam.focal; // horizonte
+  const hy = horizonteY(); // horizonte (misma proyección que el mundo)
   // cielo
   const sky = ctx.createLinearGradient(0, Math.min(hy, H) - H, 0, Math.max(0, hy));
   sky.addColorStop(0, '#05070a');

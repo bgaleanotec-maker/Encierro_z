@@ -26,3 +26,6 @@ android/app/release/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Detección de personas (opcional): se baja con scripts/deteccion.mjs; no va en git
+www/vendor/deteccion/

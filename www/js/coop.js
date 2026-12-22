@@ -1,6 +1,8 @@
 // Salas de 2 a 8 jugadores: sesión de red, sala de espera y reparto de mensajes a los modos.
 // Modos: 'zonas' (cooperativo: liberar zonas, www/js/modos/zonas.js),
 //        'todos' (todos contra todos) y 'equipos' (www/js/modos/versus.js). 'mixto' = zombis también en versus.
+//        'cuarto' (guerra en el mismo cuarto, personas reales: versus.js + modos/guerra-cuarto.js), con reglas
+//        'todos' | 'equipos'.
 // Cada jugador está en su propio lugar y ve su propia cámara; el mundo compartido es virtual.
 import * as net from './net.js';
 import { G } from './game.js';
@@ -10,8 +12,14 @@ import { vibrar } from './settings.js';
 import { t } from './i18n.js';
 import * as Zonas from './modos/zonas.js';
 import * as Versus from './modos/versus.js';
+import * as Esc from './escenarios.js';
+import * as Cuarto from './modos/guerra-cuarto.js';
 
-export const MODOS = ['zonas', 'todos', 'equipos'];
+export const MODOS = ['zonas', 'todos', 'equipos', 'cuarto'];
+export const TIEMPOS = [180, 300, 600]; // s (guerra)
+export const RADIOS = [1.5, 2, 3];      // m (guerra en el cuarto: radio del área alrededor de la marca)
+const tiempoValido = (s) => (TIEMPOS.includes(s | 0) ? s | 0 : Versus.TIEMPO);
+const radioValido = (r) => (RADIOS.includes(+r) ? +r : Cuarto.RADIO_DEF);
 export const MAX_JUGADORES = 8;
 
 function fichaNueva(id, nombre) {
@@ -28,11 +36,15 @@ const SIN_COMP = Object.assign(fichaNueva('', ''), { conectado: false });
 export const coop = {
   s: null, host: false, nombre: 'Jugador', codigo: '', myId: '',
   modo: 'zonas', mixto: false, max: MAX_JUGADORES, // opciones de la sala (las decide el anfitrión)
+  vidas: 3, // versus: vidas por jugador (0 = sin límite, gana por bajas)
+  reglas: 'todos', tiempo: 300, radio: 2, det: false, // guerra: reglas del cuarto, duración (s), área (m), detección
   modoPartida: '', enPartida: false, listo: false, anfitrionSalio: false,
   jugadores: new Map(), // los demás (sin mí), en orden de llegada
   comp: SIN_COMP,       // el primero de los demás (tarjeta de compañero cuando son 2)
   // ganchos para la interfaz (screens.js / lobby.js)
   alUnirse: null, alSalir: null, alError: null, alEmpezar: null, alSala: null, alAnfitrionSalio: null,
+  anfitrionCallado: false, // invitado: el anfitrión lleva unos segundos sin dar señales (net.js 'host-silent')
+  alAnfitrionCallado: null, // fn(true|false)
 };
 
 let intervalo = 0;
@@ -60,6 +72,8 @@ export async function crear(nombre, opts) {
   coop.nombre = nombre;
   coop.modo = MODOS.includes(o.modo) ? o.modo : 'zonas';
   coop.mixto = !!o.mixto;
+  coop.vidas = Versus.vidasValidas(o.vidas);
+  ponerGuerra(o);
   coop.max = Math.max(2, Math.min(MAX_JUGADORES, (o.max | 0) || MAX_JUGADORES));
   coop.s = await net.createRoom({ name: nombre, max: coop.max });
   coop.host = true;
@@ -78,6 +92,14 @@ export async function unirse(codigo, nombre) {
   coop.myId = coop.s.myId;
   coop.max = coop.s.max || MAX_JUGADORES;
   cablear();
+}
+
+function ponerGuerra(o) {
+  if (!o) return;
+  if (o.reglas === 'todos' || o.reglas === 'equipos') coop.reglas = o.reglas;
+  if ('tiempo' in o) coop.tiempo = tiempoValido(o.tiempo);
+  if ('radio' in o) coop.radio = radioValido(o.radio);
+  if ('det' in o) coop.det = !!o.det;
 }
 
 export function enlace() { return coop.codigo ? net.inviteLink(coop.codigo) : ''; }
@@ -101,13 +123,18 @@ export function enviarA(id, m) {
 function mensajeSala() {
   const listos = {};
   for (const p of coop.jugadores.values()) listos[p.id] = !!p.listo;
-  return { t: 'sala', modo: coop.modo, mixto: coop.mixto, max: coop.max, listos };
+  return {
+    t: 'sala', modo: coop.modo, mixto: coop.mixto, max: coop.max, vidas: coop.vidas, esc: Esc.idActual(), listos,
+    reglas: coop.reglas, tiempo: coop.tiempo, radio: coop.radio, det: coop.det,
+  };
 }
 /** Anfitrión: cambia modo / mixto de la sala y avisa a todos. */
 export function configurar(opts) {
   if (!coop.host || coop.enPartida) return;
   if (opts && MODOS.includes(opts.modo)) coop.modo = opts.modo;
   if (opts && 'mixto' in opts) coop.mixto = !!opts.mixto;
+  if (opts && 'vidas' in opts) coop.vidas = Versus.vidasValidas(opts.vidas);
+  ponerGuerra(opts);
   enviar(mensajeSala());
   if (coop.alSala) coop.alSala();
 }
@@ -146,6 +173,7 @@ function cablear() {
   coop.jugadores.clear();
   actualizarComp();
   coop.anfitrionSalio = false;
+  coop.anfitrionCallado = false;
   coop.enPartida = false;
   coop.listo = false;
   s.on('peer-join', (p) => {
@@ -179,6 +207,9 @@ function cablear() {
     }, 0);
   });
   s.on('host-left', () => anfitrionSeFue());
+  // Anfitrión congelado (llamada, WhatsApp…): se avisa y se espera hasta 20 s antes de darlo por ido.
+  s.on('host-silent', () => { if (coop.s !== s || coop.anfitrionSalio) return; coop.anfitrionCallado = true; if (coop.alAnfitrionCallado) coop.alAnfitrionCallado(true); });
+  s.on('host-back', () => { if (coop.s !== s || !coop.anfitrionCallado) return; coop.anfitrionCallado = false; if (coop.alAnfitrionCallado) coop.alAnfitrionCallado(false); });
   s.on('message', (m, from) => {
     if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { return; } }
     if (m && typeof m === 'object' && typeof m.t === 'string') {
@@ -193,6 +224,7 @@ function cablear() {
 function anfitrionSeFue() {
   if (coop.anfitrionSalio) return;
   coop.anfitrionSalio = true;
+  if (coop.anfitrionCallado) { coop.anfitrionCallado = false; if (coop.alAnfitrionCallado) coop.alAnfitrionCallado(false); }
   coop.jugadores.clear(); actualizarComp();
   const enJuego = coop.enPartida && (G.estado === 'juego' || G.estado === 'pausa');
   if (enJuego) {
@@ -222,7 +254,10 @@ function recibir(m, from) {
       if (coop.host) return;
       if (MODOS.includes(m.modo)) coop.modo = m.modo;
       coop.mixto = !!m.mixto;
+      if (m.esc) Esc.elegir(m.esc, { temporal: true }); // escenario del anfitrión
+      if (m.vidas !== undefined) coop.vidas = Versus.vidasValidas(m.vidas);
       if (m.max) coop.max = m.max | 0;
+      ponerGuerra(m);
       if (m.listos) for (const id in m.listos) { const x = coop.jugadores.get(id); if (x) x.listo = !!m.listos[id]; }
       if (coop.alSala) coop.alSala();
       return;
@@ -256,6 +291,7 @@ function reiniciarFichas() {
 }
 
 function empezarLocal(m) {
+  if (!coop.host && m.esc) Esc.elegir(m.esc, { temporal: true });
   const modo = MODOS.includes(m.modo) ? m.modo : 'zonas';
   if (coop.enPartida) { // ya había una partida (p. ej. reinicio): se cierra limpia
     if (coop.modoPartida === 'zonas') Zonas.limpiar(); else Versus.limpiar();
@@ -274,9 +310,13 @@ export function empezar() {
   if (!coop.host || !coop.s) return false;
   if (!conectado()) return false;
   coop.s.setLocked(true);
-  const m = { t: 'start', modo: coop.modo, mixto: coop.mixto, wave: 1 };
+  const m = { t: 'start', modo: coop.modo, mixto: coop.mixto, wave: 1, esc: Esc.idActual() };
   if (coop.modo === 'zonas') m.q = Zonas.cuota(1, total());
-  else Object.assign(m, Versus.preparar(coop.modo, repartoEquipos()));
+  else if (coop.modo === 'cuarto') {
+    const eq = repartoEquipos();
+    Object.assign(m, Versus.preparar(coop.reglas, eq), { vidas: coop.vidas, tiempo: coop.tiempo, reglas: coop.reglas, det: coop.det, mixto: false },
+      Cuarto.preparar(Object.keys(eq), coop.radio, coop.reglas === 'equipos' ? eq : null));
+  } else Object.assign(m, Versus.preparar(coop.modo, repartoEquipos()), { vidas: coop.vidas, tiempo: coop.tiempo });
   enviar(m);
   empezarLocal(m);
   return true;
@@ -310,4 +350,9 @@ export function cerrar() {
   coop.s = null; coop.codigo = ''; coop.myId = '';
   coop.jugadores.clear(); actualizarComp();
   coop.enPartida = false; coop.modoPartida = ''; coop.listo = false;
+  if (coop.anfitrionCallado) { coop.anfitrionCallado = false; if (coop.alAnfitrionCallado) coop.alAnfitrionCallado(false); }
+  Esc.soltarTemporal();
 }
+
+/** ¿Sigue abierta la sala? (para "Volver a la sala" del invitado) */
+export function salaViva() { return !!coop.s && !coop.anfitrionSalio && !coop.s.closed; }
