@@ -120,17 +120,30 @@ export function iniciarCamara(video) {
   return p;
 }
 
+// Volver al menú con la cámara abriéndose y jugar otra vez: la nueva espera a que la anterior llegue y se apague
+// (muchos celulares no pueden tener dos abiertas). Como mucho 5 s, por si el celular nunca responde.
+let abriendo = null;
 async function conectar(video, mio) {
   camara.intentada = true;
   camara.pidiendo = true;
-  let stream = null;
+  let stream = null, soltar = null;
+  const previa = abriendo, mia = new Promise((res) => { soltar = res; });
+  abriendo = mia;
+  const llego = () => { soltar(); if (abriendo === mia) abriendo = null; };
   try {
     const md = navigator.mediaDevices;
     if (!md || !md.getUserMedia) throw new Error('sin-api');
+    if (previa) {
+      let reloj = 0;
+      await Promise.race([previa, new Promise((res) => { reloj = setTimeout(res, 5000); })]);
+      clearTimeout(reloj);
+      if (mio !== turno) return false;
+    }
     stream = await abrir(md);
     if (mio !== turno) { parar(stream); return false; } // volvió al menú con el permiso en pantalla
     stream = await principal(md, stream);
     if (mio !== turno) { parar(stream); return false; }
+    llego();
     const pista = stream.getVideoTracks()[0];
     if (!pista || pista.readyState === 'ended') throw error('NotReadableError');
     camara.stream = stream;
@@ -160,6 +173,7 @@ async function conectar(video, mio) {
     camara.activa = false;
     camara.error = e && e.message === 'sin-api' ? 'sin-api' : (e && e.name) || 'error';
   } finally {
+    llego();
     if (mio === turno) camara.pidiendo = false;
   }
   return camara.activa;
@@ -180,7 +194,8 @@ function perder() {
 /** Apaga la cámara (al volver al menú: ahorra batería). La próxima partida la vuelve a pedir. */
 export function detenerCamara(video) {
   const s = camara.stream;
-  if (!camara.activa && !s && !enCurso) return false;
+  // también si Android ya se la había quitado: si no, el reintento pendiente la prendía en el menú
+  if (!camara.activa && !s && !enCurso) { camara.perdida = false; return false; }
   turno++; enCurso = null; // si todavía se estaba pidiendo, lo que llegue se apaga
   soltarEstado();
   if (s) parar(s);
