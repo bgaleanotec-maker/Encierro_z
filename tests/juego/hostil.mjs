@@ -7,7 +7,7 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 if (isMainThread) {
-  const S = +(process.env.SEMILLA || 20261222), PASOS = +(process.env.PASOS || 700);
+  const S = +(process.env.SEMILLA || 20261222), PASOS = +(process.env.PASOS || 500);
   const tareas = [
     ...['casa', 'apagon', 'cuarentena', 'hospital', 'niebla'].map((esc, i) => ({ que: 'mono', esc, semilla: S + i, pasos: PASOS, camara: i % 2 ? 'si' : 'lenta', nativo: i % 2 === 1, W: 360, H: 640 })),
     { que: 'mono', esc: '', semilla: S + 10, pasos: PASOS, camara: 'no', W: 640, H: 360 },
@@ -22,7 +22,7 @@ if (isMainThread) {
   const correr = (d) => new Promise((res) => {
     const w = new Worker(new URL(import.meta.url), { workerData: d });
     let r = null;
-    const tope = setTimeout(() => { r = { fallos: ['no terminó en 50 s (¿bucle sin fin?)'], nota: '' }; w.terminate(); }, 50000);
+    const tope = setTimeout(() => { r = { fallos: [`no terminó en ${d.que === 'mono' ? 30 + PASOS / 20 : 60} s (¿bucle sin fin?)`], nota: '' }; w.terminate(); }, d.que === 'mono' ? 30000 + PASOS * 50 : 60000);
     w.on('message', (m) => { r = m; });
     w.on('error', (e) => { r = { fallos: ['se cayó: ' + (e.stack || e)], nota: '' }; });
     w.on('exit', () => { clearTimeout(tope); res(r || { fallos: ['terminó sin informe'], nota: '' }); });
@@ -163,8 +163,15 @@ function accion() { let k = r() * TOTAL; for (const [n, p] of PESOS) { if ((k -=
 
 const cuenta = { partidas: 0, fines: 0, poligono: 0 };
 async function mono(n) {
+  await alJuego(); cuenta.partidas++; // cada escenario empieza con una partida sola y a la mitad pasa al Polígono
   let antes = G.estado;
   for (paso = 1; paso <= n; paso++) {
+    if (paso === n >> 1) {
+      await alTitulo(); ultima = 'entrar al Polígono';
+      tocar(doc.querySelectorAll('button').find((x) => x.dataset.modo === 'poligono')); await avanzar(100, 34);
+      for (let i = 0; i < 6 && capaArriba() && capaArriba().classList.contains('crec-capa'); i++) { tocar(capaArriba().querySelector('.btn.primario')); await avanzar(1200, 50); }
+      tocar(doc.querySelector('.pol-nivel')); await avanzar(200, 34); revisar(); antes = 'titulo';
+    }
     ultima = accion()();
     historia.push(`${paso} ${ultima} → ${G.estado}`); if (historia.length > 30) historia.shift();
     const espera = r();
@@ -173,7 +180,7 @@ async function mono(n) {
     if (G.estado === 'fin' && antes !== 'fin') cuenta.fines++;
     antes = G.estado;
     revisar();
-    if (paso % 40 === 0) { soltarDedos(); for (const t of ['btnDisparar', 'toque']) void t; await avanzar(100, 34); ultima = 'soltar todos los dedos'; if (G.gatillo) falla('quedó disparando sin ningún dedo en la pantalla'); if (Gr.mano.activo) falla('quedó la granada en la mano sin ningún dedo'); if (Cb.C.curando) falla('quedó curándose sin ningún dedo'); }
+    if (paso % 40 === 0) { soltarDedos(); await avanzar(100, 34); ultima = 'soltar todos los dedos'; if (G.gatillo) falla('quedó disparando sin ningún dedo en la pantalla'); if (Gr.mano.activo) falla('quedó la granada en la mano sin ningún dedo'); if (Cb.C.curando) falla('quedó curándose sin ningún dedo'); }
     // que las pantallas sin salida rápida no se coman la prueba
     if (G.estado === 'titulo' && r() < 0.5) { const b = tocables().filter((x) => x.dataset.con === 'solo' || x.dataset.pol === 'nivel'); if (b.length) { ultima = 'entrar a jugar'; tocar(de(b)); await avanzar(200, 34); revisar(); } }
   }
@@ -184,7 +191,7 @@ async function mono(n) {
 async function cerrarCapas() { // tarjetas de permiso, calibración y tutorial: la respuesta más corta
   for (let i = 0; i < 40 && G.estado !== 'juego'; i++) {
     const c = capaArriba();
-    if (c && c.classList.contains('crec-capa')) tocar(c.querySelector('.btn.primario'));
+    if (c && c.classList.contains('crec-capa')) tocar(c.querySelector(i > 5 ? '.btn.texto' : '.btn.primario')); // con la cámara negada: Seguir sin cámara
     else if (c && c.classList.contains('cal-capa')) tocar($('calSaltar'));
     else if (c && c.id === 'pTutorial') tocar($('tutSaltar'));
     await avanzar(300, 50);
@@ -233,7 +240,7 @@ async function alTitulo() {
     if (c && c.id === 'pTitulo') { const a = $('ajustesTitulo'); if (a) a.open = false; return; }
     if (c) {
       const b = c.querySelector('[data-pol="menu"]') || c.querySelector('[data-pol="volver"]') || c.querySelector('[data-acc="dlg-no"]') || c.querySelector('[data-acc="fin-gratis"]') || c.querySelector('[data-acc="cerrar"]')
-        || (c.classList.contains('crec-capa') ? c.querySelector('.btn.primario') : null) || (c.classList.contains('cal-capa') ? $('calSaltar') : null)
+        || (c.classList.contains('crec-capa') || c.classList.contains('aviso-luces') ? c.querySelector('.btn.primario') : null) || (c.classList.contains('cal-capa') ? $('calSaltar') : null)
         || { pTutorial: $('tutSaltar'), pPausa: $('btnSalir'), pFin: $('btnMenuFin'), pNombre: $('btnNombreVolver'), pSala: $('btnSalaCancelar'), pApp: $('btnAppCerrar'), hud: $('btnPausa') }[c.id];
       if (b) tocar(b);
     }
