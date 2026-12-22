@@ -71,6 +71,9 @@ export const COBRO = congelar({
     modosGratis: ['zombis', 'poligono'],
     // ¿Se pueden crear salas gratis tras la prueba? No: vienen con el Pase. Entrar a la de un amigo, siempre.
     crearSalaGratis: false,
+    // ¿Guerra queda gratis tras la prueba (jugarla y crear sus salas)? Pendiente de la decisión de Brian.
+    // Es el ÚNICO valor que hay que cambiar: true = Guerra gratis siempre; false = con el Pase tras la prueba.
+    guerraGratis: false,
     // Tras la prueba, armas en la sala de un amigo: las mismas que lleva el invitado de la web, para que
     // instalar la app nunca deje a nadie con menos.
     armasSalaAjena: ['pistola', 'escopeta'],

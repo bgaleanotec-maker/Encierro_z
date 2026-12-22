@@ -212,6 +212,8 @@ await prueba('bloqueos: antes y durante la prueba todo abierto; después, pistol
   assert.equal(C.bloqueoArma(rifle, 'zombis', fin, true), 'pase');
   assert.equal(C.modoPermitido('poligono', fin), true);
   assert.equal(C.modoPermitido('guerra', fin), false);
+  assert.equal(C.salaPermitida(fin, 'guerra'), false, 'sala de Guerra tras la prueba: con el Pase');
+  assert.equal(C.REGLAS.guerraGratis, false, 'Guerra gratis: sin decidir (false)');
   // con Pase vuelve todo
   C.otorgar('pase_encierro', { expira: fin + 90 * DIA, fuente: 'play' }, fin);
   assert.equal(C.bloqueoArma(rifle, 'zombis', fin + DIA), null);
@@ -374,4 +376,23 @@ await prueba('atrasar el reloj no alarga los paquetes; un reloj dañado no le qu
   assert.equal(P.horaSegura(T0 - 400 * DIA), T0 - 400 * DIA, 'salto enorme: el reloj estaba dañado');
 });
 
+// Un solo valor decide si Guerra queda gratis: copia de www/js con guerraGratis: true.
+{
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guerra-gratis-'));
+  fs.cpSync(new URL('../../www', import.meta.url), dir, { recursive: true });
+  const cfg = path.join(dir, 'js', 'cobro-config.js');
+  fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace('guerraGratis: false', 'guerraGratis: true'));
+  datos.clear();
+  const C2 = await import(new URL('file://' + path.join(dir, 'js', 'cuenta.js')).href);
+  pruebaDesde(T0);
+  C2._reiniciarParaPruebas();
+  const fin = T0 + 3 * DIA;
+  assert.equal(C2.todoDesbloqueado(fin), false, 'la prueba ya terminó');
+  assert.equal(C2.modoPermitido('guerra', fin), true, 'guerraGratis: Guerra gratis tras la prueba');
+  assert.equal(C2.salaPermitida(fin, 'guerra'), true, 'guerraGratis: crea salas de Guerra');
+  assert.equal(C2.salaPermitida(fin), false, 'guerraGratis no regala las salas de Zombis');
+  fs.rmSync(dir, { recursive: true, force: true });
+  pasadas++; console.log('ok - guerraGratis: un solo valor abre Guerra y sus salas, y nada más');
+}
 console.log(`\n${pasadas} pruebas pasaron`);

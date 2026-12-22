@@ -523,9 +523,10 @@ function cerrarApp() {
 }
 
 // ------------------------------------------------------------ coop
+let salaDeGuerra = false; // la sala que se va a crear es de Guerra (cobro-config: guerraGratis)
 function pedirNombre(modo, codigo) {
   if (modo === 'crear' && INVITADO) { mostrar('pTitulo'); return; } // sin la app no se crean salas
-  if (modo === 'crear' && TiendaUI.salaBloqueada()) { mostrar('pTitulo'); return; } // tras la prueba, crear salas viene con el Pase
+  if (modo === 'crear' && TiendaUI.salaBloqueada(salaDeGuerra ? 'guerra' : 'zombis')) { mostrar('pTitulo'); return; } // tras la prueba, crear salas viene con el Pase
   modoNombre = modo;
   codigoInvitacion = codigo || null;
   pedirEnlaceModo = false;
@@ -721,7 +722,7 @@ export function iniciarPantallas() {
   // Selector de modos (Zombis / Guerra / Polígono…): www/js/modos-ui.js; contrato de ctx.ui en modos/registro.js
   ModosUI.iniciar({
     jugarSolo: () => $('btnSolo').click(),
-    crearSala: (o) => { if (INVITADO) { mostrar('pTitulo'); return; } if (o) Lobby.elegir(o); pedirNombre('crear'); },
+    crearSala: (o) => { if (INVITADO) { mostrar('pTitulo'); return; } if (o) Lobby.elegir(o); salaDeGuerra = !!(o && (o.modo === 'cuarto' || o.modo === 'guerra')); pedirNombre('crear'); salaDeGuerra = false; },
     prepararSensores, conTutorial, antesDeJugar: (fn) => EscUI.antesDeJugar(fn, ocultarPantallas),
     mostrar, ocultarPantallas, volverAlMenu: () => salirAlMenu(),
   });

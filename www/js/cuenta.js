@@ -313,10 +313,11 @@ export function escenarioPermitido(id, ahora = hora()) {
 }
 /** ¿Puede jugar este modo por su cuenta? Unirse por invitación siempre es gratis. */
 export function modoPermitido(id, ahora = hora()) {
-  return REGLAS.modosGratis.includes(id) || todoDesbloqueado(ahora);
+  return REGLAS.modosGratis.includes(id) || (id === 'guerra' && REGLAS.guerraGratis === true) || todoDesbloqueado(ahora);
 }
-/** ¿Puede CREAR salas? Tras la prueba vienen con el Pase. */
-export function salaPermitida(ahora = hora()) {
+/** ¿Puede CREAR salas? Tras la prueba vienen con el Pase (las de Guerra, gratis si guerraGratis). modo: 'zombis' | 'guerra'. */
+export function salaPermitida(ahora = hora(), modo = 'zombis') {
+  if (modo === 'guerra' && REGLAS.guerraGratis === true) return true;
   return REGLAS.crearSalaGratis === true || todoDesbloqueado(ahora);
 }
 

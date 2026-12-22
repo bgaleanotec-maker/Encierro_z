@@ -396,8 +396,8 @@ function candadoModo(def, con) {
   return { texto: t('tienda.modoCandado'), alTocar: () => abrir({ enfoque: Cuenta.ID_PASE, mensaje: t('tienda.modoConPase') }) };
 }
 /** true si crear una sala necesita el Pase (y abre la tienda en él). La llama screens.js antes de crearla. */
-export function salaBloqueada() {
-  if (!capa || Cuenta.salaPermitida()) return false;
+export function salaBloqueada(modo) {
+  if (!capa || Cuenta.salaPermitida(undefined, modo === 'guerra' ? 'guerra' : 'zombis')) return false;
   abrir({ enfoque: Cuenta.ID_PASE, mensaje: t('tienda.salaConPase') });
   return true;
 }
