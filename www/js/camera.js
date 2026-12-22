@@ -310,7 +310,8 @@ export function revisarSalud(video, dt, sinBrillo) {
   salud.avanza = primera || avanzaT || avanzaF || avanzaC;
   salud.congelada = !salud.avanza;
   salud.negra = m.luz >= 0 && m.luz < UMBRAL_NEGRA;
-  salud.oscura = m.luz >= 0 && m.luz < UMBRAL_OSCURA;
+  // para salir de "poca luz" pide un poco más que para entrar: en el borde, el brillo y el aviso no parpadean
+  salud.oscura = m.luz >= 0 && m.luz < UMBRAL_OSCURA * (salud.oscura ? 1.4 : 1);
   if (salud.negra || salud.congelada) { salud.malaT += paso; salud.buenas = 0; } else { salud.malaT = 0; salud.buenas++; }
   if (!salud.virtual && salud.malaT >= SEG_A_VIRTUAL - 1e-6) { salud.virtual = true; salud.cambios++; }
   else if (salud.virtual && salud.buenas >= 2) { salud.virtual = false; salud.cambios++; }

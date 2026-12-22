@@ -17,7 +17,7 @@ let linternaPedida = false, cerrado = false, aviso = null;
 /** Brillo del video: el ajuste de la persona, más un empujón automático cuando la imagen llega oscura. */
 export function brilloVideo() {
   const base = Math.max(BRILLO_MIN, Math.min(BRILLO_MAX, +settings.brillo || 1));
-  if (!camara.activa || salud.virtual || !salud.oscura || salud.luz < 0) return base;
+  if (!camara.activa || salud.virtual || salud.luz < 0) return base; // va de a poco: con 0,14 o más no aclara nada
   const extra = Math.max(1, Math.min(1.8, 0.14 / Math.max(0.02, salud.luz)));
   return Math.round(base * extra * 100) / 100;
 }

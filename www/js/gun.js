@@ -1273,7 +1273,8 @@ function dibujarArma0(ctx, e, espejo) {
   const lente = m.mira === 'punto' || m.mira === 'holo';
   // quieta = no se mueve ninguna pieza respecto a las otras ni la alumbra el fogonazo: sirve la foto
   const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 1 && Math.abs(est.tamborObj - est.tambor) < 0.003;
-  if (!((quieta || lente) && dibujarFoto(ctx, m, a, sinApoyo, quieta, lente))) {
+  const rapido = vaRapido();
+  if (!((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente))) {
     dibujarPartes(ctx, m.partes, sinApoyo);
     if (lente) dibujarLente(ctx, m);
   }
@@ -1304,6 +1305,15 @@ function dibujarPartes(ctx, partes, sinApoyo) {
 const MARGEN = 48; // px alrededor de la pantalla que se guardan (al balancearse, esa parte entra)
 const foto = { ok: false, m: null, esc: 0, F: 0, W: 0, H: 0, cal: -1, luz: 0, x0: 0, y0: 0, w: 0, h: 0, G: new Float64Array(6), pose: { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }, hechas: 0, usadas: 0 };
 const guia = new Float64Array(6);
+const antes = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }; // pose del cuadro anterior
+/** Retroceso o giro brusco: la foto serviría menos de seis cuadros y hacerla cuesta más que dibujar directo. */
+function vaRapido() {
+  const p = antes;
+  const v = Math.max(Math.abs(pose.pitch - p.pitch) / 0.006, Math.abs(pose.yaw - p.yaw) / 0.006, Math.abs(pose.roll - p.roll) / 0.05,
+    Math.abs(pose.x - p.x) / 0.003, Math.abs(pose.y - p.y) / 0.003, Math.abs(pose.z - p.z) / 0.003);
+  p.x = pose.x; p.y = pose.y; p.z = pose.z; p.pitch = pose.pitch; p.yaw = pose.yaw; p.roll = pose.roll;
+  return v > 1 / 6;
+}
 let lienzo = null, lctx = null;
 /** Cuántas veces se dibujó y cuántas se copió la foto (pruebas y mediciones). */
 export const estadoFoto = foto;
@@ -1339,12 +1349,12 @@ function medirPartes(partes, sinApoyo) { // rectángulo que ocupa el arma en la 
   return foto.w > 0 && foto.h > 0;
 }
 /** Dibuja el arma desde la foto (la rehace si hace falta). false = no se pudo: se dibuja directo. */
-function dibujarFoto(ctx, m, a, sinApoyo, quieta, lente) {
+function dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente) {
   const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0; // píxeles del lienzo por px de pantalla
   if (!(esc > 0) || typeof document === 'undefined') return false;
-  puntosGuia(m);
   const Q = foto.G;
   if (!quieta || !sirveFoto(m, esc)) {
+    if (rapido && !lente) return false;
     if (lienzo === null) {
       try { lienzo = document.createElement('canvas'); lienzo.id = 'lienzoArma'; lctx = lienzo.getContext('2d'); } catch (e) { lctx = null; }
       if (!lctx) lienzo = false;
@@ -1358,11 +1368,13 @@ function dibujarFoto(ctx, m, a, sinApoyo, quieta, lente) {
     lctx.setTransform(esc, 0, 0, esc, -foto.x0 * esc, -foto.y0 * esc);
     dibujarPartes(lctx, m.partes, sinApoyo);
     if (lente) dibujarLente(lctx, m);
+    puntosGuia(m);
     Q.set(guia);
     const p = foto.pose; p.x = pose.x; p.y = pose.y; p.z = pose.z; p.pitch = pose.pitch; p.yaw = pose.yaw; p.roll = pose.roll;
     foto.m = m; foto.esc = esc; foto.F = F; foto.W = cam.W; foto.H = cam.H; foto.cal = calidad * 4 + calidadFx(); foto.luz = luzAmbiente.contraste;
     foto.ok = quieta; foto.hechas++;
   }
+  puntosGuia(m);
   // transformación afín que lleva los tres puntos guía de la foto a donde están ahora
   const x2 = Q[2] - Q[0], y2 = Q[3] - Q[1], x3 = Q[4] - Q[0], y3 = Q[5] - Q[1], d = x2 * y3 - x3 * y2;
   let ta = 1, tb = 0, tc = 0, td = 1;

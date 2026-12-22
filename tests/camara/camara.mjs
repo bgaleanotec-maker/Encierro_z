@@ -111,6 +111,18 @@ ok(cel.ordenes.length >= 1 && cel.ordenes.every((o) => o.exposureCompensation <=
 im.luz = 0.85; seg(4); await dormir(2);
 ok(cel.ordenes.at(-1).exposureCompensation === 0, 'prenden la luz: quita la exposición extra (la imagen no queda blanca)');
 
+// ---------------------------------------------------------------- luz en el borde
+cel.caps = {};
+const L = await import('../../www/js/luz.js');
+let saltos = 0, avisosLuz = 0, bAnt = 0, oAnt = null;
+for (let i = 0; i < 20; i++) {
+  im.luz = i % 2 ? 0.078 : 0.084; C.revisarSalud(video, 1);
+  const b = L.brilloVideo(); if (i > 1 && Math.abs(b - bAnt) > 0.2) saltos++; bAnt = b;
+  if (oAnt !== null && salud.oscura !== oAnt) avisosLuz++; oAnt = salud.oscura;
+}
+ok(saltos === 0 && avisosLuz <= 1, `luz justo en el límite: el brillo no salta (${saltos}) ni el aviso parpadea (${avisosLuz})`);
+im.luz = 0.45; seg(3);
+
 // ---------------------------------------------------------------- se pierde en plena partida
 let avisos = 0; C.alPerderCamara(() => avisos++);
 una().terminar();
