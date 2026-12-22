@@ -33,7 +33,7 @@ export function nombreZona(n) {
 export const z = {
   n: 1, k: 0, q: 0, limpia: false, victoria: false, razon: '',
   revivir: new Map(), // (anfitrión) id caído -> bajas del equipo desde que cayó
-  invulT: 0, timer: 0,
+  invulT: 0, timer: 0, esperaPausados: ESPERA_PAUSADOS_MS,
 };
 
 // ------------------------------------------------------------ ganchos del juego
@@ -202,7 +202,7 @@ function revisarPausados() {
     else if (p.pausaDesde) desde = Math.max(desde, p.pausaDesde);
     else return;
   }
-  if (caidos && desde && ahora - desde > ESPERA_PAUSADOS_MS) finPartida();
+  if (caidos && desde && ahora - desde > z.esperaPausados) finPartida();
 }
 function contarBaja(fromId) {
   if (G.modo !== modo || z.limpia || G.estado === 'fin' || G.estado === 'titulo') return;
