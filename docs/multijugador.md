@@ -129,6 +129,8 @@ Para otros controles (p. ej. deslizar en `input.js`): `import { mover, esquivar 
 
 Otras pruebas: `node tests/net/reconexion.mjs` y `node tests/net/mensajes.mjs` (PeerJS de mentira, sin internet) y
 `node tests/net/sala-juego.mjs` (tres páginas: fin, vidas, pausas, listos y mensajes falsos).
+
+En Guerra, quien cae reaparece a los 3 s aunque esté en pausa o con otra app encima: pausar no evita que lo eliminen (`node tests/guerra/evasion.mjs`).
 Guerra a velocidad real, con un reloj distinto por celular: `node tests/guerra/partidas.mjs` (3 y 8 bots; con 2 o 4, pásalo como argumento), `casos.mjs`, `dano.mjs`,
 `topes.mjs` y `cruces.mjs`. Contra el juego construido: `construido.mjs`.
 

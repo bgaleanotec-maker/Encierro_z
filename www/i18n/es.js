@@ -681,4 +681,8 @@ export default {
   'errores.copiar': 'Copiar informe de fallos',
   'errores.copiado': 'Informe copiado. Pégalo en el mensaje que nos escribas.',
   'errores.noCopio': 'No se pudo copiar el informe.',
+  // Guerra en el mismo cuarto: tope para sincronizar en plena pelea
+  'cu.topeQueda': 'Tienes {n} s sin recibir daño para terminar.',
+  'cu.topeFin': 'Se acabó el tiempo: ya te pueden dar.',
+  'cu.resincEspera': 'Podrás resincronizar en {n} s.',
 };
