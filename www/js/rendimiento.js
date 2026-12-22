@@ -1,7 +1,9 @@
 // Gobernador de calidad (el único del juego): mide cuánto dura cada cuadro y, si el celular no da, baja la
 // calidad por escalones: primero los efectos (partículas, humo, sombreado del arma, sombras) y solo al final
 // la resolución del lienzo, para que la imagen no se vea pixelada antes de tiempo. Cuando vuelve a ir
-// fluido, sube de a uno. armas/calidad.js lee de aquí (efectos()); no hay otro gobernador.
+// fluido, sube de a uno. Dos cuidados: si bajar la resolución no lo hizo más rápido (el celular limita a 30
+// cuadros, o lo lento es otra cosa) la devuelve, y si subir falla, espera cada vez más antes de volver a
+// intentarlo, para que la imagen no cambie a cada rato. armas/calidad.js lee de aquí (efectos()); no hay otro gobernador.
 // Ajuste "Calidad": auto (por defecto) | alta (fija, escalón 0) | ahorro (fija, último escalón; batería).
 // Metas en docs/v2/rendimiento.md: 50-60 fps en gama baja (Helio G85 / Snapdragon 680).
 
@@ -16,12 +18,20 @@ export const ESCALONES = [
 export const MINIMO = ESCALONES.length - 1;
 export const LENTO_MS = 20;    // un cuadro de más de 20 ms = menos de 50 fps
 export const BAJAR_TRAS = 2;   // s seguidos lentos para bajar
-export const FLUIDO_MS = 14.5; // por debajo, va sobrado
+export const FLUIDO_MS = 17.6; // cumple los 60 (en una pantalla de 60 Hz un cuadro nunca dura menos de 16,7)
 export const SUBIR_TRAS = 6;   // s seguidos fluidos para subir
 const ESPERA_SUBIR = 10;       // tras bajar, no intentar subir antes (evita el sube y baja)
+const ESPERA_MAX = 160;        // se duplica con cada subida fallida, hasta esto
+const FALLIDA = 20;            // s: si baja antes de este tiempo, la subida falló
+const GANANCIA = 0.92;         // bajar la resolución debe dejar el cuadro al menos 8 % más corto
+const PRIMER_RECORTE = ESCALONES.findIndex((e) => e.dpr < ESCALONES[0].dpr); // primer escalón con menos resolución
+const DPR_AUTO_MIN = 1.25;     // en automático nunca menos: en una pantalla densa, 1 se ve en cuadros
 
 export const rend = {
   modo: 'auto', escalon: 0, media: 16.7, lentoT: 0, fluidoT: 0, esperaT: 0, cambios: 0,
+  lentoN: 0, antes: 0,                       // cuadros lentos seguidos; ms por cuadro antes de recortar la resolución
+  espera: ESPERA_SUBIR, aPrueba: false, desdeSubida: 0, // espera vigente tras bajar; ¿la última subida aguanta?
+  sinGananciaT: 0,                           // s en los que no se vuelve a recortar la resolución (no sirvió)
 };
 const oyentes = new Set();
 export function alCambiar(f) { oyentes.add(f); return () => oyentes.delete(f); }
@@ -31,12 +41,14 @@ export function actual() { return ESCALONES[rend.escalon]; }
 
 /** 'auto' | 'alta' | 'ahorro' */
 export function ponerModo(m) {
+  const m0 = rend.modo;
   rend.modo = m === 'alta' || m === 'ahorro' ? m : 'auto';
   const antes = rend.escalon;
   if (rend.modo === 'alta') rend.escalon = 0;
   else if (rend.modo === 'ahorro') rend.escalon = ESCALONES.length - 1;
-  rend.lentoT = rend.fluidoT = 0;
-  if (rend.escalon !== antes) avisar();
+  rend.lentoT = rend.fluidoT = rend.lentoN = rend.antes = rend.sinGananciaT = rend.esperaT = 0;
+  rend.espera = ESPERA_SUBIR; rend.aPrueba = false; rend.media = 16.7;
+  if (rend.escalon !== antes || rend.modo !== m0) avisar();
   return rend.modo;
 }
 
@@ -50,24 +62,48 @@ export function medirCuadro(ms) {
   if (rend.modo !== 'auto') return false;
   const s = ms / 1000;
   if (rend.esperaT > 0) rend.esperaT -= s;
-  if (rend.media > LENTO_MS) { rend.lentoT += s; rend.fluidoT = 0; } else rend.lentoT = 0;
+  if (rend.sinGananciaT > 0) rend.sinGananciaT -= s;
+  rend.desdeSubida += s;
+  if (rend.aPrueba && rend.desdeSubida > FALLIDA * 2) { rend.aPrueba = false; rend.espera = ESPERA_SUBIR; } // aguantó
+  if (rend.media > LENTO_MS) { rend.lentoT += s; rend.lentoN++; rend.fluidoT = 0; } else { rend.lentoT = 0; rend.lentoN = 0; }
   if (rend.media < FLUIDO_MS) rend.fluidoT += s; else rend.fluidoT = 0;
-  if (rend.lentoT >= BAJAR_TRAS && rend.escalon < ESCALONES.length - 1) {
-    rend.escalon++; rend.lentoT = 0; rend.esperaT = ESPERA_SUBIR; rend.cambios++;
-    rend.media = 16.7; // empezar a medir de nuevo con la calidad nueva
-    avisar();
-    return true;
+  if (rend.lentoT >= BAJAR_TRAS) {
+    const ahora = rend.lentoT * 1000 / rend.lentoN; // ms por cuadro mientras fue lento
+    const e = rend.escalon;
+    if (e >= PRIMER_RECORTE && rend.antes && ahora > rend.antes * GANANCIA) {
+      // con menos resolución va igual de lento: se devuelve la nitidez
+      rend.antes = 0; rend.sinGananciaT = ESPERA_MAX;
+      return cambiar(e - 1);
+    }
+    const puede = e < MINIMO && !(e + 1 >= PRIMER_RECORTE && rend.sinGananciaT > 0);
+    if (puede) {
+      if (rend.aPrueba && rend.desdeSubida < FALLIDA) rend.espera = Math.min(ESPERA_MAX, rend.espera * 2);
+      rend.aPrueba = false;
+      rend.antes = e + 1 >= PRIMER_RECORTE ? ahora : 0;
+      return cambiar(e + 1);
+    }
+    rend.lentoT = 0; rend.lentoN = 0;
   }
   if (rend.fluidoT >= SUBIR_TRAS && rend.esperaT <= 0 && rend.escalon > 0) {
-    rend.escalon--; rend.fluidoT = 0; rend.esperaT = ESPERA_SUBIR * 0.5; rend.cambios++;
-    avisar();
-    return true;
+    rend.antes = 0; rend.aPrueba = true; rend.desdeSubida = 0;
+    return cambiar(rend.escalon - 1, 0);
   }
   return false;
 }
+function cambiar(e, espera) {
+  rend.escalon = e; rend.cambios++;
+  rend.lentoT = 0; rend.lentoN = 0; rend.fluidoT = 0;
+  rend.esperaT = espera === undefined ? rend.espera : espera;
+  rend.media = 16.7; // empezar a medir de nuevo con la calidad nueva
+  avisar();
+  return true;
+}
 
 /** Densidad de píxeles a usar (la del equipo, con el tope del escalón). */
-export function dpr(equipo) { return Math.max(1, Math.min(actual().dpr, equipo || 1)); }
+export function dpr(equipo) {
+  const tope = rend.modo === 'ahorro' ? actual().dpr : Math.max(DPR_AUTO_MIN, actual().dpr);
+  return Math.max(1, Math.min(tope, equipo || 1));
+}
 export function factorParticulas() { return actual().particulas; }
 export function sombras() { return actual().sombras; }
 export function efectos() { return actual().efectos; }

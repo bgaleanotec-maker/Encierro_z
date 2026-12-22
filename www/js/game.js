@@ -1,5 +1,5 @@
 // Núcleo del juego: estado, bucle, disparo, oleadas y dibujo.
-import { aim, actualizarPunteria, arrastrar, wrap } from './aim.js';
+import { aim, actualizarPunteria, centrarArrastre, wrap } from './aim.js';
 import { cam, ponerCamara } from './world.js';
 import * as Z from './enemies.js';
 import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde } from './fx.js';
@@ -86,6 +86,7 @@ export function nuevaPartida(coop) {
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
   G.municionLibre = false;
+  centrarArrastre();
   Z.limpiar(); limpiarFx(); FJ.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos();
   Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
   G.estado = 'juego';
@@ -447,7 +448,10 @@ export function redimensionar() {
   const c = G.canvas;
   G.dpr = Rend.dpr(window.devicePixelRatio || 1);
   G.W = Math.max(1, window.innerWidth); G.H = Math.max(1, window.innerHeight);
-  c.width = Math.round(G.W * G.dpr); c.height = Math.round(G.H * G.dpr);
+  // cambiar el tamaño borra el lienzo y vuelve a pedir memoria: solo si de verdad cambió
+  const w = Math.round(G.W * G.dpr), h = Math.round(G.H * G.dpr);
+  if (c.width !== w) c.width = w;
+  if (c.height !== h) c.height = h;
   c.style.width = G.W + 'px'; c.style.height = G.H + 'px';
 }
 
@@ -465,6 +469,7 @@ export function avanzar(dtReal) {
   let dt = dtReal > 0 ? dtReal : PASO_FIJO;
   if (dt > 0.5) dt = PASO_FIJO; // volvió de segundo plano: no simular el tiempo dormido
   reloj.acumulado += dt;
+  actualizarPunteria(Math.min(dt, 0.1)); // por cuadro dibujado: a 90 Hz la mira se mueve en todos los cuadros
   let n = 0;
   while (reloj.acumulado >= PASO_FIJO - 1e-9 && n < MAX_SUBPASOS) { simular(PASO_FIJO); reloj.acumulado -= PASO_FIJO; n++; }
   if (reloj.acumulado >= PASO_FIJO) { reloj.descartado += reloj.acumulado; reloj.acumulado = 0; }
@@ -474,8 +479,12 @@ export function avanzar(dtReal) {
   return n;
 }
 
+// En pantallas de 120 Hz o más se dibuja un cuadro de por medio (60 por segundo): el doble de cuadros gasta el
+// doble de batería y calienta. A 60 y 90 Hz se dibujan todos.
+const MIN_ENTRE_CUADROS = 9.5; // ms
 function cuadro(now) {
   requestAnimationFrame(cuadro);
+  if (now - ultimo >= 0 && now - ultimo < MIN_ENTRE_CUADROS) return;
   const dt = (now - ultimo) / 1000;
   ultimo = now;
   Rend.medirCuadro(dt * 1000);
@@ -484,13 +493,13 @@ function cuadro(now) {
 
 // Un paso de simulación + dibujo con el dt dado (exportado para pruebas: paso(1/60) = un cuadro a 60 fps).
 export function paso(dt) {
+  actualizarPunteria(dt);
   simular(dt);
   dibujar(dt);
 }
 
 function simular(dt) {
   G.t += dt;
-  actualizarPunteria(dt);
   linterna(G.estado === 'juego' && Esc.verCamara() && Esc.actual().capa === 'linterna'); // LED fijo en Apagón
   Esc.sincronizar(G.estado); // escenario, altura del celular y cuarto calibrado
   if (G.estado === 'juego') actualizar(dt);
