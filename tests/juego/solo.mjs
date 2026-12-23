@@ -31,6 +31,15 @@ ok(el('pTutorial').hidden === false, 'primer uso muestra el tutorial');
 const titulos = [];
 for (let i = 0; i < 3; i++) { titulos.push(el('tutTitulo').textContent); el('tutSiguiente').click(); }
 ok(titulos.length === 3 && titulos[0].includes('como un arma'), 'tutorial de 3 tarjetas: ' + titulos.join(' / '));
+// primera partida: guía con blanco antes de los zombis (guia.js)
+const Guia = await import(pathToFileURL(base + '/js/guia.js').href);
+const Gm = await import(pathToFileURL(base + '/js/game.js').href);
+ok(G.estado === 'juego' && G.oleada === 0 && Guia.guia.activa && Z.enemigos.filter((e) => !e.muerto).length === 0, 'tras el tutorial, guía con blanco y sin zombis');
+aim.dragYaw = Guia.guia.yaw; aim.dragPitch = Guia.guia.pitch; pasos(40);
+G.fuegoCd = 0; G.latch = false; G.gatillo = true; pasos(3); G.gatillo = false; pasos(45);
+Gm.recargar(); pasos(60 * 2.2);
+ok(!Guia.guia.activa && Guia.guia.paso === 3, 'guía: apuntar, disparar y recargar');
+aim.dragYaw = 0; aim.dragPitch = 0;
 ok(G.estado === 'juego' && G.oleada === 1, 'empieza la oleada 1');
 ok(el('hud').hidden === false, 'HUD visible');
 

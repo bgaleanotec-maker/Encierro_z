@@ -56,6 +56,11 @@ for (let i = 0; i < 3; i++) {
 }
 ok(/como un arma/.test(titulos[0]) && /derecha/.test(titulos[0]) && /recargar/.test(titulos[2]), 'tutorial vertical:\n      ' + titulos.join('\n      '));
 ok(G.estado === 'juego', 'empieza la partida');
+// la primera vez sale la guía con blanco antes de los zombis; aquí se salta
+const Guia = await import(pathToFileURL(base + '/js/guia.js').href);
+ok(Guia.guia.activa && G.oleada === 0, 'tras el tutorial sale la guía jugable (sin zombis aún)');
+Guia.saltar();
+ok(G.oleada === 1, 'Saltar la guía empieza la oleada 1');
 
 // sin giroscopio (visor del navegador): arrastrar en la mitad izquierda gira, en vertical
 pasos(60 * 6);

@@ -22,6 +22,7 @@ import { esInvitadoWeb } from './acceso.js';
 import * as Inv from './invitado.js';
 import { abrirFuera } from './puente.js';
 import * as Comodo from './comodo.js';
+import * as Guia from './guia.js';
 import { mundo as mundoZombis } from './enemies.js';
 
 const $ = (id) => document.getElementById(id);
@@ -236,8 +237,9 @@ function empezarSolo() {
   G.red = null;
   nuevaPartida(false);
   mostrar(null);
-  iniciarOleada(1);
-  avisarPunteria();
+  // La primera vez, guía jugable con un blanco (apuntar, disparar, recargar) y después la oleada 1.
+  if (Guia.toca()) Guia.iniciar(() => { if (G.estado === 'juego' || G.estado === 'pausa') iniciarOleada(1); });
+  else { iniciarOleada(1); avisarPunteria(); }
 }
 
 function conTutorial(fn) {
@@ -393,7 +395,7 @@ function tutorial(fin) {
     dibujarTut(i);
   };
   const terminar = () => {
-    settings.tutorialVisto = true; guardar();
+    settings.tutorialVisto = true; settings.guiaPendiente = true; guardar(); // la guía con blanco sale en la próxima partida solo
     repintarTut = null;
     $('tutSiguiente').onclick = $('tutSaltar').onclick = () => { if (!esperandoCamara) fin(); };
     fin();
@@ -722,7 +724,13 @@ export function iniciarPantallas() {
   // Selector de modos (Zombis / Guerra / Polígono…): www/js/modos-ui.js; contrato de ctx.ui en modos/registro.js
   ModosUI.iniciar({
     jugarSolo: () => $('btnSolo').click(),
-    crearSala: (o) => { if (INVITADO) { mostrar('pTitulo'); return; } if (o) Lobby.elegir(o); salaDeGuerra = !!(o && (o.modo === 'cuarto' || o.modo === 'guerra')); pedirNombre('crear'); salaDeGuerra = false; },
+    crearSala: (o) => {
+      if (INVITADO) { mostrar('pTitulo'); return; }
+      if (o) Lobby.elegir(o); salaDeGuerra = !!(o && (o.modo === 'cuarto' || o.modo === 'guerra')); pedirNombre('crear'); salaDeGuerra = false;
+      // Invitar en menos toques: si ya eligió el modo y tiene nombre guardado, la sala se crea de una vez
+      // (las opciones se cambian en la sala misma) y queda a un toque de WhatsApp.
+      if (o && settings.nombre && actual === 'pNombre') enviarNombre({ preventDefault() {} });
+    },
     prepararSensores, conTutorial, antesDeJugar: (fn) => EscUI.antesDeJugar(fn, ocultarPantallas),
     mostrar, ocultarPantallas, volverAlMenu: () => salirAlMenu(),
   });
@@ -748,6 +756,7 @@ export function iniciarPantallas() {
   });
   $('btnSalaCancelar').addEventListener('click', salirAlMenu);
   $('btnSeguir').addEventListener('click', () => { seguir(); reanudar(); mostrar(null); });
+  $('btnComoPausa').addEventListener('click', comoJugar); // a un toque, sin abrir Ajustes
   $('btnSalir').addEventListener('click', () => {
     // El anfitrión que sale termina la partida de todos: se pide confirmación (B2).
     if (Co.coop.host && Co.coop.enPartida && Co.conectado()) { pedirConfirmarSalida(true); return; }
