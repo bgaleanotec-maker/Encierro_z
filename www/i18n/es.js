@@ -796,6 +796,7 @@ export default {
   'reto.danadoTexto': 'El enlace llegó cortado o es de otra versión. Pide que te lo envíen de nuevo.',
   'reto.leGanaste': 'Le ganaste a {jugador}',
   'reto.teGano': 'Te ganó {jugador}',
+  'reto.marca': '{gana} le ganó a {pierde}',
   'reto.enviarResultado': 'Enviar el resultado',
   'reto.devolver': 'Devolver el reto',
   'reto.descargar': 'Descarga la app para devolver el reto',

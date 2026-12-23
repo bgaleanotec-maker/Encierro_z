@@ -111,7 +111,7 @@ async function compartirResultado() {
   try {
     c = document.createElement('canvas'); c.width = Comp.ANCHO; c.height = Comp.ALTO;
     const g = c.getContext('2d');
-    if (g) Comp.dibujarTarjeta(g, { titulo: CONFIG.nombre, valor: `${s.yo} - ${s.rival}`, etiqueta: t(s.empate ? 'vs.empate' : s.gane ? 'reto.leGanaste' : 'reto.teGano', { jugador: quien() }), modo: t('reto.nombre'), paga: quienPaga(), pie: String(CONFIG.webUrl || '').replace(/^https?:\/\//, '').replace(/\/+$/, '') });
+    if (g) Comp.dibujarTarjeta(g, { titulo: CONFIG.nombre, valor: `${Math.max(s.yo, s.rival)} - ${Math.min(s.yo, s.rival)}`, etiqueta: s.empate ? t('vs.empate') : t('reto.marca', { gana: s.gane ? yo() : quien(), pierde: s.gane ? quien() : yo() }), modo: t('reto.nombre'), paga: quienPaga(), pie: String(CONFIG.webUrl || '').replace(/^https?:\/\//, '').replace(/\/+$/, '') });
     else c = null;
   } catch (e) { c = null; }
   await Comp.compartir(c, textoResultado(), CONFIG.nombre);

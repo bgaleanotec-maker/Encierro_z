@@ -60,13 +60,13 @@ await Promise.all([
     // camina hacia J0 y lo ataca
     await P[0].js('v.yo.invulT = 0; return 1;');
     const d0 = await P[1].js(`const f = coop.jugadores.get('${ids[0]}'); return apuntar(f, 1.1);`);
-    let llego = false; for (let i = 0; i < 60 && !llego; i++) { const d = await P[1].js(`const f = coop.jugadores.get('${ids[0]}'); return apuntar(f, 1.1);`); llego = d < 1.9; await espera(100); }
+    let llego = false; for (let i = 0; i < 60 && !llego; i++) { const d = await P[1].js(`const f = coop.jugadores.get('${ids[0]}'); return apuntar(f, 1.1);`); llego = d < 1.7; await espera(100); }
     ok(llego, `infección: el zombi camina solo hacia donde mira (${d0.toFixed(0)} m)`);
     const hp0 = await P[0].js('return G.hp;');
-    await P[1].js(`apuntar(coop.jugadores.get('${ids[0]}'), 1.1); G.gatillo = true; await espera(120); G.gatillo = false; return 1;`); await espera(200);
+    await P[1].js(`apuntar(coop.jugadores.get('${ids[0]}'), 1.1); G.gatillo = true; await espera(500); G.gatillo = false; return 1;`); await espera(300);
     ok(await P[0].js('return G.hp;') === hp0 - 40, 'infección: el zarpazo quita 40');
     await P[0].js(`${cubrir} await espera(400); return Cub.cub.activo;`);
-    await espera(500); await P[1].js(`apuntar(coop.jugadores.get('${ids[0]}'), 1.1); G.gatillo = true; await espera(120); G.gatillo = false; return 1;`); await espera(200);
+    await espera(700); await P[1].js(`apuntar(coop.jugadores.get('${ids[0]}'), 1.1); G.gatillo = true; await espera(500); G.gatillo = false; return 1;`); await espera(300);
     ok(await P[0].js('return G.hp;') <= hp0 - 80, 'infección: la barricada no para las garras');
     await P[0].js('aim.dragPitch = 0; return 1;');
     // el soldado tumba al zombi y vuelve

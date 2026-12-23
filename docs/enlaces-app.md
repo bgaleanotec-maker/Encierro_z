@@ -1,6 +1,6 @@
 # Que el enlace de invitación abra la app
 
-El enlace que se manda por WhatsApp es `https://encierro-z.onrender.com/?sala=XXXXX`.
+El enlace que se manda por WhatsApp es `https://encierro-z.onrender.com/?sala=XXXXX`. El de un duelo que espera es `https://encierro-z.onrender.com/#reto=…` y sigue el mismo camino.
 
 ## Qué ya está hecho
 

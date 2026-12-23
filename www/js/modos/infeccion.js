@@ -113,34 +113,38 @@ export function dibujarManos(ctx, W, H2) {
   if (garra.cd > 0) { ctx.strokeStyle = '#ffcf4a'; ctx.beginPath(); ctx.arc(cx, cy, r + 5, -Math.PI / 2, -Math.PI / 2 + 6.2832 * (1 - garra.cd / CADENCIA)); ctx.stroke(); }
   ctx.restore();
 }
+// Piel muerta con luz desde arriba, en los tonos de la figura 3D del zombi: oscuros, para que no brillen en la noche.
 function brazo(ctx, bx, by, hx, hy, e, s, q) {
-  const a = Math.atan2(hy - by, hx - bx), nx = -Math.sin(a), ny = Math.cos(a), L = Math.hypot(hx - bx, hy - by);
-  ctx.save();
-  // antebrazo, más oscuro hacia el borde
-  const g = ctx.createLinearGradient(bx + nx * e * 1.6, by + ny * e * 1.6, bx - nx * e * 1.6, by - ny * e * 1.6);
-  g.addColorStop(0, '#3c4836'); g.addColorStop(0.45, '#8b9a78'); g.addColorStop(1, '#475340');
-  ctx.fillStyle = g; ctx.beginPath();
-  ctx.moveTo(bx + nx * e * 1.7, by + ny * e * 1.7); ctx.lineTo(hx + nx * e * 0.8, hy + ny * e * 0.8); ctx.lineTo(hx - nx * e * 0.8, hy - ny * e * 0.8); ctx.lineTo(bx - nx * e * 1.7, by - ny * e * 1.7); ctx.closePath(); ctx.fill();
-  // herida y venas
-  ctx.fillStyle = '#5c0b0c'; const m = 0.55; ctx.beginPath(); ctx.ellipse(bx + (hx - bx) * m, by + (hy - by) * m, e * 1.1, e * 0.45, a, 0, 6.2832); ctx.fill();
-  ctx.strokeStyle = 'rgba(40,52,38,0.8)'; ctx.lineWidth = e * 0.12; ctx.beginPath();
-  for (const k of [-0.5, 0.35]) { ctx.moveTo(bx + (hx - bx) * 0.3 + nx * e * k, by + (hy - by) * 0.3 + ny * e * k); ctx.lineTo(hx + nx * e * k * 0.7, hy + ny * e * k * 0.7); }
-  ctx.stroke();
-  // manga rota
-  ctx.fillStyle = '#2c2a27'; ctx.beginPath(); ctx.moveTo(bx + nx * e * 2, by + ny * e * 2);
-  for (let i = 0; i <= 6; i++) { const w = 1.9 - i * 0.63, l = L * (0.34 + (i % 2 ? 0.07 : 0)); ctx.lineTo(bx + Math.cos(a) * l + nx * e * w, by + Math.sin(a) * l + ny * e * w); }
-  ctx.lineTo(bx - nx * e * 2, by - ny * e * 2); ctx.closePath(); ctx.fill();
-  // mano y dedos en garra
+  const a = Math.atan2(hy - by, hx - bx), nx = -Math.sin(a), ny = Math.cos(a), L = Math.hypot(hx - bx, hy - by), P = (l, w) => [bx + Math.cos(a) * L * l + nx * e * w, by + Math.sin(a) * L * l + ny * e * w];
+  const piel = (x0, y0, x1, y1) => { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#1d1f1a'); g.addColorStop(0.34, '#5d5f4e'); g.addColorStop(0.5, '#74745f'); g.addColorStop(0.7, '#4b4d3f'); g.addColorStop(1, '#161814'); return g; };
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // antebrazo: ancho en el codo, delgado en la muñeca
+  ctx.fillStyle = piel(...P(0.5, 1.7), ...P(0.5, -1.7)); ctx.beginPath();
+  ctx.moveTo(...P(0, 1.8)); ctx.bezierCurveTo(...P(0.35, 2.1), ...P(0.7, 1.05), ...P(1, 0.82)); ctx.lineTo(...P(1, -0.82)); ctx.bezierCurveTo(...P(0.7, -1.05), ...P(0.35, -2.1), ...P(0, -1.8)); ctx.closePath(); ctx.fill();
+  // tendones, mugre y heridas viejas
+  ctx.strokeStyle = 'rgba(18,20,15,0.55)'; ctx.lineWidth = e * 0.1; ctx.beginPath();
+  for (const k of [-0.42, 0.05, 0.5]) { ctx.moveTo(...P(0.38, k * 1.7)); ctx.quadraticCurveTo(...P(0.7, k * 1.2), ...P(1, k)); } ctx.stroke();
+  for (let i = 0; i < 9; i++) { const m = Math.sin(i * 12.9 + s) * 0.5 + 0.5, w = Math.sin(i * 7.7 + s * 2) * 0.55; ctx.fillStyle = i % 3 ? 'rgba(20,18,13,0.35)' : 'rgba(74,14,12,0.55)'; ctx.beginPath(); ctx.ellipse(...P(0.35 + 0.6 * m, w), e * (0.18 + 0.2 * m), e * 0.12, a + i, 0, 6.2832); ctx.fill(); }
+  ctx.fillStyle = '#2b0707'; ctx.beginPath(); ctx.ellipse(...P(0.6, 0.2 * s), e * 1.05, e * 0.42, a, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = '#651311'; ctx.beginPath(); ctx.ellipse(...P(0.6, 0.12 * s), e * 0.82, e * 0.24, a + 0.05, 0, 6.2832); ctx.fill();
+  // manga de cuadros, rota
+  ctx.fillStyle = '#35110f'; ctx.beginPath(); ctx.moveTo(...P(-0.05, 2.3));
+  for (let i = 0; i <= 8; i++) ctx.lineTo(...P(0.3 + (i % 2 ? 0.09 : 0) + 0.03 * Math.sin(i * 5), 2.2 - i * 0.55)); ctx.lineTo(...P(-0.05, -2.3)); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(10,8,8,0.6)'; ctx.lineWidth = e * 0.28; ctx.beginPath(); for (const k of [-1.2, 0, 1.2]) { ctx.moveTo(...P(0, k)); ctx.lineTo(...P(0.27, k)); } for (const l of [0.08, 0.2]) { ctx.moveTo(...P(l, 1.6)); ctx.lineTo(...P(l, -1.6)); } ctx.stroke();
+  // mano y dedos en garra: borde oscuro, cuerpo y luz arriba
   ctx.translate(hx, hy); ctx.rotate(a + Math.PI / 2 - s * 0.25 * q);
-  ctx.fillStyle = '#7f8e6e'; ctx.beginPath(); ctx.ellipse(0, -e * 0.5, e * 1.05, e * 1.15, 0, 0, 6.2832); ctx.fill();
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const D = [];
   for (let i = 0; i < 5; i++) {
-    const pul = i === 4, x0 = pul ? -s * e * 0.9 : (i - 1.5) * e * 0.55, y0 = pul ? -e * 0.2 : -e * 1.3;
-    const x1 = pul ? -s * e * 1.6 : x0 * 1.45, y1 = pul ? -e * 1.1 : -e * (2.5 - Math.abs(i - 1.5) * 0.18), x2 = x1 - s * e * 0.3, y2 = y1 - e * (pul ? 0.5 : 0.95) + e * 0.8 * q;
-    ctx.strokeStyle = '#56634a'; ctx.lineWidth = e * 0.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    ctx.strokeStyle = '#8d9c7b'; ctx.lineWidth = e * 0.32; ctx.stroke();
-    ctx.strokeStyle = '#1b1c18'; ctx.lineWidth = e * 0.2; ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - s * e * 0.1, y2 - e * 0.42); ctx.stroke();
+    const pul = i === 4, x0 = pul ? -s * e * 0.8 : (i - 1.5) * e * 0.52, y0 = pul ? -e * 0.25 : -e * 1.15;
+    const x1 = pul ? -s * e * 1.45 : x0 * 1.4, y1 = pul ? -e * 1.05 : -e * (2.35 - Math.abs(i - 1.5) * 0.2); D.push([x0, y0, x1, y1, x1 - s * e * 0.28, y1 - e * (pul ? 0.45 : 0.85) + e * 0.8 * q]);
   }
-  ctx.fillStyle = 'rgba(92,11,12,0.85)'; ctx.beginPath(); ctx.ellipse(e * 0.2, -e * 0.7, e * 0.45, e * 0.3, 0.4, 0, 6.2832); ctx.fill();
+  const dedos = (color, w, dx) => { ctx.strokeStyle = color; ctx.lineWidth = e * w; ctx.beginPath(); for (const [x0, y0, x1, y1, x2, y2] of D) { ctx.moveTo(x0 + dx, y0); ctx.lineTo(x1 + dx, y1); ctx.lineTo(x2 + dx, y2); } ctx.stroke(); };
+  dedos('#15160f', 0.52, 0);
+  ctx.fillStyle = piel(-e * 1.1, 0, e * 1.1, 0); ctx.beginPath(); ctx.ellipse(0, -e * 0.45, e * 1.02, e * 1.12, 0, 0, 6.2832); ctx.fill();
+  dedos('#4e5041', 0.38, 0); dedos('rgba(134,132,108,0.55)', 0.13, -s * e * 0.06);
+  ctx.fillStyle = 'rgba(16,17,12,0.6)'; for (const [x0, y0, x1, y1] of D) { ctx.beginPath(); ctx.ellipse(x0, y0, e * 0.2, e * 0.13, 0, 0, 6.2832); ctx.ellipse(x1, y1, e * 0.17, e * 0.1, 0, 0, 6.2832); ctx.fill(); }
+  for (const [, , , , x2, y2] of D) { ctx.fillStyle = '#0d0d0a'; ctx.beginPath(); ctx.moveTo(x2 - e * 0.15, y2); ctx.lineTo(x2 + e * 0.15, y2); ctx.lineTo(x2 - s * e * 0.08, y2 - e * 0.55); ctx.closePath(); ctx.fill(); }
+  ctx.fillStyle = 'rgba(88,14,12,0.75)'; ctx.beginPath(); ctx.ellipse(e * 0.15, -e * 0.6, e * 0.5, e * 0.26, 0.5, 0, 6.2832); ctx.fill();
+  dedos('rgba(96,12,10,0.35)', 0.2, s * e * 0.05); // sangre seca
   ctx.restore();
 }

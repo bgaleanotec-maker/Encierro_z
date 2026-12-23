@@ -794,6 +794,7 @@ export default {
   'reto.danadoTexto': 'The link arrived cut off or is from another version. Ask them to send it again.',
   'reto.leGanaste': 'You beat {jugador}',
   'reto.teGano': '{jugador} beat you',
+  'reto.marca': '{gana} beat {pierde}',
   'reto.enviarResultado': 'Send the result',
   'reto.devolver': 'Challenge back',
   'reto.descargar': 'Get the app to challenge back',
