@@ -1,6 +1,6 @@
 // Zombis: tipos, generación, movimiento, impacto y dibujo procedimental.
 import { cam, proyectar, direccionPantalla, OJO, luzAmbiente } from './world.js';
-import { wrap } from './aim.js';
+import { wrap, aim } from './aim.js';
 import { sangre, impactoSuelo, marcaImpacto, danoDesde } from './fx.js';
 import { haptico } from './fx-haptics.js';
 import { sfxPisada } from './audio.js';
@@ -8,8 +8,10 @@ import { settings } from './settings.js';
 import * as FJ from './fisica-juego.js';
 import { sombras } from './rendimiento.js';
 
-// temblor de pantalla por las pisadas de los brutos (píxeles)
+// temblor por las pisadas de los brutos (píxeles). Ya no mueve el mundo (marea si la imagen de la cámara
+// se queda quieta): game.js lo pasa al arma al 30 % (comodo.js), y se apaga con el ajuste "Temblor de pantalla".
 let temblor = 0;
+export function temblorActual() { return settings.temblor !== false ? temblor : 0; }
 
 export const TIPOS = {
   walker: { id: 'walker', hp: 60, vel: 1.35, alto: 1.78, ancho: 0.52, dano: 10, ataque: 1.2, puntos: 100, empujeRes: 1 },
@@ -23,7 +25,13 @@ export const TIPOS = {
 export const mundo = {
   sala: false, limite: null, aparicion: null, puerta: null,
   velMult: 1, rangoMin: 0, bata: 0, ocultar: false, desvanecerPies: false,
+  // Arco de aparición contra el mareo (comodo.js): frente = yaw fijo de la partida (null = sin fijar),
+  // arco = medio ángulo máximo (Math.PI = todo alrededor). Lo pone game.js al empezar la partida.
+  frente: null, arco: Math.PI,
 };
+
+function limitado() { return mundo.frente !== null && mundo.frente !== undefined && mundo.arco < Math.PI - 1e-3; }
+function dentroDelArco(a, margen) { return !limitado() || Math.abs(wrap(a - mundo.frente)) <= mundo.arco + (margen || 0); }
 
 const MAX = 40;
 const pool = [];
@@ -50,8 +58,10 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   const T = TIPOS[tipo] || TIPOS.walker;
   e.T = T;
   const pu = mundo.puerta ? mundo.puerta() : null;
-  if (pu !== null && pu !== undefined && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
-  else e.a = wrap(yawCentro + (Math.random() * 2 - 1) * Math.max(rango, mundo.rangoMin));
+  let r = Math.max(rango, mundo.rangoMin), c = yawCentro;
+  if (limitado()) { r = Math.min(r, mundo.arco); c = mundo.frente; } // al frente de la partida, no alrededor
+  if (pu !== null && pu !== undefined && dentroDelArco(pu) && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
+  else e.a = wrap(c + (Math.random() * 2 - 1) * r);
   e.d = mundo.sala && mundo.aparicion ? mundo.aparicion(e.a, Math.random()) : dMin + Math.random() * (dMax - dMin);
   e.entra = mundo.sala ? 0.6 : 0; // aparece desde la pared (se desvanece hacia adentro)
   e.bata = Math.random() < mundo.bata;
@@ -154,6 +164,16 @@ export function actualizar(dt, t, cb, pacificos) {
       }
     }
   }
+  // zigzag y separación no los sacan del frente (contra el mareo, comodo.js)
+  if (limitado()) {
+    const lim = mundo.arco + 0.15;
+    for (let i = 0; i < enemigos.length; i++) {
+      const e = enemigos[i];
+      if (e.muerto) continue;
+      const da = wrap(e.a - mundo.frente);
+      if (Math.abs(da) > lim) e.a = wrap(mundo.frente + (da > 0 ? lim : -lim));
+    }
+  }
   if (mundo.sala && mundo.limite) {
     for (let i = 0; i < enemigos.length; i++) limitar(enemigos[i]);
   }
@@ -200,10 +220,6 @@ function cabezaLocalY(T, alto) { return -(alto * 0.81 + alto * HR * 1.25) + enco
 // Calcula posiciones en pantalla y formas de impacto. Llamar tras ponerCamara.
 export function maquetar() {
   const W = cam.W, H = cam.H;
-  if (temblor > 0.2 && settings.temblor !== false) { // temblor de pantalla (no es "Sacudir para recargar")
-    cam.cx += (Math.random() - 0.5) * temblor;
-    cam.cy += (Math.random() - 0.5) * temblor * 0.7;
-  }
   for (let i = 0; i < enemigos.length; i++) {
     const e = enemigos[i];
     const T = e.T;
@@ -389,39 +405,53 @@ function halo(ctx, e, k) {
 }
 
 // Con la cámara real y un zombi muy cerca, la parte de abajo (pies y espinillas, que es donde
-// más se nota que no hay piso dibujado) se desvanece un poco. Se dibuja aparte y se recorta.
+// más se nota que no hay piso dibujado) se desvanece un poco. Solo esa franja pasa por un lienzo aparte: copiar
+// la pantalla entera por cada zombi cercano era lo que más llenaba al celular, justo cuando atacan.
 let lienzoPies = null;
+/** La memoria gráfica pudo perderse (segundo plano): se rehacen los dibujos guardados. */
+export function rehacerDibujos() { lienzoPies = null; spriteHalo = null; }
 function piesDesvanecidos(ctx, e) {
   const c = ctx.canvas;
-  if (!c || typeof document === 'undefined' || !ctx.getTransform) return false;
+  if (!c || !(c.width > 0) || typeof document === 'undefined') return false;
+  const alto = e.T.alto * 0.32 * e.sv, y0 = Math.floor(e.sy - alto);
+  // con el celular inclinado, el mundo dibujado gira y entra parte de lo que queda fuera
+  const sobra = 8 + Math.abs(Math.sin(aim.roll)) * Math.max(cam.W, cam.H) * 0.5;
+  if (y0 > cam.H + sobra) return false; // los pies no se ven: se dibuja directo
+  const medio = e.T.ancho * 1.25 * e.s;
+  const x0 = Math.floor(Math.max(-sobra, e.sx - medio)), x1 = Math.ceil(Math.min(cam.W + sobra, e.sx + medio));
+  // hasta donde llega la mancha del piso, que sale hacia el jugador
+  const kp = Math.max(0, 1 - e.T.ancho * 1.75 / e.d);
+  const hayMancha = proyectar(e.wx * kp, -OJO, e.wz * kp, tmp, 0.1);
+  const y1 = Math.ceil(Math.min(cam.H + sobra, hayMancha ? Math.max(tmp.y, e.sy + 0.35 * e.s) : cam.H + sobra));
+  if (x1 <= x0 || y1 <= y0) return false;
   if (!lienzoPies) {
-    try { lienzoPies = document.createElement('canvas'); } catch (err) { lienzoPies = null; }
+    if (lienzoPies === null) try { lienzoPies = document.createElement('canvas'); lienzoPies.id = 'lienzoPies'; } catch (err) { lienzoPies = null; }
     if (!lienzoPies || !lienzoPies.getContext) { lienzoPies = false; return false; }
   }
-  if (lienzoPies === false) return false;
-  if (lienzoPies.width !== c.width || lienzoPies.height !== c.height) { lienzoPies.width = c.width; lienzoPies.height = c.height; }
   const o = lienzoPies.getContext('2d');
   if (!o) return false;
+  const esc = c.width / cam.W, w = Math.ceil((x1 - x0) * esc), h = Math.ceil((y1 - y0) * esc);
+  if (lienzoPies.width < w || lienzoPies.height < h) { lienzoPies.width = Math.max(lienzoPies.width, Math.ceil(w / 64) * 64); lienzoPies.height = Math.max(lienzoPies.height, Math.ceil(h / 64) * 64); }
   o.setTransform(1, 0, 0, 1, 0, 0);
   o.globalCompositeOperation = 'source-over';
   o.globalAlpha = 1;
-  o.clearRect(0, 0, lienzoPies.width, lienzoPies.height);
-  o.setTransform(ctx.getTransform());
+  o.clearRect(0, 0, w, h);
+  o.setTransform(esc, 0, 0, esc, -x0 * esc, -y0 * esc);
   dibujarUno(o, e);
   const k = Math.min(0.7, Math.max(0, (2.4 - e.d) / 1.1) * 0.7);
-  const alto = e.T.alto * 0.32 * e.sv;
   const gr = o.createLinearGradient(0, e.sy - alto, 0, e.sy);
   gr.addColorStop(0, 'rgba(0,0,0,0)');
   gr.addColorStop(1, `rgba(0,0,0,${k.toFixed(3)})`);
   o.globalCompositeOperation = 'destination-out';
   o.fillStyle = gr;
-  const ancho = e.T.ancho * 3 * e.s;
-  o.fillRect(e.sx - ancho, e.sy - alto, ancho * 2, alto + 0.2 * e.s);
+  o.fillRect(x0, y0, x1 - x0, y1 - y0);
   o.globalCompositeOperation = 'source-over';
+  // de la franja para arriba, directo (se encima 1 px para que no quede una raya)
   ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(lienzoPies, 0, 0);
+  ctx.beginPath(); ctx.rect(-4 * cam.W, -4 * cam.H, 9 * cam.W, 4 * cam.H + y0 + 1); ctx.clip();
+  dibujarUno(ctx, e);
   ctx.restore();
+  ctx.drawImage(lienzoPies, 0, 0, w, h, x0, y0, w / esc, h / esc);
   return true;
 }
 

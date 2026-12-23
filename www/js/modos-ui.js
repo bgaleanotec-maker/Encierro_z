@@ -2,16 +2,20 @@
 // con su descripción de una línea y sus botones ("Solo", "Con amigos", "Mismo cuarto"…). Un toque = a jugar.
 // Aquí se registran Zombis y Guerra; Polígono lo registra su propio módulo (se carga aparte, si existe).
 // El último modo usado queda resaltado (botón principal), para repetir con un toque.
+// Orden (Brian, 22 dic): Guerra es la línea principal y va primero; Zombis va segundo. Quien entra por
+// primera vez ve Guerra "A distancia" (duelo por enlace) como botón principal: propuesta de la estrategia,
+// sin aprobar aún por Brian. "Mismo cuarto" sigue a un toque.
 import { registrarModo, listarModos, botonesDe, alCambiar } from './modos/registro.js';
 import { t, onLang } from './i18n.js';
 
 const CLAVE = 'sv.modo.v1';
 let ctxBase = null;     // lo da screens.js: { jugarSolo, crearSala, prepararSensores, conTutorial, antesDeJugar, mostrar, ... }
 let caja = null;
+const PRIMERA_VEZ = { id: 'guerra', con: 'remoto' }; // botón principal la primera vez (ver arriba)
 let candado = null;     // opcional (prueba gratis / tienda): fn(def, con) -> null | { texto, alTocar() }
 
 registrarModo({
-  id: 'zombis', nombreKey: 'modo.zombis.nombre', descKey: 'modo.zombis.desc', orden: 10,
+  id: 'zombis', nombreKey: 'modo.zombis.nombre', descKey: 'modo.zombis.desc', orden: 20,
   multijugador: true, gratisSiempre: true,
   iniciar(ctx) {
     if (ctx.con === 'amigos') ctx.ui.crearSala({ modo: 'zonas' });
@@ -19,7 +23,7 @@ registrarModo({
   },
 });
 registrarModo({
-  id: 'guerra', nombreKey: 'modo.guerra.nombre', descKey: 'modo.guerra.desc', orden: 20,
+  id: 'guerra', nombreKey: 'modo.guerra.nombre', descKey: 'modo.guerra.desc', orden: 10,
   multijugador: true, gratisSiempre: false, // igual que cuenta.js (modosGratis): tras la prueba, con Pase
   botones: [{ id: 'cuarto', key: 'sel.cuarto' }, { id: 'remoto', key: 'sel.remoto' }],
   iniciar(ctx) {
@@ -31,7 +35,7 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
 
 function ultimo() {
   try { const o = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (o && o.id) return o; } catch (e) { /* nada */ }
-  return { id: 'zombis', con: 'solo' };
+  return { ...PRIMERA_VEZ };
 }
 function guardarUltimo(id, con) { try { localStorage.setItem(CLAVE, JSON.stringify({ id, con })); } catch (e) { /* nada */ } }
 
@@ -55,6 +59,9 @@ export function jugar(id, con) {
 /** HTML del selector (exportado para pruebas). */
 export function html() {
   const u = ultimo();
+  // Dato viejo o de un modo que ya no existe: se resalta el de la primera vez (siempre hay un botón principal).
+  const du = listarModos().find((m) => m.id === u.id);
+  if (!du) { u.id = PRIMERA_VEZ.id; u.con = PRIMERA_VEZ.con; } else if (!botonesDe(du).some((b) => b.id === u.con)) u.con = botonesDe(du)[0].id;
   let h = '';
   for (const def of listarModos()) {
     const lock = candado ? candado(def, null) : null;
@@ -63,7 +70,8 @@ export function html() {
       (lock && lock.texto ? `<em class="ms-lock">${esc(lock.texto)}</em>` : '') + '</div><div class="ms-bts">';
     for (const b of botonesDe(def)) {
       const prim = def.id === u.id && b.id === u.con;
-      h += `<button type="button" class="btn ${prim ? 'primario' : 'secundario'}" data-modo="${esc(def.id)}" data-con="${esc(b.id)}">${esc(t(b.key))}</button>`;
+      const lb = !lock && candado ? candado(def, b.id) : null; // solo este botón pide el Pase (crear sala)
+      h += `<button type="button" class="btn ${prim ? 'primario' : 'secundario'}" data-modo="${esc(def.id)}" data-con="${esc(b.id)}">${esc(t(b.key))}${lb && lb.texto ? `<em class="ms-lock ms-lock-b">${esc(lb.texto)}</em>` : ''}</button>`;
     }
     h += '</div></div>';
   }
@@ -121,6 +129,8 @@ function estilos() {
 .ms-txt b{font:800 20px/1.1 system-ui,sans-serif;letter-spacing:.02em}
 .ms-txt small{font-size:13px;opacity:.8}
 .ms-lock{font-style:normal;font-size:12px;color:#ffcf4a}
+.ms-bts .btn{flex-direction:column;gap:2px}
+.ms-lock-b{font-weight:600}
 .ms-bts{display:flex;gap:8px}
 .ms-bts .btn{flex:1;min-height:46px;margin:0}
 @media (orientation:landscape) and (max-height:500px){.ms-lista{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-width:none}.ms-modo{padding:8px}.ms-txt b{font-size:17px}}

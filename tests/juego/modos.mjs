@@ -5,7 +5,7 @@
 import { Worker } from 'node:worker_threads';
 import { mkdirSync } from 'node:fs';
 
-const OUT = new URL('../../docs/capturas/', import.meta.url).pathname;
+const OUT = process.env.OUT ? process.env.OUT.replace(/\/?$/, '/') : new URL('../../docs/capturas/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const solo = process.argv[2] || '';
 const log = [];
@@ -79,10 +79,12 @@ async function zonas() {
   await A.cmd('png', { ruta: OUT + 'modo-zonas.png' });
   // C cae; vuelve cuando el equipo suma 5 bajas
   const zc = st[2].zona.n;
+  for (const p of P) await p.cmd('bot', { on: false }); // con 5 bajas seguidas la levantarían antes de poder mirar
   await C.cmd('rendirse');
   st = await esperarQue(P, (s) => s[2].caido && s[0].otros.find((o) => o.nombre === 'Caro').caido, 8000);
   ok(st[2].caido && st[2].estado === 'juego', '[zonas] Caro queda caída y sigue mirando');
   ok(st[0].otros.find((o) => o.nombre === 'Caro').caido, '[zonas] el anfitrión ve a Caro caída');
+  for (const p of [A, B, D]) await p.cmd('bot', { on: true });
   st = await esperarQue(P, (s) => !s[2].caido, 30000);
   ok(!st[2].caido && st[2].hp > 0, `[zonas] Caro vuelve (vida ${st[2].hp}, zona ${st[2].zona.n}, antes ${zc}): ${st[2].aviso}`);
   // un invitado sale

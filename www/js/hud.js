@@ -59,7 +59,7 @@ export function hudOleada(n, quedan) {
   set('quedan', el.quedan, quedan === 1 ? t('hud.queda1') : t('hud.quedan', { n: quedan }));
 }
 
-export function hudArmas(inv, cur, oleada, app) {
+export function hudArmas(inv, cur, oleada, app, libre) {
   for (let i = 0; i < inv.length; i++) {
     const w = inv[i], s = el.slots[i];
     const disp = disponibilidad(w.def, oleada, app);
@@ -67,6 +67,7 @@ export function hudArmas(inv, cur, oleada, app) {
     if (disp === 'app') txt = t('hud.soloApp');
     else if (disp === 'pase') txt = t('hud.conPase');
     else if (disp === 'oleada') txt = t('hud.oleada', { n: w.def.oleada });
+    else if (libre) txt = '∞';
     else txt = `${w.cargador}/${w.reserva === Infinity ? '∞' : w.reserva}`;
     const nv = nivelArma(w.def.id), xp = Math.round(progresoArma(w.def.id) * 20) / 20; // nivel del arma (armas-niveles.js)
     const k = `${disp}|${i === cur}|${txt}|${nv}|${xp}`;
@@ -83,11 +84,12 @@ export function hudArmas(inv, cur, oleada, app) {
   }
 }
 
-export function hudMunicion(w) {
+/** libre: munición ilimitada de la tienda (ni cargador ni reserva). */
+export function hudMunicion(w, libre) {
   set('armaNombre', el.armaNombre, w.def.nombre);
-  set('cargador', el.cargador, String(w.cargador));
-  set('reserva', el.reserva, `/ ${w.reserva === Infinity ? '∞' : w.reserva}`);
-  const bajo = w.cargador <= Math.ceil(w.def.cargador * 0.25);
+  set('cargador', el.cargador, libre ? '∞' : String(w.cargador));
+  set('reserva', el.reserva, libre ? '' : `/ ${w.reserva === Infinity ? '∞' : w.reserva}`);
+  const bajo = !libre && w.cargador <= Math.ceil(w.def.cargador * 0.25);
   if (ult.bajo !== bajo) { ult.bajo = bajo; el.cargador.classList.toggle('bajo', bajo); }
 }
 

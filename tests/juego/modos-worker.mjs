@@ -95,13 +95,24 @@ parentPort.on('message', async (m) => {
       case 'mover': Vs.mover(m.dir); await espera(m.ms || 300); Vs.mover(0); r = estado(); break;
       case 'esquivar': r = Object.assign(estado(), { ok: Vs.esquivar(m.dir) }); break;
       case 'limite': Vs.v.limite = m.n; r = estado(); break;
-      case 'rendirse':
-        // sin vidas extra: cae de una vez (con vidas reaparecería en 3 s)
-        { const Cb = await import(new URL('../../www/js/combate.js', import.meta.url).href); Cb.C.vidas = 1; }
-        bot = false; blanco = null; G.gatillo = false; G.hp = 1;
-        for (const e of Z.enemigos) if (!e.muerto) e.d = 1.15;
-        if (!Z.vivos()) Z.generar('walker', aim.yaw, 0.1, 1.2, 1.3);
+      case 'rendirse': {
+        // Cae de verdad y responde cuando ya cayó. Si la zona se libera justo ahora, los zombis huyen y nadie
+        // puede caer (es lo correcto): se espera a la zona siguiente y se intenta otra vez. Antes se intentaba
+        // una sola vez y la prueba fallaba por azar cuando la última baja de la zona coincidía con esto.
+        const Cb = await import(new URL('../../www/js/combate.js', import.meta.url).href);
+        const Zo = await import(new URL('../../www/js/modos/zonas.js', import.meta.url).href);
+        bot = false; G.gatillo = false; blanco = null;
+        for (let i = 0; i < 400 && G.estado === 'juego' && !(G.caido && !Cb.reapareciendo()); i++) {
+          if (!G.caido && !Zo.z.limpia && !(Zo.z.invulT > 0) && !Cb.invulnerable()) {
+            Cb.C.vidas = 1; // sin vidas extra: cae de una vez (con vidas reaparecería en 3 s)
+            G.hp = 1;
+            for (const e of Z.enemigos) if (!e.muerto) e.d = 1.15;
+            if (!Z.vivos()) Z.generar('walker', aim.yaw, 0.1, 1.2, 1.3);
+          }
+          await espera(20);
+        }
         r = estado(); break;
+      }
       case 'salir': { // sale de la sala como lo haría el botón "Salir" (el anfitrión confirma: B2)
         el('btnSalir').click();
         const S = await import(new URL('../../www/js/screens.js', import.meta.url).href);

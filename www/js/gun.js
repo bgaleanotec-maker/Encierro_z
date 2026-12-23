@@ -1268,22 +1268,128 @@ function dibujarArma0(ctx, e, espejo) {
 
   if (gk >= 0 && golpe.tipo === 'patada') dibujarPatada(ctx, gk);
   // ---------------- piezas
-  const partes = m.partes;
   // la mano de apoyo suelta el arma mientras la izquierda recarga
   const sinApoyo = rec > 0.08 && rec < 0.92 && (id === 'rifle' || id === 'escopeta');
-  for (let i = 0; i < partes.length; i++) {
-    if (sinApoyo && partes[i].apoyo) continue;
-    dibujarPieza(ctx, partes[i]);
+  const lente = m.mira === 'punto' || m.mira === 'holo';
+  // quieta = no se mueve ninguna pieza respecto a las otras ni la alumbra el fogonazo: sirve la foto
+  const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 1 && Math.abs(est.tamborObj - est.tambor) < 0.003;
+  const rapido = vaRapido();
+  if (!((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente))) {
+    dibujarPartes(ctx, m.partes, sinApoyo);
+    if (lente) dibujarLente(ctx, m);
   }
   if (gk >= 0 && golpe.tipo === 'puno') dibujarPuno(ctx, gk);
   else if (GR[G_MANOI].vis) {
     const P = piezasMano(id);
     for (let i = 0; i < P.length; i++) dibujarPieza(ctx, P[i]);
   }
-  if (m.mira === 'punto' || m.mira === 'holo') dibujarPuntoRojo(ctx, m);
+  if (lente) dibujarPuntoRojo(ctx, m);
 
   dibujarCasquillos(ctx, dt);
   luzFlash = 0;
+}
+
+function dibujarPartes(ctx, partes, sinApoyo) {
+  for (let i = 0; i < partes.length; i++) {
+    if (sinApoyo && partes[i].apoyo) continue;
+    dibujarPieza(ctx, partes[i]);
+  }
+}
+
+// ================================================================ foto del arma
+// Dibujar el arma son unos 280 a 420 rellenos con borde y 60 a 110 degradados: lo más caro de cada cuadro. Mientras
+// no dispara ni recarga, se guarda dibujada en un lienzo aparte y en cada cuadro solo se copia, movida, girada y
+// escalada para seguir el balanceo. Se vuelve a dibujar cuando la perspectiva cambia lo suficiente para notarse.
+// Con mira de punto rojo se usa siempre: el hueco de la lente se recorta en la foto y no en la pantalla (antes
+// borraba también al zombi que estaba en la mira).
+const MARGEN = 48; // px alrededor de la pantalla que se guardan (al balancearse, esa parte entra)
+const foto = { ok: false, m: null, esc: 0, F: 0, W: 0, H: 0, cal: -1, luz: 0, x0: 0, y0: 0, w: 0, h: 0, G: new Float64Array(6), pose: { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }, hechas: 0, usadas: 0 };
+const guia = new Float64Array(6);
+const antes = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }; // pose del cuadro anterior
+/** Retroceso o giro brusco: la foto serviría menos de seis cuadros y hacerla cuesta más que dibujar directo. */
+function vaRapido() {
+  const p = antes;
+  const v = Math.max(Math.abs(pose.pitch - p.pitch) / 0.006, Math.abs(pose.yaw - p.yaw) / 0.006, Math.abs(pose.roll - p.roll) / 0.05,
+    Math.abs(pose.x - p.x) / 0.003, Math.abs(pose.y - p.y) / 0.003, Math.abs(pose.z - p.z) / 0.003);
+  p.x = pose.x; p.y = pose.y; p.z = pose.z; p.pitch = pose.pitch; p.yaw = pose.yaw; p.roll = pose.roll;
+  return v > 1 / 6;
+}
+let lienzo = null, lctx = null;
+/** Cuántas veces se dibujó y cuántas se copió la foto (pruebas y mediciones). */
+export const estadoFoto = foto;
+/** La memoria gráfica pudo perderse (segundo plano): se rehacen la foto y los dibujos guardados. */
+export function rehacerDibujos() { foto.ok = false; lienzo = null; lctx = null; estrella = null; brilloSpr = null; }
+
+function puntosGuia(m) { // boca, abajo del agarre y a un lado: dicen cómo se movió el arma en la pantalla
+  xf(GR[0], m.boca[0], m.boca[1], m.boca[2]); proy(pt[0], pt[1], pt[2], guia, 0);
+  xf(GR[0], m.pivote[0], m.pivote[1] - 0.06, 0.05); proy(pt[0], pt[1], pt[2], guia, 2);
+  xf(GR[0], m.pivote[0] + 0.08, m.pivote[1], 0.05); proy(pt[0], pt[1], pt[2], guia, 4);
+}
+function sirveFoto(m, esc) {
+  const p = foto.pose;
+  return foto.ok && foto.m === m && foto.esc === esc && foto.F === F && foto.W === cam.W && foto.H === cam.H
+    && foto.cal === calidad * 4 + calidadFx() && Math.abs(foto.luz - luzAmbiente.contraste) < 0.06
+    && Math.abs(pose.pitch - p.pitch) < 0.006 && Math.abs(pose.yaw - p.yaw) < 0.006 && Math.abs(pose.roll - p.roll) < 0.05
+    && Math.abs(pose.x - p.x) < 0.003 && Math.abs(pose.y - p.y) < 0.003 && Math.abs(pose.z - p.z) < 0.003;
+}
+function medirPartes(partes, sinApoyo) { // rectángulo que ocupa el arma en la pantalla
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let k = 0; k < partes.length; k++) {
+    const p = partes[k], g = GR[p.g];
+    if (!g.vis || p.oculto || (sinApoyo && p.apoyo)) continue;
+    const L = p.L, n = p.nS * p.nP * 3;
+    for (let i = 0; i < n; i += 3) {
+      xf(g, L[i], L[i + 1], L[i + 2]); proy(pt[0], pt[1], pt[2], bp, 0);
+      if (bp[0] < x0) x0 = bp[0]; if (bp[0] > x1) x1 = bp[0];
+      if (bp[1] < y0) y0 = bp[1]; if (bp[1] > y1) y1 = bp[1];
+    }
+  }
+  foto.x0 = Math.floor(Math.max(-MARGEN, x0 - 4)); foto.y0 = Math.floor(Math.max(-MARGEN, y0 - 4));
+  foto.w = Math.ceil(Math.min(cam.W + MARGEN, x1 + 4)) - foto.x0; foto.h = Math.ceil(Math.min(cam.H + MARGEN, y1 + 4)) - foto.y0;
+  return foto.w > 0 && foto.h > 0;
+}
+/** Dibuja el arma desde la foto (la rehace si hace falta). false = no se pudo: se dibuja directo. */
+function dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente) {
+  const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0; // píxeles del lienzo por px de pantalla
+  if (!(esc > 0) || typeof document === 'undefined') return false;
+  const Q = foto.G;
+  if (!quieta || !sirveFoto(m, esc)) {
+    if (rapido && !lente) return false;
+    if (lienzo === null) {
+      try { lienzo = document.createElement('canvas'); lienzo.id = 'lienzoArma'; lctx = lienzo.getContext('2d'); } catch (e) { lctx = null; }
+      if (!lctx) lienzo = false;
+    }
+    if (!lienzo || !medirPartes(m.partes, sinApoyo)) return false;
+    const w = Math.ceil(foto.w * esc), h = Math.ceil(foto.h * esc);
+    // crece de a bloques y solo se achica si sobra mucho (cambio de orientación o de calidad)
+    if (lienzo.width < w || lienzo.height < h || lienzo.width * lienzo.height > w * h * 3) { lienzo.width = Math.ceil(w / 64) * 64; lienzo.height = Math.ceil(h / 64) * 64; }
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.clearRect(0, 0, lienzo.width, lienzo.height);
+    lctx.setTransform(esc, 0, 0, esc, -foto.x0 * esc, -foto.y0 * esc);
+    dibujarPartes(lctx, m.partes, sinApoyo);
+    if (lente) dibujarLente(lctx, m);
+    puntosGuia(m);
+    Q.set(guia);
+    const p = foto.pose; p.x = pose.x; p.y = pose.y; p.z = pose.z; p.pitch = pose.pitch; p.yaw = pose.yaw; p.roll = pose.roll;
+    foto.m = m; foto.esc = esc; foto.F = F; foto.W = cam.W; foto.H = cam.H; foto.cal = calidad * 4 + calidadFx(); foto.luz = luzAmbiente.contraste;
+    foto.ok = quieta; foto.hechas++;
+  }
+  puntosGuia(m);
+  // transformación afín que lleva los tres puntos guía de la foto a donde están ahora
+  const x2 = Q[2] - Q[0], y2 = Q[3] - Q[1], x3 = Q[4] - Q[0], y3 = Q[5] - Q[1], d = x2 * y3 - x3 * y2;
+  let ta = 1, tb = 0, tc = 0, td = 1;
+  if (Math.abs(d) > 100) {
+    const X2 = guia[2] - guia[0], Y2 = guia[3] - guia[1], X3 = guia[4] - guia[0], Y3 = guia[5] - guia[1];
+    ta = (X2 * y3 - X3 * y2) / d; tc = (X3 * x2 - X2 * x3) / d;
+    tb = (Y2 * y3 - Y3 * y2) / d; td = (Y3 * x2 - Y2 * x3) / d;
+  }
+  const w = Math.ceil(foto.w * esc), h = Math.ceil(foto.h * esc);
+  ctx.save();
+  ctx.transform(ta, tb, tc, td, guia[0] - ta * Q[0] - tc * Q[1], guia[1] - tb * Q[0] - td * Q[1]);
+  ctx.drawImage(lienzo, 0, 0, w, h, foto.x0, foto.y0, w / esc, h / esc);
+  ctx.restore();
+  foto.usadas++;
+  return true;
 }
 
 // ================================================================ golpe cuerpo a cuerpo
@@ -1389,22 +1495,27 @@ function piezasMano(id) {
   return P;
 }
 
-function dibujarPuntoRojo(ctx, m) {
+// Círculos de la lente trasera (cerca del ojo) y delantera en la pantalla. false = no se ve de frente.
+const aro = { rr: 0, rf: 0 };
+function medirLente(m) {
   const tm = m.tuboMira;
   const g = GR[0];
   xfn(g, 0, 0, -1);
-  if (nv[2] > -0.2) return;
+  if (nv[2] > -0.2) return false;
   const ty = tm.y || 0;
   xf(g, 0, ty, tm.z0); const zr = pt[2]; proy(pt[0], pt[1], pt[2], TMP, 0);
   xf(g, 0, ty, tm.z1); const zf = pt[2]; proy(pt[0], pt[1], pt[2], TMP, 2);
-  const rr = (tm.r / Math.max(0.02, zr)) * F;
-  const rf = (tm.r / Math.max(0.02, zf)) * F * 0.96;
-  xfn(g, 0, 0, 1);
-  const dx = CXs + (nv[0] / Math.max(0.05, nv[2])) * F, dy = CYs - (nv[1] / Math.max(0.05, nv[2])) * F;
+  aro.rr = (tm.r / Math.max(0.02, zr)) * F;
+  aro.rf = (tm.r / Math.max(0.02, zf)) * F * 0.96;
+  return true;
+}
+// Interior oscuro del tubo con el hueco de la lente: se ve lo que hay detrás.
+function dibujarLente(ctx, m) {
+  if (!medirLente(m)) return;
+  const rr = aro.rr, rf = aro.rf;
   ctx.save();
   ctx.beginPath(); ctx.arc(TMP[0], TMP[1], rr, 0, 6.2832);
   ctx.clip();
-  // interior oscuro del tubo y lente delantera recortada
   ctx.fillStyle = 'rgba(10,12,14,0.95)';
   ctx.fillRect(TMP[0] - rr, TMP[1] - rr, rr * 2, rr * 2);
   ctx.globalCompositeOperation = 'destination-out';
@@ -1414,6 +1525,15 @@ function dibujarPuntoRojo(ctx, m) {
   ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf, 0, 6.2832); ctx.fill();
   ctx.strokeStyle = 'rgba(200,240,255,0.22)'; ctx.lineWidth = Math.max(1, rf * 0.05);
   ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf * 0.8, 3.7, 4.5); ctx.stroke();
+  ctx.restore();
+}
+function dibujarPuntoRojo(ctx, m) {
+  if (!medirLente(m)) return;
+  const rr = aro.rr, rf = aro.rf;
+  xfn(GR[0], 0, 0, 1);
+  const dx = CXs + (nv[0] / Math.max(0.05, nv[2])) * F, dy = CYs - (nv[1] / Math.max(0.05, nv[2])) * F;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(TMP[0], TMP[1], rr, 0, 6.2832); ctx.clip();
   ctx.beginPath(); ctx.arc(TMP[2], TMP[3], rf, 0, 6.2832); ctx.clip();
   const pr = Math.max(2, F * 0.0024);
   ctx.globalCompositeOperation = 'lighter';

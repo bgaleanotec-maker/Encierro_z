@@ -37,14 +37,14 @@ Cualquiera puede escribir `?origen=app` en la dirección y ver el menú completo
 
 Lo que vale dinero no depende de esto:
 
-- Las compras (Pase de 3 meses, paquetes) se hacen con Google Play Billing y **se verifican en el servidor** con la Google Play Developer API (`docs/monetizacion.md`). En el navegador el proveedor es `'web'` ("Disponible en la app") y no cobra ni entrega nada.
+- Las compras (Pase de 3 meses, paquetes) se hacen con Google Play Billing, solo en la app (`docs/monetizacion.md`). En el navegador el proveedor es `'web'` ("Disponible en la app") y no cobra ni entrega nada.
 - Las armas "solo app" siguen pidiendo la app en el navegador aunque se salte la presentación (salvo con `?origen=app`, que es el mismo caso: quien hace eso juega una versión web sin compras).
 
 ## Que el enlace abra la app instalada (Android App Links)
 
 Con la TWA publicada, el enlace `https://encierro-z.onrender.com/?sala=X` abre **la app** si está instalada, y el navegador si no:
 
-1. `www/.well-known/assetlinks.json` en el sitio, generado con `node twa/generar.mjs --sha256 <huella_play> --sha256 <huella_subida>` (ver `docs/v2/twa.md`). La relación `delegate_permission/common.handle_all_urls` es la que verifica el dominio.
+1. `www/.well-known/assetlinks.json` en el sitio, que `npm run marca` escribe con las huellas de `marca.json > huellasFirma` (ver `docs/enlaces-app.md`). La relación `delegate_permission/common.handle_all_urls` es la que verifica el dominio.
 2. Bubblewrap agrega solo el filtro de intents verificado para el `host` del `twa-manifest.json` (todas las rutas). Queda así en el `AndroidManifest.xml` que genera:
 
    ```xml
@@ -60,4 +60,4 @@ Con la TWA publicada, el enlace `https://encierro-z.onrender.com/?sala=X` abre *
 3. Al abrir así, la TWA carga la dirección del enlace (`/?sala=X`), no `startUrl`. Por eso la app se reconoce también por el `referrer` `android-app://…` y no solo por `?origen=app`.
 4. Comprobar en el celular: `adb shell pm get-app-links co.cumpliasoft.encierroz` debe decir `verified` para el dominio. WhatsApp abre los enlaces en su navegador interno a veces; si el enlace se queda en el navegador, tocar "Abrir en Chrome" o el menú ⋮ › "Abrir en la app".
 
-La app Capacitor actual **no** abre estos enlaces (su origen es `https://localhost`). Si se quisiera, haría falta el mismo filtro con `autoVerify` en `android/app/src/main/AndroidManifest.xml` y el `assetlinks.json` con su huella; no se hizo porque la TWA la reemplazará.
+La app Capacitor actual ya trae el filtro y pasa el código de sala al juego. Falta publicar las huellas: `docs/enlaces-app.md`.

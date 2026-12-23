@@ -452,6 +452,18 @@ function dibujar(ctx) {
 
 function fondo(ctx, tt) { dibujarCampo(ctx, tt, P.yaw0); }
 
+// Dónde termina la barra de armas (px). Se mide al cambiar el tamaño, no en cada cuadro.
+const medida = { W: 0, H: 0, y: 0 };
+function bajoArmas(W, Hh) {
+  if (medida.W !== W || medida.H !== Hh) {
+    medida.W = W; medida.H = Hh; medida.y = 0;
+    const b = typeof document !== 'undefined' && document.getElementById('barraArmas');
+    if (b && b.getBoundingClientRect) medida.y = b.getBoundingClientRect().bottom || 0;
+    if (!medida.y) medida.W = 0; // el HUD aún está oculto: se vuelve a medir
+  }
+  return Math.min(medida.y, Hh * 0.4);
+}
+
 const dirP = { r: 0, u: 0, d: 0 };
 function indicadores(ctx) {
   if (P.fase === 'inactivo' || P.fase === 'elegir') return;
@@ -477,7 +489,7 @@ function indicadores(ctx) {
     ctx.textAlign = 'center';
     ctx.fillStyle = N.limite && resto < 8 ? '#ff6b5e' : '#ffffff';
     ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4;
-    const ty = Math.max(70 * esc, Hh * 0.13);
+    const ty = Math.max(70 * esc, Hh * 0.13, bajoArmas(W, Hh) + 22 * esc); // debajo de la barra de armas: detrás no se leía
     ctx.strokeText(txt, W / 2, ty); ctx.fillText(txt, W / 2, ty);
     if (N.limite) { // relojito a la izquierda (cuenta regresiva)
       const rx = W / 2 - ctx.measureText(txt).width / 2 - 14 * esc, ry = ty - 6 * esc;
@@ -521,15 +533,17 @@ export function estrella(ctx, cx, cy, r, llena) {
 // Panel de resultados (lienzo; los botones van en el DOM: poligono-ui.js).
 function panel(ctx, r, W, Hh, esc) {
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, Hh);
-  const w = Math.min(W * 0.9, 460 * esc), h = 300 * esc, x = (W - w) / 2, y = Math.max(20 * esc, Hh * 0.42 - h / 2 - 40 * esc);
+  const deLado = W > Hh && Hh <= 480; // los botones van a la derecha (poligono.css)
+  const w = Math.min(W * (deLado ? 0.5 : 0.9), 460 * esc), h = 300 * esc, x = deLado ? W * 0.03 : (W - w) / 2, cx = x + w / 2;
+  const y = deLado ? Math.max(8, (Hh - h) / 2) : Math.max(20 * esc, Hh * 0.42 - h / 2 - 40 * esc);
   ctx.fillStyle = 'rgba(16,19,22,0.95)'; redondo(ctx, x, y, w, h, 16 * esc); ctx.fill();
   ctx.strokeStyle = r.completado ? 'rgba(255,207,74,0.7)' : 'rgba(255,107,94,0.7)'; ctx.lineWidth = 2; ctx.stroke();
   ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
   ctx.font = `800 ${Math.round(22 * esc)}px system-ui, sans-serif`;
-  ctx.fillText(t(r.completado ? 'pol.res.superado' : (P.nivel === 2 ? 'pol.res.pocos' : 'pol.res.tiempo')), W / 2, y + 36 * esc);
+  ctx.fillText(t(r.completado ? 'pol.res.superado' : (P.nivel === 2 ? 'pol.res.pocos' : 'pol.res.tiempo')), cx, y + 36 * esc);
   ctx.font = `600 ${Math.round(14 * esc)}px system-ui, sans-serif`; ctx.fillStyle = '#b9c2c6';
-  ctx.fillText(t('pol.nivelN', { n: r.nivel }) + ' · ' + t('pol.n' + r.nivel + '.nombre'), W / 2, y + 58 * esc);
-  for (let i = 0; i < 3; i++) estrella(ctx, W / 2 + (i - 1) * 62 * esc, y + 108 * esc, 25 * esc, i < r.estrellas);
+  ctx.fillText(t('pol.nivelN', { n: r.nivel }) + ' · ' + t('pol.n' + r.nivel + '.nombre'), cx, y + 58 * esc);
+  for (let i = 0; i < 3; i++) estrella(ctx, cx + (i - 1) * 62 * esc, y + 108 * esc, 25 * esc, i < r.estrellas);
   const filas = [
     [t('pol.res.precision'), Math.round(r.precision * 100) + ' %  (' + r.aciertos + '/' + r.disparos + ')'],
     [t(r.nivel === 2 ? 'pol.res.aciertos' : 'pol.res.tiempoL'), r.nivel === 2 ? r.derribados + ' / ' + r.total : reloj(r.tiempo) + (r.rehenes ? ' (+' + r.rehenes * (NIVELES[r.nivel].castigo || 0) + ' s)' : '')],
@@ -544,7 +558,7 @@ function panel(ctx, r, W, Hh, esc) {
   });
   if (r.record && r.record.estrellas) {
     ctx.textAlign = 'center'; ctx.fillStyle = '#8f9a9e'; ctx.font = `500 ${Math.round(12 * esc)}px system-ui, sans-serif`;
-    ctx.fillText(t('pol.res.mejor', { n: r.record.estrellas }), W / 2, y + h - 14 * esc);
+    ctx.fillText(t('pol.res.mejor', { n: r.record.estrellas }), cx, y + h - 14 * esc);
   }
 }
 

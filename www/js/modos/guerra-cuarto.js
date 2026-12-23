@@ -26,6 +26,10 @@ import {
 export const VENTANA_SINC = 5;      // s para que todos toquen "Sincronizar"
 export const POSE_HZ = 10;
 export const RADIO_DEF = 2;         // m: radio del círculo de lugares alrededor de la marca
+// Mientras alguien se sincroniza con la pelea ya empezada no dispara ni recibe daño. Con tope: pasado ese tiempo sigue
+// con lo que tenía, y para volver a pedirlo hay que esperar (si no, bastaba repetirlo para no caer nunca).
+export const TOPE_SINC = 20;        // s
+export const ESPERA_SINC = 30;      // s desde que termina una resincronización hasta la siguiente
 const HISTORIAL_MS = 2000;
 const FUERA_MARGEN = 1.2;           // m más allá del radio = fuera del área (solo AR, que sabe dónde estás)
 const ASISTENCIA = 1.5 * Math.PI / 180; // ayuda de puntería máxima hacia una persona detectada
@@ -37,6 +41,8 @@ export const cu = {
   sinc: false, enLugar: false, empezo: false, resinc: false,
   radio: RADIO_DEF, lugares: {}, lugar: [0, -RADIO_DEF],
   offGiro: 0, dragSinc: 0, tSinc: 0,
+  protegidoHasta: 0,  // performance.now() en que se acaba el tope de sincronizar en plena pelea (0 = no aplica)
+  otraDesde: 0,       // performance.now() desde el que se puede volver a pedir "Resincronizar"
   ventanaFin: 0,      // performance.now() en que cierra la ventana de sincronización (0 = cerrada)
   xr: null,           // pose WebXR más reciente {x, z, a, p, h} (local-floor, marco del juego)
   marco: null,        // función local-floor -> marco compartido
@@ -46,6 +52,7 @@ export const cu = {
   fuera: false, corriendo: false, bloqueoT: 0, avisoT: 0,
   sinPersonaT: 0,     // aviso "nadie en la mira" (con detección)
   det: false,         // la sala pidió detección de personas
+  conGiro: false,     // ya hay una referencia de rumbo con giroscopio
   ultimoRayo: null,   // para pruebas
   enviadas: 0,        // poses enviadas (pruebas)
   arDisponible: false, // WebXR AR en este navegador (Chrome Android + ARCore)
@@ -66,7 +73,9 @@ export function empezar(m, g) {
   cu.lugares = m.lugares || {};
   const l = cu.lugares[coop.myId];
   cu.lugar = Array.isArray(l) ? [+l[0] || 0, +l[1] || 0] : [0, -cu.radio];
+  cu.protegidoHasta = 0; cu.otraDesde = 0; quedaPrev = -1;
   cu.ventanaFin = 0; cu.historial.length = 0; cu.listos.clear(); cu.sincIds.clear();
+  cu.tSinc = 0; cu.conGiro = false; cu.marco = null;
   cu.fuera = false; cu.corriendo = false; cu.bloqueoT = 0; cu.det = !!m.det; cu.ultimoRayo = null;
   ponerPosicion();
   clearInterval(timer);
@@ -114,8 +123,31 @@ export function limpiar() {
 
 /** ¿Aún no empieza la pelea? (el reloj de la partida no corre) */
 export function enPreparacion() { return cu.activo && !cu.empezo; }
-/** ¿Puedo disparar y recibir disparos ahora? */
-export function enCombate() { return cu.activo && cu.empezo && cu.fase === 'juego' && cu.sinc && cu.enLugar && !cu.fuera; }
+/** ¿Puedo disparar ahora? */
+export function enCombate() { return puedeRecibir() && cu.fase === 'juego'; }
+
+// Tope de sincronizar en plena pelea. Con el reloj, no con los cuadros: también corre en pausa.
+function abrirTope() { cu.protegidoHasta = performance.now() + TOPE_SINC * 1000; }
+function cerrarTope() {
+  if (!cu.protegidoHasta) return;
+  cu.protegidoHasta = 0; cu.resinc = false;
+}
+function revisarTope() {
+  if (!cu.activo || !cu.protegidoHasta || performance.now() < cu.protegidoHasta) return;
+  if (!cu.sinc) { // no tocó Sincronizar: vuelve la referencia anterior o, si nunca hubo, la de ahora
+    if (cu.fuente === 'ar' && cu.xr) { if (!cu.marco) cu.marco = marcoXR(cu.xr.x, cu.xr.z, cu.xr.a); }
+    else if (!cu.conGiro) { cu.offGiro = desfaseGiro(aim.yaw); cu.dragSinc = aim.giro ? aim.dragYaw : 0; cu.conGiro = true; }
+    if (!cu.tSinc) cu.tSinc = performance.now();
+    cu.sinc = true; cu.sincIds.add(coop.myId);
+    enviar({ t: 'cs', k: 'sinc' });
+  }
+  cu.enLugar = true;
+  if (cu.resinc) cu.otraDesde = performance.now() + ESPERA_SINC * 1000;
+  cerrarTope();
+  ponerPosicion();
+  if (cu.fase !== 'aviso') irA('juego'); // el aviso de seguridad se queda hasta que lo lea
+  H.hudAlerta(t('cu.topeFin')); vibrar([80, 50, 80]);
+}
 
 // ------------------------------------------------------------ pose
 /** Pose WebXR (marco del juego: +z adelante) desde guerra-cuarto-xr.js. Al llegar la primera, la fuente pasa a 'ar'. */
@@ -126,8 +158,10 @@ export function poseExterna(p) {
 export function soltarXR() {
   cu.xr = null;
   if (cu.fuente !== 'ar') return;
+  // el último rumbo conocido queda como referencia, por si no se vuelve a sincronizar
+  if (cu.sinc && ganchos) { cu.offGiro = ganchos.v.yo.off; cu.dragSinc = aim.giro ? aim.dragYaw : 0; cu.conGiro = true; }
   cu.fuente = 'giro'; cu.sinc = false; cu.enLugar = false; cu.marco = null;
-  if (cu.activo) { if (cu.empezo) cu.resinc = true; irA('sinc'); }
+  if (cu.activo) { if (cu.empezo) { cu.resinc = true; if (!cu.protegidoHasta) abrirTope(); } irA('sinc'); }
 }
 
 function rumboCelular() { return cu.fuente === 'ar' && cu.xr ? cu.xr.a : aim.yaw; }
@@ -152,7 +186,7 @@ function altura() { return cu.fuente === 'ar' && cu.xr ? cu.xr.h : OJO; }
 
 /** Datos extra que van en el mensaje de pose 'ps'. */
 export function extraPose() {
-  return { h: Math.round(altura() * 100) / 100, e: errorPropio(), sc: enCombate() ? 1 : (cu.sinc ? 2 : 0), fu: cu.fuente === 'ar' ? 'a' : 'g', ts: Math.round(performance.now()) };
+  return { h: Math.round(altura() * 100) / 100, e: errorPropio(), sc: puedeRecibir() ? 1 : (cu.sinc ? 2 : 0), fu: cu.fuente === 'ar' ? 'a' : 'g', ts: Math.round(performance.now()) };
 }
 /** Pose recibida de otro jugador (ya puso x, z, a, p en la ficha). */
 export function alPose(f, m) {
@@ -166,6 +200,7 @@ export function alPose(f, m) {
 function latido() {
   if (!cu.activo || !ganchos) return;
   if (G.estado !== 'juego' && G.estado !== 'pausa') return;
+  revisarTope();
   ponerPosicion();
   const yo = ganchos.v.yo;
   const ahora = performance.now();
@@ -179,13 +214,13 @@ function latido() {
 function irA(f) { cu.fase = f; pintar(); }
 
 /** "Entendido" en el aviso de seguridad. */
-export function entendido() { if (cu.fase === 'aviso') irA('sinc'); }
+export function entendido() { if (cu.fase === 'aviso') irA(cu.empezo && cu.enLugar ? 'juego' : 'sinc'); }
 
 /** Toque en "Sincronizar": guarda el marco. Si no hay ventana abierta, la abre para todos (5 s). */
 export function sincronizar() {
-  if (!cu.activo || (cu.fase !== 'sinc' && cu.fase !== 'aviso')) return false;
+  if (!cu.activo || (cu.fase !== 'sinc' && cu.fase !== 'aviso') || (cu.sinc && cu.enLugar)) return false;
   const ahora = performance.now();
-  if (!cu.resinc && !(cu.ventanaFin > ahora)) {
+  if (!cu.empezo && !(cu.ventanaFin > ahora)) {
     cu.ventanaFin = ahora + VENTANA_SINC * 1000;
     enviar({ t: 'cs', k: 'ventana', s: VENTANA_SINC });
   }
@@ -194,6 +229,7 @@ export function sincronizar() {
   } else {
     cu.offGiro = desfaseGiro(aim.yaw);
     cu.dragSinc = aim.giro ? aim.dragYaw : 0;
+    cu.conGiro = true;
   }
   cu.sinc = true; cu.tSinc = ahora;
   cu.sincIds.add(coop.myId);
@@ -201,7 +237,7 @@ export function sincronizar() {
   S.sfxAviso(); vibrar(40);
   ponerPosicion();
   irA(cu.fuente === 'ar' ? (cu.resinc ? 'juego' : 'lugar') : 'lugar');
-  if (cu.fuente === 'ar' && cu.resinc) { cu.resinc = false; cu.enLugar = true; }
+  if (cu.fuente === 'ar' && cu.resinc) { cu.enLugar = true; terminarResinc(); }
   return true;
 }
 
@@ -209,7 +245,7 @@ export function sincronizar() {
 export function enMiLugar() {
   if (!cu.activo || cu.fase !== 'lugar' || !cu.sinc) return false;
   cu.enLugar = true;
-  if (cu.resinc || cu.empezo) { cu.resinc = false; irA('juego'); }
+  if (cu.resinc || cu.empezo) { terminarResinc(); irA('juego'); }
   else {
     irA('espera');
     enviar({ t: 'cs', k: 'lugar' });
@@ -229,12 +265,21 @@ export function empezarYa() {
 
 /** Durante la pelea: volver a la marca y sincronizar de nuevo (corrige la deriva del giroscopio). */
 export function resincronizar() {
-  if (!cu.activo || !cu.empezo) return false;
+  if (!cu.activo || !cu.empezo || cu.fase !== 'juego') return false;
+  const falta = cu.otraDesde - performance.now();
+  if (falta > 0) { H.hudAviso(t('cu.resincEspera', { n: Math.ceil(falta / 1000) }), 2200); return false; }
+  abrirTope();
   cu.resinc = true; cu.sinc = false; cu.enLugar = false;
   cu.sincIds.delete(coop.myId);
   enviar({ t: 'cs', k: 'desinc' });
   irA('sinc');
   return true;
+}
+
+function terminarResinc() {
+  if (cu.resinc) cu.otraDesde = performance.now() + ESPERA_SINC * 1000;
+  cu.resinc = false;
+  cerrarTope();
 }
 
 function revisarListos() {
@@ -244,10 +289,18 @@ function revisarListos() {
   else pintar();
 }
 
+/** Alguien salió de la sala: si solo faltaba esa persona, los demás empiezan. */
+export function alSalirJugador(id) {
+  if (!cu.activo) return;
+  cu.listos.delete(id); cu.sincIds.delete(id);
+  if (coop.host && !cu.empezo && cu.listos.size >= 2) revisarListos();
+  else pintar();
+}
+
 function arrancar() {
   if (cu.empezo) return;
   cu.empezo = true;
-  if (cu.enLugar) cu.fase = 'juego';
+  if (cu.enLugar) cu.fase = 'juego'; else abrirTope(); // el anfitrión empezó sin esperarme
   if (ganchos && ganchos.iniciarCombate) ganchos.iniciarCombate();
   H.hudBanner(t('cu.aPelear'), t('cu.aPelearSub'), 2600);
   S.sfxOleada();
@@ -280,6 +333,8 @@ export function actualizar(dt) {
   const ahora = performance.now();
   if (cu.ventanaFin && cu.ventanaFin <= ahora) { cu.ventanaFin = 0; pintar(); }
   else if (cu.ventanaFin) pintarCuenta();
+  revisarTope();
+  if (cu.protegidoHasta) pintarQueda();
   // fuera del área (solo AR: con giroscopio no sabemos dónde estás)
   const yo = ganchos.v.yo;
   const fuera = cu.fuente === 'ar' && cu.sinc && Math.hypot(yo.x, yo.z) > cu.radio + FUERA_MARGEN;
@@ -342,11 +397,11 @@ const r2 = (x) => Math.round(x * 100) / 100;
 const r4 = (x) => Math.round(x * 10000) / 10000;
 
 /** ¿Puedo recibir un disparo ahora? (sincronizado, en mi lugar, en combate) */
-export function puedeRecibir() { return enCombate(); }
+export function puedeRecibir() { revisarTope(); return cu.activo && cu.empezo && cu.sinc && cu.enLugar && !cu.fuera; }
 
 /** El herido confirma con su historial: devuelve la zona ('cabeza'|'cuerpo'|'pierna') o '' si no cuadra. */
 export function confirmar(rayoRemoto) {
-  if (!rayoRemoto || !enCombate()) return '';
+  if (!rayoRemoto || !puedeRecibir()) return '';
   const ry = {
     x: +rayoRemoto.x, z: +rayoRemoto.z, h: +rayoRemoto.h, a: +rayoRemoto.a, p: +rayoRemoto.p, tol: +rayoRemoto.tol,
   };
@@ -508,8 +563,20 @@ function pintarCuenta() {
   if (n !== cuentaPrev) { cuentaPrev = n; pintar(); }
 }
 
+// Cuánto queda del tope. Solo cambia el texto: rehacer el panel cada segundo podía comerse un toque.
+let quedaPrev = -1;
+const quedaTexto = () => t('cu.topeQueda', { n: Math.max(0, Math.ceil((cu.protegidoHasta - performance.now()) / 1000)) });
+function pintarQueda() {
+  const n = Math.ceil((cu.protegidoHasta - performance.now()) / 1000);
+  if (n === quedaPrev || !raiz) return;
+  quedaPrev = n;
+  const e = raiz.querySelector('.cu-queda');
+  if (e) e.textContent = quedaTexto();
+}
+
 function pintar() {
   if (!raiz) return;
+  const queda = cu.protegidoHasta ? `<p class="md-cuenta cu-queda">${esc(quedaTexto())}</p>` : '';
   let h = '';
   const b = (k, txt, cls) => `<button type="button" class="btn ${cls || 'primario'}" data-cu="${k}">${esc(txt)}</button>`;
   const ventana = cu.ventanaFin > performance.now() ? Math.ceil((cu.ventanaFin - performance.now()) / 1000) : 0;
@@ -524,11 +591,11 @@ function pintar() {
     h = `<div class="tarjeta cu-t"><h2>${esc(t('cu.sincTitulo'))}</h2><p>${esc(t(cu.resinc ? 'cu.resincTexto' : 'cu.sincTexto'))}</p>` +
       (ventana ? `<p class="cu-cuenta">${esc(t('cu.ventana', { n: ventana }))}</p>` : '') +
       (cu.resinc ? '' : `<p class="md-cuenta">${esc(t('cu.sincronizados', { n, tot }))}</p>`) +
-      `${b('sinc', t('cu.sincronizar'))}</div>`;
+      `${queda}${b('sinc', t('cu.sincronizar'))}</div>`;
   } else if (cu.fase === 'lugar') {
     const c = caminoALugar();
     h = `<div class="tarjeta cu-t cu-baja"><h2>${esc(t('cu.lugarTitulo'))}</h2><p>${esc(c.pasos > 0 ? t('cu.lugarTexto', { n: c.pasos }) : t('cu.lugarAqui'))}</p>` +
-      `${b('lugar', t('cu.estoyEnLugar'))}</div>`;
+      `${queda}${b('lugar', t('cu.estoyEnLugar'))}</div>`;
   } else if (cu.fase === 'espera') {
     const faltan = [];
     if (coop.host) for (const f of conectados()) if (!cu.listos.has(f.id)) faltan.push(f.nombre);

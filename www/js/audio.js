@@ -5,6 +5,7 @@ import { haptico } from './fx-haptics.js';
 import { generarDisparo, recetaDe, CLAVES, VARIANTES, FREC } from './armas/sintesis.js';
 import { iniciar3D, voz3D, tick3D as mover3D } from './armas/audio3d.js';
 import { cam } from './world.js';
+import { efectos } from './rendimiento.js';
 
 let ctx = null;
 let master = null, seco = null, reverb = null, eco = null;
@@ -27,7 +28,7 @@ function impulso(seg, caida) {
 }
 
 export function initAudio() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+  if (ctx) { reanudar(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   try {
@@ -65,10 +66,24 @@ export function setSonido(on) {
   if (master) master.gain.setTargetAtTime(on ? 0.85 : 0, ctx.currentTime, 0.02);
 }
 export function suspender() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }
-export function reanudar() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
+// 'interrupted' es de iPhone: una llamada o Siri tomó el sonido.
+export function reanudar() { if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) ctx.resume().catch(() => {}); }
 
 function ok() { return ctx && settings.sonido && ctx.state === 'running'; }
 function rnd(a, b) { return a + Math.random() * (b - a); }
+
+// Tope de sonidos a la vez: una ráfaga con casquillos e impactos pasaba de 100 osciladores y en un celular lento
+// el sonido se corta. Cada casilla guarda cuándo termina su sonido; si no hay libre, ese sonido no se crea.
+const TOPE = [24, 36, 48]; // según la calidad (rendimiento.js)
+const fines = new Float64Array(48);
+/** ¿Cabe un sonido de t a t + dur? parte: fracción del tope que puede ocupar (los menos importantes, menos). */
+function cabe(t, dur, parte) {
+  const n = Math.round(TOPE[efectos()] * (parte || 1)), ya = ctx.currentTime;
+  for (let i = 0; i < n; i++) if (fines[i] <= ya) { fines[i] = t + dur; return true; }
+  return false;
+}
+/** Sonidos en curso (pruebas). */
+export function sonidosActivos() { let n = 0; if (ctx) for (let i = 0; i < fines.length; i++) if (fines[i] > ctx.currentTime) n++; return n; }
 
 // Salida con paneo y envíos opcionales a reverberación y eco.
 function salida(pan, rev, ecoK) {
@@ -88,6 +103,7 @@ function salida(pan, rev, ecoK) {
 }
 
 function ruido(t, dur, tipo, f0, f1, q, gain, dest, ataque) {
+  if (!cabe(t, dur)) return;
   const src = ctx.createBufferSource();
   src.buffer = noiseBuf;
   const f = ctx.createBiquadFilter();
@@ -103,6 +119,7 @@ function ruido(t, dur, tipo, f0, f1, q, gain, dest, ataque) {
 }
 
 function tono(t, dur, tipo, f0, f1, gain, dest, saturar) {
+  if (!cabe(t, dur)) return;
   const o = ctx.createOscillator();
   o.type = tipo;
   o.frequency.setValueAtTime(f0, t);
@@ -271,9 +288,11 @@ export function sfxRecarga(fase) {
   sfxMecanica(fase === 0 ? 'cargadorFuera' : 'cargadorDentro');
 }
 
+const ARMONICOS = [[1, 1], [2.71, 0.5], [4.1, 0.3]];
 function tintineo(t, vol, d) {
   const f = rnd(3800, 6200);
-  for (const [k, a] of [[1, 1], [2.71, 0.5], [4.1, 0.3]]) {
+  for (const [k, a] of ARMONICOS) {
+    if (!cabe(t, 0.25, 0.4)) return;
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * k;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
@@ -310,9 +329,14 @@ export function sfxCambio() {
 }
 
 // ------------------------------------------------------------------ impactos y zombis
+let impT = -1, impN = 0, impCab = false;
 export function sfxImpacto(cabeza, pan, dist) {
   if (!ok()) return;
   const t = ctx.currentTime;
+  // los 8 perdigones de la escopeta dan a la vez: suenan dos impactos (y el de cabeza), no ocho encimados
+  if (t - impT > 0.03 || t < impT) { impT = t; impN = 0; impCab = false; }
+  if (impN >= 2 && (!cabeza || impCab)) return;
+  impN++; if (cabeza) impCab = true;
   const d = espacial(pan, dist, 0.05);
   // golpe en carne: grave apagado
   tono(t, 0.09, 'sine', 140, 60, 0.35, d);

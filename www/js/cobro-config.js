@@ -3,10 +3,10 @@
 // Aquí se decide: el interruptor del proveedor (simulado o Google Play), la URL del servidor que
 // verifica compras, cuántos días dura la prueba gratis, qué se vende (ids de Play Console), qué abre
 // cada producto, la regla Zombis/Guerra y qué queda gratis al terminar la prueba.
-// Lo leen www/js/cuenta.js, www/js/prueba.js y www/js/tienda.js. Nada más hay que tocar.
+// Lo leen www/js/cuenta.js, www/js/prueba.js, www/js/tienda.js y www/js/tienda-app.js. Nada más hay que tocar.
 //
 // PRECIOS: la app NUNCA fija un precio. En la app el precio y la moneda los da Google Play según el
-// país del jugador (Digital Goods API). Las únicas cifras de precio del código están en el bloque
+// país del jugador. Las únicas cifras de precio del código están en el bloque
 // marcado «PRECIOS» de abajo:
 //   - PRECIOS_REFERENCIA: lo que muestra la demo web, siempre con el rótulo «Precio de referencia»;
 //   - PRECIOS_PLAY_CONSOLE: la lista sugerida para escribir en Play Console (la app no la lee).
@@ -27,17 +27,32 @@ const HORA = 3600 * 1000;
 
 export const COBRO = congelar({
   // ------------------------------------------------------------------ interruptor
-  // 'simulado': sin cobros reales. En localhost (o con tiendaSimulada en marca.json) la tienda hace
-  //             compras de prueba con el aviso «Compra de prueba — no se cobra nada»; en la app de
-  //             Play dice «Disponible pronto»; en la web pública, «Disponible en la app».
-  // 'play':     Google Play Billing dentro de la TWA (Digital Goods API + Payment Request).
-  //             Solo cobra si además hay verificarUrl (sin servidor, Google reembolsa a los 3 días).
+  // 'simulado': sin cobros reales. En http://localhost, en el PC (o en www/ con tiendaSimulada en marca.json), la
+  //             tienda hace compras de prueba con el aviso «Compra de prueba — no se cobra nada»; en la app
+  //             dice «Disponible pronto»; en la web pública, «Disponible en la app». El juego construido
+  //             (npm run construir) no trae la tienda de prueba.
+  // 'play':     cobra con Google Play. El camino se escoge solo, según dónde corre el juego:
+  //               - app de Android (Capacitor): desde el celular, SIN servidor (tienda-app.js).
+  //                 Antes hay que correr una vez «npm run cobro:app» (agrega la pieza de Google).
+  //               - app abierta con Chrome (TWA): exige verificarUrl. Sin servidor no abre el cobro,
+  //                 porque Google devuelve a los 3 días lo que nadie confirma.
   proveedor: 'simulado',
-  // https://… del servidor que verifica cada compra con la Google Play Developer API y hace el
-  // acknowledge. Vacío = no existe todavía. Contrato en docs/monetizacion.md.
+  // Mientras el proveedor sea 'simulado' (todavía no se puede comprar el Pase): true = todo abierto, sin
+  // candados del Pase (Zombis, Guerra, escenarios, armas y crear salas) y sin cuenta de prueba de 3 días
+  // que termine. La tienda se ve, pero dice que las compras llegan pronto. Con 'play' no hace nada.
+  // ÚNICO valor que hay que cambiar. La regla del invitado sin la app (solo juega en su sala) no cambia.
+  abiertoSinCobro: true,
+  // https://… del servidor que comprueba cada compra con Google. Vacío = no existe todavía.
+  // Opcional en la app de Android, obligatorio en la TWA. Contrato en docs/monetizacion.md.
   verificarUrl: '',
   // Segundos de espera al verificador antes de dar la compra por no verificada (se reintenta al restaurar).
   verificarEsperaS: 12,
+  // Sin servidor, la app sabe que el Pase sigue activo porque Google Play lo lista. Días que lo respeta
+  // sin poder preguntar (celular sin internet):
+  diasSinConexion: 7,
+  // Horas que espera antes de quitar algo que Google dejó de listar (vencido o reembolsado). No es 0
+  // porque la pieza de Android responde una lista vacía, sin error, cuando la consulta falla.
+  horasGracia: 48,
 
   // ------------------------------------------------------------------ prueba gratis
   prueba: {
@@ -57,8 +72,16 @@ export const COBRO = congelar({
     armasLibresEn: ['poligono', 'guerra'],
     // Escenarios que siguen gratis tras la prueba.
     escenariosGratis: ['casa', 'apagon', 'niebla'],
-    // Modos que se pueden CREAR gratis tras la prueba. Unirse a una sala por invitación: siempre.
-    modosGratis: ['zombis', 'zonas', 'poligono'],
+    // Modos que se pueden jugar gratis tras la prueba. Unirse a una sala por invitación: siempre.
+    modosGratis: ['zombis', 'poligono'],
+    // ¿Se pueden crear salas gratis tras la prueba? No: vienen con el Pase. Entrar a la de un amigo, siempre.
+    crearSalaGratis: false,
+    // ¿Guerra queda gratis tras la prueba (jugarla y crear sus salas)? Pendiente de la decisión de Brian.
+    // Es el ÚNICO valor que hay que cambiar: true = Guerra gratis siempre; false = con el Pase tras la prueba.
+    guerraGratis: false,
+    // Tras la prueba, armas en la sala de un amigo: las mismas que lleva el invitado de la web, para que
+    // instalar la app nunca deje a nadie con menos.
+    armasSalaAjena: ['pistola', 'escopeta'],
   },
 
   // ------------------------------------------------------------------ productos
@@ -68,28 +91,28 @@ export const COBRO = congelar({
   // da: qué abre. orden: posición en la tienda.
   productos: [
     {
-      id: 'pase_3m', tipo: 'suscripcion', activo: true, orden: 10, clave: 'pase',
-      // Plan base de renovación automática cada 3 meses. Dejar UN solo plan base activo: la compra
-      // desde la TWA (Payment Request con el sku) usa el plan base de la suscripción.
-      plan: { id: 'cada-3-meses', renovable: true, periodo: 'P3M' },
-      // Ofertas de Play (prueba gratis de Play, descuentos). Vacío al lanzar: la prueba de 3 días es
-      // del juego y no cobra sola; una oferta de prueba de Play sí cobra al terminar.
-      ofertas: [],
+      id: 'pase_encierro', tipo: 'suscripcion', activo: true, orden: 10, clave: 'pase',
+      // Plan PREPAGO: un solo pago por 3 meses, no se renueva solo (así lo decidió Brian: «la habilitación
+      // de los 3 meses»). Comprarlo otra vez suma 3 meses. Dejar UN solo plan base activo en Play Console.
+      // Para vender uno con renovación automática: crear otro plan base (p. ej. 'renueva-3m'), poner aquí
+      // su id y renovable: true. Los textos de la tienda cambian solos.
+      plan: { id: 'prepago-3m', renovable: false, periodo: 'P3M' },
+      ofertas: [], // los planes prepagos no admiten ofertas
       da: { nivel: 'completo' }, // todas las armas, modos y escenarios mientras esté vigente
     },
     {
-      id: 'municion_24h', tipo: 'consumible', activo: true, orden: 20, clave: 'municion',
-      horas: 24, // desde la compra; comprar otra vez suma 24 h más
+      id: 'municion_ilimitada', tipo: 'consumible', activo: true, orden: 20, clave: 'municion',
+      horas: 24, // desde la compra; comprar otra vez suma 24 h más. No se acaba ni hay que recargar
       da: { ventaja: 'municionInfinita' },
     },
     {
       id: 'kit_supervivencia', tipo: 'consumible', activo: true, orden: 30, clave: 'kit',
       cargas: 3, // una carga por partida de Zombis
-      da: { ventaja: 'kit', contenido: { vendas: 2, botiquines: 1, granadas: 2 } },
+      da: { ventaja: 'kit', contenido: { granadas: 2, botiquines: 1, vidas: 1 } },
     },
-    { id: 'skin_oxido', tipo: 'permanente', activo: true, orden: 40, clave: 'skinOxido', da: { aspecto: { cuerpo: '#7a4a2a', detalle: '#c46a2e' } } },
-    { id: 'skin_camuflaje', tipo: 'permanente', activo: true, orden: 41, clave: 'skinCamuflaje', da: { aspecto: { cuerpo: '#4b5a3a', detalle: '#8a8a5c' } } },
-    { id: 'skin_oro', tipo: 'permanente', activo: true, orden: 42, clave: 'skinOro', da: { aspecto: { cuerpo: '#b8902c', detalle: '#f2d16b' } } },
+    { id: 'aspecto_oxido', tipo: 'permanente', activo: true, orden: 40, clave: 'skinOxido', da: { aspecto: { cuerpo: '#7a4a2a', detalle: '#c46a2e' } } },
+    { id: 'aspecto_camuflaje', tipo: 'permanente', activo: true, orden: 41, clave: 'skinCamuflaje', da: { aspecto: { cuerpo: '#4b5a3a', detalle: '#8a8a5c' } } },
+    { id: 'aspecto_oro', tipo: 'permanente', activo: true, orden: 42, clave: 'skinOro', da: { aspecto: { cuerpo: '#b8902c', detalle: '#f2d16b' } } },
   ],
 });
 
@@ -97,28 +120,28 @@ export const COBRO = congelar({
 // Lo que se copia en Play Console (la tienda del juego usa www/i18n). Límites de Google: nombre hasta
 // 55 caracteres (se recomiendan 25), descripción de producto único hasta 200, suscripción hasta 4
 // beneficios de 40 caracteres que no mencionan precio ni prueba gratis.
-export const FICHAS_PLAY = congelar({
-  pase_3m: {
+export const FICHAS_PLAY = /* @__PURE__ */ congelar({
+  pase_encierro: {
     es: { nombre: 'Pase Encierro 3 meses', beneficios: ['Todas las armas', 'Todos los modos, Guerra incluida', 'Todos los escenarios', 'Crea salas para tus amigos'] },
     en: { nombre: 'Encierro Pass 3 months', beneficios: ['Every weapon', 'Every mode, War included', 'Every scenario', 'Create rooms for your friends'] },
   },
-  municion_24h: {
-    es: { nombre: 'Munición ilimitada 24 h', descripcion: 'Reserva infinita en todas tus armas durante 24 horas desde la compra. Solo en Zombis. Si ya está activa, suma 24 h. No se renueva.' },
-    en: { nombre: 'Unlimited ammo 24 h', descripcion: 'Infinite reserve for all your weapons for 24 hours from purchase. Zombies only. If already active, adds 24 h. Does not renew.' },
+  municion_ilimitada: {
+    es: { nombre: 'Munición ilimitada 24 h', descripcion: 'Dispara sin recargar y sin quedarte sin balas durante 24 horas desde la compra. Solo en Zombis. Si ya está activa, suma 24 h. No se renueva.' },
+    en: { nombre: 'Unlimited ammo 24 h', descripcion: 'Shoot without reloading or running out of ammo for 24 hours from purchase. Zombies only. If already active, adds 24 h. Does not renew.' },
   },
   kit_supervivencia: {
-    es: { nombre: 'Kit de supervivencia', descripcion: 'Para 3 partidas de Zombis: cada una empieza con +2 vendas, +1 botiquín y +2 granadas. No se renueva.' },
-    en: { nombre: 'Survival kit', descripcion: 'For 3 Zombies matches: each starts with +2 bandages, +1 medkit and +2 grenades. Does not renew.' },
+    es: { nombre: 'Kit de supervivencia', descripcion: 'Para 3 partidas de Zombis: cada una empieza con +2 granadas, +1 botiquín y +1 vida. No se renueva.' },
+    en: { nombre: 'Survival kit', descripcion: 'For 3 Zombies matches: each starts with +2 grenades, +1 medkit and +1 life. Does not renew.' },
   },
-  skin_oxido: {
+  aspecto_oxido: {
     es: { nombre: 'Aspecto Óxido', descripcion: 'Acabado oxidado para todas tus armas, para siempre. Solo se ve: no da ventaja.' },
     en: { nombre: 'Rust skin', descripcion: 'Rusty finish for all your weapons, forever. Looks only: no advantage.' },
   },
-  skin_camuflaje: {
+  aspecto_camuflaje: {
     es: { nombre: 'Aspecto Camuflaje', descripcion: 'Camuflaje verde para todas tus armas, para siempre. Solo se ve: no da ventaja.' },
     en: { nombre: 'Camo skin', descripcion: 'Green camo for all your weapons, forever. Looks only: no advantage.' },
   },
-  skin_oro: {
+  aspecto_oro: {
     es: { nombre: 'Aspecto Oro', descripcion: 'Acabado dorado para todas tus armas, para siempre. Solo se ve: no da ventaja.' },
     en: { nombre: 'Gold skin', descripcion: 'Gold finish for all your weapons, forever. Looks only: no advantage.' },
   },
@@ -128,23 +151,23 @@ export const FICHAS_PLAY = congelar({
 // inicio-precios-referencia
 // Demo web (proveedor simulado o web pública). Siempre se muestra con «Precio de referencia».
 export const PRECIOS_REFERENCIA = congelar({
-  COP: { pase_3m: 9900, municion_24h: 5000, kit_supervivencia: 5000, skin_oxido: 3900, skin_camuflaje: 3900, skin_oro: 3900 },
-  USD: { pase_3m: 4.99, municion_24h: 1.49, kit_supervivencia: 1.49, skin_oxido: 0.99, skin_camuflaje: 0.99, skin_oro: 0.99 },
+  COP: { pase_encierro: 9900, municion_ilimitada: 5000, kit_supervivencia: 5000, aspecto_oxido: 3900, aspecto_camuflaje: 3900, aspecto_oro: 3900 },
+  USD: { pase_encierro: 4.99, municion_ilimitada: 1.99, kit_supervivencia: 1.99, aspecto_oxido: 1.49, aspecto_camuflaje: 1.49, aspecto_oro: 1.49 },
 });
 // Sugeridos para escribir en Play Console por país (la app no lee esta tabla). pase / paquete
 // (munición y kit) / aspecto. Colombia y el Pase en dólares: decisión de Brian; el resto, sugerencia.
 // porConfirmar: no abrir ese país hasta revisarlo (impuesto o moneda).
-export const PRECIOS_PLAY_CONSOLE = congelar([
+export const PRECIOS_PLAY_CONSOLE = /* @__PURE__ */ congelar([
   { pais: 'CO', nombre: 'Colombia', moneda: 'COP', pase: 9900, paquete: 5000, aspecto: 3900 },
-  { pais: 'US', nombre: 'Estados Unidos', moneda: 'USD', pase: 4.99, paquete: 1.49, aspecto: 0.99 },
-  { pais: 'EC', nombre: 'Ecuador', moneda: 'USD', pase: 4.99, paquete: 1.49, aspecto: 0.99 },
-  { pais: 'PA', nombre: 'Panamá', moneda: 'USD', pase: 4.99, paquete: 1.49, aspecto: 0.99 },
-  { pais: 'SV', nombre: 'El Salvador', moneda: 'USD', pase: 4.99, paquete: 1.49, aspecto: 0.99 },
-  { pais: 'MX', nombre: 'México', moneda: 'MXN', pase: 59, paquete: 29, aspecto: 19 },
-  { pais: 'CL', nombre: 'Chile', moneda: 'CLP', pase: 2900, paquete: 1490, aspecto: 990 },
-  { pais: 'PE', nombre: 'Perú', moneda: 'PEN', pase: 9.9, paquete: 4.9, aspecto: 3.9, porConfirmar: true },
-  { pais: 'AR', nombre: 'Argentina', moneda: 'ARS', pase: 4900, paquete: 2500, aspecto: 1600, porConfirmar: true },
-  { pais: 'ES', nombre: 'España y zona euro', moneda: 'EUR', pase: 4.99, paquete: 1.49, aspecto: 0.99 },
+  { pais: 'US', nombre: 'Estados Unidos', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
+  { pais: 'EC', nombre: 'Ecuador', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
+  { pais: 'PA', nombre: 'Panamá', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
+  { pais: 'SV', nombre: 'El Salvador', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
+  { pais: 'MX', nombre: 'México', moneda: 'MXN', pase: 69, paquete: 35, aspecto: 25 },
+  { pais: 'CL', nombre: 'Chile', moneda: 'CLP', pase: 3490, paquete: 1790, aspecto: 1290 },
+  { pais: 'BR', nombre: 'Brasil', moneda: 'BRL', pase: 16.9, paquete: 8.9, aspecto: 6.9 },
+  { pais: 'ES', nombre: 'España y zona euro', moneda: 'EUR', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
+  { pais: 'PE', nombre: 'Perú', moneda: 'PEN', pase: 12.9, paquete: 6.9, aspecto: 4.9, porConfirmar: true },
 ]);
 // fin-precios-referencia
 
@@ -156,6 +179,12 @@ export function producto(id, cfg = COBRO) {
 /** Ids en el orden de la tienda (solo los activos). */
 export function idsTienda(cfg = COBRO) {
   return cfg.productos.filter((p) => p.activo).sort((a, b) => a.orden - b.orden).map((p) => p.id);
+}
+
+/** El Pase: la suscripción a la venta (o la primera, si está retirada). */
+export function pase(cfg = COBRO) {
+  const l = cfg.productos.filter((p) => p.tipo === 'suscripcion');
+  return l.find((p) => p.activo) || l[0] || null;
 }
 
 /** Duración de la prueba en milisegundos. */
@@ -172,6 +201,9 @@ export function revisar(cfg = COBRO, fichas = FICHAS_PLAY) {
   if (!['simulado', 'play'].includes(cfg.proveedor)) e.push(`proveedor desconocido: ${cfg.proveedor}`);
   if (cfg.verificarUrl && !/^https:\/\/[^\s/]+/.test(cfg.verificarUrl)) e.push('verificarUrl debe empezar por https://');
   if (!(Number(cfg.prueba.dias) >= 0)) e.push('prueba.dias debe ser 0 o más');
+  if (!(cfg.diasSinConexion > 0)) e.push('diasSinConexion debe ser mayor que 0');
+  if (!(cfg.horasGracia >= 0)) e.push('horasGracia debe ser 0 o más');
+  if (cfg.productos.filter((p) => p.tipo === 'suscripcion' && p.activo).length !== 1) e.push('debe haber un solo Pase a la venta');
   const r = cfg.reglas;
   if (r.ventajasEn.includes('guerra')) e.push('en Guerra no se venden ventajas');
   if (!r.armasLibresEn.includes('guerra')) e.push('en Guerra todos usan el mismo arsenal');
@@ -187,6 +219,7 @@ export function revisar(cfg = COBRO, fichas = FICHAS_PLAY) {
     if (!p.da || typeof p.da !== 'object') e.push(`${p.id}: falta da`);
     if (p.tipo === 'suscripcion') {
       if (!p.plan || !ID_PLAN.test(p.plan.id || '')) e.push(`${p.id}: plan base inválido`);
+      if (p.plan && p.plan.renovable === false && (p.ofertas || []).length) e.push(`${p.id}: un plan prepago no admite ofertas`);
       for (const o of p.ofertas || []) if (!ID_PLAN.test(o.id || '')) e.push(`${p.id}: oferta inválida ${o.id}`);
     }
     if (p.tipo === 'consumible' && !(p.horas > 0) && !(p.cargas > 0)) e.push(`${p.id}: consumible sin horas ni cargas`);

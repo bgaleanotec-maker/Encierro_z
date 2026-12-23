@@ -22,3 +22,7 @@ Ver [docs/compilar.md](docs/compilar.md) (GitHub Actions o Android Studio, firma
 ## Política de privacidad (interruptor único)
 `marca.json > politicaPublicada` vale `false` mientras falten los datos de Brian. Así la política no se copia a `www/` ni aparece enlazada en el juego.
 Para publicarla: completa los datos en `docs/play-store/` (correo, responsable), pon `"politicaPublicada": true` y corre `npm run marca`. El script falla si la política aún dice PENDIENTE o borrador. La prueba `tests/marca/sin-borrador.mjs` vigila que `www/` nunca lleve esos textos.
+
+## Derechos
+
+Código propietario. Todos los derechos reservados: no se concede permiso para copiarlo, modificarlo ni distribuirlo. Las librerías de terceros en `www/vendor/` conservan sus propias licencias.

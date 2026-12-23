@@ -24,7 +24,7 @@ let datos = leer();
 function leer() {
   try {
     const o = JSON.parse(localStorage.getItem(CLAVE) || '{}');
-    if (o && typeof o === 'object') return o;
+    if (o && typeof o === 'object' && !Array.isArray(o)) return o;
   } catch (e) { /* sin almacenamiento */ }
   return {};
 }

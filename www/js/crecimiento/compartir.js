@@ -4,6 +4,7 @@
 // La foto de la cámara NUNCA va por defecto: solo si el jugador marca "Incluir foto de la jugada",
 // con aviso de que muestra su casa.
 import { CONFIG } from '../config.js';
+import { abrirFuera } from '../puente.js';
 
 export const ANCHO = 720, ALTO = 900;
 
@@ -115,8 +116,7 @@ export async function compartir(canvas, texto, titulo) {
   }
   const url = urlWhatsappTexto(texto);
   try {
-    const w = globalThis.open ? globalThis.open(url, '_blank', 'noopener') : null;
-    if (!w && globalThis.location) globalThis.location.href = url;
+    abrirFuera(url);
   } catch (e) { /* nada */ }
   return 'whatsapp';
 }

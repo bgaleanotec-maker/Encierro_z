@@ -8,6 +8,12 @@
 // celular lo permite) y luz.js aclara la imagen y ofrece la linterna. Si la imagen llega negra o congelada
 // 3 s seguidos (pasa en algunos webviews dentro de otras apps), el juego pasa solo a la escena virtual y vuelve
 // a la cámara cuando la imagen se recupera: nunca se queda una pantalla negra.
+//
+// Una sola petición a la vez: dos llamadas juntas comparten la misma, y si se vuelve al menú mientras el permiso
+// está en pantalla, la cámara que llegue tarde se apaga sola. Si la imagen queda congelada (pasa al volver del
+// segundo plano en algunos Android, sin que la pista avise), se vuelve a abrir la cámara sin preguntar.
+import { rend } from './rendimiento.js';
+
 export const camara = { activa: false, intentada: false, error: '', pidiendo: false, perdida: false, stream: null, etiqueta: '' };
 
 export const UMBRAL_OSCURA = 0.08;   // brillo medio 0..1 por debajo del cual "hay poca luz"
@@ -17,7 +23,7 @@ export const REVISION_MS = 1000;
 
 export const salud = {
   luz: -1, avanza: true, oscura: false, negra: false, congelada: false, virtual: false,
-  malaT: 0, buenas: 0, revisiones: 0, exposicion: 0, cambios: 0,
+  malaT: 0, buenas: 0, revisiones: 0, exposicion: 0, cambios: 0, reaperturas: 0,
 };
 
 let alPerder = null;
@@ -51,15 +57,21 @@ export function elegirPrincipal(dispositivos) {
 }
 
 // Resolución: se pide 1920×1080; si el celular o el webview no la acepta, 1280×720 y luego lo que haya.
-const PEDIDOS = [
-  { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-  { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-  { facingMode: 'environment' },
-  true,
-];
-async function abrir(md, video) {
+// Con "Ahorro de batería" o 2 GB de memoria o menos se empieza en 1280×720. 30 cuadros por segundo bastan y dejan
+// a la cámara más tiempo de exposición (menos oscura y menos calor que a 60).
+const TAMANOS = [{ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } }, { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }];
+function tamanos() {
+  let poca = false;
+  try { poca = rend.modo === 'ahorro' || navigator.deviceMemory <= 2; } catch (e) { /* nada */ }
+  return poca ? TAMANOS.slice(1) : TAMANOS;
+}
+let idPrincipal = ''; // la trasera principal ya encontrada en esta sesión: las próximas veces se abre directo
+async function abrir(md) {
+  const pedidos = tamanos().map((t) => Object.assign({ facingMode: { ideal: 'environment' } }, t));
+  if (idPrincipal) pedidos.unshift(Object.assign({ deviceId: { exact: idPrincipal } }, tamanos()[0]));
+  pedidos.push({ facingMode: 'environment' }, true);
   let ultimoError = null;
-  for (const v of video ? [video] : PEDIDOS) {
+  for (const v of pedidos) {
     try { return await md.getUserMedia({ video: v, audio: false }); } catch (e) {
       ultimoError = e;
       // sin permiso no tiene sentido insistir con otros tamaños
@@ -69,81 +81,148 @@ async function abrir(md, video) {
   throw ultimoError || new Error('error');
 }
 function parar(stream) {
-  try { for (const p of stream.getTracks()) p.stop(); } catch (e) { /* nada */ }
+  try { for (const p of (stream.getTracks ? stream.getTracks() : stream.getVideoTracks())) if (p.stop) p.stop(); } catch (e) { /* nada */ }
 }
 async function principal(md, stream) {
+  let id = null;
   try {
     if (!md.enumerateDevices) return stream;
     const pista = stream.getVideoTracks()[0];
     const actual = pista && pista.getSettings ? pista.getSettings().deviceId : '';
-    const id = elegirPrincipal(await md.enumerateDevices());
-    if (!id || id === actual) return stream;
-    const otro = await md.getUserMedia({ video: { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    parar(stream);
+    id = elegirPrincipal(await md.enumerateDevices());
+    if (!id || id === actual) { idPrincipal = id || ''; return stream; }
+  } catch (e) { return stream; } // sin lista de cámaras: sirve la que ya está abierta
+  // Muchos celulares no pueden tener dos cámaras abiertas a la vez (falla la segunda o se cae la primera):
+  // primero se apaga la que eligió el navegador y luego se abre la principal.
+  parar(stream);
+  try {
+    const otro = await md.getUserMedia({ video: Object.assign({ deviceId: { exact: id } }, tamanos()[0]), audio: false });
+    idPrincipal = id;
     return otro;
-  } catch (e) { return stream; } // si no se pudo cambiar, la que ya estaba abierta sirve
+  } catch (e) { return abrir(md); }
 }
 
-export async function iniciarCamara(video) {
-  if (camara.activa || camara.intentada) return camara.activa;
+function error(nombre) { const e = new Error(nombre); e.name = nombre; return e; }
+/** video.play() a veces no responde (la cámara abrió pero no manda cuadros): no se espera para siempre. */
+function reproducir(video, ms) {
+  let reloj = 0;
+  const p = Promise.resolve().then(() => video.play()).catch(() => {});
+  return Promise.race([p, new Promise((r) => { reloj = setTimeout(r, ms); })]).then(() => clearTimeout(reloj));
+}
+
+let enCurso = null, turno = 0; // turno: cambia al apagar; lo que llegue de un turno viejo se descarta
+export function iniciarCamara(video) {
+  if (camara.activa) return Promise.resolve(true);
+  if (enCurso) return enCurso;
+  if (camara.intentada) return Promise.resolve(false);
+  const p = conectar(video, ++turno).then((ok) => { if (enCurso === p) enCurso = null; return ok; });
+  if (camara.pidiendo) enCurso = p;
+  return p;
+}
+
+// Volver al menú con la cámara abriéndose y jugar otra vez: la nueva espera a que la anterior llegue y se apague
+// (muchos celulares no pueden tener dos abiertas). Como mucho 5 s, por si el celular nunca responde.
+let abriendo = null;
+async function conectar(video, mio) {
   camara.intentada = true;
   camara.pidiendo = true;
+  let stream = null, soltar = null;
+  const previa = abriendo, mia = new Promise((res) => { soltar = res; });
+  abriendo = mia;
+  const llego = () => { soltar(); if (abriendo === mia) abriendo = null; };
   try {
     const md = navigator.mediaDevices;
     if (!md || !md.getUserMedia) throw new Error('sin-api');
-    const stream = await principal(md, await abrir(md));
+    if (previa) {
+      let reloj = 0;
+      await Promise.race([previa, new Promise((res) => { reloj = setTimeout(res, 5000); })]);
+      clearTimeout(reloj);
+      if (mio !== turno) return false;
+    }
+    stream = await abrir(md);
+    if (mio !== turno) { parar(stream); return false; } // volvió al menú con el permiso en pantalla
+    stream = await principal(md, stream);
+    if (mio !== turno) { parar(stream); return false; }
+    llego();
+    const pista = stream.getVideoTracks()[0];
+    if (!pista || pista.readyState === 'ended') throw error('NotReadableError');
+    camara.stream = stream;
+    camara.etiqueta = pista.label || '';
+    pista.addEventListener('ended', () => {
+      if (camara.stream !== stream) return; // la apagó el juego (detenerCamara): no es una pérdida
+      const estaba = camara.activa;
+      soltarEstado();
+      if (estaba) perder(); // si aún se estaba abriendo, lo resuelve conectar()
+    });
     video.muted = true;
     video.setAttribute('playsinline', '');
     video.setAttribute('muted', '');
     video.srcObject = stream;
-    await video.play().catch(() => {});
+    await reproducir(video, 3000);
+    if (mio !== turno) { parar(stream); return false; }
+    if (camara.stream !== stream) throw error('NotReadableError');
     camara.activa = true;
     camara.perdida = false;
     camara.error = '';
-    camara.stream = stream;
     const b = cuerpo(); if (b) b.classList.add('con-camara');
-    const pista = stream.getVideoTracks()[0];
-    camara.etiqueta = (pista && pista.label) || '';
-    if (pista) pista.addEventListener('ended', () => {
-      if (camara.stream !== stream) return; // la apagó el juego (detenerCamara): no es una pérdida
-      camara.activa = false;
-      camara.intentada = false; // se puede volver a pedir
-      camara.perdida = true;
-      camara.stream = null;
-      pararSalud();
-      const c = cuerpo(); if (c) c.classList.remove('con-camara');
-      if (alPerder) { try { alPerder(); } catch (e) { console.error(e); } }
-    });
     iniciarSalud(video);
   } catch (e) {
+    if (mio !== turno) { if (stream) parar(stream); return false; }
+    if (stream) parar(stream);
+    camara.stream = null;
     camara.activa = false;
     camara.error = e && e.message === 'sin-api' ? 'sin-api' : (e && e.name) || 'error';
   } finally {
-    camara.pidiendo = false;
+    llego();
+    if (mio === turno) camara.pidiendo = false;
   }
   return camara.activa;
+}
+
+function soltarEstado() {
+  camara.stream = null;
+  camara.activa = false;
+  pararSalud();
+  const b = cuerpo(); if (b) b.classList.remove('con-camara');
+}
+function perder() {
+  camara.intentada = false; // se puede volver a pedir
+  camara.perdida = true;
+  if (alPerder) { try { alPerder(); } catch (e) { console.error(e); } }
 }
 
 /** Apaga la cámara (al volver al menú: ahorra batería). La próxima partida la vuelve a pedir. */
 export function detenerCamara(video) {
   const s = camara.stream;
-  if (!camara.activa && !s) return false;
-  camara.stream = null;
-  pararSalud();
-  if (s) {
-    const pistas = typeof s.getTracks === 'function' ? s.getTracks() : (typeof s.getVideoTracks === 'function' ? s.getVideoTracks() : []);
-    for (const p of pistas) { try { if (p.stop) p.stop(); } catch (e) { /* nada */ } }
-  }
+  // también si Android ya se la había quitado: si no, el reintento pendiente la prendía en el menú
+  if (!camara.activa && !s && !enCurso) { camara.perdida = false; return false; }
+  turno++; enCurso = null; // si todavía se estaba pidiendo, lo que llegue se apaga
+  soltarEstado();
+  if (s) parar(s);
   if (video) { try { video.srcObject = null; } catch (e) { /* nada */ } }
-  camara.activa = false;
+  camara.pidiendo = false;
   camara.intentada = false;
   camara.perdida = false;
-  const b = cuerpo(); if (b) b.classList.remove('con-camara');
   return true;
 }
 
+/** Apaga y vuelve a abrir la cámara sin pasar por el menú (imagen congelada). */
+export async function reabrir(video) {
+  if (!camara.activa || enCurso) return false;
+  const s = camara.stream, tries = salud.reaperturas;
+  camara.stream = null;
+  parar(s);
+  pararSalud();
+  salud.reaperturas = tries;
+  camara.activa = false; camara.intentada = false;
+  const ok = await iniciarCamara(video);
+  salud.reaperturas = tries;
+  if (!ok && camara.error) { const b = cuerpo(); if (b) b.classList.remove('con-camara'); perder(); }
+  return ok;
+}
+
 // Permite reintentar (por ejemplo desde Ajustes).
-export function reiniciarIntento() { if (!camara.activa) { camara.intentada = false; camara.error = ''; } }
+export function reiniciarIntento() { if (!camara.activa && !enCurso) { camara.intentada = false; camara.error = ''; } }
 
 // ------------------------------------------------------------------ salud de la imagen
 let lienzo = null, lctx = null;
@@ -181,6 +260,16 @@ function contarCuadros(video) {
   try { video.requestVideoFrameCallback(uno); } catch (e) { rvfcVideo = null; }
 }
 
+function enSegundoPlano() { try { return !!globalThis.document.hidden; } catch (e) { return false; } }
+let volvio = false;
+/** La pantalla volvió a verse: el conteo empieza de cero y el video sigue si Android lo dejó en pausa. */
+export function alVolverPantalla() {
+  if (!camara.activa) return;
+  volvio = !salud.negra;
+  prev.t = -1; salud.malaT = 0; salud.buenas = 0;
+  if (videoSalud) revisarSalud(videoSalud, 0.01, true);
+}
+try { document.addEventListener('visibilitychange', () => { if (!enSegundoPlano()) alVolverPantalla(); }); } catch (e) { /* sin documento */ }
 let reloj = null, videoSalud = null;
 function iniciarSalud(video) {
   pararSalud();
@@ -188,7 +277,14 @@ function iniciarSalud(video) {
   reiniciarSalud();
   contarCuadros(video);
   if (typeof setInterval === 'function') {
-    reloj = setInterval(() => revisarSalud(videoSalud, REVISION_MS / 1000), REVISION_MS);
+    let n = 0;
+    reloj = setInterval(() => {
+      if (enSegundoPlano()) { prev.t = -1; return; } // sin pantalla no llegan cuadros: no es una falla
+      // Leer el brillo copia el cuadro de la memoria gráfica y puede dar un tirón: con buena imagen, cada 3 s.
+      n++;
+      const estable = salud.buenas >= 3 && !salud.oscura && !salud.virtual;
+      revisarSalud(videoSalud, REVISION_MS / 1000, estable && n % 3 !== 0);
+    }, REVISION_MS);
     if (reloj && typeof reloj.unref === 'function') reloj.unref(); // en Node (pruebas) no mantiene vivo el proceso
   }
 }
@@ -201,19 +297,21 @@ function pararSalud() {
 }
 /** Vuelve la salud a "todo bien" (nueva cámara o pruebas). */
 export function reiniciarSalud() {
-  Object.assign(salud, { luz: -1, avanza: true, oscura: false, negra: false, congelada: false, virtual: false, malaT: 0, buenas: 0, revisiones: 0, exposicion: 0 });
-  prev.t = -1; prev.firma = NaN; prev.cuadros = -1; expo.intentos = 0; expo.pendiente = false;
+  Object.assign(salud, { luz: -1, avanza: true, oscura: false, negra: false, congelada: false, virtual: false, malaT: 0, buenas: 0, revisiones: 0, exposicion: 0, reaperturas: 0 });
+  prev.t = -1; prev.firma = NaN; prev.cuadros = -1; expo.intentos = 0; expo.pendiente = false; expo.subida = false;
 }
 
 /**
  * Una revisión (la llama un reloj cada REVISION_MS; las pruebas la llaman a mano). dt: segundos desde la
- * anterior. Devuelve salud.
+ * anterior. sinBrillo: no copia la imagen, solo mira si llegan cuadros. Devuelve salud.
  */
-export function revisarSalud(video, dt) {
+export function revisarSalud(video, dt, sinBrillo) {
   const v = video || videoSalud;
   if (!v) return salud;
   const paso = dt > 0 ? dt : REVISION_MS / 1000;
-  const m = muestreo(v) || { luz: -1, firma: 0 };
+  // Android pausa el video en segundo plano y a veces no lo sigue solo al volver.
+  if (v.paused === true && typeof v.play === 'function') { try { Promise.resolve(v.play()).catch(() => {}); } catch (e) { /* nada */ } }
+  const m = sinBrillo ? { luz: salud.luz, firma: prev.firma } : muestreo(v) || { luz: -1, firma: 0 };
   const t = +v.currentTime || 0;
   // ¿llegan cuadros? Basta con una de tres señales: contador de cuadros, reloj del video o imagen distinta.
   const avanzaT = prev.t >= 0 && t !== prev.t;
@@ -227,11 +325,19 @@ export function revisarSalud(video, dt) {
   salud.avanza = primera || avanzaT || avanzaF || avanzaC;
   salud.congelada = !salud.avanza;
   salud.negra = m.luz >= 0 && m.luz < UMBRAL_NEGRA;
-  salud.oscura = m.luz >= 0 && m.luz < UMBRAL_OSCURA;
+  // para salir de "poca luz" pide un poco más que para entrar: en el borde, el brillo y el aviso no parpadean
+  salud.oscura = m.luz >= 0 && m.luz < UMBRAL_OSCURA * (salud.oscura ? 1.4 : 1);
   if (salud.negra || salud.congelada) { salud.malaT += paso; salud.buenas = 0; } else { salud.malaT = 0; salud.buenas++; }
   if (!salud.virtual && salud.malaT >= SEG_A_VIRTUAL - 1e-6) { salud.virtual = true; salud.cambios++; }
   else if (salud.virtual && salud.buenas >= 2) { salud.virtual = false; salud.cambios++; }
   if (salud.oscura && !salud.virtual) mejorarExposicion(v);
+  else if (expo.subida && salud.luz > LUZ_DE_SOBRA) normalizarExposicion(v);
+  if (salud.buenas >= 10) salud.reaperturas = 0;
+  if (salud.buenas >= 2) volvio = false;
+  // Tras volver del segundo plano la imagen llega negra aunque antes se veía: se abre de nuevo una vez.
+  if (volvio && salud.negra && camara.activa && salud.malaT >= 5) { volvio = false; salud.reaperturas++; reabrir(v); return salud; }
+  // Congelada y sin aviso de la pista: se abre de nuevo (a los 5 s y, si sigue igual, a los 15 s).
+  if (salud.congelada && camara.activa && salud.malaT >= (salud.reaperturas ? 15 : 5) && salud.reaperturas < 2) { salud.reaperturas++; reabrir(v); return salud; }
   const ahora = salud.oscura + '|' + salud.virtual + '|' + Math.round(salud.luz * 50);
   if (ahora !== antes) avisarSalud();
   return salud;
@@ -239,7 +345,20 @@ export function revisarSalud(video, dt) {
 
 // Con poca luz: pedir a la cámara exposición automática, más compensación y más brillo, si los ofrece.
 // Se intenta dos veces como mucho por cámara abierta (cada intento puede reiniciar el enfoque).
-const expo = { intentos: 0, pendiente: false };
+const expo = { intentos: 0, pendiente: false, subida: false };
+const EV_MAX = 2;            // más compensación solo agrega ruido
+const LUZ_DE_SOBRA = 0.6;    // ya hay luz: la exposición extra dejaría la imagen quemada
+/** Volvió la luz: se quita la exposición extra (si no, la imagen queda blanca). */
+function normalizarExposicion(video) {
+  if (expo.pendiente) return;
+  let pista = null, c = null;
+  try { pista = video.srcObject.getVideoTracks()[0]; c = pista.getCapabilities() || {}; } catch (e) { return; }
+  const pedir = {};
+  if (c.exposureCompensation) pedir.exposureCompensation = 0;
+  if (c.brightness && c.brightness.max > c.brightness.min) pedir.brightness = (c.brightness.min + c.brightness.max) / 2;
+  expo.subida = false; expo.intentos = 0; expo.pendiente = true;
+  Promise.resolve().then(() => pista.applyConstraints({ advanced: [pedir] })).catch(() => {}).then(() => { expo.pendiente = false; salud.exposicion = 0; });
+}
 function mejorarExposicion(video) {
   if (expo.intentos >= 2 || expo.pendiente) return;
   let pista = null;
@@ -250,13 +369,13 @@ function mejorarExposicion(video) {
   const k = expo.intentos ? 1 : 0.6;
   const pedir = {};
   if (Array.isArray(c.exposureMode) && c.exposureMode.includes('continuous')) pedir.exposureMode = 'continuous';
-  if (c.exposureCompensation && c.exposureCompensation.max > 0) pedir.exposureCompensation = c.exposureCompensation.max * k;
+  if (c.exposureCompensation && c.exposureCompensation.max > 0) pedir.exposureCompensation = Math.min(EV_MAX, c.exposureCompensation.max) * k;
   if (c.brightness && c.brightness.max > c.brightness.min) pedir.brightness = c.brightness.min + (c.brightness.max - c.brightness.min) * (0.5 + 0.5 * k);
   expo.intentos++;
   if (!Object.keys(pedir).length) return;
   expo.pendiente = true;
   Promise.resolve().then(() => pista.applyConstraints({ advanced: [pedir] }))
-    .then(() => { salud.exposicion = expo.intentos; })
+    .then(() => { salud.exposicion = expo.intentos; expo.subida = true; })
     .catch(() => { /* el celular no lo acepta: queda el brillo en pantalla de luz.js */ })
     .then(() => { expo.pendiente = false; });
 }

@@ -1,10 +1,10 @@
 // Núcleo del juego: estado, bucle, disparo, oleadas y dibujo.
-import { aim, actualizarPunteria, arrastrar, wrap } from './aim.js';
-import { cam, ponerCamara } from './world.js';
+import { aim, actualizarPunteria, centrarArrastre, wrap } from './aim.js';
+import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
-import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde } from './fx.js';
-import { dibujarArma, forzarCalidadArma, luzEscena } from './gun.js';
-import { dibujarFondo } from './bg.js';
+import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
+import { dibujarArma, forzarCalidadArma, luzEscena, rehacerDibujos as dibujosArma } from './gun.js';
+import { dibujarFondo, rehacerDibujos as dibujosFondo } from './bg.js';
 import { camara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
 import * as S from './audio.js';
@@ -20,6 +20,7 @@ import * as Esc from './escenarios.js';
 import * as Niv from './armas-niveles.js';
 import * as FJ from './fisica-juego.js';
 import * as Rend from './rendimiento.js';
+import * as Comodo from './comodo.js';
 import { aspectoArma, onEntitlementChange } from './cuenta.js';
 
 const D2R = Math.PI / 180;
@@ -33,10 +34,11 @@ export const G = {
   oleadaActiva: false, entreT: -1, clearEnviado: false,
   inv: crearInventario(), cur: 0, cambioK: 1, recargaT: -1, recargaFase: 0, fuegoCd: 0,
   gatillo: false, latch: false, apuntando: false, ads: 0,
-  kick: 0, shake: 0, flashT: 0, dolor: 0, retroP: 0, retroY: 0, marcaT: 0, marcaMuerte: false,
+  kick: 0, shake: 0, retX: 0, retY: 0, sacX: 0, sacY: 0, flashT: 0, dolor: 0, retroP: 0, retroY: 0, marcaT: 0, marcaMuerte: false,
   caido: false, t: 0,
   red: null, // ganchos de coop: onKill, onDown, onWaveClear, onEnd
   modo: null, // ganchos del modo multijugador (www/js/modos/*): actualizar, dibujar, disparo, morir, hud…
+  municionLibre: false, // munición ilimitada de la tienda en ESTA partida: no gasta balas ni recarga (solo Zombis)
   sinFin: false, // zombis sin cupo: la zona/partida la termina el modo, no la oleada
   ui: null,  // ganchos de interfaz: fin(stats), app(def)
   W: 1, H: 1, dpr: 1, ctx: null, canvas: null,
@@ -84,6 +86,11 @@ export function nuevaPartida(coop) {
   G.gatillo = false; G.latch = false; G.apuntando = false; G.ads = 0;
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
+  G.municionLibre = false;
+  centrarArrastre();
+  // Zombis al frente (contra el mareo): el frente se fija con el primer zombi de la partida.
+  Z.mundo.frente = null; Z.mundo.arco = Comodo.arcoAjuste(settings.giro);
+  Comodo.reiniciar(); G.descansoPendiente = false;
   Z.limpiar(); limpiarFx(); FJ.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos();
   Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
   G.estado = 'juego';
@@ -158,6 +165,7 @@ function generarTick(dt) {
   if (r < G.gen.brute) tipo = 'brute';
   else if (r < G.gen.brute + G.gen.runner) tipo = 'runner';
   const rango = Math.min(Math.PI, 0.55 + (G.oleada - 1) * 0.42);
+  if (Z.mundo.frente === null) Z.mundo.frente = aim.yaw; // donde mira al empezar: ahí queda el frente
   if (Z.generar(tipo, aim.yaw, rango, 18, 28) && !G.sinFin) {
     G.gen[tipo]--; G.porGenerar--;
   }
@@ -341,7 +349,7 @@ export function recargar() {
 function disparar() {
   const w = armaActual(), def = w.def;
   const asp = Niv.aspecto(def.id);
-  w.cargador--;
+  if (!(G.municionLibre && !enGuerra())) w.cargador--;
   G.fuegoCd = def.cadencia;
   G.kick = 1;
   // retroceso con patrón propio de cada arma (sube y se va de lado; la empuñadura lo reduce fuera de Guerra)
@@ -361,7 +369,7 @@ function disparar() {
   for (let p = 0; p < def.perdigones; p++) {
     const ax = gauss() * spread, ay = gauss() * spread;
     // brazo herido: la mira se mece y la bala sale por donde está la mira
-    const px = cam.cx + Cb.C.swayX + Math.tan(ax) * f, py = cam.cy + Cb.C.swayY + Math.tan(ay) * f;
+    const px = cam.cx + G.retX + Cb.C.swayX + Math.tan(ax) * f, py = cam.cy + G.retY + Cb.C.swayY + Math.tan(ay) * f;
     if (md && md.disparo(px, py, def)) continue; // el perdigón dio en otro jugador
     Z.disparo(px, py, def.perfora, def.dano, def.empuje, cbImpacto);
   }
@@ -430,12 +438,19 @@ let hudT = 0;
 
 export function iniciarBucle(canvas) {
   G.canvas = canvas;
-  G.ctx = canvas.getContext('2d', { alpha: true, desynchronized: true });
+  // Sin "desynchronized": ese modo muestra el lienzo a medio dibujar, y este juego lo borra y redibuja en cada
+  // cuadro (parpadeo). Además solo adelanta algo si no hay nada encima, y aquí está el HUD.
+  G.ctx = canvas.getContext('2d', { alpha: true });
   redimensionar();
   window.addEventListener('resize', redimensionar);
+  // Android puede vaciar la memoria gráfica en segundo plano: los dibujos guardados quedarían en blanco.
+  canvas.addEventListener('contextrestored', rehacerDibujos);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) rehacerDibujos(); });
   ultimo = performance.now();
   requestAnimationFrame(cuadro);
 }
+
+export function rehacerDibujos() { dibujosFx(); dibujosArma(); dibujosFondo(); Z.rehacerDibujos(); Gr.rehacerDibujos(); }
 
 // Calidad: el gobernador baja / sube la resolución, partículas, sombreado del arma y sombras.
 Rend.alCambiar((q) => { forzarCalidadArma(q.arma); if (G.canvas) redimensionar(); });
@@ -445,7 +460,10 @@ export function redimensionar() {
   const c = G.canvas;
   G.dpr = Rend.dpr(window.devicePixelRatio || 1);
   G.W = Math.max(1, window.innerWidth); G.H = Math.max(1, window.innerHeight);
-  c.width = Math.round(G.W * G.dpr); c.height = Math.round(G.H * G.dpr);
+  // cambiar el tamaño borra el lienzo y vuelve a pedir memoria: solo si de verdad cambió
+  const w = Math.round(G.W * G.dpr), h = Math.round(G.H * G.dpr);
+  if (c.width !== w) c.width = w;
+  if (c.height !== h) c.height = h;
   c.style.width = G.W + 'px'; c.style.height = G.H + 'px';
 }
 
@@ -463,6 +481,8 @@ export function avanzar(dtReal) {
   let dt = dtReal > 0 ? dtReal : PASO_FIJO;
   if (dt > 0.5) dt = PASO_FIJO; // volvió de segundo plano: no simular el tiempo dormido
   reloj.acumulado += dt;
+  actualizarPunteria(Math.min(dt, 0.1)); // por cuadro dibujado: a 90 Hz la mira se mueve en todos los cuadros
+  medirGiro(Math.min(dt, 0.1));
   let n = 0;
   while (reloj.acumulado >= PASO_FIJO - 1e-9 && n < MAX_SUBPASOS) { simular(PASO_FIJO); reloj.acumulado -= PASO_FIJO; n++; }
   if (reloj.acumulado >= PASO_FIJO) { reloj.descartado += reloj.acumulado; reloj.acumulado = 0; }
@@ -472,8 +492,12 @@ export function avanzar(dtReal) {
   return n;
 }
 
+// En pantallas de 120 Hz o más se dibuja un cuadro de por medio (60 por segundo): el doble de cuadros gasta el
+// doble de batería y calienta. A 60 y 90 Hz se dibujan todos.
+const MIN_ENTRE_CUADROS = 9.5; // ms
 function cuadro(now) {
   requestAnimationFrame(cuadro);
+  if (now - ultimo >= 0 && now - ultimo < MIN_ENTRE_CUADROS) return;
   const dt = (now - ultimo) / 1000;
   ultimo = now;
   Rend.medirCuadro(dt * 1000);
@@ -482,15 +506,25 @@ function cuadro(now) {
 
 // Un paso de simulación + dibujo con el dt dado (exportado para pruebas: paso(1/60) = un cuadro a 60 fps).
 export function paso(dt) {
+  actualizarPunteria(dt);
+  medirGiro(dt);
   simular(dt);
   dibujar(dt);
 }
 
+// Velocidad de giro (viñeta contra el mareo) y tiempo de juego (aviso de descanso): con el mismo dt que la mira.
+function medirGiro(dt) {
+  if (Comodo.actualizar(dt, aim.deltaYaw, G.estado === 'juego')) G.descansoPendiente = true;
+}
+
 function simular(dt) {
   G.t += dt;
-  actualizarPunteria(dt);
   linterna(G.estado === 'juego' && Esc.verCamara() && Esc.actual().capa === 'linterna'); // LED fijo en Apagón
   Esc.sincronizar(G.estado); // escenario, altura del celular y cuarto calibrado
+  if (G.descansoPendiente && G.estado === 'juego' && !(G.oleadaActiva && !G.modo)) { // en Zombis, entre oleadas
+    G.descansoPendiente = false;
+    H.hudAviso(t('comodo.descanso'), 4500);
+  }
   if (G.estado === 'juego') actualizar(dt);
   else if (G.estado === 'titulo') atraer(dt);
   else if (G.estado === 'pausa' && (G.coop || (G.modo && G.modo.enPausa))) enPausaConOtros(dt);
@@ -591,8 +625,8 @@ export function actualizarHud() {
   H.hudPuntos(G.puntos, G.mult);
   if (G.modo && G.modo.hud) G.modo.hud(quedan());
   else H.hudOleada(Math.max(1, G.oleada), quedan());
-  H.hudArmas(G.inv, G.cur, oleadaEf(), appEf());
-  H.hudMunicion(armaActual());
+  H.hudArmas(G.inv, G.cur, oleadaEf(), appEf(), G.municionLibre && !enGuerra());
+  H.hudMunicion(armaActual(), G.municionLibre && !enGuerra());
   H.hudVidas(Cb.C);
   H.hudEquipo(Cb.C, Gr.inv, Gr.mano.activo);
   if (G.red && G.coop) G.red.hud();
@@ -603,6 +637,7 @@ export function tiempoRecarga(w) { return w.def.recarga * Cb.factorRecarga(); }
 
 // Pantalla de título: zombis lejanos que deambulan (no atacan).
 function atraer(dt) {
+  Z.mundo.frente = null; // en el título no hay frente fijo
   if (!aim.giro) aim.dragYaw = wrap(aim.dragYaw + dt * 0.04);
   let n = 0;
   for (let i = 0; i < Z.enemigos.length; i++) {
@@ -635,9 +670,13 @@ function dibujar(dt) {
   H.hudDolor(Math.max(G.dolor * 0.9, lowHp));
 
   const fov = FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
-  const sx = (Math.random() - 0.5) * G.shake, sy = (Math.random() - 0.5) * G.shake;
-  ponerCamara(aim.yaw + G.retroY, aim.pitch + G.retroP, W, Hh, fov, sx, sy);
-  Esc.alinearVideo(fov, FOV_HIP, sx, sy); // el video hace el mismo zoom y sacudida que el mundo
+  // Contra el mareo (comodo.js): el retroceso y la sacudida ya no mueven el mundo, que con cámara se
+  // despegaba de la imagen real. El retroceso sube la mira (la bala sale por ahí) y la sacudida va al arma, al 30 %.
+  ponerCamara(aim.yaw, aim.pitch, W, Hh, fov, 0, 0);
+  Esc.alinearVideo(fov, FOV_HIP, 0, 0); // el video hace el mismo zoom que el mundo
+  retrocesoEnPantalla();
+  const sac = settings.temblor !== false ? (G.shake + Z.temblorActual()) * Comodo.SACUDIDA_ARMA : 0;
+  G.sacX = (Math.random() - 0.5) * sac; G.sacY = (Math.random() - 0.5) * sac * 0.8;
 
   ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
   if (Esc.verCamara()) ctx.clearRect(0, 0, W, Hh);
@@ -661,6 +700,7 @@ function dibujar(dt) {
   if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx);
   if (giro) ctx.restore();
   if (!(G.modo && G.modo.sinCapa)) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
+  if (jugando0) Comodo.dibujar(ctx, W, Hh); // viñeta al girar rápido (contra el mareo)
   luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
 
   if (jugando) {
@@ -673,8 +713,8 @@ function dibujar(dt) {
         id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: Niv.aspecto(w.def.id, skinTienda),
         recarga: G.recargaT >= 0 ? G.recargaT / tiempoRecarga(w) : -1,
         cambio: Math.min(G.cambioK, 1 - 0.75 * baja), t: G.t,
-        swayX: Math.max(-0.02, Math.min(0.02, -aim.deltaYaw * 0.6)) + Math.sin(G.t * 0.9) * 0.002 + Cb.C.swayX * 0.0006,
-        swayY: Math.max(-0.02, Math.min(0.02, aim.deltaPitch * 0.6)) - Cb.C.swayY * 0.0006,
+        swayX: Math.max(-0.02, Math.min(0.02, -aim.deltaYaw * 0.6)) + Math.sin(G.t * 0.9) * 0.002 + (Cb.C.swayX + G.sacX) * 0.0006,
+        swayY: Math.max(-0.02, Math.min(0.02, aim.deltaPitch * 0.6)) - (Cb.C.swayY + G.sacY) * 0.0006,
         flash: G.flashT > 0,
       });
       dibujarMira(ctx, w);
@@ -686,8 +726,20 @@ function dibujar(dt) {
   }
 }
 
+// Dónde queda en pantalla la dirección del retroceso (mira + retroceso), con el mundo quieto.
+const pRet = { x: 0, y: 0, d: 0, s: 0 };
+function retrocesoEnPantalla() {
+  G.retX = 0; G.retY = 0;
+  if (!G.retroP && !G.retroY) return;
+  const a = aim.yaw + G.retroY, p = aim.pitch + G.retroP, cp = Math.cos(p);
+  if (proyectar(Math.sin(a) * cp, Math.sin(p), Math.cos(a) * cp, pRet, 0.01)) {
+    G.retX = Math.max(-cam.W, Math.min(cam.W, pRet.x - cam.cx));
+    G.retY = Math.max(-cam.H, Math.min(cam.H, pRet.y - cam.cy));
+  }
+}
+
 function dibujarMira(ctx, w) {
-  const cx = G.W / 2 + Cb.C.swayX, cy = G.H / 2 + Cb.C.swayY;
+  const cx = G.W / 2 + G.retX + Cb.C.swayX, cy = G.H / 2 + G.retY + Cb.C.swayY;
   const spread = w.def.dispersion * (1 - 0.6 * G.ads) + w.bloom + Cb.dispersionExtra();
   const r = Math.max(10, Math.tan(spread) * cam.focal + 8) * (1 - G.ads * 0.5);
   const a = 1 - G.ads * 0.75;

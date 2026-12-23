@@ -75,8 +75,13 @@ export function alReaparecer() {
 
 /** Entre oleadas o zonas: vendas completas y, cada 2 oleadas, un botiquín. */
 export function reponer(n) {
-  C.vendas = C.vendasMax;
-  if (n % 2 === 0) C.botiquines = Math.min(C.botiquinesMax, C.botiquines + 1);
+  C.vendas = Math.max(C.vendas, C.vendasMax);
+  if (n % 2 === 0) darBotiquin(); // si el kit de la tienda dejó más del máximo, no se quitan
+}
+/** Vida extra (kit de supervivencia, solo Zombis). No hace nada con vidas ilimitadas. */
+export function sumarVidas(n) {
+  if (C.ilimitadas || !(n > 0)) return;
+  C.vidasMax += n; C.vidas += n;
 }
 /** Un botiquín encontrado (bruto abatido, punto de misión…). Devuelve false si ya tienes el máximo. */
 export function darBotiquin() {

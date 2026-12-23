@@ -13,6 +13,7 @@ const loc = { hostname: 'encierroz.example.com', protocol: 'https:', search: '' 
 Object.defineProperty(globalThis, 'location', { value: loc, configurable: true, writable: true });
 
 const C = await import(new URL('../../www/js/cuenta.js', import.meta.url).href);
+C._sinCobroParaPruebas(false); // pruebas del Pase y de la prueba de 3 días: como si ya se cobrara (abiertoSinCobro aparte)
 let pasadas = 0;
 async function prueba(nombre, fn) {
   datos.clear(); Object.assign(loc, { hostname: 'encierroz.example.com', protocol: 'https:', search: '' });
@@ -100,7 +101,7 @@ await prueba('sin proveedor: no-configurado y sin red', async () => {
   const fetchOriginal = globalThis.fetch;
   globalThis.fetch = () => { throw new Error('no debe usar la red'); };
   try {
-    assert.deepEqual(await C.purchase('pase_3m'), { ok: false, reason: 'no-configurado' });
+    assert.deepEqual(await C.purchase('pase_encierro'), { ok: false, reason: 'no-configurado' });
     assert.deepEqual(await C.purchase('pase_trimestral'), { ok: false, reason: 'producto-desconocido' }, 'el plan viejo ya no existe');
     assert.deepEqual(await C.purchase('__proto__'), { ok: false, reason: 'producto-desconocido' });
     assert.deepEqual(await C.purchase(42), { ok: false, reason: 'producto-desconocido' });
@@ -112,10 +113,10 @@ await prueba('sin proveedor: no-configurado y sin red', async () => {
 });
 
 await prueba('catálogo: Pase de 3 meses, paquetes, kit y aspectos, sin precios en el código', () => {
-  assert.deepEqual(C.ORDEN_TIENDA.slice(), ['pase_3m', 'municion_24h', 'kit_supervivencia', 'skin_oxido', 'skin_camuflaje', 'skin_oro']);
-  assert.equal(C.CATALOGO.pase_3m.periodo, 'P3M');
-  assert.equal(C.CATALOGO.pase_3m.tipo, 'suscripcion');
-  assert.equal(C.CATALOGO.municion_24h.duracionMs, 24 * 3600e3);
+  assert.deepEqual(C.ORDEN_TIENDA.slice(), ['pase_encierro', 'municion_ilimitada', 'kit_supervivencia', 'aspecto_oxido', 'aspecto_camuflaje', 'aspecto_oro']);
+  assert.equal(C.CATALOGO.pase_encierro.periodo, 'P3M');
+  assert.equal(C.CATALOGO.pase_encierro.tipo, 'suscripcion');
+  assert.equal(C.CATALOGO.municion_ilimitada.duracionMs, 24 * 3600e3);
   assert.ok(Object.isFrozen(C.CATALOGO.kit_supervivencia));
   for (const p of Object.values(C.CATALOGO)) {
     assert.equal(JSON.stringify(p).match(/precio|cop|usd/i), null, `${p.id} no trae precio`);
@@ -127,7 +128,7 @@ const H = 3600e3, DIA = 24 * H;
 const T0 = Date.parse('2027-01-10T12:00:00Z');
 
 await prueba('regla Zombis/Guerra: las ventajas pagadas solo cuentan en Zombis', () => {
-  C.otorgar('municion_24h', {}, T0);
+  C.otorgar('municion_ilimitada', {}, T0);
   assert.equal(C.tieneVentaja('municionInfinita', 'zombis', T0 + H), true);
   assert.equal(C.tieneVentaja('municionInfinita', 'guerra', T0 + H), false, 'en Guerra no');
   assert.equal(C.tieneVentaja('municionInfinita', 'poligono', T0 + H), false);
@@ -140,15 +141,15 @@ await prueba('regla Zombis/Guerra: las ventajas pagadas solo cuentan en Zombis',
 });
 
 await prueba('paquete de 24 h: vence a las 24 h y comprar otra vez suma', () => {
-  C.otorgar('municion_24h', {}, T0);
+  C.otorgar('municion_ilimitada', {}, T0);
   assert.equal(C.tieneVentaja('municionInfinita', 'zombis', T0 + 24 * H - 1), true);
   assert.equal(C.tieneVentaja('municionInfinita', 'zombis', T0 + 24 * H), false, 'vencido');
   const a = C.activos(T0 + H);
   assert.equal(a.length, 1);
   assert.equal(a[0].restanteMs, 23 * H);
-  C.otorgar('municion_24h', {}, T0 + 2 * H); // aún activo: suma desde donde iba
+  C.otorgar('municion_ilimitada', {}, T0 + 2 * H); // aún activo: suma desde donde iba
   assert.equal(C.activos(T0 + 2 * H)[0].hasta, T0 + 48 * H);
-  C.otorgar('municion_24h', {}, T0 + 100 * H); // ya vencido: cuenta desde ahora
+  C.otorgar('municion_ilimitada', {}, T0 + 100 * H); // ya vencido: cuenta desde ahora
   assert.equal(C.activos(T0 + 100 * H)[0].hasta, T0 + 124 * H);
   assert.deepEqual(C.activos(T0 + 200 * H), []);
 });
@@ -158,24 +159,24 @@ await prueba('kit: 3 cargas, se agotan y desaparece', () => {
   for (let i = 0; i < 3; i++) assert.equal(C.gastarConsumible('kit', 'zombis'), true);
   assert.equal(C.gastarConsumible('kit', 'zombis'), false);
   assert.deepEqual(C.consumibles(), {});
-  assert.deepEqual({ ...C.CATALOGO.kit_supervivencia.contenido }, { vendas: 2, botiquines: 1, granadas: 2 });
+  assert.deepEqual({ ...C.CATALOGO.kit_supervivencia.contenido }, { granadas: 2, botiquines: 1, vidas: 1 });
 });
 
 await prueba('aspectos: cosméticos en todos los modos, se ponen solo si se compraron', () => {
-  assert.equal(C.ponerAspecto('skin_oro'), false);
-  C.otorgar('skin_oro', {}, T0);
-  assert.deepEqual(C.aspectos(), { comprados: ['skin_oro'], puesto: 'skin_oro' });
-  assert.equal(C.aspectoArma('guerra').id, 'skin_oro', 'en Guerra sí valen');
-  C.otorgar('skin_oxido', {}, T0);
-  assert.equal(C.aspectos().puesto, 'skin_oro', 'no cambia el puesto al comprar otro');
-  assert.equal(C.ponerAspecto('skin_oxido'), true);
-  assert.equal(C.aspectoArma('zombis').cuerpo, C.CATALOGO.skin_oxido.colores.cuerpo);
+  assert.equal(C.ponerAspecto('aspecto_oro'), false);
+  C.otorgar('aspecto_oro', {}, T0);
+  assert.deepEqual(C.aspectos(), { comprados: ['aspecto_oro'], puesto: 'aspecto_oro' });
+  assert.equal(C.aspectoArma('guerra').id, 'aspecto_oro', 'en Guerra sí valen');
+  C.otorgar('aspecto_oxido', {}, T0);
+  assert.equal(C.aspectos().puesto, 'aspecto_oro', 'no cambia el puesto al comprar otro');
+  assert.equal(C.ponerAspecto('aspecto_oxido'), true);
+  assert.equal(C.aspectoArma('zombis').cuerpo, C.CATALOGO.aspecto_oxido.colores.cuerpo);
   assert.equal(C.ponerAspecto(null), true);
   assert.equal(C.aspectoArma('zombis'), null);
 });
 
 await prueba('caché de la tienda rota o manipulada no da nada', () => {
-  storage.setItem('sv.tienda.v1', '{"activos":{"municionInfinita":"mucho"},"consumibles":{"kit":-5},"aspectos":["skin_falsa"],"aspecto":"skin_falsa"}');
+  storage.setItem('sv.tienda.v1', '{"activos":{"municionInfinita":"mucho"},"consumibles":{"kit":-5},"aspectos":["aspecto_falso"],"aspecto":"aspecto_falso"}');
   assert.equal(C.tieneVentaja('municionInfinita', 'zombis'), false);
   assert.deepEqual(C.consumibles(), {});
   assert.deepEqual(C.aspectos(), { comprados: [], puesto: null });
@@ -205,13 +206,20 @@ await prueba('bloqueos: antes y durante la prueba todo abierto; después, pistol
   assert.equal(C.escenarioPermitido('apagon', fin), true);
   assert.equal(C.escenarioPermitido('niebla', fin), true);
   assert.equal(C.escenarioPermitido('hospital', fin), false);
-  assert.equal(C.modoPermitido('zonas', fin), true, 'sala cooperativa por invitación');
+  assert.equal(C.modoPermitido('zombis', fin), true, 'Zombis básico');
+  assert.equal(C.salaPermitida(T0), true, 'durante la prueba crea salas');
+  assert.equal(C.salaPermitida(fin), false, 'después, crear salas viene con el Pase');
+  assert.equal(C.bloqueoArma(escopeta, 'zombis', fin, true), null, 'en la sala de un amigo, lo mismo que el invitado de la web');
+  assert.equal(C.bloqueoArma(rifle, 'zombis', fin, true), 'pase');
   assert.equal(C.modoPermitido('poligono', fin), true);
   assert.equal(C.modoPermitido('guerra', fin), false);
+  assert.equal(C.salaPermitida(fin, 'guerra'), false, 'sala de Guerra tras la prueba: con el Pase');
+  assert.equal(C.REGLAS.guerraGratis, false, 'Guerra gratis: sin decidir (false)');
   // con Pase vuelve todo
-  C.otorgar('pase_3m', { expira: fin + 90 * DIA, fuente: 'play' }, fin);
+  C.otorgar('pase_encierro', { expira: fin + 90 * DIA, fuente: 'play' }, fin);
   assert.equal(C.bloqueoArma(rifle, 'zombis', fin + DIA), null);
   assert.equal(C.modoPermitido('guerra', fin + DIA), true);
+  assert.equal(C.salaPermitida(fin + DIA), true);
   assert.equal(C.escenarioPermitido('hospital', fin + DIA), true);
 });
 
@@ -224,22 +232,24 @@ await prueba('proveedor simulado: confirma, entrega; cancelar no entrega nada', 
   assert.equal(pedido, 'kit_supervivencia');
   assert.deepEqual(C.consumibles(), {}, 'cancelado: nada');
   respuesta = true;
-  assert.deepEqual(await C.purchase('pase_3m'), { ok: true, id: 'pase_3m' });
+  assert.deepEqual(await C.purchase('pase_encierro'), { ok: true, id: 'pase_encierro' });
   const p = C.getPase();
   assert.equal(p.fuente, 'simulado');
   assert.equal(p.expira, Date.parse('2027-04-10T12:00:00Z'), '3 meses de calendario');
   assert.equal(C.isPremium(T0 + DIA), true);
+  assert.equal((await C.purchase('pase_encierro')).ok, true);
+  assert.equal(C.getPase().expira, Date.parse('2027-07-10T12:00:00Z'), 'prepago: comprarlo otra vez suma 3 meses');
   // sin diálogo de confirmación no compra
   C.usarProveedorPagos(C.crearProveedorSimulado({}));
-  assert.deepEqual(await C.purchase('skin_oro'), { ok: false, reason: 'cancelado' });
+  assert.deepEqual(await C.purchase('aspecto_oro'), { ok: false, reason: 'cancelado' });
 });
 
 await prueba('proveedores "pronto" (Capacitor) y "web": nunca cobran', async () => {
   C.usarProveedorPagos(C.crearProveedorPronto());
-  assert.deepEqual(await C.purchase('pase_3m'), { ok: false, reason: 'pronto' });
+  assert.deepEqual(await C.purchase('pase_encierro'), { ok: false, reason: 'pronto' });
   assert.deepEqual(await C.restore(), { ok: false, reason: 'pronto' });
   C.usarProveedorPagos(C.crearProveedorWeb());
-  assert.deepEqual(await C.purchase('municion_24h'), { ok: false, reason: 'en-app' });
+  assert.deepEqual(await C.purchase('municion_ilimitada'), { ok: false, reason: 'en-app' });
   assert.equal(C.isPremium(), false);
   assert.deepEqual(C.activos(), []);
 });
@@ -251,12 +261,12 @@ function servicioFalso() {
     async getDetails(ids) {
       s.pedidos = ids;
       return [
-        { itemId: 'pase_3m', title: 'Pase', price: { currency: 'MXN', value: '89.00' }, type: 'subscription', subscriptionPeriod: 'P3M', freeTrialPeriod: 'P3D' },
-        { itemId: 'municion_24h', title: 'Munición', price: { currency: 'MXN', value: '29.00' } },
+        { itemId: 'pase_encierro', title: 'Pase', price: { currency: 'MXN', value: '89.00' }, type: 'subscription', subscriptionPeriod: 'P3M', freeTrialPeriod: 'P3D' },
+        { itemId: 'municion_ilimitada', title: 'Munición', price: { currency: 'MXN', value: '29.00' } },
         { itemId: 'otro_producto', title: 'X', price: { currency: 'MXN', value: '1' } },
       ];
     },
-    async listPurchases() { return [{ itemId: 'pase_3m', purchaseToken: 'tok-pase' }, { itemId: 'kit_supervivencia', purchaseToken: 'tok-kit' }, { itemId: 'desconocido', purchaseToken: 'x' }]; },
+    async listPurchases() { return [{ itemId: 'pase_encierro', purchaseToken: 'tok-pase' }, { itemId: 'kit_supervivencia', purchaseToken: 'tok-kit' }, { itemId: 'desconocido', purchaseToken: 'x' }]; },
     async consume(tok) { s.consumidos.push(tok); },
   };
   return s;
@@ -274,10 +284,10 @@ function PaymentRequestFalso(registro, { token = 'tok-1', error = null } = {}) {
 await prueba('Play: precios locales tal cual los da Google (sin convertir)', async () => {
   const svc = servicioFalso();
   const prov = C.crearProveedorPlay(svc, {});
-  const m = await prov.precios(['pase_3m', 'municion_24h']);
-  assert.deepEqual(svc.pedidos, ['pase_3m', 'municion_24h']);
-  assert.deepEqual(m.get('pase_3m'), { valor: 89, moneda: 'MXN', titulo: 'Pase', periodo: 'P3M', pruebaGratis: 'P3D', fuente: 'play' });
-  assert.equal(m.get('municion_24h').moneda, 'MXN');
+  const m = await prov.precios(['pase_encierro', 'municion_ilimitada']);
+  assert.deepEqual(svc.pedidos, ['pase_encierro', 'municion_ilimitada']);
+  assert.deepEqual(m.get('pase_encierro'), { valor: 89, moneda: 'MXN', titulo: 'Pase', periodo: 'P3M', pruebaGratis: 'P3D', fuente: 'play' });
+  assert.equal(m.get('municion_ilimitada').moneda, 'MXN');
 });
 
 await prueba('Play sin servidor de verificación: no abre el cobro', async () => {
@@ -285,7 +295,7 @@ await prueba('Play sin servidor de verificación: no abre el cobro', async () =>
   const prov = C.crearProveedorPlay(servicioFalso(), { PaymentRequestCtor: PaymentRequestFalso(reg) });
   assert.equal(prov.puedeComprar, false);
   C.usarProveedorPagos(prov);
-  assert.deepEqual(await C.purchase('pase_3m'), { ok: false, reason: 'sin-servidor' });
+  assert.deepEqual(await C.purchase('pase_encierro'), { ok: false, reason: 'sin-servidor' });
   assert.equal(reg.metodos, undefined, 'PaymentRequest ni se creó');
   assert.deepEqual(await C.restore(), { ok: false, reason: 'sin-servidor' });
 });
@@ -296,15 +306,15 @@ await prueba('Play con verificación: Payment Request con el sku, consume solo c
   const verificados = [];
   const verificar = async (x) => { verificados.push(x); return { ok: true, expira: T0 + 90 * DIA }; };
   C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar, PaymentRequestCtor: PaymentRequestFalso(reg, { token: 'tok-municion' }) }));
-  assert.deepEqual(await C.purchase('municion_24h'), { ok: true, id: 'municion_24h' });
-  assert.deepEqual(reg.metodos, [{ supportedMethods: 'https://play.google.com/billing', data: { sku: 'municion_24h' } }]);
+  assert.deepEqual(await C.purchase('municion_ilimitada'), { ok: true, id: 'municion_ilimitada' });
+  assert.deepEqual(reg.metodos, [{ supportedMethods: 'https://play.google.com/billing', data: { sku: 'municion_ilimitada' } }]);
   assert.equal(reg.completo, 'success');
-  assert.deepEqual(verificados[0], { itemId: 'municion_24h', purchaseToken: 'tok-municion', tipo: 'consumible' });
+  assert.deepEqual(verificados[0], { itemId: 'municion_ilimitada', purchaseToken: 'tok-municion', tipo: 'consumible' });
   assert.deepEqual(svc.consumidos, ['tok-municion']);
   assert.equal(C.tieneVentaja('municionInfinita', 'zombis'), true);
   // suscripción: no se consume y el vencimiento lo da el servidor
   C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar, PaymentRequestCtor: PaymentRequestFalso(reg, { token: 'tok-pase' }) }));
-  assert.deepEqual(await C.purchase('pase_3m'), { ok: true, id: 'pase_3m' });
+  assert.deepEqual(await C.purchase('pase_encierro'), { ok: true, id: 'pase_encierro' });
   assert.deepEqual(svc.consumidos, ['tok-municion'], 'el Pase no se consume');
   assert.equal(C.getPase().expira, T0 + 90 * DIA);
   assert.equal(C.getPase().fuente, 'play');
@@ -326,7 +336,7 @@ await prueba('Play: pago en proceso (pendiente) no entrega nada ni consume', asy
   const svc = servicioFalso();
   const reg = {};
   C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar: async () => ({ ok: false, razon: 'pendiente' }), PaymentRequestCtor: PaymentRequestFalso(reg) }));
-  assert.deepEqual(await C.purchase('municion_24h'), { ok: false, reason: 'pendiente' });
+  assert.deepEqual(await C.purchase('municion_ilimitada'), { ok: false, reason: 'pendiente' });
   assert.equal(reg.completo, 'unknown');
   assert.deepEqual(svc.consumidos, []);
   assert.equal(C.tieneVentaja('municionInfinita', 'zombis'), false);
@@ -334,12 +344,72 @@ await prueba('Play: pago en proceso (pendiente) no entrega nada ni consume', asy
 
 await prueba('Play: restaurar verifica cada compra y consume los consumibles pendientes', async () => {
   const svc = servicioFalso();
-  const verificar = async ({ itemId }) => ({ ok: itemId !== 'desconocido', expira: itemId === 'pase_3m' ? T0 + 30 * DIA : null });
+  const verificar = async ({ itemId }) => ({ ok: itemId !== 'desconocido', expira: itemId === 'pase_encierro' ? T0 + 30 * DIA : null });
   C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar }));
-  assert.deepEqual(await C.restore(), { ok: true, n: 2 });
+  assert.deepEqual(await C.restore(), { ok: true, n: 2, ids: ['pase_encierro', 'kit_supervivencia'], nuevos: 2, pendientes: 0 });
   assert.equal(C.isPremium(T0), true);
   assert.equal(C.consumibles().kit, 3);
   assert.deepEqual(svc.consumidos, ['tok-kit']);
+  // Google lo sigue listando (el gasto no llegó): no se entrega dos veces, solo se gasta de nuevo
+  const otra = await C.restore();
+  assert.deepEqual([otra.n, otra.nuevos], [1, 0], 'solo el Pase, que ya tenía');
+  assert.equal(C.consumibles().kit, 3);
+  assert.deepEqual(svc.consumidos, ['tok-kit', 'tok-kit']);
 });
 
+await prueba('Play: pagó y el servidor no respondió: no se le pide pagar otra vez, y se entrega al restaurar', async () => {
+  const svc = servicioFalso(), reg = {};
+  let red = false;
+  const verificar = async () => (red ? { ok: true, expira: T0 + 90 * DIA } : { ok: false, razon: 'sin-conexion' });
+  C.usarProveedorPagos(C.crearProveedorPlay(svc, { verificar, PaymentRequestCtor: PaymentRequestFalso(reg, { token: 'tok-pase' }) }));
+  assert.deepEqual(await C.purchase('pase_encierro'), { ok: false, reason: 'por-comprobar' });
+  assert.equal(reg.completo, 'unknown');
+  red = true;
+  await C.restore();
+  assert.equal(C.isPremium(T0), true);
+});
+
+await prueba('atrasar el reloj no alarga los paquetes; un reloj dañado no le quita nada a quien pagó', async () => {
+  const P = await import(new URL('../../www/js/prueba.js', import.meta.url).href);
+  P.marcarHora(T0);
+  assert.equal(P.horaSegura(T0 - 5 * H), T0, 'atrasado: cuenta desde lo último visto');
+  assert.equal(P.horaSegura(T0 + H), T0 + H);
+  assert.equal(P.horaSegura(T0 - 400 * DIA), T0 - 400 * DIA, 'salto enorme: el reloj estaba dañado');
+});
+
+// Un solo valor decide si Guerra queda gratis: copia de www/js con guerraGratis: true.
+{
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guerra-gratis-'));
+  fs.cpSync(new URL('../../www', import.meta.url), dir, { recursive: true });
+  const cfg = path.join(dir, 'js', 'cobro-config.js');
+  fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace('guerraGratis: false', 'guerraGratis: true'));
+  datos.clear();
+  const C2 = await import(new URL('file://' + path.join(dir, 'js', 'cuenta.js')).href);
+  pruebaDesde(T0);
+  C2._reiniciarParaPruebas(); C2._sinCobroParaPruebas(false);
+  const fin = T0 + 3 * DIA;
+  assert.equal(C2.todoDesbloqueado(fin), false, 'la prueba ya terminó');
+  assert.equal(C2.modoPermitido('guerra', fin), true, 'guerraGratis: Guerra gratis tras la prueba');
+  assert.equal(C2.salaPermitida(fin, 'guerra'), true, 'guerraGratis: crea salas de Guerra');
+  assert.equal(C2.salaPermitida(fin), false, 'guerraGratis no regala las salas de Zombis');
+  fs.rmSync(dir, { recursive: true, force: true });
+  pasadas++; console.log('ok - guerraGratis: un solo valor abre Guerra y sus salas, y nada más');
+}
+// Mientras el cobro es simulado (abiertoSinCobro): todo abierto tras los 3 días, sin tocar la regla del invitado.
+await prueba('abiertoSinCobro: con el cobro simulado, nada pide el Pase', () => {
+  assert.equal(C.sinCobro(), false, 'aquí estaba forzado a apagado');
+  C._sinCobroParaPruebas(null);
+  assert.equal(C.sinCobro(), true, 'cobro-config: proveedor simulado y abiertoSinCobro true');
+  pruebaDesde(T0);
+  C._reiniciarParaPruebas();
+  const fin = T0 + 10 * DIA;
+  assert.equal(C.todoDesbloqueado(fin), true);
+  assert.equal(C.modoPermitido('guerra', fin), true, 'Guerra');
+  assert.equal(C.salaPermitida(fin), true, 'salas de Zombis');
+  assert.equal(C.salaPermitida(fin, 'guerra'), true, 'salas de Guerra');
+  assert.equal(C.bloqueoArma(rifle, 'zombis', fin), null, 'armas en Zombis');
+  assert.equal(C.escenarioPermitido('hospital', fin), true, 'escenarios');
+  C._sinCobroParaPruebas(false);
+});
 console.log(`\n${pasadas} pruebas pasaron`);

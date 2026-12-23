@@ -5,11 +5,13 @@
 // Escribe:
 //   www/js/config.js                     export const CONFIG = {...} (+ claves extra existentes, p. ej. peer)
 //   www/manifest.webmanifest             nombre, colores e íconos de la PWA
+//   www/version.json                     versión publicada y versión mínima (www/js/version.js)
+//   www/.well-known/assetlinks.json      solo si hay huellasFirma (enlaces de invitación que abren la app)
 //   capacitor.config.json                appId, appName, webDir
 //   android/app/src/main/res/values/strings.xml       app_name, title_activity_main, package_name, custom_url_scheme
 //   android/app/src/main/res/values/marca_colors.xml  colores de tema y splash
 //   android/app/src/main/res/values/ic_launcher_background.xml
-//   android/app/build.gradle             applicationId, versionCode, versionName
+//   android/app/build.gradle             applicationId, versionCode, versionName, hostEnlaces
 //   docs/**/*.tpl.md                     -> docs/**/*.md con {{clave}} reemplazado
 //   www/privacidad.html                  política de privacidad pública (desde docs/play-store/privacidad.html)
 //
@@ -66,6 +68,22 @@ if (typeof marca.playStoreUrl !== 'string' || (marca.playStoreUrl && !/^https:\/
   fallar('playStoreUrl debe ser "" (muy pronto) o https://play.google.com/store/apps/details?id=...');
 }
 
+// versionMinima: las apps con versionCode menor quedan obligadas a actualizar. 1 = no bloquea a nadie.
+// Subirla solo cuando la versión nueva YA se pueda descargar en Google Play (docs/version-minima.md).
+if (marca.versionMinima === undefined) marca.versionMinima = 1;
+if (!Number.isInteger(marca.versionMinima) || marca.versionMinima < 1) fallar('versionMinima debe ser entero >= 1 (1 = no bloquea a nadie)');
+if (marca.versionMinima > marca.versionCode) fallar('versionMinima no puede ser mayor que versionCode: dejaría a todos sin poder jugar');
+if (!marca.playStoreUrl) console.warn('⚠ playStoreUrl está vacío: una app compilada así NUNCA podrá pedir que la actualicen. Ponlo antes del AAB de producción.');
+// huellasFirma: SHA-256 de la llave de firma de Google Play y de la de subida (docs/enlaces-app.md). Vacío = no se publica.
+if (marca.huellasFirma === undefined) marca.huellasFirma = [];
+if (!Array.isArray(marca.huellasFirma) || marca.huellasFirma.some((h) => !/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(h))) {
+  fallar('huellasFirma debe ser una lista de huellas SHA-256 en mayúsculas, tipo "AB:CD:…" (32 pares)');
+}
+let hostEnlaces = '';
+try { hostEnlaces = new URL(marca.webUrl).hostname; } catch (e) { fallar('webUrl debe ser una dirección https://…'); }
+// Datos de publicación que el juego no usa: no van en config.js.
+const FUERA_DEL_JUEGO = ['versionMinima', 'huellasFirma'];
+
 // ---------- 2. www/js/config.js ----------
 async function configJs() {
   const rel = 'www/js/config.js';
@@ -95,7 +113,7 @@ async function configJs() {
     extras.push(['peer', null, ['// Servidor de señalización PeerJS. null = servidor público gratuito de PeerJS.']]);
   }
   const filas = [];
-  for (const [k, v] of Object.entries(marca)) filas.push({ com: [], txt: `${k}: ${JSON.stringify(v)}` });
+  for (const [k, v] of Object.entries(marca)) if (!FUERA_DEL_JUEGO.includes(k)) filas.push({ com: [], txt: `${k}: ${JSON.stringify(v)}` });
   for (const [k, v, com] of extras) filas.push({ com, txt: `${k}: ${JSON.stringify(v) ?? 'null'}` });
   const cuerpo = filas
     .map((f, i) => [...f.com.map((c) => '  ' + c), '  ' + f.txt + (i < filas.length - 1 ? ',' : '')].join('\n'))
@@ -119,7 +137,7 @@ escribir(
       start_url: './',
       scope: './',
       display: 'fullscreen',
-      orientation: 'landscape',
+      orientation: 'any', // la elige el jugador (vertical por defecto): www/js/orientacion.js
       background_color: marca.colorFondo,
       theme_color: marca.colorFondo,
       lang: 'es',
@@ -134,6 +152,18 @@ escribir(
   ) + '\n'
 );
 
+// ---------- 3b. www/version.json y enlaces de la app ----------
+escribir('www/version.json', JSON.stringify({ versionCode: marca.versionCode, version: String(marca.version), versionMinima: marca.versionMinima }, null, 2) + '\n');
+if (marca.huellasFirma.length) {
+  escribir('www/.well-known/assetlinks.json', JSON.stringify([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: marca.appId, sha256_cert_fingerprints: marca.huellasFirma },
+  }], null, 2) + '\n');
+} else if (fs.existsSync(r('www/.well-known/assetlinks.json'))) {
+  fs.rmSync(r('www/.well-known/assetlinks.json'));
+  cambios.push('www/.well-known/assetlinks.json (retirado: huellasFirma vacío)');
+}
+
 // ---------- 4. capacitor.config.json ----------
 {
   const rel = 'capacitor.config.json';
@@ -142,12 +172,16 @@ escribir(
     ...previo,
     appId: marca.appId,
     appName: marca.nombre,
-    webDir: 'www',
+    webDir: 'dist', // lo arma `npm run construir` desde www/ (compacto y sin comentarios)
     android: {
       ...(previo.android || {}),
       backgroundColor: marca.colorFondo,
       adjustMarginsForEdgeToEdge: 'disable',
+      // El diseño usa 'inset' (Chrome 87) y el código, '?.' (Chrome 80). Con un WebView más viejo se abre
+      // www/actualiza.html en vez de una pantalla negra o desacomodada.
+      minWebViewVersion: 87,
     },
+    server: { ...(previo.server || {}), errorPath: 'actualiza.html' },
   };
   escribir(rel, JSON.stringify(cap, null, 2) + '\n');
 }
@@ -205,6 +239,7 @@ if (!fs.existsSync(r('android'))) {
     [/applicationId\s+"[^"]*"/, `applicationId "${marca.appId}"`],
     [/versionCode\s+\d+/, `versionCode ${marca.versionCode}`],
     [/versionName\s+"[^"]*"/, `versionName "${marca.version}"`],
+    [/hostEnlaces:\s*"[^"]*"/, `hostEnlaces: "${hostEnlaces}"`],
   ];
   for (const [re, val] of reemplazos) {
     if (!re.test(g)) fallar(`no encontré ${re} en ${relGradle}`);

@@ -110,6 +110,8 @@ function sprite(r, g, b, a0) {
   x.fillStyle = rg; x.fillRect(0, 0, 64, 64);
   return c;
 }
+/** La memoria gráfica pudo perderse (segundo plano): se rehacen los dibujos guardados. */
+export function rehacerDibujos() { sprNiebla = sprPolvo = sprVineta = sprFuego = sprHumo = sprEscudo = null; }
 function sprites() {
   sprNiebla = sprite(120, 8, 12, 0.9);
   sprPolvo = sprite(120, 112, 98, 0.75);

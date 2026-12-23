@@ -70,6 +70,6 @@ body.zurdo .bengala { right: auto; left: calc(8% + 144px); }
   body.zurdo .hud-cura { left: auto; right: calc(16px + var(--sa-r)); }
   body.zurdo .granada { right: auto; left: 0; }
   body.zurdo .bengala { right: auto; left: calc(clamp(48px, 13vw, 58px) + 10px); }
-  .kill-feed { top: calc(96px + var(--sa-t)); left: calc(10px + var(--sa-l)); font-size: 12px; }
+  .kill-feed { top: calc(158px + var(--sa-t)); left: calc(10px + var(--sa-l)); font-size: 12px; }
   .reaparicion { top: 36%; width: min(86vw, 360px); }
 }

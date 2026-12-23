@@ -1,4 +1,6 @@
 // Puntería: giroscopio (deviceorientation) + desplazamiento por arrastre.
+// Celulares sin giroscopio: si no llega deviceorientation, se usa deviceorientationabsolute (acelerómetro +
+// brújula), con un filtro más fuerte porque la brújula tiembla. Si tampoco hay brújula, se apunta con el dedo.
 const D2R = Math.PI / 180;
 const TAU = Math.PI * 2;
 
@@ -11,13 +13,14 @@ export function wrap(a) {
 export const aim = {
   yaw: 0, pitch: 0,
   roll: 0,            // giro de la pantalla respecto a la gravedad (rad); 0 = celular derecho
-  giro: false,        // hay eventos de orientación
+  giro: false,        // el celular sabe hacia dónde se gira (giroscopio o brújula)
   listo: false,       // ya se decidió si hay giroscopio o no
   dragYaw: 0, dragPitch: 0,
-  deltaYaw: 0, deltaPitch: 0, // cambio del último cuadro (para balanceo del arma)
+  deltaYaw: 0, deltaPitch: 0, // velocidad de giro, en rad por 1/60 s (para balanceo del arma)
 };
 
 let tY = 0, tP = 0, sY = 0, sP = 0, tiene = false, inicio = 0, escuchando = false;
+let fuente = '', fuenteT = -1e9, tembloroso = false; // 'relativa' | 'absoluta': de dónde vienen los ángulos
 let tR = 0, sR = 0, angPrev = null, gx = 0, gyz = 1;
 
 // Giro de la pantalla respecto a la gravedad: ángulo, en el plano de la pantalla,
@@ -46,8 +49,17 @@ export function anguloPantalla() {
   return a;
 }
 
-function onOri(e) {
-  if (e.alpha == null && e.beta == null && e.gamma == null) return;
+function num(v) { return typeof v === 'number' && isFinite(v); }
+function onAbsoluta(e) {
+  // solo si la normal no está llegando: mezclar las dos haría saltar la mira
+  if (fuente === 'relativa' && performance.now() - fuenteT < 1500) return;
+  if (!fuente && performance.now() - inicio < 1000) return; // primero se le da tiempo a la normal
+  leer(e, 'absoluta');
+}
+function onOri(e) { leer(e, 'relativa'); }
+function leer(e, de) {
+  if (!num(e.beta) || !num(e.gamma)) return; // sin sensor el navegador manda un evento con todo en null
+  if (fuente === 'absoluta' && de === 'relativa' && !num(e.alpha)) return;
   const a = (e.alpha || 0) * D2R, b = (e.beta || 0) * D2R, g = (e.gamma || 0) * D2R;
   const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
   // Dirección de la cámara trasera = -(tercera columna de Rz(a)Rx(b)Ry(g)), marco tierra (x=este, y=norte, z=arriba)
@@ -56,14 +68,24 @@ function onOri(e) {
   const fz = -(cb * cg);
   // La dirección de la cámara trasera no depende de cómo esté girada la pantalla:
   // yaw y pitch no saltan al pasar de vertical a horizontal.
-  const yaw = Math.atan2(fx, fy);
+  // Mirando casi derecho al piso o al techo la dirección no está definida (daría media vuelta de golpe), y sin
+  // alpha (solo acelerómetro) no se sabe hacia dónde se gira: en los dos casos se conserva la que había.
+  const conRumbo = num(e.alpha);
+  let yaw = conRumbo ? Math.atan2(fx, fy) : 0;
+  if (conRumbo && tiene && fuente === de && fx * fx + fy * fy < 0.03) yaw = tY;
   const pitch = Math.asin(Math.max(-1, Math.min(1, fz)));
   // Componente vertical (tierra) de los ejes x e y del aparato.
   gx = -cb * sg; gyz = sb;
   calcularGiro();
-  if (!tiene) { sY = yaw; sP = pitch; tiene = true; }
+  if (fuente !== de) {
+    // Si el sensor llega tarde (permiso dado con la partida empezada) o cambia, la mira sigue donde estaba.
+    if (aim.listo) aim.dragYaw = wrap(aim.yaw - yaw);
+    sY = yaw; sP = pitch; sR = tR; tiene = true; fuente = de;
+  }
+  fuenteT = performance.now();
+  tembloroso = de === 'absoluta' || e.absolute === true;
   tY = yaw; tP = pitch;
-  aim.giro = true;
+  if (conRumbo) aim.giro = true;
   aim.listo = true;
 }
 
@@ -71,14 +93,20 @@ export function iniciarPunteria() {
   if (escuchando) return;
   escuchando = true;
   inicio = performance.now();
+  escuchar();
+}
+function escuchar() {
   window.addEventListener('deviceorientation', onOri);
+  window.addEventListener('deviceorientationabsolute', onAbsoluta);
 }
 
 // iOS necesita permiso explícito (debe llamarse dentro de un toque del usuario).
 export async function pedirPermisoSensores() {
   try {
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      await DeviceOrientationEvent.requestPermission();
+      const r = await DeviceOrientationEvent.requestPermission();
+      // en iPhone, lo que se registró antes del permiso puede quedar mudo: se registra otra vez
+      if (r === 'granted' && escuchando) { window.removeEventListener('deviceorientation', onOri); window.removeEventListener('deviceorientationabsolute', onAbsoluta); escuchar(); }
     }
   } catch (e) { /* el usuario dijo que no */ }
   try {
@@ -89,6 +117,7 @@ export async function pedirPermisoSensores() {
 }
 
 export function arrastrar(dx, dy) {
+  if (!num(dx) || !num(dy)) return;
   aim.dragYaw = wrap(aim.dragYaw + dx);
   aim.dragPitch += dy;
   const base = tiene ? sP : 0;
@@ -97,23 +126,30 @@ export function arrastrar(dx, dy) {
   if (tot < -1.1) aim.dragPitch -= tot + 1.1;
 }
 
+// Qué tanto se acerca la mira al sensor en dt. Con brújula, los temblores pequeños se filtran más.
+function paso(err, dt) { return 1 - Math.exp(-dt * (tembloroso ? Math.min(22, 4 + Math.abs(err) * 120) : 22)); }
+
+/** Llamar una vez por cuadro dibujado (no por paso de simulación), con el tiempo real del cuadro. */
 export function actualizarPunteria(dt) {
   if (!aim.listo && performance.now() - inicio > 1500) aim.listo = true;
   const py = aim.yaw, pp = aim.pitch;
   if (tiene) {
-    const k = 1 - Math.exp(-dt * 22);
-    sY = wrap(sY + wrap(tY - sY) * k);
-    sP += (tP - sP) * k;
-    sR = wrap(sR + wrap(tR - sR) * k);
+    const eY = wrap(tY - sY), eP = tP - sP, eR = wrap(tR - sR);
+    sY = wrap(sY + eY * paso(eY, dt));
+    sP += eP * paso(eP, dt);
+    sR = wrap(sR + eR * paso(eR, dt));
   }
   aim.roll = tiene ? sR : 0;
   aim.yaw = wrap((tiene ? sY : 0) + aim.dragYaw);
   aim.pitch = Math.max(-1.25, Math.min(1.25, (tiene ? sP : 0) + aim.dragPitch));
-  aim.deltaYaw = wrap(aim.yaw - py);
-  aim.deltaPitch = aim.pitch - pp;
+  // por cada 1/60 s, para que el balanceo del arma sea igual a 30, 60 o 90 cuadros por segundo
+  const n = dt > 0.001 ? (1 / 60) / dt : 0;
+  aim.deltaYaw = wrap(aim.yaw - py) * n;
+  aim.deltaPitch = (aim.pitch - pp) * n;
 }
 
-export function centrarArrastre() { aim.dragPitch = 0; }
+/** Quita la inclinación agregada con el dedo: con el sensor, dejaría el piso dibujado fuera del piso real. */
+export function centrarArrastre() { if (tiene) aim.dragPitch = 0; }
 
 // Al rotar la pantalla: tomar el giro nuevo sin animación.
 export function alRotarPantalla() { if (!tiene) return; angPrev = null; calcularGiro(); aim.roll = sR; }

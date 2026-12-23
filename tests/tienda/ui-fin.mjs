@@ -18,9 +18,10 @@ const base = process.env.WWW || new URL('../../www', import.meta.url).pathname;
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
+const C = await import(pathToFileURL(base + '/js/cuenta.js').href);
+C._sinCobroParaPruebas(false); // pruebas del Pase y de la prueba de 3 días: como si ya se cobrara (abiertoSinCobro aparte)
 await import(pathToFileURL(base + '/js/main.js').href);
 const TU = await import(pathToFileURL(base + '/js/tienda-ui.js').href);
-const C = await import(pathToFileURL(base + '/js/cuenta.js').href);
 const W = await import(pathToFileURL(base + '/js/weapons.js').href);
 const Esc = await import(pathToFileURL(base + '/js/escenarios.js').href);
 const { G, paso } = globalThis.__juego;
@@ -49,7 +50,7 @@ ok(W.disponibilidad(rifle.def, 9, false) === 'app' && W.disponibilidad(rifle.def
 el('barraArmas').dispatch('click', { target: { closest: () => ({ dataset: { i: String(G.inv.indexOf(esc)) } }) } });
 for (let i = 0; i < 5; i++) paso(1 / 60);
 ok(G.cur === 0, 'no cambia a la escopeta');
-ok(capa.hidden === false && /tnd-item enfoque" data-item="pase_3m"/.test(cuerpo.innerHTML), 'tocarla abre la tienda con el Pase resaltado');
+ok(capa.hidden === false && /tnd-item enfoque" data-item="pase_encierro"/.test(cuerpo.innerHTML), 'tocarla abre la tienda con el Pase resaltado');
 ok(/viene con el Pase/.test(cuerpo.innerHTML) && /Disponible en la app/.test(cuerpo.innerHTML), 'explica y, en la web, manda a la app');
 ok(!/data-acc="comprar"/.test(cuerpo.innerHTML), 'en la web no hay botón de compra');
 ok(G.estado === 'pausa', 'la partida queda en pausa');
@@ -66,9 +67,14 @@ G.modo = null;
 // --- selector de modos: Guerra con candado; Zombis libre
 const MU = await import(pathToFileURL(base + '/js/modos-ui.js').href);
 const sel = MU.html();
-const bloqueGuerra = sel.slice(sel.indexOf('data-modo="guerra"'));
+const bloqueGuerra = sel.slice(sel.indexOf('data-modo="guerra"'), sel.indexOf('data-modo="zombis"'));
 ok(/Con el Pase/.test(bloqueGuerra.slice(0, 400)), 'Guerra muestra "Con el Pase"');
-ok(!/Con el Pase/.test(sel.slice(sel.indexOf('data-modo="zombis"'), sel.indexOf('data-modo="zombis"') + 300)), 'Zombis sin candado');
+const iz = sel.indexOf('data-modo="zombis"'), fz = sel.indexOf('class="ms-modo', iz + 1); // Guerra va primero, Zombis segundo
+const bz = sel.slice(iz, fz > 0 ? fz : undefined);
+ok(!/Con el Pase/.test(bz.slice(0, bz.indexOf('data-con="amigos"'))), 'Zombis solo: sin candado');
+ok(/Con el Pase/.test(bz.slice(bz.indexOf('data-con="amigos"'))), 'crear sala con amigos: "Con el Pase"');
+MU.jugar('zombis', 'amigos');
+ok(TU._estado().abierta && /Crear salas viene con el Pase/.test(TU._estado().mensaje), 'tocarlo abre la tienda y explica cómo entrar gratis');
 TU.cerrar();
 MU.jugar('guerra');
 ok(TU._estado().abierta && /Guerra viene con el Pase/.test(TU._estado().mensaje), 'tocar Guerra abre la tienda con el Pase');

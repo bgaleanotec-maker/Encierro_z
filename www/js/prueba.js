@@ -11,13 +11,14 @@
 //   - IndexedDB 'encierroz' / 'kv' (copia: sobrevive a quien borra solo el localStorage).
 //   Al arrancar se juntan las dos copias y gana la más restrictiva (el inicio más antiguo).
 //
-// Límite honesto: quien borra TODOS los datos de la app (o del sitio) puede volver a empezar la
-// prueba. En la app de Play la defensa fuerte es la prueba gratis del propio Pase en Google Play,
-// que Play da una sola vez por cuenta de Google (ver docs/monetizacion.md). Si se ve abuso, se
-// puede agregar después una verificación anónima del dispositivo (Play Integrity); hoy no.
+// Límite honesto: quien borra TODOS los datos de la app (o la reinstala) puede volver a empezar la
+// prueba. Se acepta al lanzar: impedirlo pide un servidor y guardar un identificador del dispositivo
+// (ver docs/monetizacion.md).
 //
 // Reloj: se guarda el último momento visto. Si alguien atrasa el reloj del celular, la cuenta
-// sigue desde el último momento visto (atrasar la hora no devuelve días de prueba).
+// sigue desde el último momento visto (atrasar la hora no devuelve días de prueba). Mientras el reloj siga
+// atrasado, ese momento avanza con el tiempo que el juego lleva abierto (marcarHora): antes se quedaba quieto,
+// y poner la misma fecha antes de cada partida daba prueba y munición de 24 h sin fin.
 import { t } from './i18n.js';
 import { COBRO, duracionPruebaMs } from './cobro-config.js';
 
@@ -27,7 +28,8 @@ const KEY = 'sv.prueba.v1';
 const IDB_DB = 'encierroz', IDB_STORE = 'kv';
 
 const oyentes = new Set();
-let estadoMem = null; // { inicio: ms|null, visto: ms, finAvisado: bool }
+let estadoMem = null; // { inicio: ms|null, visto: ms, finAvisado: bool, ancla?: ms de la última compra }
+let relojInterno = null; // performance.now() de la última marcarHora(): no depende de la fecha del celular
 
 function almacen() { try { return globalThis.localStorage || null; } catch (e) { return null; } }
 
@@ -36,11 +38,13 @@ function valido(d) {
 }
 
 function normal(d) {
-  return {
+  const e = {
     inicio: d && Number.isFinite(d.inicio) ? d.inicio : null,
     visto: d && Number.isFinite(d.visto) ? d.visto : 0,
     finAvisado: !!(d && d.finAvisado),
   };
+  if (d && d.ancla > 0) e.ancla = d.ancla;
+  return e;
 }
 
 // Junta dos copias: gana el inicio más antiguo, el último visto más reciente y el aviso ya dado.
@@ -48,7 +52,9 @@ export function juntar(a, b) {
   const x = normal(a), y = normal(b);
   let inicio = x.inicio;
   if (y.inicio !== null && (inicio === null || y.inicio < inicio)) inicio = y.inicio;
-  return { inicio, visto: Math.max(x.visto, y.visto), finAvisado: x.finAvisado || y.finAvisado };
+  const r = { inicio, visto: Math.max(x.visto, y.visto), finAvisado: x.finAvisado || y.finAvisado };
+  if (x.ancla || y.ancla) r.ancla = Math.max(x.ancla || 0, y.ancla || 0);
+  return r;
 }
 
 function leerLocal() {
@@ -70,32 +76,59 @@ function cargar() {
 }
 
 // ---------- IndexedDB (copia de respaldo; todo opcional y sin errores visibles) ----------
+let conexion = null;
 function idbAbrir() {
-  return new Promise((res) => {
+  if (!conexion) conexion = new Promise((res) => {
     try {
       const idb = globalThis.indexedDB;
       if (!idb) { res(null); return; }
       const r = idb.open(IDB_DB, 1);
       r.onupgradeneeded = () => { try { r.result.createObjectStore(IDB_STORE); } catch (e) { /* ya existe */ } };
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => { r.result.onclose = () => { conexion = null; }; res(r.result); };
       r.onerror = () => res(null);
     } catch (e) { res(null); }
   });
+  return conexion;
 }
 async function idbPoner(v) {
   const db = await idbAbrir();
   if (!db) return;
-  try { db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).put(v, KEY); } catch (e) { /* nada */ }
+  try { db.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).put(v, KEY); } catch (e) { conexion = null; }
 }
 async function idbLeer() {
+  const d = await leerCopia(KEY);
+  return valido(d) ? d : null;
+}
+
+/** Lee un JSON de la copia en IndexedDB (null si no hay). */
+export async function leerCopia(clave) {
   const db = await idbAbrir();
   if (!db) return null;
   return new Promise((res) => {
     try {
-      const r = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(KEY);
-      r.onsuccess = () => { try { const d = JSON.parse(r.result || 'null'); res(valido(d) ? d : null); } catch (e) { res(null); } };
+      const r = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(clave);
+      r.onsuccess = () => { try { res(JSON.parse(r.result || 'null')); } catch (e) { res(null); } };
       r.onerror = () => res(null);
-    } catch (e) { res(null); }
+    } catch (e) { conexion = null; res(null); }
+  });
+}
+
+/**
+ * Guarda un JSON en IndexedDB y espera a que esté escrito en el disco (hasta 3 s). true si quedó.
+ * El localStorage de Chrome se escribe en memoria y baja al disco segundos después: no basta para lo pagado.
+ */
+export async function asegurarCopia(clave, valor) {
+  const db = await idbAbrir();
+  if (!db) return false;
+  return new Promise((res) => {
+    const reloj = setTimeout(() => res(false), 3000);
+    const fin = (ok) => { clearTimeout(reloj); res(ok); };
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite', { durability: 'strict' });
+      tx.oncomplete = () => fin(true);
+      tx.onerror = tx.onabort = () => fin(false);
+      tx.objectStore(IDB_STORE).put(JSON.stringify(valor), clave);
+    } catch (e) { conexion = null; fin(false); }
   });
 }
 
@@ -117,6 +150,32 @@ function ahoraEfectivo(ahora) {
 function marcarVisto(ahora) {
   const e = cargar();
   if (ahora > (e.visto || 0)) { e.visto = ahora; guardar(); }
+}
+
+const SALTO_MS = 60 * 24 * 3600e3, DIA_MS = 24 * 3600e3;
+/**
+ * Hora para vencimientos de lo comprado: si alguien atrasó el reloj, cuenta desde el último momento
+ * visto. Un salto de más de 60 días es un reloj dañado: se ignora, para no quitarle nada a quien pagó.
+ * Salvo que el reloj marque una fecha anterior a la última compra: ahí el dañado (o movido) es el de ahora.
+ */
+export function horaSegura(real = Date.now()) {
+  const e = cargar(), v = e.visto || 0, a = e.ancla || 0;
+  if (a && real < a - DIA_MS) return v > a && v - a < SALTO_MS ? v : a;
+  return v > real && v - real < SALTO_MS ? v : real;
+}
+/**
+ * Recuerda la hora actual (al empezar cualquier partida y cada minuto de juego). Con el reloj atrasado,
+ * suma el tiempo que de verdad pasó desde la marca anterior.
+ */
+export function marcarHora(ahora = Date.now(), interno = performance.now()) {
+  const e = cargar(), paso = relojInterno === null ? 0 : interno - relojInterno;
+  relojInterno = interno;
+  if (ahora < e.visto && paso > 0) { e.visto += paso; guardar(); } else marcarVisto(ahora);
+}
+/** Google acaba de cobrar: con el reloj muy dañado no habría podido, así que esta fecha es de fiar. */
+export function anclar(ahora = Date.now()) {
+  const e = cargar();
+  if (ahora > (e.ancla || 0)) { e.ancla = ahora; guardar(); }
 }
 
 // ---------- consulta ----------
@@ -193,4 +252,4 @@ function avisar(st = estado()) {
 }
 
 /** Solo para pruebas. */
-export function _reiniciarParaPruebas() { estadoMem = null; oyentes.clear(); }
+export function _reiniciarParaPruebas() { estadoMem = null; relojInterno = null; conexion = null; oyentes.clear(); }

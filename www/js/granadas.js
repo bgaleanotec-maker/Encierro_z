@@ -50,7 +50,7 @@ export function reiniciar() {
 }
 /** Nueva oleada o zona: +1 granada; cada 2 oleadas, +1 bengala. */
 export function reponer(n) {
-  inv.granadas = Math.min(MAX_GRANADAS, inv.granadas + 1);
+  if (inv.granadas < MAX_GRANADAS) inv.granadas++;
   if (n % 2 === 0) inv.bengalas = Math.min(MAX_BENGALAS, inv.bengalas + 1);
 }
 /** Versus: al reaparecer vuelves con al menos 2 granadas y 1 bengala. */
@@ -100,11 +100,15 @@ export function lanzarBengala() {
   return true;
 }
 
-function libre() {
-  for (const o of objetos) if (!o.vivo) return o;
-  let viejo = objetos[0];
-  for (const o of objetos) if (o.t > viejo.t) viejo = o;
-  return viejo;
+// Sin cupo se recicla la más vieja de los demás (solo se ven). Una propia nunca se quita por una ajena: es la que
+// hace el daño.
+function libre(remota) {
+  let ajena = null, propia = null;
+  for (const o of objetos) {
+    if (!o.vivo) return o;
+    if (o.remota) { if (!ajena || o.t > ajena.t) ajena = o; } else if (!propia || o.t > propia.t) propia = o;
+  }
+  return ajena || (remota ? null : propia);
 }
 
 // Posición de la mano y velocidad de salida según hacia dónde mira la cámara.
@@ -129,11 +133,12 @@ function lanzar(tipo, mecha) {
 }
 
 function crear(tipo, x, y, z, vx, vy, vz, mecha, remota) {
-  const o = libre();
+  const o = libre(!!remota);
+  if (!o) return null;
   soltarCuerpo(o);
   o.vivo = true; o.tipo = tipo; o.remota = !!remota;
   o.x = x; o.y = y; o.z = z; o.vx = vx; o.vy = vy; o.vz = vz;
-  o.mecha = mecha; o.t = 0; o.rot = Math.random() * 6; o.rebotes = 0; o.quieta = false; o.chispaT = 0; o.golpe = 0;
+  o.mecha = mecha; o.t = 0; o.rot = Math.random() * 6; o.rebotes = 0; o.quieta = false; o.chispaT = 0; o.golpe = 0; o.vence = 0;
   o.b = cuerpoDe(fis, o, x, y, z, vx, vy, vz);
   return o;
 }
@@ -151,15 +156,16 @@ export function colocar(tipo, x, z, mecha) {
 /** Granada o bengala lanzada por otro jugador (versus), ya en mi marco. Solo se ve y se oye: el daño lo decide quien la lanzó. */
 export function agregarRemota(tipo, x, y, z, vx, vy, vz, mecha) {
   const o = crear(tipo === 'bengala' ? 'bengala' : 'granada', x, y, z, vx, vy, vz, Math.max(0.1, mecha), true);
-  if (o.tipo === 'bengala') S.sfxBengala(Math.sin(wrap(Math.atan2(x, z) - cam.yaw)));
+  if (o && o.tipo === 'bengala') S.sfxBengala(Math.sin(wrap(Math.atan2(x, z) - cam.yaw)));
   return o;
 }
 
 // ------------------------------------------------------------ física
-// Zombis vivos como cilindros (las granadas rebotan en ellos) y paredes del cuarto calibrado.
+// Zombis vivos como cilindros (las granadas rebotan en ellos) y paredes del cuarto calibrado. En Guerra no hay
+// paredes (modo.sinParedes): los demás están más allá de las de esta casa.
 function prepararFisica() {
   const M = Z.mundo;
-  const lim = M && M.sala && M.limite ? M.limite : null;
+  const lim = M && M.sala && M.limite && !(G.modo && G.modo.sinParedes) ? M.limite : null;
   fis.limite = lim; simW.limite = lim;
   fis.obstaculos.length = 0;
   for (let i = 0, k = 0; i < Z.enemigos.length && k < obst.length; i++) {
@@ -177,6 +183,24 @@ function copiar(o) {
   o.quieta = b.dormido || (b.enPiso && Math.abs(b.vx) + Math.abs(b.vz) < 0.05);
   const g = o.golpe; o.golpe = 0;
   return g;
+}
+
+/**
+ * El jugador se movió o giró en la arena (Guerra): lo que está en el aire o en el piso se queda en su sitio del mundo.
+ * d: cuánto giró el marco (rad); tx, tz: corrimiento en el marco nuevo.
+ */
+export function reubicar(d, tx, tz) {
+  const c = Math.cos(d), s = Math.sin(d);
+  for (const o of objetos) {
+    if (!o.vivo) continue;
+    girar(o, c, s, tx, tz);
+    if (o.b) girar(o.b, c, s, tx, tz);
+  }
+}
+function girar(p, c, s, tx, tz) {
+  const x = p.x, vx = p.vx;
+  p.x = x * c + p.z * s + tx; p.z = p.z * c - x * s + tz;
+  p.vx = vx * c + p.vz * s; p.vz = p.vz * c - vx * s;
 }
 
 let atrae = null; // bengala que atrae este cuadro
@@ -208,6 +232,7 @@ export function despuesZombis(dt) {
     const nd = Math.hypot(x, z);
     if (nd < 1.15) continue; // ya te alcanzó: sigue contigo
     e.a = Math.atan2(x, z); e.d = nd;
+    if (Z.mundo.sala && Z.mundo.limite) e.d = Math.min(nd, Math.max(1.15, Z.mundo.limite(e.a))); // sin salirse por la pared
     e.atk = Math.max(e.atk, 0.3);
   }
 }
@@ -266,7 +291,7 @@ function explotar(o) {
   // a uno mismo (la explosión no perdona)
   const dj = Math.hypot(o.x, o.z);
   if (dj < RADIO) danarJugador(Math.round(DANO_JUGADOR * Math.pow(1 - dj / RADIO, 0.8)), { fuente: 'granada', yaw: Math.atan2(o.x, o.z) });
-  if (G.modo && G.modo.explosion) G.modo.explosion(o.x, o.z, RADIO);
+  if (G.modo && G.modo.explosion) G.modo.explosion(o.x, o.z, RADIO, o);
 }
 
 /** Daño en área a los zombis con caída por distancia. Devuelve cuántos murieron. */
@@ -307,6 +332,7 @@ export function danoZombis(x, z, radio, dano) {
 const tp = { x: 0, y: 0, d: 0, s: 0 };
 const tq = { x: 0, y: 0, d: 0, s: 0 };
 let sprLuz = null;
+export function rehacerDibujos() { sprLuz = null; }
 function luz() {
   if (sprLuz || typeof document === 'undefined') return sprLuz;
   sprLuz = document.createElement('canvas');
