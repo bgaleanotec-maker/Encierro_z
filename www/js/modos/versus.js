@@ -265,12 +265,14 @@ function dibujar(ctx) {
   for (const f of orden) {
     // ¿me mira? (su rumbo apunta hacia mí)
     const haciaMi = Math.atan2(v.yo.x - f.x, v.yo.z - f.z);
-    const rel = wrap(f.a - haciaMi);
-    Av.dibujar(ctx, f, {
-      color: colorDe(f.id), nombre: f.nombre, hp: f.hp, frente: Math.abs(rel) < Math.PI / 2,
+    const rel = wrap(f.a - haciaMi), vx = (f.tx - f.x) * 10, vz = (f.tz - f.z) * 10, sa = Math.sin(f.a), ca = Math.cos(f.a);
+    f.o3 = {
+      color: colorDe(f.id), nombre: f.nombre, hp: f.hp, frente: Math.abs(rel) < Math.PI / 2, rel, vx: vx * ca - vz * sa, vz: vx * sa + vz * ca,
       lado: rel >= 0 ? -1 : 1, flash: f.flash > 0, muerto: !f.vivo, tm: f.tm || 0, inv: f.inv && f.vivo, t: G.t, paso: f.paso,
-    });
+    };
   }
+  Av.preparar(ctx, orden);
+  for (const f of orden) Av.dibujar(ctx, f, f.o3);
 }
 
 function indicadores(ctx) {

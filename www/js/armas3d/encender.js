@@ -19,6 +19,9 @@ import { verCamara } from '../escenarios.js';
 import { capa3d } from '../gun.js';
 import { esNativa } from '../acceso.js';
 import * as Visor from './visor.js';
+import * as Fig from './encender-figuras.js';
+import { capaZombi } from '../enemies.js';
+import { capaAvatar } from '../avatares.js';
 
 // 'auto' = si el celular puede · 'no' = nunca (interruptor general). En la web, ?armas3d=no | si (si: sin prueba de fluidez).
 export const ARMAS_3D = 'auto';
@@ -72,8 +75,14 @@ function perdida() { turno++; estado.perdidas++; if (estado.perdidas > PERDIDAS)
 
 /** Una vez por segundo. Exportado para las pruebas. */
 export function revisar() {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  revisarArmas();
+  Fig.revisar({ armas: estado.fase === 'lista', jugando: G.estado === 'juego', calidad: calidadDa() });
+  capaZombi.n = capaAvatar.n = 0; // cada cuadro los vuelve a contar: al cambiar de modo no queda la cuenta vieja
+}
+function revisarArmas() {
   const f = estado.fase;
-  if (f === 'no' || (typeof document !== 'undefined' && document.hidden)) return;
+  if (f === 'no') return;
   if (G.estado === 'titulo') { if (++menu === MENU_SUELTA && f !== 'espera') { turno++; V.soltarTodo(); ir('espera'); } return; }
   menu = 0;
   const encendida = f === 'prueba' || f === 'lista';
@@ -111,6 +120,7 @@ export function iniciarArmas3d(o = {}) {
   opciones = o; V = o.visor || Visor; modo = ARMAS_3D;
   try { const q = /[?&]armas3d=(no|si)\b/.exec(location.search || ''); if (q) modo = q[1]; } catch (e) { /* Node */ }
   if (o.modo) modo = o.modo;
+  Fig.iniciar({ MUESTRAS, ASIENTO, PEOR, LENTO }, o);
   const g = leer();
   if (modo === 'no') { ir('no', 'apagada'); return false; }
   if (!o.contexto && !V.equipoApto()) { ir('no', 'equipo'); return false; }
@@ -119,6 +129,6 @@ export function iniciarArmas3d(o = {}) {
   if (reloj) clearInterval(reloj);
   reloj = setInterval(revisar, 1000);
   if (reloj && reloj.unref) reloj.unref();
-  if (globalThis.addEventListener) globalThis.addEventListener('pagehide', () => { if (estado.fase !== 'no') { turno++; V.soltarTodo(); ir('espera'); } }); // ar.html abre su propio WebGL
+  if (globalThis.addEventListener) globalThis.addEventListener('pagehide', () => { if (estado.fase !== 'no') { turno++; Fig.cerrar(); V.soltarTodo(); ir('espera'); } }); // ar.html abre su propio WebGL
   return true;
 }

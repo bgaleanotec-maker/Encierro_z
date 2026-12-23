@@ -24,12 +24,15 @@ for (const [a, piezas] of Object.entries(PIEZAS)) {
   ok(triangulos(j) < 25000, `${a}: menos de 25.000 triángulos con todas sus piezas: ${triangulos(j)}`);
   ok(fs.existsSync(`${R}www/modelos/${a}/LICENCIA.md`), a + ': licencia al lado del modelo');
 }
-{ // zombi de muestra
-  const { b, j } = leerGlb('zombi/zombi.glb');
-  ok(b.length < 850000 && triangulos(j) < 15000, `zombi: ${b.length} bytes, ${triangulos(j)} triángulos`);
-  ok(j.skins.length === 1 && j.skins[0].joints.length === 18, 'zombi: 18 huesos');
-  ok(fs.existsSync(R + 'www/modelos/zombi/LICENCIA.md'), 'zombi: licencia al lado del modelo');
+for (const [a, tope, mallas] of [['zombi', 1300000, ['cabeza', 'cabezaB', 'cuerpo']], ['soldado', 850000, ['cuerpo', 'equipo']]]) {
+  const { b, j } = leerGlb(`${a}/${a}.glb`), m = j.nodes.filter((x) => x.extras && x.extras.malla);
+  ok(b.length < tope, `${a}: pesa ${b.length}`);
+  ok(m.map((x) => x.extras.malla).sort().join() === mallas.join(), a + ': mallas ' + m.map((x) => x.extras.malla));
+  for (const x of m) { const l = x.extras.lod, n = j.accessors[j.meshes[x.mesh].primitives[0].indices].count; ok(l.length === 3 && l[1][1] < l[0][1] * 0.5 && l[2][1] < l[0][1] * 0.2 && l[2][0] + l[2][1] === n, `${a} ${x.extras.malla}: tres niveles de detalle ${l.map((q) => q[1] / 3)}`); }
+  ok(j.skins[0].joints.length === (a === 'zombi' ? 18 : 19), a + ': huesos');
+  ok(fs.existsSync(`${R}www/modelos/${a}/LICENCIA.md`), a + ': licencia al lado del modelo');
 }
+ok(leerGlb('zombi/zombi.glb').j.materials.filter((m) => /^(pintura|cabezaB)-/.test(m.name)).length === 6, 'zombi: cuatro ropas más y dos tonos para la otra cabeza, en el mismo archivo');
 const { instalar } = await import('../juego/dom.mjs');
 const { view } = instalar({ W: 412, H: 780, url: 'http://localhost:8080/', nativo: true, storage: {} });
 globalThis.__lienzoReal = true;
@@ -89,15 +92,39 @@ ok(!empezar({ modo: 'no' }), 'el interruptor general la apaga');
 const eq = (n) => V.equipoApto({ navigator: n, WebGL2RenderingContext: 1 });
 ok(eq({ deviceMemory: 4 }) && !eq({ deviceMemory: 2 }) && !eq({ connection: { saveData: true } }) && !eq({ connection: { effectiveType: '3g' } }), 'con 2 GB, ahorro de datos o 3G no se descarga');
 ok(V.esLigero({ navigator: { deviceMemory: 4 } }) && !V.esLigero({ navigator: { deviceMemory: 8 } }), 'con 4 GB usa la versión liviana');
-// ---------------------------------------------------------------- muestra del zombi
+// ---------------------------------------------------------------- figuras: respaldo, interruptor y encendido
 {
-  const Zb = await import('../../www/js/enemies.js'), { ponerCamara } = await import('../../www/js/world.js');
-  ok(!Zb.capaZombi.cuadro && !Zb.capaZombi.pintar, 'el zombi 3D viene apagado');
+  const Zb = await import('../../www/js/enemies.js'), Av = await import('../../www/js/avatares.js'), Fe = await import('../../www/js/armas3d/encender-figuras.js'), Fi = await import('../../www/js/armas3d/figuras.js'), { ponerCamara } = await import('../../www/js/world.js');
+  visor.apagar(); ok(!Zb.capaZombi.cuadro && !Av.capaAvatar.cuadro, 'las figuras 3D vienen apagadas');
   ponerCamara(0, -0.1, 412, 780, 1.1); Zb.limpiar(); const e = Zb.generar('walker', 0, 0, 3, 3); Object.assign(e, { a: 0, entra: 0, bata: false });
-  const dib = () => { Zb.maquetar(); x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, 412, 780); Zb.dibujar(x); const d = x.getImageData(0, 0, view.width, view.height).data; let c = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) c++; return c; };
-  const de2d = dib(); ok(de2d > 3000, 'se dibuja el de siempre'); let v = 0;
-  Zb.capaZombi.cuadro = () => {}; Zb.capaZombi.pintar = () => { v++; return true; }; ok(dib() < de2d / 4 && v === 1, 'con la muestra puesta no se dibujan los dos');
-  Zb.capaZombi.pintar = () => false; ok(Math.abs(dib() - de2d) < de2d * 0.1, 'si no puede, sale el de siempre');
-  Zb.capaZombi.cuadro = () => { throw new Error('x'); }; ok(Math.abs(dib() - de2d) < de2d * 0.1 && Zb.capaZombi.pintar === null, 'si falla, se apaga y sale el de siempre');
+  const lee = (f) => { x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, 412, 780); f(); const d = x.getImageData(0, 0, view.width, view.height).data; let c = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) c++; return c; };
+  const zom = () => lee(() => { Zb.maquetar(); Zb.dibujar(x); });
+  const o3 = { color: '#ef4444', nombre: 'Leo', hp: 80, frente: true, rel: 0, vx: 0, vz: 0, lado: 1, flash: false, muerto: false, tm: 0, inv: false, t: 1, paso: 0 }, av = { o3 };
+  const riv = () => lee(() => { Av.maquetar(av, 0, 3); Av.preparar(x, [av]); Av.dibujar(x, av, av.o3); });
+  for (const [nom, capa, dib] of [['zombi', Zb.capaZombi, zom], ['rival', Av.capaAvatar, riv]]) {
+    const de2d = dib(); ok(de2d > 3000, nom + ': se dibuja el de siempre'); ok(capa.n === 1, nom + ': dice cuántos hay'); let v = 0;
+    capa.cuadro = () => {}; capa.pintar = () => { v++; return true; }; ok(dib() < de2d / 3 && v === 1, nom + ': con el 3D puesto no se dibujan los dos');
+    capa.pintar = () => false; ok(Math.abs(dib() - de2d) < de2d * 0.1, nom + ': el que no cabe sale con el dibujo de siempre');
+    capa.cuadro = () => { throw new Error('x'); }; ok(Math.abs(dib() - de2d) < de2d * 0.1 && capa.pintar === null, nom + ': si falla, se apaga y sale el de siempre');
+  }
+  // encendido, con un motor de mentira
+  let llegan = true, mem = {}; const hayF = new Set(), log = [], fig = { maximo: () => 8, medidas: { figuras: 1 }, lista: (t) => hayF.has(t), pedir: async (t) => { if (llegan) hayF.add(t); return llegan; }, limitar: (k) => log.push(k), prender: () => { Zb.capaZombi.cuadro = () => {}; }, apagar: () => { Zb.capaZombi.cuadro = null; }, soltar: () => { hayF.clear(); fig.apagar(); } };
+  const vis = { interno: () => mem }, M = { MUESTRAS: E.MUESTRAS, ASIENTO: E.ASIENTO, PEOR: E.PEOR, LENTO: E.LENTO };
+  const abre = (m) => { hayF.clear(); fig.apagar(); log.length = 0; Zb.capaZombi.n = 3; Av.capaAvatar.n = 0; return Fe.iniciar(M, { figurasModo: m, figuras: fig, visor: vis }); };
+  const tic = async (k, ms, q = {}) => { for (let i = 0; i < k; i++) { if (ms) rend.media = ms; Fe.revisar({ armas: true, jugando: true, calidad: true, ...q }); await null; await null; await null; } };
+  const es = (f, t) => ok(Fe.estado.fase === f, `figuras: ${t} (${Fe.estado.fase} ${Fe.estado.motivo})`);
+  localStorage.removeItem('sv.figuras3d.v1');
+  ok(Fe.FIGURAS_3D === (process.env.FIGURAS || Fe.FIGURAS_3D) && !abre('no'), 'figuras: el interruptor las apaga'); await tic(30, 16.7); es('no', 'apagadas no cargan nada'); ok(!hayF.size, 'figuras: ni bajan');
+  abre('auto'); await tic(20, 16.7, { armas: false }); es('espera', 'esperan a que las armas pasen');
+  await tic(E.MUESTRAS, 16.7); es('prueba', 'miden y cargan'); ok([...hayF].join() === 'zombi', 'figuras: solo lo que pide el modo'); await tic(E.MUESTRAS + E.ASIENTO, 17); es('lista', 'si va fluido, se quedan');
+  Av.capaAvatar.n = 2; await tic(2, 17); ok(hayF.has('soldado') && Fe.estado.fase === 'lista', 'figuras: si aparece un rival, se suma'); 
+  { hayF.delete('soldado'); let pide = 0, suelta; const de = fig.pedir; fig.pedir = (t) => { pide++; return new Promise((res) => { suelta = () => { hayF.add(t); res(true); }; }); }; await tic(4, 17); ok(pide === 1, 'figuras: mientras llega una, no la vuelve a pedir ' + pide); suelta(); await tic(2, 17); fig.pedir = de; ok(pide === 1 && hayF.has('soldado'), 'figuras: y llega'); }
+  await tic(1, 17, { calidad: false }); es('pausa', 'si baja la calidad, vuelve el dibujo de siempre'); await tic(15, 17); es('lista', 'y al recuperarse vuelven'); ok(log[log.length - 1] < 8, 'figuras: con menos a la vez');
+  mem = {}; await tic(1, 17); es('espera', 'si se suelta la memoria gráfica, se vuelven a cargar');
+  abre('auto'); await tic(2, 16.7); es('lista', 'la próxima vez arranca sin prueba, porque ya pasó'); localStorage.removeItem('sv.figuras3d.v1');
+  abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(E.MUESTRAS + E.ASIENTO, 24); es('prueba', 'si va lento, prueba con la mitad'); ok(log[log.length - 1] === 4, 'figuras: la mitad son 4'); await tic(E.MUESTRAS + E.ASIENTO, 24); es('no', 'si sigue lento, queda el dibujo de siempre'); abre('auto'); es('no', 'y lo recuerda');
+  localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); llegan = false; await tic(E.MUESTRAS, 16.7); es('no', 'si no se pueden descargar, queda el dibujo de siempre'); llegan = true;
+  abre('auto'); await tic(E.MUESTRAS, 16.7); fig.apagar(); await tic(1, 16.7); es('no', 'si fallan al dibujar, no insisten'); Fe.iniciar(M); fig.apagar();
+  ok(Fi.TOPE === 8 && Fi.TOPE_LIGERA === 5, 'figuras: tope de 8, y 5 con 4 GB o menos');
 }
 console.log(`${n - mal}/${n} bien`); process.exit(mal ? 1 : 0);

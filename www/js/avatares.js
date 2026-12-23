@@ -36,6 +36,21 @@ export function impacto(av, px, py) {
   return '';
 }
 
+// Combatientes en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
+// vez (cada uno con sus datos en av.o3); pintar(ctx, av) copia uno y dice si pudo; boca(av): punta del rifle en pantalla.
+export const capaAvatar = { cuadro: null, pintar: null, boca: null, n: 0 }; // n: cuántos se ven
+/** Antes de dibujar los avatares de un cuadro. */
+export function preparar(ctx, lista) {
+  capaAvatar.n = lista.length;
+  if (!capaAvatar.cuadro) return;
+  try { capaAvatar.cuadro(lista, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaAvatar.cuadro = capaAvatar.pintar = null; }
+}
+function fogonazo(ctx, p) {
+  const r = 0.17 * p.s, g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+  g.addColorStop(0, 'rgba(255,250,225,0.95)'); g.addColorStop(0.3, 'rgba(255,205,110,0.75)'); g.addColorStop(1, 'rgba(255,140,40,0)');
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.2832); ctx.fill();
+}
+
 function rr(ctx, x, y, w, h, r) {
   r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
   ctx.beginPath();
@@ -45,7 +60,7 @@ function rr(ctx, x, y, w, h, r) {
 
 /**
  * o: { color, nombre, hp (0-100), frente (true: me mira), lado (-1/1: hacia dónde apunta el arma),
- *      flash, muerto, tm (0-1 caída), inv (invulnerable), t (tiempo), enemigo, paso (0-1 animación) }
+ *      rel (rumbo respecto a mirarme), vx, vz (m/s, a su derecha y hacia su frente), flash, muerto, tm (0-1 caída), inv (invulnerable), t (tiempo), enemigo, paso (0-1 animación) }
  */
 export function dibujar(ctx, av, o) {
   if (!av.vis) return;
@@ -60,6 +75,12 @@ export function dibujar(ctx, av, o) {
   // sombra
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath(); ctx.ellipse(x, y, 0.42 * u, 0.09 * u, 0, 0, 6.2832); ctx.fill();
+  if (capaAvatar.pintar && capaAvatar.pintar(ctx, av)) {
+    const b = o.flash && !o.muerto && capaAvatar.boca ? capaAvatar.boca(av) : null; if (b) fogonazo(ctx, b);
+    ctx.restore();
+    if (!o.muerto && o.nombre) etiqueta(ctx, av, o);
+    return;
+  }
   ctx.translate(x, y);
   if (o.muerto) { // cae de lado
     const k = Math.min(1, (o.tm || 0) * 2.2);
