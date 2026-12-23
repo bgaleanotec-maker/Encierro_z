@@ -14,7 +14,7 @@ import * as Figuras from './figuras.js';
 import * as Visor from './visor.js';
 
 // INTERRUPTOR: 'no' = apagadas para todos · 'auto' = si el celular puede. En la web, ?figuras3d=no | si (si: sin prueba).
-export const FIGURAS_3D = 'no';
+export const FIGURAS_3D = 'auto';
 const CLAVE = 'sv.figuras3d.v1', RECUPERA = 15, PAUSAS = 2;
 export const estado = { fase: 'no', motivo: 'apagadas', base: 0, con: 0, tope: 0, pausas: 0 };
 let F = Figuras, V = Visor, modo = FIGURAS_3D, medir = null, suma = 0, n = 0, salta = 0, bien = 0, turno = 0, mio = null, trae = '', fallidas = new Set();
