@@ -3,8 +3,10 @@
 //   roomFromUrl(), inviteLink(code), whatsappUrl(code, playerName, text?),
 //   createRoom({name, max}) -> Promise<Session>, joinRoom(code, {name}) -> Promise<Session>
 //   Session { code, isHost, myId, max, send(obj), sendTo(id, obj), players(), on(evento, fn), off(evento, fn),
-//             setLocked(bool) (solo anfitrión), close() }
-//   Eventos: 'peer-join' {id,name} | 'peer-leave' {id,name} | 'message' (obj, fromId) | 'error' Error{code}
+//             setLocked(bool), guardarPuesto(ms) (solo anfitrión), llave, volvio (solo invitados), close() }
+//   joinRoom(code, {name, vuelta: llave}): vuelve a su puesto después de recargar la página (ver guardarPuesto)
+//   Eventos: 'peer-back' {id,name} (solo anfitrión: volvió después de recargar; hay que contarle cómo va la partida)
+//   'peer-join' {id,name} | 'peer-leave' {id,name} | 'message' (obj, fromId) | 'error' Error{code}
 //            'host-left' {id,name} (solo invitados: el anfitrión se fue, la partida termina)
 //            'host-silent' {ms} (solo invitados: el anfitrión lleva AVISO_MS sin dar señales; p. ej. su celular
 //                               se congeló con una llamada, o se cortó el canal y se está reconectando)
@@ -120,13 +122,20 @@ function emisor() {
 // Protocolo:
 //   invitado -> anfitrión: {t:'h',name,v,tk} saludo (v = PROTOCOLO, tk = llave secreta para volver)
 //                          {t:'h',v,tk,re:1,n} volver a la sala tras un corte (n = último mensaje recibido)
+//                          {t:'h',v,tk,re:2,name} volver tras recargar la página (no recuerda nada: empieza a contar de cero)
 //                          {t:'d',d,to?} dato (sin to = a todos)
 //   anfitrión -> invitado: {t:'w',id,name,max,roster,v,r:1} bienvenida (r = se puede volver tras un corte)
 //                          {t:'w',re:1,n,s} de vuelta (n = último recibido, s = número del primero que se reenvía)
 //                          {t:'j',id,name} entró · {t:'l',id,name} salió
+//                          {t:'pu',ms} mientras dure la partida, tu puesto se guarda 'ms' (también en la bienvenida: pu)
 //                          {t:'d',f,d} dato de f · {t:'full',max} · {t:'lock'} · {t:'ver',v} otra versión
+//                          {t:'bye',v:1} se cerró la página: puede ser una recarga
 //   ambos: {t:'p'} latido · {t:'a',n} recibí hasta el n · {t:'x',k} k mensajes sin interés · {t:'bye'} despedida
 const LATIDO = '{"t":"p"}';
+const MAX_ATASCO = 1500; // bytes: poco más de un segundo de posiciones
+// Posiciones y estados: cada uno reemplaza al anterior. Con el canal atascado se saltan (sin numerarlos): si se encolan,
+// al volver la señal el rival me ve donde estaba hace varios segundos y todo lo demás llega detrás.
+const REEMPLAZABLE = /"d":\{"t":"(ps|state)"/;
 const MAX_TEXTO = 16384; // ningún mensaje del juego pasa de ~2 KB
 // op (opcional): { silencio, aviso, paso (ms), alCallar(ms), alVolver(), alPaso(ms) } — alCallar cuando el otro
 // lleva 'aviso' ms sin mandar nada; alVolver cuando vuelve a llegar algo antes de 'silencio'; alPaso cada 'paso'.
@@ -160,7 +169,9 @@ function enlace(conn, onMsg, onFin, op) {
     putRaw, put: (m) => putRaw(JSON.stringify(m)), fin: () => cerrar('orden'),
     soltar, // cierra sin avisar (lo reemplaza otro canal)
     ultimo: () => ultimo,
-    despedir() { putRaw('{"t":"bye"}'); setTimeout(() => cerrar('orden'), 150); }
+    /** ¿Quedan datos sin salir del celular? (señal floja): lo que caduca es mejor no encolarlo. */
+    atascado: () => !!(conn.pendiente && conn.pendiente() > MAX_ATASCO),
+    despedir(recarga) { putRaw(recarga ? '{"t":"bye","v":1}' : '{"t":"bye"}'); setTimeout(() => cerrar('orden'), 150); }
   };
 }
 /** Solo para pruebas (tests/juego/v2-invitado.mjs). */
@@ -171,7 +182,7 @@ export const _enlace = enlace;
 // otro aún no confirma ({t:'a',n} cada ~2 s) y, al volver por un canal nuevo, reenvía desde donde quedó.
 const MAX_SIN_CONFIRMAR = 4000; // ~20 s de una sala de 8 llena; si se pasa, ya no se puede volver
 // Posiciones, estados, impactos y avisos: viejos no sirven (y volver no debe costar la vida por tiros de hace 10 s).
-const EFIMERO = /"d":\{"t":"(ps|state|hit|gr|ping|zona)"/;
+const EFIMERO = /"d":\{"t":"(ps|state|hit|hr|gr|ping|zona)"/;
 function registro() {
   let buf = [], base = 1;            // buf[0] es el mensaje número 'base'
   let recibido = 0, proximo = 1, confirmado = 0, pasos = 0;
@@ -316,6 +327,7 @@ function connPeer(dc, alCerrar) {
   return {
     id: dc.peer,
     send(m) { if (dc.open) dc.send(m); },
+    pendiente() { const c = dc.dataChannel; return ((c && c.bufferedAmount) || 0) + (dc.bufferSize ? dc.bufferSize * 120 : 0); }, // bufferSize: mensajes que PeerJS retiene
     onData(f) { dc.on('data', f); },
     onClose(f) { dc.on('close', f); dc.on('error', f); },
     close() { try { dc.close(); } catch (e) { /* ya cerrada */ } if (alCerrar) alCerrar(); }
@@ -361,13 +373,14 @@ async function transporte() { return netMode() === 'local' ? local : peerNet(awa
 
 // ---------- Sesiones ----------
 const abiertas = new Set();
-if (typeof window !== 'undefined') window.addEventListener('pagehide', () => abiertas.forEach(s => s.close()));
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => abiertas.forEach(s => s.close(true)));
 
 function sesion(base, ev, cerrar) {
   let cerrada = false;
   const s = Object.assign(base, {
     on: ev.on, off: ev.off,
-    close() { if (cerrada) return; cerrada = true; abiertas.delete(s); cerrar(); }
+    /** recarga: se cierra la página, no es que haya querido salir (el anfitrión puede guardarle el puesto). */
+    close(recarga) { if (cerrada) return; cerrada = true; abiertas.delete(s); cerrar(recarga === true); }
   });
   Object.defineProperty(s, 'closed', { get: () => cerrada });
   abiertas.add(s);
@@ -384,9 +397,14 @@ export async function createRoom(opts = {}) {
   const conexiones = new Map();             // id -> invitado que ya saludó (también si está reconectándose)
   const jugadores = new Map([[yo.id, yo]]); // los que están dentro, en orden de llegada
   const enPuerta = new Set();               // enlaces abiertos que aún no saludan
+  const MAX_REGRESOS = 4; // recargas por partida con el puesto guardado
+  let puesto = 0; // ms que se guarda el puesto de quien cierra o recarga la página (0 = no se guarda)
   let siguiente = 1, cerrando = false, bloqueada = false, cerrada = false, avisoVersion = 0;
 
-  function mandar(g, txt) { g.reg.guardar(txt); if (g.enlace) g.enlace.putRaw(txt); }
+  function mandar(g, txt) {
+    if (g.enlace && REEMPLAZABLE.test(txt) && g.enlace.atascado()) return;
+    g.reg.guardar(txt); if (g.enlace) g.enlace.putRaw(txt);
+  }
   // Envía el mismo texto a todos los invitados dentro, menos 'excepto'.
   function difundir(txt, excepto) {
     for (const g of conexiones.values()) if (g !== excepto) mandar(g, txt);
@@ -405,8 +423,10 @@ export async function createRoom(opts = {}) {
   // Se cortó el canal sin despedida: si el invitado sabe volver, se le guarda el puesto unos segundos.
   function perder(g, causa, ultimo) {
     g.enlace = null;
-    if (causa !== 'corte' || !g.reg.activo || cerrando) return sacar(g);
-    const queda = Math.min(T.gracia, T.silencio - (Date.now() - ultimo));
+    const guarda = g.pu ? puesto : 0; // una versión anterior no sabe volver después de recargar: la gracia de siempre
+    if (!(causa === 'corte' || (causa === 'silencio' && guarda)) || !g.reg.activo || cerrando) return sacar(g);
+    const lleva = Date.now() - ultimo; // el plazo se cuenta desde la última señal: el invitado cuenta el mismo
+    const queda = guarda ? guarda - lleva : Math.min(T.gracia, T.silencio - lleva);
     if (queda <= 0) return sacar(g);
     clearTimeout(g.reloj);
     g.reloj = setTimeout(() => sacar(g), queda);
@@ -430,7 +450,10 @@ export async function createRoom(opts = {}) {
     let g = null, reloj = 0;
     const pasa = limitador();
     const e = enlace(conn, m => {
-      if (m.t === 'bye') return e.fin();
+      if (m.t === 'bye') {
+        if (m.v === 1 && puesto && g && g.pu && g.regresos < MAX_REGRESOS && g.enlace === e && g.reg.activo) { perder(g, 'corte', Date.now()); e.soltar(); return; }
+        return e.fin();
+      }
       if (!g) { if (m.t === 'h') saludo(m); return; }
       const v = pasa();
       if (v === 'fuera') return e.fin();
@@ -456,9 +479,25 @@ export async function createRoom(opts = {}) {
         return ev.emit('error', fallo(v > PROTOCOLO ? 'version-anfitrion' : 'version-invitado'));
       }
       const tk = llaveValida(m.tk) ? m.tk : '';
-      if (m.re) { // vuelve después de un corte: mismo id, aunque la partida ya haya empezado
+      if (m.re === 2) { // recargó la página: mismo puesto, pero no recuerda nada
         let x = null;
         if (tk) for (const c of conexiones.values()) if (c.tk === tk) x = c;
+        if (x && !(+m.i > x.saludo)) return rechazar({ t: 'lock' }); // saludo atrasado de un intento que ya se abandonó
+        if (x) {
+          x.saludo = +m.i;
+          const viejo = x.enlace;
+          clearTimeout(x.reloj);
+          g = x; x.enlace = e; enPuerta.delete(e);
+          if (viejo) viejo.soltar();
+          x.reg = registro(); x.reg.activo = true;
+          x.epoca++; x.regresos++; // si la página vieja sigue viva en otra pestaña, ya no puede quitarle el puesto
+          e.put({ t: 'w', id: x.id, name: nombre, max, roster: Array.from(jugadores.values(), ficha).filter((p) => p.id !== x.id), v: PROTOCOLO, r: 1, vu: 1, ep: x.epoca, pu: puesto });
+          ev.emit('peer-back', { id: x.id, name: x.name });
+          return;
+        } // ya se le había dado por ido: entra como cualquiera, si la sala está abierta
+      } else if (m.re) { // vuelve después de un corte: mismo id, aunque la partida ya haya empezado
+        let x = null;
+        if (tk) for (const c of conexiones.values()) if (c.tk === tk && c.epoca === (m.ep | 0)) x = c;
         const faltan = x && x.reg.faltantes(m.n);
         if (!faltan) return rechazar({ t: 'lock' });
         const viejo = x.enlace;
@@ -475,10 +514,10 @@ export async function createRoom(opts = {}) {
         for (const c of conexiones.values()) if (!c.enlace) { sacar(c); break; }
         if (jugadores.size >= max) return rechazar({ t: 'full', max });
       }
-      g = { id: 'j' + (siguiente++), name: limpiarNombre(m.name), isHost: false, enlace: e, reloj: 0, tk, reg: registro() };
+      g = { id: 'j' + (siguiente++), name: limpiarNombre(m.name), isHost: false, enlace: e, reloj: 0, tk, reg: registro(), pu: !!m.pu, epoca: 0, regresos: 0, saludo: 0 };
       enPuerta.delete(e);
       g.reg.activo = !!tk;
-      e.put({ t: 'w', id: g.id, name: nombre, max, roster: Array.from(jugadores.values(), ficha), v: PROTOCOLO, r: tk ? 1 : 0 });
+      e.put({ t: 'w', id: g.id, name: nombre, max, roster: Array.from(jugadores.values(), ficha), v: PROTOCOLO, r: tk ? 1 : 0, pu: puesto });
       difundir(JSON.stringify({ t: 'j', id: g.id, name: g.name }), g);
       conexiones.set(g.id, g); jugadores.set(g.id, g);
       ev.emit('peer-join', { id: g.id, name: g.name });
@@ -501,7 +540,13 @@ export async function createRoom(opts = {}) {
     },
     players() { return Array.from(jugadores.values(), ficha); },
     /** true: rechaza nuevos ingresos ('La partida ya empezó.'); false: vuelve a aceptar. */
-    setLocked(v) { bloqueada = !!v; return bloqueada; }
+    setLocked(v) { bloqueada = !!v; return bloqueada; },
+    /** Cuánto se espera a quien cierra o recarga la página, o se le corta el canal. 0: sale de una vez (recarga) o a los 9 s (corte). */
+    guardarPuesto(ms) {
+      puesto = Math.max(0, ms | 0);
+      const txt = JSON.stringify({ t: 'pu', ms: puesto });
+      for (const g of conexiones.values()) { g.regresos = 0; if (g.enlace) g.enlace.putRaw(txt); }
+    }
   }, ev, () => {
     cerrada = true; cerrando = true;
     for (const g of conexiones.values()) { clearTimeout(g.reloj); if (g.enlace) g.enlace.despedir(); }
@@ -518,7 +563,7 @@ export async function joinRoom(rawCode, opts = {}) {
   const net = await transporte();
   const conn = await net.connect(code, espera);
   const ev = emisor();
-  const tk = llave(), reg = registro();
+  const vuelta = llaveValida(opts.vuelta), tk = vuelta ? opts.vuelta : llave(), reg = registro();
 
   return new Promise((resolve, reject) => {
     const jugadores = new Map(); // todos, incluido yo, en orden de llegada
@@ -526,11 +571,12 @@ export async function joinRoom(rawCode, opts = {}) {
     let l = null;                 // canal en uso (null = cortado, buscando otro)
     let silencio = false;         // ya se avisó 'host-silent'
     let volviendo = false, limite = 0, relojLimite = 0;
+    let puesto = 0, epoca = 0;    // cuánto me guarda el puesto el anfitrión; cuántas veces he recargado
     const falla = (c, vars) => { if (listo) return; listo = true; clearTimeout(reloj); l.soltar(); reject(fallo(c, vars)); };
 
     const callar = (ms) => { if (yo && !cerrando && !silencio && anfitrion) { silencio = true; ev.emit('host-silent', { ms }); } };
     const volver = () => { if (yo && !cerrando && silencio) { silencio = false; ev.emit('host-back', {}); } };
-    const mandar = (txt) => { reg.guardar(txt); if (l) l.putRaw(txt); };
+    const mandar = (txt) => { if (l && REEMPLAZABLE.test(txt) && l.atascado()) return; reg.guardar(txt); if (l) l.putRaw(txt); };
 
     // Sin anfitrión no hay sala: salen todos. 'host-left' va al final para que el juego cierre la partida.
     function terminar() {
@@ -551,9 +597,9 @@ export async function joinRoom(rawCode, opts = {}) {
         if (!listo) return falla('sala-no-existe');
         if (e !== l) return;
         l = null;
-        if (causa !== 'corte' || !reg.activo || cerrando) return terminar();
+        if (!(causa === 'corte' || (causa === 'silencio' && puesto)) || !reg.activo || cerrando) return terminar();
         // Canal cortado sin despedida: se busca otro, con un límite.
-        limite = Math.min(Date.now() + T.gracia, e.ultimo() + T.silencio);
+        limite = puesto ? e.ultimo() + puesto : Math.min(Date.now() + T.gracia, e.ultimo() + T.silencio);
         if (limite <= Date.now()) return terminar();
         callar(Date.now() - e.ultimo());
         clearTimeout(relojLimite);
@@ -596,7 +642,7 @@ export async function joinRoom(rawCode, opts = {}) {
         const nuevo = abrirCanal(c);
         candidato = { e: nuevo, fin };
         c.onClose(() => fin(''));
-        nuevo.put({ t: 'h', re: 1, v: PROTOCOLO, tk, n: reg.recibido });
+        nuevo.put({ t: 'h', re: 1, v: PROTOCOLO, tk, n: reg.recibido, ep: epoca });
       });
     }
     let candidato = null;
@@ -623,6 +669,7 @@ export async function joinRoom(rawCode, opts = {}) {
       if (e !== l) return;
       switch (m.t) {
         case 'a': reg.acusar(m.n); return;
+        case 'pu': puesto = Math.max(0, Math.min(60000, m.ms | 0)); return;
         case 'x': if (yo) reg.llego(Math.max(1, Math.min(MAX_SIN_CONFIRMAR, m.k | 0))); return;
         case 'd':
           if (yo && reg.llego()) ev.emit('message', m.d, m.f || ID_ANFITRION);
@@ -645,6 +692,7 @@ export async function joinRoom(rawCode, opts = {}) {
           const v = versionDe(m);
           if (v !== PROTOCOLO) { falla(v > PROTOCOLO ? 'version-vieja' : 'version-sala'); break; }
           listo = true; clearTimeout(reloj);
+          puesto = Math.max(0, Math.min(60000, m.pu | 0)); epoca = m.ep | 0;
           reg.activo = !!m.r; // un anfitrión de una versión anterior no sabe recibir a quien vuelve
           yo = { id: String(m.id || 'yo'), name: nombre, isHost: false };
           const lista = Array.isArray(m.roster) && m.roster.length ? m.roster : [{ id: ID_ANFITRION, name: m.name, isHost: true }];
@@ -662,11 +710,12 @@ export async function joinRoom(rawCode, opts = {}) {
             send(obj) { if (anfitrion) mandar(JSON.stringify({ t: 'd', d: obj })); },
             sendTo(id, obj) { if (anfitrion && id !== yo.id) mandar(JSON.stringify({ t: 'd', to: id, d: obj })); },
             players() { return Array.from(jugadores.values(), ficha); },
-            setLocked() { return false; } // solo el anfitrión decide
-          }, ev, () => {
+            setLocked() { return false; }, // solo el anfitrión decide
+            llave: m.r ? tk : '', volvio: !!m.vu
+          }, ev, (recarga) => {
             cerrando = true; clearTimeout(relojLimite);
             if (candidato) { const x = candidato; candidato = null; x.fin(''); }
-            if (l) l.despedir();
+            if (l) l.despedir(recarga);
           }));
           for (const p of otros) ev.emit('peer-join', { id: p.id, name: p.name });
           break;
@@ -680,6 +729,6 @@ export async function joinRoom(rawCode, opts = {}) {
 
     l = abrirCanal(conn);
     reloj = setTimeout(() => falla('sala-no-existe'), espera);
-    l.put({ t: 'h', name: nombre, v: PROTOCOLO, tk });
+    l.put(vuelta ? { t: 'h', name: nombre, v: PROTOCOLO, tk, pu: 1, re: 2, i: Date.now() } : { t: 'h', name: nombre, v: PROTOCOLO, tk, pu: 1 });
   });
 }

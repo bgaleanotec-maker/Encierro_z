@@ -45,6 +45,7 @@ function rr(ctx, x, y, w, h, r) {
 
 /**
  * o: { color, nombre, hp (0-100), frente (true: me mira), lado (-1/1: hacia dónde apunta el arma),
+ *      golpe (acaba de confirmar un impacto), senal (texto: '' o "sin señal"),
  *      flash, muerto, tm (0-1 caída), inv (invulnerable), t (tiempo), enemigo, paso (0-1 animación) }
  */
 export function dibujar(ctx, av, o) {
@@ -147,18 +148,20 @@ function etiqueta(ctx, av, o) {
   ctx.save();
   ctx.font = `700 ${fs}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const mt = ctx.measureText(o.nombre);
-  const w = Math.max(48, ((mt && mt.width) || o.nombre.length * fs * 0.6) + 14), h = fs + 10;
+  const nombre = o.senal ? `${o.nombre} · ${o.senal}` : o.nombre;
+  const mt = ctx.measureText(nombre);
+  const w = Math.max(48, ((mt && mt.width) || nombre.length * fs * 0.6) + 14), h = fs + 10;
   ctx.globalAlpha = 0.9;
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillStyle = o.senal ? 'rgba(120,80,0,0.75)' : 'rgba(0,0,0,0.55)';
   rr(ctx, x - w / 2, y - h, w, h, 6); ctx.fill();
   ctx.strokeStyle = o.color || '#fff'; ctx.lineWidth = 2;
   rr(ctx, x - w / 2, y - h, w, h, 6); ctx.stroke();
   ctx.fillStyle = '#fff';
-  ctx.fillText(o.nombre, x, y - h / 2 - 1);
+  ctx.fillText(nombre, x, y - h / 2 - 1);
   const v = Math.max(0, Math.min(1, (o.hp == null ? 100 : o.hp) / 100));
-  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x - w / 2 + 4, y - 4, w - 8, 3);
-  ctx.fillStyle = v > 0.3 ? '#35c46a' : '#e23b2e'; ctx.fillRect(x - w / 2 + 4, y - 4, (w - 8) * v, 3);
+  const g = o.golpe ? 6 : 3; // golpe confirmado: la barra se engorda un momento, para ver cuánto le queda
+  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x - w / 2 + 4, y - 4, w - 8, g);
+  ctx.fillStyle = v > 0.3 ? '#35c46a' : '#e23b2e'; ctx.fillRect(x - w / 2 + 4, y - 4, (w - 8) * v, g);
   ctx.restore();
 }
 

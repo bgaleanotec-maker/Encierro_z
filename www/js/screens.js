@@ -412,11 +412,16 @@ export function alternarPausa() {
   if (G.estado === 'juego') {
     if (pausar()) { mostrar('pPausa'); suspender(); }
   } else if (G.estado === 'pausa' && actual === 'pPausa') {
-    seguir(); reanudar(); mostrar(null);
+    seguirJugando();
   } else if (G.estado === 'pausa' && actual === null) mostrar('pPausa'); // en pausa sin menú (p. ej. reconectando): se puede salir
 }
 
 // Pausa: botón "Activar cámara" (si está apagada y el escenario la usa) y confirmación de salida del anfitrión.
+function seguirJugando() {
+  if (sinSensores) { sinSensores = false; prepararSensores(); }
+  seguir(); reanudar(); mostrar(null);
+}
+let sinSensores = false; // se retomó la partida sin un toque: la cámara y el sonido se piden al tocar Seguir
 let btnCamPausa = null, confirmaSalir = null, pausaPorRed = false, confirmarInicio = false, btnMareo = null;
 /** "Me mareo" en la pausa: un toque deja todo en lo más cómodo (comodo.js), también en la partida en curso. */
 export function meMareo() {
@@ -482,6 +487,7 @@ function mostrarReconectando(on) {
 }
 
 function alFin(st) {
+  $('btnOtraVez').disabled = false; $('btnOtraVez').hidden = false; texto($('btnOtraVez'), 'fin.otraVez'); // como los dejó la revancha anterior
   const titulo = Lobby.tituloFin(st); // modos multijugador: victoria, marcador, anfitrión salió…
   if (titulo) texto($('finTitulo'), () => Lobby.tituloFin(st));
   else texto($('finTitulo'), st.coop ? 'fin.cayeronDos' : 'fin.alcanzaron');
@@ -501,7 +507,85 @@ function alFin(st) {
     texto($('btnMenuFin'), 'app.descargar');
     $('btnMenuFin').className = sala ? 'btn secundario' : 'btn primario grande';
   }
+  revancha = !!st.versus && Co.conectado() && !Co.coop.anfitrionSalio;
+  pintarRevancha();
   setTimeout(() => { if (G.estado === 'fin') mostrar('pFin'); }, 900);
+}
+
+// Revancha: un toque aquí y, cuando todos la pidieron, empieza sola con las mismas reglas. "Volver a la sala" sigue
+// ahí para cambiar el modo o esperar a alguien más.
+let revancha = false, lineaRevancha = null, fueYa = '', toqueDesde = 0;
+function pintarRevancha() {
+  if (!lineaRevancha) {
+    lineaRevancha = document.createElement('p');
+    lineaRevancha.id = 'mdRevancha'; lineaRevancha.className = 'estado'; lineaRevancha.setAttribute('role', 'status');
+    $('btnOtraVez').before(lineaRevancha);
+  }
+  if (revancha && !Co.conectado()) { // se fueron todos: ya no hay con quién
+    revancha = false;
+    $('btnOtraVez').disabled = false; $('btnOtraVez').hidden = INVITADO; texto($('btnOtraVez'), 'fin.otraVez');
+    texto($('btnInvitarFin'), 'fin.invitar');
+    if (INVITADO) $('btnMenuFin').className = 'btn primario grande';
+  }
+  lineaRevancha.hidden = !revancha;
+  if (!revancha) return;
+  if (INVITADO) { $('btnInvitarFin').hidden = false; $('btnMenuFin').className = 'btn secundario'; } // también puede esperar en la sala
+  const r = Co.revancha();
+  const b = $('btnOtraVez');
+  if (r.pedida && Co.coop.anfitrionEnSala) { volverSala(); return; } // con su "listo" puesto
+  b.hidden = false;
+  b.disabled = r.pedida && !(Co.coop.host && r.quieren.length);
+  const ya = b.disabled ? '' : r.pedida ? 'ya' : '';
+  if (ya && ya !== fueYa) toqueDesde = performance.now() + 900; // el botón cambió bajo el dedo: un doble toque no empieza sin los demás
+  fueYa = ya;
+  texto(b, r.pedida ? (Co.coop.host && r.quieren.length ? 'vs.empezarYa' : 'vs.revancha') : 'vs.revancha');
+  lineaRevancha.classList.toggle('ok', !r.pedida && r.quieren.length > 0 && !Co.coop.anfitrionEnSala);
+  texto(lineaRevancha, () => {
+    const x = Co.revancha();
+    return x.pedida ? (x.faltan.length ? t('vs.esperandoA', { jugador: unir(x.faltan) }) : '') : x.quieren.length ? t(x.quieren.length > 1 ? 'vs.quierenRevancha' : 'vs.quiereRevancha', { jugador: unir(x.quieren) }) : Co.coop.anfitrionEnSala ? t('vs.anfitrionEnSala', { jugador: Co.nombreDe('host') }) : '';
+  });
+}
+function pedirRevancha() {
+  if (Co.revancha().pedida) { if (Co.coop.host && performance.now() > toqueDesde) Co.empezar(); return; } // segundo toque del anfitrión: sin esperar a los demás
+  prepararSensores();
+  conCamaraLista(() => { if (G.estado === 'fin' && Co.conectado()) { Co.pedirRevancha(); if (G.estado === 'fin') pintarRevancha(); } });
+}
+
+// El invitado recargó la página (o el celular la cerró) en plena partida: vuelve a su puesto sin escribir nada.
+// Insiste mientras el anfitrión le guarde el puesto. Tapa la pantalla: tocar lo de atrás empezaba otra cosa a medias.
+let retomando = false, cancelarVuelta = null;
+const SIN_VUELTA = ['partida-empezada', 'sala-llena', 'version-vieja', 'version-sala', 'version-anfitrion', 'navegador', 'cancelado'];
+function taparVolviendo(on) {
+  const r = $('reconectando');
+  r.classList.toggle('llena', on); r.hidden = !on;
+  if (!cancelarVuelta) {
+    cancelarVuelta = document.createElement('button');
+    cancelarVuelta.type = 'button'; cancelarVuelta.id = 'btnNoVolver'; cancelarVuelta.className = 'btn secundario';
+    cancelarVuelta.addEventListener('click', () => { retomando = false; Co.cerrar(); });
+    r.appendChild(cancelarVuelta);
+  }
+  cancelarVuelta.hidden = !on;
+  if (on) { texto($('reconectandoTexto'), 'vs.volviendo'); texto(cancelarVuelta, 'vs.cancelarVuelta'); }
+}
+async function volverAPartida(x) {
+  const hasta = performance.now() + Co.PUESTO_MS;
+  let dentro = false, noEsta = 0;
+  retomando = true;
+  taparVolviendo(true);
+  while (retomando && !Co.activo()) {
+    try { dentro = await Co.unirse(x.codigo, x.nombre || t('nombre.defecto'), x); } catch (e) {
+      const c = e && e.code;
+      if (SIN_VUELTA.includes(c) || (c === 'sala-no-existe' && ++noEsta >= 3) || performance.now() > hasta) break;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  taparVolviendo(false);
+  if (!Co.activo()) { retomando = false; Co.olvidarVuelta(); return false; }
+  invitadoEntro = true;
+  // la partida ya había terminado, o su puesto ya no estaba y la sala sigue abierta
+  if (!dentro) { retomando = false; salaInvitado(); }
+  else setTimeout(() => { if (retomando && G.estado === 'titulo') { retomando = false; if (Co.activo()) salaInvitado(); } }, 2500);
+  return true;
 }
 
 function mostrarApp(def) {
@@ -584,7 +668,8 @@ async function enviarNombre(ev) {
   const lento = setTimeout(() => { if (mio === intento && actual === 'pNombre') texto(boton, 'ui.sigueConectando'); }, 4000);
   try {
     if (modoNombre === 'unirse') {
-      await Co.unirse(codigoInvitacion, nombre);
+      const nota = Co.vueltaPendiente(); // estaba en esa partida hace un momento: a su puesto
+      retomando = await Co.unirse(codigoInvitacion, nombre, nota && nota.codigo === codigoInvitacion ? nota : null);
       if (mio !== intento) { Co.cerrar(); return; }
       salaInvitado();
     } else {
@@ -755,7 +840,7 @@ export function iniciarPantallas() {
     conTutorial(go);
   });
   $('btnSalaCancelar').addEventListener('click', salirAlMenu);
-  $('btnSeguir').addEventListener('click', () => { seguir(); reanudar(); mostrar(null); });
+  $('btnSeguir').addEventListener('click', seguirJugando);
   $('btnComoPausa').addEventListener('click', comoJugar); // a un toque, sin abrir Ajustes
   $('btnSalir').addEventListener('click', () => {
     // El anfitrión que sale termina la partida de todos: se pide confirmación (B2).
@@ -763,6 +848,7 @@ export function iniciarPantallas() {
     salirAlMenu();
   });
   $('btnOtraVez').addEventListener('click', () => {
+    if (revancha && Co.conectado()) { pedirRevancha(); return; }
     if (Co.conectado()) { volverSala(); return; }
     if (INVITADO) { mostrar('pTitulo'); return; } // sin sala: descarga (el invitado no juega solo)
     if (esperandoCamara) return;
@@ -795,8 +881,10 @@ export function iniciarPantallas() {
       estadoSala(() => t('sala.salio', { jugador: n || t('sala.tuCompaneroMay') }));
       if (Co.coop.host) $('btnEmpezar').disabled = !Co.conectado();
     }
+    if (G.estado === 'fin') pintarRevancha();
   };
   Co.coop.alSala = () => {
+    if (G.estado === 'fin') { pintarRevancha(); return; }
     if (actual !== 'pSala') return;
     if (confirmarInicio) { confirmarInicio = false; texto($('btnEmpezar'), 'sala.empezar'); estadoSala('sala.entro', 'ok', { jugador: Co.coop.comp.nombre }); }
     Lobby.pintarSala();
@@ -808,6 +896,7 @@ export function iniciarPantallas() {
     else if (actual === 'pSala' && INVITADO) { Co.cerrar(); Inv.pintar('descarga', { aviso: t('sala.cerrada') }); mostrar('pPresenta'); }
     else if (actual === 'pSala') { estadoSala('sala.cerrada', 'error'); texto($('btnSalaCancelar'), 'sala.volverMenu'); }
     else if (INVITADO && actual === 'pPresenta') Inv.pintar('descarga', { salaViva: false });
+    if (G.estado === 'fin') pintarRevancha();
   };
   // B1: el anfitrión se congeló unos segundos → "Reconectando con el anfitrión…" y la partida del invitado
   // queda en pausa; si vuelve antes de 20 s, sigue sola.
@@ -821,7 +910,10 @@ export function iniciarPantallas() {
     }
   };
   Co.coop.alError = (e) => { H.avisoGlobal(mensajeError(e), 3600); };
-  Co.coop.alEmpezar = () => { mostrar(null); avisarPunteria(); };
+  Co.coop.alEmpezar = () => {
+    mostrar(null); avisarPunteria();
+    if (retomando) { retomando = false; setTimeout(() => { if (G.estado === 'juego' && pausar()) { sinSensores = true; mostrar('pPausa'); } }, 0); }
+  };
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -840,9 +932,17 @@ export function iniciarPantallas() {
     setTimeout(() => { if (!camara.activa && !document.hidden) Permisos.recuperar($('cam')); }, 1000);
   });
 
+  // El navegador puede devolver la página tal como estaba al salir, con la sala ya cerrada: se carga de nuevo y vuelve.
+  window.addEventListener('pageshow', (e) => { if (e.persisted && Co.coop.s && Co.coop.s.closed && Co.vueltaPendiente()) location.reload(); });
+
   // ¿Llegó con invitación?
-  const sala = net.roomFromUrl();
-  if (INVITADO) {
+  const sala = net.roomFromUrl(), deVuelta = Co.vueltaPendiente();
+  const entrar = () => { if (sala) pedirNombre('unirse', sala); else mostrar('pTitulo'); };
+  if (deVuelta && (!sala || sala === deVuelta.codigo)) {
+    if (INVITADO) $('btnNombreVolver').hidden = true;
+    entrar();
+    volverAPartida(deVuelta).then((ya) => { if (!ya && G.estado === 'titulo') entrar(); });
+  } else if (INVITADO) {
     $('btnNombreVolver').hidden = true; // con el enlace solo se entra a esa sala
     if (sala) pedirNombre('unirse', sala);
     else mostrar('pTitulo'); // presentación con el botón de descarga
