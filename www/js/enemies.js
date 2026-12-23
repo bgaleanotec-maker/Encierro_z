@@ -372,8 +372,13 @@ function gradientes(ctx, pal, T) {
 
 function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
 
+// Muestra del zombi en 3D (armas3d/zombi.js), apagada si nadie la pone. cuadro(lista, escala) los pinta todos de una
+// vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
+export const capaZombi = { cuadro: null, pintar: null };
+
 export function dibujar(ctx) {
   if (mundo.ocultar) return;
+  if (capaZombi.cuadro) try { capaZombi.cuadro(enemigos, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaZombi.cuadro = capaZombi.pintar = null; }
   const k = luzAmbiente.contraste;
   for (let i = 0; i < enemigos.length; i++) {
     const e = enemigos[i];
@@ -539,6 +544,7 @@ function dibujarUno(ctx, e) {
     ctx.beginPath(); ctx.ellipse(e.sx, e.sy, rx, ry, 0, 0, 6.2832); ctx.fill();
   }
   ctx.globalAlpha = alpha;
+  if (capaZombi.pintar && capaZombi.pintar(ctx, e)) { ctx.globalAlpha = 1; return; }
 
   ctx.save();
   ctx.translate(e.sx, e.sy + dy);

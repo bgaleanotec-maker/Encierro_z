@@ -3,25 +3,11 @@
 Cada función devuelve (distancia, material). Para agregar una mejora se escribe otra función y se
 suma a PARTES: la malla, el desgaste y las texturas salen solos.
 """
-import numpy as np
-from sdf import *
+from comun import *
 
-ACERO, POLIMERO, CANON, GUANTE, MANGA, PINTURA, NARANJA, GOMA, CUERO, VIDRIO = range(10)
-
-# empuñadura: eje de arriba (A) a abajo (B), iguales a los de gun.js para conservar las animaciones
-A, B = v3(0, -0.040, 0.032), v3(0, -0.124, -0.004)
-D = (B - A) / np.linalg.norm(B - A)
-FR = np.cross(v3(1, 0, 0), D); FR = (FR if FR[2] > 0 else -FR).astype(F)  # hacia el frente de la empuñadura
-LEN = float(np.linalg.norm(B - A))
-
-
-def g(t, x, f):
-    return A + D * F(t * LEN) + v3(1, 0, 0) * F(x) + FR * F(f)
-
-
-def local(p):
-    q = p - A
-    return np.stack([q[:, 0], q @ FR, q @ D], -1)
+AG = Agarre((0, -0.040, 0.032), (0, -0.124, -0.004))
+A, LEN = AG.A, AG.LEN
+local, g = AG.local, AG.g
 
 
 # ------------------------------------------------------------------ corredera
@@ -142,7 +128,7 @@ def cargador(p):
 
 
 # ------------------------------------------------------------------ mejoras de nivel
-def n2_mira(p):
+def mira(p):
     p = p - v3(0, 0.0020, 0)                                                        # el centro del lente queda a la altura del ojo (MONTAJE en gun.js)
     P = Pieza(len(p))
     ax = np.abs(p[:, 0]); y, z = p[:, 1], p[:, 2]
@@ -157,11 +143,11 @@ def n2_mira(p):
     return P.d, P.m
 
 
-def n3_cargador(p):
+def cargador_largo(p):
     return _cargador(p, 0.030)
 
 
-def n4_contrapeso(p):
+def contrapeso(p):
     P = Pieza(len(p))
     d = caja(p, (0, -0.0555, 0.1470), (0.0112, 0.0085, 0.0300), 0.0030)
     d = cruza(d, (-p[:, 1] * 0.5 + p[:, 2] * 0.866 - F(0.1800)), 0.0015)
@@ -172,7 +158,7 @@ def n4_contrapeso(p):
     return P.d, P.m
 
 
-def n5_silenciador(p):
+def silenciador_(p):
     P = Pieza(len(p))
     y0 = -0.0150
     P.mas(cilindro(p, (0, y0, 0.2020), (0, y0, 0.3250), 0.0152, 0.0016), ACERO)
@@ -187,95 +173,30 @@ def n5_silenciador(p):
     return P.d, P.m
 
 
-# ------------------------------------------------------------------ mano con guante
-GW, GF = 0.0146, 0.0236
-T0 = v3(0, -0.049, 0.079)
-BRAZO = v3(0.22, -0.42, -0.88); BRAZO = BRAZO / np.linalg.norm(BRAZO)
-W0 = g(0.80, GW * 0.6, -GF * 0.55)
+def _hueco(p):
+    e, q = _empunadura(p)
+    return np.minimum(np.maximum(e, np.abs(q[:, 2] - LEN * 0.5) - F(LEN * 0.6)), caja(p, (0, -0.0300, 0.0800), (0.0131, 0.0160, 0.1100), 0.001)), 0
 
 
-def _w(k):
-    return W0 + BRAZO * F(k)
+def _en_mano(p):
+    return _cargador(p + v3(0, -0.152, -0.016), 0.0)
 
 
-def mano(p):
-    P = Pieza(len(p))
-    q = local(p)
-    izq = np.minimum(p[:, 0] + F(GW), 0)                                           # las yemas se aplastan contra la empuñadura
-    pd = p + np.stack([izq * F(0.45), np.zeros_like(izq), np.zeros_like(izq)], -1)
-    # palma y dorso
-    pal = caja(q - v3(0.0080, -0.0065, LEN * 0.46), (0, 0, 0), (0.0205, 0.0290, 0.0400), 0.0150)
-    P.mas(pal, GUANTE)
-    P.mas(cadena(p, [g(0.45, 0.012, -0.020), g(0.75, 0.010, -0.018), W0, _w(0.050)], [0.0230, 0.0250, 0.0262, 0.0265], 0.01), GUANTE, 0.014)
-    # medio, anular y meñique: rodean la empuñadura y asoman por la izquierda
-    for t, r in ((0.27, 0.0106), (0.50, 0.0102), (0.72, 0.0091)):
-        pts = [g(t - 0.03, GW + 0.0085, -0.004), g(t - 0.01, GW + 0.0078, GF * 0.75), g(t + 0.012, GW * 0.45, GF + 0.0100), g(t + 0.024, -GW * 0.55, GF + 0.0085),
-               g(t + 0.036, -GW - 0.0066, GF * 0.62), g(t + 0.044, -GW - 0.0070, GF * 0.26), g(t + 0.048, -GW - 0.0052, GF * 0.08)]
-        P.mas(cadena(pd, pts, [r * 1.14, r * 1.14, r * 1.08, r * 1.04, r * 1.03, r * 1.00, r * 0.90], 0.0030), GUANTE, 0.0030)
-        P.mas(capsula(pd, g(t + 0.036, -GW - 0.0082, GF * 0.50), g(t + 0.045, -GW - 0.0076, GF * 0.16), r * 0.90, r * 0.84), CUERO, 0.0012)  # yema
-        P.mas(capsula(p, g(t - 0.02, GW + 0.0130, GF * 0.10), g(t - 0.01, GW + 0.0115, GF * 0.55), 0.0085, 0.0080), CUERO, 0.0016)          # protector del nudillo
-        P.menos(np.maximum(np.abs(q[:, 2] - F(LEN * (t + 0.042))) - F(0.0004), p[:, 0] + F(GW + 0.004)), 0.0008)   # costura de la yema
-    # índice al gatillo
-    P.mas(cadena(p, [g(0.05, GW + 0.0085, GF * 0.1), T0 + v3(0.0180, 0.0030, -0.0180), T0 + v3(0.0118, 0.0010, -0.0050), T0 + v3(0.0030, -0.0010, 0.0035), T0 + v3(-0.0030, -0.0025, 0.0045)],
-                 [0.0106, 0.0100, 0.0092, 0.0085, 0.0076], 0.0030), GUANTE, 0.0030)
-    # pulgar
-    P.mas(cadena(p, [g(0.24, -0.004, -GF * 0.95), g(0.06, -GW * 0.95, -GF * 0.62), A + v3(-0.0210, 0.0050, 0.0290), A + v3(-0.0222, 0.0040, 0.0500), A + v3(-0.0208, 0.0030, 0.0660)],
-                 [0.0165, 0.0140, 0.0112, 0.0102, 0.0088], 0.005), GUANTE, 0.0060)
-    # panel de cuero en el dorso, con costura alrededor
-    pan = caja(q - v3(0.0290, -0.0070, LEN * 0.44), (0, 0, 0), (0.0095, 0.0150, 0.0270), 0.0080)
-    P.mas(np.maximum(pan, P.d - F(0.0013)), CUERO, 0.0006)
-    P.menos(np.maximum(np.abs(pan) - F(0.0004), P.d - F(0.0020)), 0.0006)
-    # costuras: dorso y borde de la palma
-    P.menos(np.maximum(np.abs(np.abs(q[:, 1] + F(0.0065)) - F(0.0135)) - F(0.00055), np.maximum(F(0.0240) - q[:, 0], np.abs(q[:, 2] - F(LEN * 0.5)) - F(0.030))), 0.0008)
-    # refuerzo de cuero en el dorso que ve el jugador, con sus dos costuras
-    cx, cf = q[:, 0] - F(0.0085), q[:, 1] + F(0.0065)
-    an, rad = np.arctan2(cf, cx), np.sqrt(cx * cx + cf * cf)
-    largo_z = np.maximum(F(LEN * 0.12) - q[:, 2], q[:, 2] - F(LEN * 0.98))
-    parche = np.maximum(np.abs(an + F(1.28)) - F(0.40), largo_z / F(0.02)) * rad
-    en = (P.m == GUANTE) & (parche < 0)
-    P.m = np.where(en, np.int8(CUERO), P.m)
-    P.d = P.d - np.clip(-parche / F(0.0006), 0, 1) * F(0.0007) * (P.d < 0.004)
-    P.menos(np.maximum(np.abs(parche + F(0.0016)) - F(0.00032), np.abs(P.d) - F(0.0012)), 0.0005)
-    P.menos(np.maximum(np.abs((an + F(0.35)) * rad) - F(0.0005), np.maximum(largo_z, np.abs(P.d) - F(0.0016))), 0.0008)
-    # puño y correa
-    P.mas(cilindro(p, _w(0.048), _w(0.082), 0.0298, 0.0040), CUERO, 0.0020)
-    P.menos(np.abs(cilindro(p, _w(0.056), _w(0.060), 0.045)) - F(0.0004), 0.0006)
-    P.mas(cilindro(p, _w(0.061), _w(0.075), 0.0312, 0.0012), GOMA, 0.0006)
-    # no se mete en el arma
-    e, _ = _empunadura(p, 0.0)
-    P.menos(np.maximum(e, np.abs(q[:, 2] - LEN * 0.5) - F(LEN * 0.6)))
-    P.menos(caja(p, (0, -0.0300, 0.0800), (0.0131, 0.0160, 0.1100), 0.001))
-    return P.d, P.m
-
-
-def manga(p):
-    P = Pieza(len(p))
-    t = (p - W0) @ BRAZO
-    c = p - W0 - t[:, None] * BRAZO
-    ang = np.arctan2(c[:, 1] * 0.6 + c[:, 2], c[:, 0])
-    # pliegues de la tela: anillos torcidos que se marcan más cerca del puño
-    pl = np.sin(t * 150 + 1.3 * np.sin(ang * 2 + 0.7) + 2.2 * np.sin(ang + t * 21)) * (0.0016 + 0.0016 * np.exp(-np.maximum(t - 0.08, 0) * 12))
-    pl = pl + 0.0022 * np.sin(ang * 3 + t * 34)
-    d = capsula(p, _w(0.082), _w(0.42), 0.0352, 0.0560) - pl.astype(F) * np.clip((t - 0.086) / 0.03, 0, 1)
-    d = np.maximum(d, F(0.070) - t)
-    d = np.maximum(d, t - F(0.40))
-    P.mas(d, MANGA)
-    P.mas(np.maximum(np.abs(t - F(0.0760)) - F(0.0060), largo(c) - F(0.0368)) - F(0.0012), MANGA, 0.0030)
-    P.menos(np.maximum(largo(c) - F(0.0310), np.abs(t - F(0.07)) - F(0.02)), 0.002)
-    return P.d, P.m
-
-
-# nombre: (función, caja mínima, caja máxima, triángulos, grupo que se mueve, atlas, nivel)
-PARTES = {
-    'corredera': (corredera, (-0.016, -0.036, -0.004), (0.016, 0.006, 0.196), 2600, 'corredera', 'arma', 0),
-    'canon': (canon, (-0.013, -0.032, 0.056), (0.014, -0.003, 0.196), 900, 'base', 'arma', 0),
-    'armazon': (armazon, (-0.020, -0.136, -0.040), (0.020, -0.028, 0.178), 3000, 'base', 'arma', 0),
-    'gatillo': (gatillo, (-0.005, -0.063, 0.068), (0.005, -0.036, 0.086), 140, 'base', 'arma', 0),
-    'cargador': (cargador, (-0.018, -0.142, -0.040), (0.018, -0.032, 0.060), 420, 'cargador', 'arma', 0),
-    'mira': (n2_mira, (-0.015, -0.006, 0.020), (0.015, 0.026, 0.062), 700, 'corredera', 'arma', 2),
-    'cargador_largo': (n3_cargador, (-0.018, -0.172, -0.052), (0.018, -0.032, 0.060), 520, 'cargador', 'arma', 3),
-    'contrapeso': (n4_contrapeso, (-0.014, -0.066, 0.114), (0.014, -0.045, 0.180), 420, 'base', 'arma', 4),
-    'silenciador': (n5_silenciador, (-0.018, -0.032, 0.187), (0.018, 0.002, 0.328), 900, 'base', 'arma', 5),
-    'mano': (mano, (-0.040, -0.190, -0.130), (0.070, -0.020, 0.095), 4600, 'base', 'mano', 0),
-    'manga': (manga, (-0.030, -0.350, -0.440), (0.165, -0.080, -0.070), 1100, 'base', 'mano', 0),
-}
+VISTA = (0.08, 0.36)
+m0, m1 = caja_brazo(AG.W0, AG.brazo, 0.07, 0.40, 0.062)
+i0, i1 = caja_brazo(PUNO_W0, PUNO_DIR, 0.07, 0.26, 0.055)
+PARTES = [
+    Pz('corredera', corredera, (-0.016, -0.036, -0.004), (0.016, 0.006, 0.196), 2600, mueve='corredera'),
+    Pz('canon', canon, (-0.013, -0.032, 0.056), (0.014, -0.003, 0.196), 900),
+    Pz('armazon', armazon, (-0.020, -0.136, -0.040), (0.020, -0.028, 0.178), 3000, agarre=AG),
+    Pz('gatillo', gatillo, (-0.005, -0.063, 0.068), (0.005, -0.036, 0.086), 140, mueve='gatillo'),
+    Pz('cargador', cargador, (-0.018, -0.142, -0.040), (0.018, -0.032, 0.060), 420, mueve='cargador', sin='cargador'),
+    Pz('mira', mira, (-0.015, -0.006, 0.020), (0.015, 0.026, 0.062), 700, mueve='corredera', mejora='mira'),
+    Pz('cargador_largo', cargador_largo, (-0.018, -0.172, -0.052), (0.018, -0.032, 0.060), 520, mueve='cargador', mejora='cargador'),
+    Pz('contrapeso', contrapeso, (-0.014, -0.066, 0.114), (0.014, -0.045, 0.180), 420, mejora='empunadura'),
+    Pz('silenciador', silenciador_, (-0.018, -0.032, 0.187), (0.018, 0.002, 0.328), 900, mejora='silenciador'),
+    Pz('mano', lambda p: AG.mano(p, _hueco), (-0.040, -0.190, -0.130), (0.070, -0.020, 0.095), 4000, atlas='mano', paso=0.0007),
+    Pz('manga', AG.manga, m0, m1, 1100, atlas='mano', brazo=(AG.W0, AG.brazo), paso=0.0011),
+    Pz('recarga', lambda p: puno(p, _en_mano), (-0.050, -0.125, -0.062), (0.040, 0.124, 0.080), 2100, mueve='manoi', atlas='mano', paso=0.0007),
+    Pz('recarga_manga', puno_manga, i0, i1, 500, mueve='manoi', atlas='mano', brazo=(PUNO_W0, PUNO_DIR), paso=0.0011),
+]

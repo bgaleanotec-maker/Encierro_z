@@ -1,7 +1,10 @@
+// Antes y después de un arma dentro del juego, sin navegador.
+// ARMA=rifle GL=/carpeta/con/node_modules/x.js FONDO=cuarto.png xvfb-run -a node capturas.mjs pose,n5,mira,tiro,recarga salida.png
 import { createRequire } from 'node:module'; import { writeFileSync } from 'node:fs';
 const { createCanvas } = createRequire(import.meta.url)('/opt/node-tools/node_modules/@napi-rs/canvas');
 const R = process.env.R || new URL('../..', import.meta.url).pathname.replace(/\/$/, ''), ESC = process.env.ESC || 'niebla';
 const { instalar, el } = await import(R + '/tests/juego/dom.mjs');
+const ARMA = process.env.ARMA || 'pistola', IDX = { pistola: 0, escopeta: 1, rifle: 2, magnum: 3 }[ARMA];
 const W = 412, H = 780;
 const { view } = instalar({ W, H, url: 'http://localhost:8080/', nativo: true, storage: { 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true, avisoLuz: true }), 'sv.ambiente.v1': JSON.stringify({ escenario: ESC }) } });
 globalThis.devicePixelRatio = 2;
@@ -15,20 +18,19 @@ el('btnSolo').click(); for (let i = 0; i < 30 && G.estado !== 'juego'; i++) awai
 G.porGenerar = 0; G.oleadaActiva = false; Z.limpiar(); G.oleada = 6;
 const Niv = await import(R + '/www/js/armas-niveles.js');
 const poner = (d) => { Z.limpiar(); d.forEach(([t, a, dd]) => { const e = Z.generar(t, 0, 0, 5, 5); e.a = a; e.d = dd; e.atk = 99; e.fase = 1; }); aim.dragYaw = 0; aim.dragPitch = -0.12; };
-globalThis.__lienzoReal = true; console.log('3D', await V.preparar({ ...g3, leer: g3.leer(R + '/www'), pixeles: 1.3e6, ligera: !!process.env.LIGERA }), !!(await V.pedir('pistola')), V.prender());
+globalThis.__lienzoReal = true; console.log('3D', await V.preparar({ ...g3, leer: g3.leer(R + '/www'), pixeles: 1.3e6, ligera: !!process.env.LIGERA }), !!(await V.pedir(ARMA)), V.prender());
 const F3 = Gun.capa3d.dibujar;
-let extra = null; Gun.capa3d.dibujar = null;
+Gun.capa3d.dibujar = null;
 const con0 = (v) => { Gun.capa3d.dibujar = v ? F3 : null; };
-const con_ = (v) => { Gun.capa3d.dibujar = v ? (c, d) => { try { return F3(c, extra ? { ...d, mejoras: { ...(d.mejoras || {}), ...extra } } : d); } catch (e) { console.log(e); throw e; } } : null; };
 const z = [['walker', 0.1, 6], ['runner', -0.2, 9]];
 let seed = 1; Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-const nv = (n) => Niv.ponerXp('pistola', Niv.UMBRALES[n]);
-const cuadro = (v, f) => { nv(0); con0(v); seed = 7; G.cur = 0; G.cambioK = 1; G.recargaT = -1; G.apuntando = false; extra = null; G.t = 3; poner(z); f(); };
+const nv = (n) => Niv.ponerXp(ARMA, Niv.UMBRALES[n]);
+const cuadro = (v, f) => { nv(0); con0(v); seed = 7; G.cur = IDX; G.cambioK = 1; G.recargaT = -1; G.apuntando = false; G.t = 3; poner(z); f(); };
 const que = (process.argv[2] || 'pose').split(',');
 const ESCENAS = {
   pose: () => p(50), mira: () => { G.apuntando = true; p(50); },
   tiro: () => { p(50); G.fuegoCd = 0; G.latch = false; G.gatillo = true; p(); G.gatillo = false; p(1); },
-  recarga: () => { p(50); G.inv[0].cargador = 3; G.recargaT = 0.01; for (let i = 0; i < 26; i++) p(); },
+  recarga: () => { p(50); G.inv[IDX].cargador = 1; G.recargaT = 0.01; for (let i = 0; i < Number(process.env.RQ || 26); i++) p(); },
   n5: () => { nv(5); p(50); }, n1: () => { nv(1); p(50); }, n2: () => { nv(2); p(50); }, n3: () => { nv(3); p(50); }, n4: () => { nv(4); p(50); },
   n5mira: () => { nv(5); G.apuntando = true; p(50); },
 };
@@ -40,7 +42,5 @@ if (fondo) { const C = await import(R + '/www/js/camera.js'); C.camara.activa = 
 console.log('view', view.width, view.height);
 for (const q of que) for (const v of vs) { cuadro(v, ESCENAS[q]); if (fondo) x.drawImage(fondo, i * W * e2, 0, W * e2, H * e2); x.drawImage(view, 0, 0, view.width, view.height, i++ * W * e2, 0, W * e2, H * e2); }
 writeFileSync(process.argv[3] || 'foto.png', c.toBuffer('image/png'));
-{ const p=new Uint8Array(g3.lienzo.width*g3.lienzo.height*4); g3.gl.readPixels(0,0,g3.lienzo.width,g3.lienzo.height,g3.gl.RGBA,g3.gl.UNSIGNED_BYTE,p); let n=0; for(let i=3;i<p.length;i+=4) if(p[i]) n++; console.log('alfa', n, p.length/4, g3.lienzo.width,g3.lienzo.height, g3.gl.drawingBufferWidth, g3.gl.drawingBufferHeight, g3.gl.getError(), g3.gl.checkFramebufferStatus(g3.gl.FRAMEBUFFER)); }
-
 console.log(Gun.estadoFoto.hechas, Gun.estadoFoto.usadas, Gun.capa3d.activa); console.log(V.medidas, g3.gl.getError());
 process.exit(0);

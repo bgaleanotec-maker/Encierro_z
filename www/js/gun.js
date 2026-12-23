@@ -587,14 +587,16 @@ function proy(x, y, z, out, i) {
 
 // Capa 3D opcional (armas3d/). Si está puesta y tiene lista el arma pedida, la dibuja ella con esta misma pose,
 // también dentro de la foto; si no, o si falla, se usa el dibujo de siempre. Nunca hay un cuadro sin arma.
+//   mano(d): el modelo trae la mano que recarga, y entonces no se dibuja la de siempre
 //   dibujar(ctx, d, escala) · medir(d, r) pone r.x0 y0 x1 y1 en px de pantalla · lista(d) · luz(): cambia si cambió la luz
-export const capa3d = { dibujar: null, medir: null, lista: null, luz: null, activa: false };
-const datos3d = { id: '', mejoras: null, grupos: null, GM: null, GP: null, GO: null, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0 };
+export const capa3d = { dibujar: null, medir: null, lista: null, mano: null, luz: null, activa: false };
+const datos3d = { id: '', mejoras: null, grupos: null, GM: null, GP: null, GO: null, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0, sinApoyo: false, sinMano: false };
 const caja3d = { x0: 0, y0: 0, x1: 0, y1: 0 };
 function apagar3d() { capa3d.dibujar = null; capa3d.activa = false; foto.ok = false; }
-function preparar3d(id, mejoras) {
+function preparar3d(id, mejoras, sinApoyo, sinMano) {
   if (!capa3d.dibujar) return false;
   const d = datos3d;
+  d.sinApoyo = sinApoyo; d.sinMano = sinMano;
   d.id = id; d.mejoras = mejoras; d.grupos = GR; d.GM = GM; d.GP = GP; d.GO = GO; d.F = F; d.W = cam.W; d.H = cam.H;
   d.flash = luzFlash; d.flX = flX; d.flY = flY; d.flZ = flZ;
   try { return !!capa3d.lista(d); } catch (e) { apagar3d(); return false; }
@@ -1296,13 +1298,14 @@ function dibujarArma0(ctx, e, espejo) {
   const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 1 && Math.abs(est.tamborObj - est.tambor) < 0.003;
   const rapido = vaRapido();
   // el arma 3D manda si está lista; si no, la foto; si tampoco, pieza por pieza
-  capa3d.activa = preparar3d(id, e.mejoras) && dibujar3d(ctx, m, rapido, sinApoyo, quieta);
+  const conPuno = gk >= 0 && golpe.tipo === 'puno';
+  capa3d.activa = preparar3d(id, e.mejoras, sinApoyo, conPuno) && dibujar3d(ctx, m, rapido, sinApoyo, quieta);
   if (!capa3d.activa && !((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente, false))) {
     dibujarPartes(ctx, m.partes, sinApoyo);
     if (lente) dibujarLente(ctx, m);
   }
-  if (gk >= 0 && golpe.tipo === 'puno') dibujarPuno(ctx, gk);
-  else if (GR[G_MANOI].vis) {
+  if (conPuno) dibujarPuno(ctx, gk);
+  else if (GR[G_MANOI].vis && !(capa3d.activa && capa3d.mano && capa3d.mano(datos3d))) {
     const P = piezasMano(id);
     for (let i = 0; i < P.length; i++) dibujarPieza(ctx, P[i]);
   }

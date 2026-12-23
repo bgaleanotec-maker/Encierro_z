@@ -1,4 +1,4 @@
-// Fluidez en simulación: el mismo juego con la pistola de siempre y con la 3D. No reemplaza medir en un celular.
+// Fluidez en simulación: el mismo juego con el arma de siempre y con la 3D (ARMA=pistola, escopeta, rifle o magnum). No reemplaza medir en un celular.
 //  - órdenes de dibujo 2D, dibujos WebGL y copias por cuadro;
 //  - tiempo de JavaScript por cuadro, con un lienzo 2D que solo cuenta y WebGL de verdad a muy pocos píxeles (así
 //    no se mide el relleno por software, que en el celular hace la tarjeta gráfica).
@@ -8,7 +8,7 @@ const NAPI = '/opt/node-tools/node_modules/@napi-rs/canvas';
 const R = new URL('../../', import.meta.url).pathname;
 const { instalar, el } = await import(R + 'tests/juego/dom.mjs');
 const { lienzoGL } = await import('./webgl-node.mjs');
-const W = 360, H = 800;
+const W = 360, H = 800, ARMA = process.env.ARMA || 'pistola', IDX = { pistola: 0, escopeta: 1, rifle: 2, magnum: 3 }[ARMA];
 instalar({ W, H, url: 'http://localhost:8080/', nativo: true, storage: { 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true, avisoLuz: true }) } });
 globalThis.__lienzoReal = true; globalThis.devicePixelRatio = 2;
 const g3 = await lienzoGL(process.env.GL || process.cwd() + '/x.js', NAPI);
@@ -18,7 +18,7 @@ const { G, aim, Z, paso } = globalThis.__juego;
 Rend.ponerModo('alta'); Gun.forzarCalidadArma(1);
 el('btnSolo').click();
 for (let i = 0; i < 40 && G.estado !== 'juego'; i++) await new Promise((r) => setTimeout(r, 25));
-await V.preparar({ ...g3, imagen: () => g3.lienzo, leer: g3.leer(R + 'www'), pixeles: 400 }); await V.pedir('pistola');
+await V.preparar({ ...g3, imagen: () => g3.lienzo, leer: g3.leer(R + 'www'), pixeles: 400 }); await V.pedir(ARMA);
 const cuenta = { ordenes: 0, grad: 0, copias: 0 }, grad = { addColorStop() {} };
 const contador = (canvas) => new Proxy({}, { get: (o, k) => (k === 'canvas' ? canvas : k === 'fill' || k === 'stroke' ? () => { cuenta.ordenes++; } : /^create.*Gradient$/.test(String(k)) ? () => { cuenta.grad++; return grad; } : k === 'drawImage' ? () => { cuenta.copias++; } : k === 'measureText' ? () => ({ width: 9 }) : k === 'getTransform' ? () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }) : () => {}), set: () => true });
 const crear = document.createElement;
@@ -28,14 +28,14 @@ let gl = 0; const de = g3.gl.drawElements.bind(g3.gl); g3.gl.drawElements = (...
 const quieto = () => { Z.limpiar(); G.porGenerar = 5; G.genT = 99; G.hp = 100; G.gatillo = false; };
 const ESC = {
   'en reposo': () => {},
-  'jugando (girar, apuntar, 2 tiros por segundo)': (i) => { aim.dragYaw = Math.sin(i / 60 * 0.9) * 0.9; aim.dragPitch = Math.sin(i / 60 * 0.5) * 0.15; G.apuntando = i % 360 > 200; G.gatillo = i % 30 < 2; G.inv[0].cargador = 12; },
+  'jugando (girar, apuntar, 2 tiros por segundo)': (i) => { aim.dragYaw = Math.sin(i / 60 * 0.9) * 0.9; aim.dragPitch = Math.sin(i / 60 * 0.5) * 0.15; G.apuntando = i % 360 > 200; G.gatillo = i % 30 < 2; G.inv[IDX].cargador = 12; },
 };
 const mediana = (a) => a.sort((x, y) => x - y)[a.length >> 1];
 for (const [nom, f] of Object.entries(ESC)) {
   const t = [[], []], res = [null, null];
   for (let v = 0; v < 6; v++) { // se alternan para que el calentamiento no favorezca a ninguno
     const tres = v % 2; if (tres) V.prender(); else V.apagar();
-    G.cur = 0; G.cambioK = 1; for (let i = 0; i < 90; i++) { quieto(); paso(1 / 60); }
+    G.cur = IDX; G.cambioK = 1; for (let i = 0; i < 90; i++) { quieto(); paso(1 / 60); }
     Object.assign(cuenta, { ordenes: 0, grad: 0, copias: 0 }); gl = 0; const p0 = V.medidas.pintadas, N = 1080; let peor = [];
     for (let i = 0; i < N; i++) { quieto(); f(i); const t0 = performance.now(); paso(1 / 60); peor.push(performance.now() - t0); }
     peor.sort((a, b) => a - b);

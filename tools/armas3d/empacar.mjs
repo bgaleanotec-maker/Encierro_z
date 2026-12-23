@@ -16,11 +16,11 @@ for (const a of ['arma', 'mano']) {
   mats[a] = d.createMaterial(a).setBaseColorTexture(tex('color')).setNormalTexture(tex('normal')).setRoughnessFactor(1).setMetallicFactor(1);
   const orm = tex('orm'); mats[a].setMetallicRoughnessTexture(orm).setOcclusionTexture(orm);
 }
+// las piezas que se mueven y se esconden juntas van en un solo dibujo
 const grupos = new Map();
 for (const n in partes) {
-  const p = partes[n], extra = ['mira', 'cargador_largo', 'silenciador', 'contrapeso'].includes(n);
-  const g = extra ? n : p.atlas === 'mano' ? 'mano' : n === 'gatillo' ? 'gatillo' : p.grupo;
-  if (!grupos.has(g)) grupos.set(g, { mueve: n === 'gatillo' ? 'gatillo' : p.grupo, atlas: p.atlas, piezas: [], extra });
+  const p = partes[n], g = p.mejora || (p.atlas === 'mano' ? (p.mueve === 'manoi' ? 'recarga' : p.apoyo ? 'apoyo' : 'mano') : p.mueve);
+  if (!grupos.has(g)) grupos.set(g, { ...p, piezas: [] });
   grupos.get(g).piezas.push(n);
 }
 let tri = 0; const cuenta = {};
@@ -34,7 +34,7 @@ for (const [g, q] of grupos) {
   }
   const acc = (tipo, arr) => d.createAccessor().setType(tipo).setArray(arr).setBuffer(buf);
   const pr = d.createPrimitive().setAttribute('POSITION', acc('VEC3', new Float32Array(P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(N))).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(U))).setIndices(acc('SCALAR', new Uint16Array(I))).setMaterial(mats[q.atlas]);
-  esc.addChild(d.createNode(g).setMesh(d.createMesh(g).addPrimitive(pr)).setExtras({ mueve: q.mueve, ...(q.extra ? { mejora: g } : {}) }));
+  esc.addChild(d.createNode(g).setMesh(d.createMesh(g).addPrimitive(pr)).setExtras({ mueve: q.mueve, ...(q.mejora ? { mejora: q.mejora } : {}), ...(q.sin ? { sin: q.sin } : {}), ...(q.apoyo ? { apoyo: true } : {}) }));
   tri += I.length / 3; cuenta[g] = I.length / 3;
 }
 await d.transform(weld(), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12, quantizationVolume: 'scene' }));

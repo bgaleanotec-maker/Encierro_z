@@ -1,8 +1,8 @@
-"""PNG -> WebP y mallas .npz -> .uv para empacar.mjs. Uso: python texturas.py trabajo q_color q_normal q_orm lado_orm lado_mano"""
-import sys, json, numpy as np
+"""PNG -> WebP y mallas .npz -> .uv para empacar.mjs. Uso: python texturas.py arma trabajo q_color q_normal q_orm lado_orm lado_mano"""
+import sys, json, importlib, numpy as np
 from PIL import Image
-from pistola import PARTES
-T, qc, qn, qo, lo, lm = sys.argv[1], *map(int, sys.argv[2:7])
+T, qc, qn, qo, lo, lm = sys.argv[2], *map(int, sys.argv[3:8])
+PARTES = [z.nombre for z in importlib.import_module(sys.argv[1]).PARTES]
 for a in ('arma', 'mano'):
     for n, q in (('color', qc), ('normal', qn), ('orm', qo)):
         im = Image.open(f'{T}/{a}_{n}.png')

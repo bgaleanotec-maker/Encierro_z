@@ -35,7 +35,9 @@ iniciarBucle(document.getElementById('view'));
 iniciarSistema(); // pantalla encendida, segundo plano, permiso real de la cámara, enlaces de sala
 iniciarAtras(); // botón Atrás
 iniciarVersion(); // app de Android: ¿hay que actualizar? No espera ni frena el menú
-iniciarArmas3d(); // pistola en 3D si el celular puede; se descarga ya empezada la partida y se prueba sola
+iniciarArmas3d(); // armas en 3D si el celular puede; se descarga ya empezada la partida y se prueba sola
+// Muestra del zombi en 3D: solo para comparar, con ?zombi3d=si en la dirección
+if (/[?&]zombi3d=si\b/.test(location.search || '')) import('./armas3d/zombi.js').then((z) => z.muestra()).catch(() => {});
 
 window.__arranco = true; // señal de «el juego cargó» para quien vigile el arranque (no usar __juego: no se publica)
 // Acceso para pruebas automáticas: solo en desarrollo y en Node (entorno.js), nunca en el juego publicado.

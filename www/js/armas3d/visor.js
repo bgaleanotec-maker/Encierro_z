@@ -6,10 +6,11 @@
 import { capa3d } from '../gun.js';
 import { crearLuz } from './luz.js';
 
-// Un renglón por arma. Agregar un arma = generar su .glb y sumar el renglón.
-export const MODELOS = { pistola: { url: 'modelos/pistola/pistola.glb', ligera: 'modelos/pistola/pistola-ligera.glb' } };
+// Una por arma. Agregar un arma = generar sus dos .glb (tools/armas3d) y sumarla aquí.
+const de = (n) => ({ url: `modelos/${n}/${n}.glb`, ligera: `modelos/${n}/${n}-ligera.glb` });
+export const MODELOS = { pistola: de('pistola'), escopeta: de('escopeta'), rifle: de('rifle'), magnum: de('magnum') };
 // índices de los grupos móviles de gun.js
-const GRUPO = { base: 0, corredera: 1, cargador: 2, gatillo: 7 };
+const GRUPO = { base: 0, corredera: 1, cargador: 2, manoi: 3, bomba: 4, tambor: 5, martillo: 6, gatillo: 7 };
 const PIXELES = 620000, PIXELES_LIGERA = 380000; // tope de píxeles por dibujo
 
 let T = null, r = null, lienzo = null, escena = null, cam3 = null, luz = null, lector = null, op = {};
@@ -54,8 +55,11 @@ export async function preparar(o = {}) {
     return true;
   } catch (e) { soltarTodo(); return false; }
 }
-export function prender() { if (!r) return false; Object.assign(capa3d, { dibujar, medir, lista: (d) => listos.has(d.id), luz: () => luz.version }); return true; }
+export function prender() { if (!r) return false; Object.assign(capa3d, { dibujar, medir, lista: (d) => listos.has(d.id), mano: (d) => { const m = listos.get(d.id); return !!(m && m.mano); }, luz: () => luz.version }); return true; }
 export function apagar() { capa3d.dibujar = null; capa3d.activa = false; }
+
+/** ¿Ya está cargada esta arma? */
+export function lista(id) { return listos.has(id); }
 
 const cuadro = () => new Promise((res) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => res()) : setTimeout(res, 0)));
 
@@ -102,7 +106,7 @@ function armar(raiz) {
     o.geometry.computeBoundingBox();
     // el nodo trae la escala de la cuantización: se guarda y se compone con la pose
     const propia = o.matrixWorld.clone(), c = o.geometry.boundingBox.clone().applyMatrix4(propia);
-    nodos.push({ o, propia, caja: [c.min.x, c.min.y, c.min.z, c.max.x, c.max.y, c.max.z], grupo: GRUPO[o.userData.mueve] || 0, mejora: o.userData.mejora || '', nombre: o.name });
+    nodos.push({ o, propia, caja: [c.min.x, c.min.y, c.min.z, c.max.x, c.max.y, c.max.z], grupo: GRUPO[o.userData.mueve] || 0, mejora: o.userData.mejora || '', sin: o.userData.sin || '', apoyo: !!o.userData.apoyo, tela: o.material.name === 'mano' });
     o.matrixAutoUpdate = false; o.frustumCulled = false;
     const mt = o.material;
     if (mt.map) mt.map.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
@@ -110,7 +114,7 @@ function armar(raiz) {
   });
   const g = new T.Group(); g.matrixAutoUpdate = false;
   for (const n of nodos) { n.o.removeFromParent(); g.add(n.o); }
-  return { raiz: g, nodos, texturas, tono: -1 };
+  return { raiz: g, nodos, texturas, tono: -1, mano: nodos.some((n) => n.grupo === GRUPO.manoi) };
 }
 
 let A = null, B = null;
@@ -120,13 +124,14 @@ function pasar(m, R, px, py, pz, tx, ty, tz) {
   return m.set(R[0], R[1], -R[2], x, R[3], R[4], -R[5], y, -R[6], -R[7], R[8], -z, 0, 0, 0, 1);
 }
 
-function visible(n, mj) {
-  if (n.mejora === 'mira') return !!(mj && mj.mira);
-  if (n.mejora === 'silenciador') return !!(mj && mj.silenciador);
-  if (n.mejora === 'contrapeso') return !!(mj && mj.empunadura);
-  if (n.mejora === 'cargador_largo') return !!(mj && mj.cargador);
-  if (n.nombre === 'cargador') return !(mj && mj.cargador);
-  return true;
+// Lo que se ve depende del nivel (mejoras de armas-niveles.js) y de la recarga: la mano de apoyo suelta el arma
+// y aparece la que trae la munición.
+function visible(n, d) {
+  const mj = d.mejoras;
+  if (n.mejora && !(mj && mj[n.mejora])) return false;
+  if (n.sin && mj && mj[n.sin]) return false;
+  if (n.apoyo && d.sinApoyo) return false;
+  return n.grupo !== GRUPO.manoi || !d.sinMano;
 }
 
 /** Rectángulo que ocupa el arma en la pantalla, por las esquinas de la caja de cada pieza. */
@@ -138,7 +143,7 @@ export function medir(d, c) {
   c.x0 = c.y0 = 1e9; c.x1 = c.y1 = -1e9;
   for (const n of m.nodos) {
     const g = d.grupos[n.grupo];
-    if (!g.vis || !visible(n, d.mejoras)) continue;
+    if (!g.vis || !visible(n, d)) continue;
     const e = pasar(B, g.m, g.p[0], g.p[1], g.p[2], g.t[0], g.t[1], g.t[2]).premultiply(A).elements, q = n.caja;
     for (let i = 0; i < 8; i++) {
       const x = q[i & 1 ? 3 : 0], y = q[i & 2 ? 4 : 1], z = q[i & 4 ? 5 : 2];
@@ -172,11 +177,11 @@ export function dibujar(ctx, d, escala) {
   m.raiz.matrix.copy(A); m.raiz.matrixWorldNeedsUpdate = true;
   for (const n of m.nodos) {
     const g = d.grupos[n.grupo];
-    n.o.visible = g.vis && visible(n, d.mejoras);
+    n.o.visible = g.vis && visible(n, d);
     if (n.o.visible) n.o.matrix.copy(pasar(B, g.m, g.p[0], g.p[1], g.p[2], g.t[0], g.t[1], g.t[2])).multiply(n.propia);
   }
   const ac = d.mejoras && d.mejoras.acabado, tono = ac === 'veterano' ? 0xffd9a0 : 0xffffff; // nivel 5: acero bronceado
-  if (m.tono !== tono) { m.tono = tono; for (const n of m.nodos) if (n.nombre !== 'mano') n.o.material.color.setHex(tono); }
+  if (m.tono !== tono) { m.tono = tono; for (const n of m.nodos) if (!n.tela) n.o.material.color.setHex(tono); }
   luz.fogonazo(d.flash, d.flX, d.flY, -d.flZ);
   r.render(escena, cam3);
   // WebGL cuenta desde abajo: el rectángulo pintado queda al pie del lienzo

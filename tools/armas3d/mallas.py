@@ -1,9 +1,10 @@
-"""SDF -> malla fina -> malla liviana. Uso: python mallas.py carpeta_trabajo"""
-import sys, os, subprocess, numpy as np
+"""SDF -> malla fina -> malla liviana. Uso: python mallas.py arma carpeta_trabajo [pieza ...]"""
+import sys, os, subprocess, importlib, numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from skimage.measure import marching_cubes
 from sdf import F, largo
-from pistola import PARTES
+
+PZ = {z.nombre: z for z in importlib.import_module(sys.argv[1]).PARTES}
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
@@ -26,8 +27,8 @@ def rejilla(f, lo, hi, paso, B=8):
 
 
 def hacer(nombre, dir):
-    f, lo, hi, tri = PARTES[nombre][:4]
-    paso = 0.0011 if nombre == 'manga' else 0.0007 if nombre == 'mano' else 0.00038
+    z = PZ[nombre]
+    f, lo, hi, tri, paso = z.f, z.lo, z.hi, z.tri, z.paso or 0.00038
     vol, o = rejilla(f, np.array(lo) - 0.002, np.array(hi) + 0.002, paso)
     vol[[0, -1]] = vol[:, [0, -1]] = 1e-3; vol[:, :, [0, -1]] = 1e-3
     v, c, _, _ = marching_cubes(vol, 0.0)
@@ -43,6 +44,7 @@ def hacer(nombre, dir):
 
 
 if __name__ == '__main__':
-    os.makedirs(sys.argv[1], exist_ok=True)
+    os.makedirs(sys.argv[2], exist_ok=True)
+    n = sorted(sys.argv[3:] or PZ, key=lambda k: -PZ[k].tri)
     with ProcessPoolExecutor(4) as ex:
-        for r in ex.map(hacer, sys.argv[2:] or PARTES, [sys.argv[1]] * len(PARTES)): print(r, flush=True)
+        for r in ex.map(hacer, n, [sys.argv[2]] * len(n)): print(r, flush=True)
