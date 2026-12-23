@@ -2,8 +2,8 @@
 import { aim, actualizarPunteria, centrarArrastre, wrap } from './aim.js';
 import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
-import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
-import { dibujarArma, forzarCalidadArma, luzEscena, rehacerDibujos as dibujosArma } from './gun.js';
+import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx, precalentar as precalentarFx } from './fx.js';
+import { dibujarArma, forzarCalidadArma, luzEscena, rehacerDibujos as dibujosArma, precalentar as precalentarArma } from './gun.js';
 import { dibujarFondo, rehacerDibujos as dibujosFondo } from './bg.js';
 import { camara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
@@ -448,6 +448,17 @@ export function iniciarBucle(canvas) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) rehacerDibujos(); });
   ultimo = performance.now();
   requestAnimationFrame(cuadro);
+  precalentar();
+}
+
+// Lo que se arma una sola vez (modelos de las armas, dibujos del fogonazo, la sangre y las explosiones) se hace de a
+// poco en los ratos libres del menú, no de golpe en el primer cuadro de la partida, el primer tiro o el primer impacto.
+function precalentar() {
+  const pasos = [() => precalentarArma(), precalentarFx, Gr.precalentar,
+    ...WEAPONS.map((d) => () => precalentarArma(d.modelo, Niv.aspecto(d.id, skinTienda)))];
+  const libre = typeof requestIdleCallback === 'function' ? (f) => requestIdleCallback(f, { timeout: 2000 }) : (f) => setTimeout(f, 60);
+  const uno = () => { const p = pasos.shift(); if (!p) return; try { p(); } catch (e) { /* se hará al usarlo */ } libre(uno); };
+  libre(uno);
 }
 
 export function rehacerDibujos() { dibujosFx(); dibujosArma(); dibujosFondo(); Z.rehacerDibujos(); Gr.rehacerDibujos(); }

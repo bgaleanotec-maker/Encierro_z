@@ -1340,6 +1340,11 @@ export const estadoFoto = foto;
 /** La memoria gráfica pudo perderse (segundo plano): se rehacen la foto y los dibujos guardados. */
 export function rehacerDibujos() { foto.ok = false; lienzo = null; lctx = null; estrella = null; brilloSpr = null; BANCO.length = 0; }
 
+/** Arma por adelantado lo que si no se haría en el primer cuadro: el modelo de un arma (id) o los dibujos del fogonazo (sin id). */
+export function precalentar(id, mejoras) {
+  if (id) tramosDe(modeloCon(FABRICAS[id] ? id : 'pistola', mejoras)); else if (!estrella) sprites();
+}
+
 function puntosGuia(m) { // boca, abajo del agarre y a un lado: dicen cómo se movió el arma en la pantalla
   xf(GR[0], m.boca[0], m.boca[1], m.boca[2]); proy(pt[0], pt[1], pt[2], guia, 0);
   xf(GR[0], m.pivote[0], m.pivote[1] - 0.06, 0.05); proy(pt[0], pt[1], pt[2], guia, 2);

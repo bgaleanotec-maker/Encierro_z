@@ -131,6 +131,9 @@ function sprites() {
   x.fillStyle = rg; x.fillRect(0, 0, 256, 256);
 }
 
+/** Hace ya los dibujos de sangre, humo y fuego (si no, en el primer impacto). */
+export function precalentar() { if (!sprNiebla) sprites(); }
+
 export function dibujarFx(ctx) {
   if (!sprNiebla) sprites();
   for (let i = 0; i < MAXP; i++) {

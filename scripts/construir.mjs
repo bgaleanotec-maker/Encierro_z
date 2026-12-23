@@ -89,7 +89,8 @@ export async function construir({ www = join(RAIZ, 'www'), destino = join(RAIZ, 
   const entradas = {}, enLinea = new Map(), pags = [];
   for (const f of paginas) {
     usados.add(f);
-    const pag = { rel: basename(f), html: readFileSync(f, 'utf8'), scripts: [] };
+    // la lista de precarga de www/ (scripts/precarga.mjs) nombra archivos que aquí quedan juntos: más abajo va la propia
+    const pag = { rel: basename(f), html: readFileSync(f, 'utf8').replace(/<link rel="modulepreload"[^>]*>\s*/g, ''), scripts: [] };
     pag.html = pag.html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (todo, attrs, cuerpo) => {
       const src = (/\bsrc="([^"]+)"/.exec(attrs) || [])[1], modulo = /type="module"/.test(attrs);
       if (src && /^(https?:)?\/\//.test(src)) return todo;
