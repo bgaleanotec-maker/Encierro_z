@@ -132,7 +132,7 @@ function emisor() {
 //                          {t:'bye',v:1} se cerró la página: puede ser una recarga
 //   ambos: {t:'p'} latido · {t:'a',n} recibí hasta el n · {t:'x',k} k mensajes sin interés · {t:'bye'} despedida
 const LATIDO = '{"t":"p"}';
-const MAX_PENDIENTE = 1500; // bytes: poco más de un segundo de posiciones
+const MAX_ATASCO = 1500; // bytes: poco más de un segundo de posiciones
 // Posiciones y estados: cada uno reemplaza al anterior. Con el canal atascado se saltan (sin numerarlos): si se encolan,
 // al volver la señal el rival me ve donde estaba hace varios segundos y todo lo demás llega detrás.
 const REEMPLAZABLE = /"d":\{"t":"(ps|state)"/;
@@ -170,7 +170,7 @@ function enlace(conn, onMsg, onFin, op) {
     soltar, // cierra sin avisar (lo reemplaza otro canal)
     ultimo: () => ultimo,
     /** ¿Quedan datos sin salir del celular? (señal floja): lo que caduca es mejor no encolarlo. */
-    atascado: () => !!(conn.pendiente && conn.pendiente() > MAX_PENDIENTE),
+    atascado: () => !!(conn.pendiente && conn.pendiente() > MAX_ATASCO),
     despedir(recarga) { putRaw(recarga ? '{"t":"bye","v":1}' : '{"t":"bye"}'); setTimeout(() => cerrar('orden'), 150); }
   };
 }

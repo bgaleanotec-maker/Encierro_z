@@ -1292,7 +1292,7 @@ function dibujarArma0(ctx, e, espejo) {
   const rapido = vaRapido();
   const firme = quieta && !rapido, h0 = foto.hechas;
   const conCapas = !(firme && sirveFoto(m, ctx.canvas ? ctx.canvas.width / cam.W : 0, false))
-    && conFotos(dibujarCapas, ctx, m, firme ? TOL_QUIETA : Math.abs(a - est.adsPrev) > 0.004 ? TOL_MIRA : TOL_CAPA, est.tiro < 0.5 && gk < 0 && e.cambio >= 1 && rec < 0, lente, rec >= 0, sinApoyo, rapido);
+    && conFotos(dibujarCapas, ctx, m, firme ? TOL_QUIETA : Math.abs(a - est.adsPrev) > 0.004 ? tolMira() : TOL_CAPA, est.tiro < 0.5 && gk < 0 && e.cambio >= 1 && rec < 0, lente, rec >= 0, sinApoyo, rapido);
   if (!conCapas && !((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente))) {
     dibujarPartes(ctx, m.partes, sinApoyo);
     if (lente) dibujarLente(ctx, m);
@@ -1428,6 +1428,8 @@ function dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente) {
 // a pasar el retroceso (se calculan con los mismos resortes). Así el primer tiro ya las encuentra listas.
 const TOL_CAPA = 7;           // px: hasta aquí la copia vale tal cual (el arma se mueve 40 a 120 px en esos cuadros)
 const TOL_MIRA = 20;          // px: mientras sube a la mira o baja (dura un cuarto de segundo y recorre media pantalla)
+const escalaTol = () => Math.max(0.35, Math.min(1, cam.H / 900)); // acostado el arma es mucho más chica: los mismos px se notan más
+const tolMira = () => TOL_MIRA * escalaTol();
 const TOL_TIRO = 40;          // px: tope mientras retrocede si ya no caben más fotos; de ahí en adelante, dibujo directo
 const TOL_NUEVA = 11;         // px: retrocediendo más lejos que esto de todas las fotos, se hace un juego en esa pose
 const TOL_QUIETA = 1.2;       // px: con el arma quieta
@@ -1690,7 +1692,8 @@ function dibujarCapas(ctx, m, tol, tiro, lente, rec, sinApoyo, rapido) {
       j = n; e = 0;
     }
   } else if (j && luz > 0.02 && eLuz > TOL_TIRO && e <= TOL_NUEVA) { retratarLuz(j, m, esc); conLuz = j; eLuz = 0; } // en otro cuadro, para no cargar uno solo
-  if (!j || e > (tiro ? TOL_TIRO : tol)) { luzFlash = luz; estadoCapas.directas++; estadoCapas.error = e; return false; }
+  // subiendo a la mira en pleno retroceso manda el tope de la mira: con el del retroceso la pistola salía torcida un cuadro
+  if (!j || e > (tiro && Math.abs(est.ads - est.adsPrev) <= 0.004 ? TOL_TIRO * escalaTol() : tol)) { luzFlash = luz; estadoCapas.directas++; estadoCapas.error = e; return false; }
   errorJuego(j, 1e9);
   j.t = est.t; estadoCapas.usadas++; estadoCapas.error = e;
   if (lente) fueraDeLente(ctx, m);
