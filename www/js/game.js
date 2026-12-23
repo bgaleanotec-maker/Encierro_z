@@ -3,7 +3,7 @@ import { aim, actualizarPunteria, centrarArrastre, wrap } from './aim.js';
 import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
 import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
-import { dibujarArma, forzarCalidadArma, luzEscena, rehacerDibujos as dibujosArma } from './gun.js';
+import { dibujarArma, forzarCalidadArma, luzEscena, capa3d, rehacerDibujos as dibujosArma } from './gun.js';
 import { dibujarFondo, rehacerDibujos as dibujosFondo } from './bg.js';
 import { camara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
@@ -551,7 +551,7 @@ function medirFps(dt) {
   fps.t += dt; fps.n++; fps.peor = Math.max(fps.peor, dt);
   if (fps.t >= 0.5) {
     fps.valor = Math.round(fps.n / fps.t);
-    fps.el.textContent = `${fps.valor} fps · ${Math.round(fps.peor * 1000)} ms · ${Rend.rend.escalon}/${Rend.MINIMO} · x${G.dpr}`;
+    fps.el.textContent = `${fps.valor} fps · ${Math.round(fps.peor * 1000)} ms · ${Rend.rend.escalon}/${Rend.MINIMO} · x${G.dpr}${capa3d.activa ? ' · 3D' : ''}`;
     fps.t = 0; fps.n = 0; fps.peor = 0;
   }
 }
