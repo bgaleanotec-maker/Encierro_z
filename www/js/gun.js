@@ -1510,12 +1510,24 @@ function retratarLuz(j, m, esc) {
 }
 /** Transformación afín que lleva la foto a donde está ahora ese tramo. Devuelve el error más grande, en px. */
 function ajustar(k) {
-  const g = GR[k.g], P = k.P, Q = k.Q, A = k.A, n = k.n;
+  const P = k.P, Q = k.Q, A = k.A, n = k.n;
   if (!n) return 0;
+  // El recorrido completo pieza → pantalla en una sola matriz, y las cuentas aquí mismo: esto corre varias veces por
+  // cuadro y pasar cada punto por xf() y proy() dejaba 20 KB de basura en cada uno.
+  const g = GR[k.g], m = g.m, p = g.p, t = g.t;
+  const cx = p[0] + t[0] - GP[0], cy = p[1] + t[1] - GP[1], cz = p[2] + t[2] - GP[2];
+  const m0 = GM[0] * m[0] + GM[1] * m[3] + GM[2] * m[6], m1 = GM[0] * m[1] + GM[1] * m[4] + GM[2] * m[7], m2 = GM[0] * m[2] + GM[1] * m[5] + GM[2] * m[8];
+  const m3 = GM[3] * m[0] + GM[4] * m[3] + GM[5] * m[6], m4 = GM[3] * m[1] + GM[4] * m[4] + GM[5] * m[7], m5 = GM[3] * m[2] + GM[4] * m[5] + GM[5] * m[8];
+  const m6 = GM[6] * m[0] + GM[7] * m[3] + GM[8] * m[6], m7 = GM[6] * m[1] + GM[7] * m[4] + GM[8] * m[7], m8 = GM[6] * m[2] + GM[7] * m[5] + GM[8] * m[8];
+  const tx = GM[0] * cx + GM[1] * cy + GM[2] * cz + GP[0] + GO[0] - m0 * p[0] - m1 * p[1] - m2 * p[2];
+  const ty = GM[3] * cx + GM[4] * cy + GM[5] * cz + GP[1] + GO[1] - m3 * p[0] - m4 * p[1] - m5 * p[2];
+  const tz = GM[6] * cx + GM[7] * cy + GM[8] * cz + GP[2] + GO[2] - m6 * p[0] - m7 * p[1] - m8 * p[2];
   let sx = 0, sy = 0, xx = 0, xy = 0, yx = 0, yy = 0;
   for (let i = 0; i < n; i++) {
-    xf(g, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); proy(pt[0], pt[1], pt[2], GUIA, i * 2);
-    const X = GUIA[i * 2], Y = GUIA[i * 2 + 1], u = Q[i * 2] - k.mx, v = Q[i * 2 + 1] - k.my;
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], q = F / Math.max(0.02, m6 * x + m7 * y + m8 * z + tz);
+    const X = CXs + (m0 * x + m1 * y + m2 * z + tx) * q, Y = CYs - (m3 * x + m4 * y + m5 * z + ty) * q;
+    GUIA[i * 2] = X; GUIA[i * 2 + 1] = Y;
+    const u = Q[i * 2] - k.mx, v = Q[i * 2 + 1] - k.my;
     sx += X; sy += Y; xx += X * u; xy += X * v; yx += Y * u; yy += Y * v;
   }
   if (k.i11 > 0) { A[0] = xx * k.i11 + xy * k.i12; A[2] = xx * k.i12 + xy * k.i22; A[1] = yx * k.i11 + yy * k.i12; A[3] = yx * k.i12 + yy * k.i22; }
