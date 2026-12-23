@@ -5,7 +5,6 @@
 // arma), en el mismo orden de siempre. Cuándo se enciende y cuándo se apaga lo decide encender.js.
 import { capa3d } from '../gun.js';
 import { crearLuz } from './luz.js';
-import * as Mat from './materiales.js';
 
 // Una por arma. Agregar un arma = generar su .glb (tools/armas3d) y sumarla aquí.
 const de = (n) => ({ url: `modelos/${n}/${n}.glb` });
@@ -14,7 +13,7 @@ export const MODELOS = { pistola: de('pistola'), escopeta: de('escopeta'), rifle
 const GRUPO = { base: 0, corredera: 1, cargador: 2, manoi: 3, bomba: 4, tambor: 5, martillo: 6, gatillo: 7 };
 const PIXELES = 620000, PIXELES_LIGERA = 380000; // tope de píxeles por dibujo
 
-let T = null, r = null, lienzo = null, escena = null, cam3 = null, luz = null, lector = null, op = {};
+let T = null, Mat = null, r = null, lienzo = null, escena = null, cam3 = null, luz = null, lector = null, op = {};
 let ligera = false, tope = PIXELES, actual = null, alPerder = null;
 const listos = new Map(), pidiendo = new Map();
 export const medidas = { dibujos: 0, triangulos: 0, ms: 0, pintadas: 0, pixeles: 0 };
@@ -37,8 +36,8 @@ export async function preparar(o = {}) {
   if (r) return true;
   if (!o.contexto && !equipoApto()) return false;
   try {
-    const [three, gltf] = await Promise.all([import('../../vendor/three/three.module.min.js'), import('../../vendor/three/gltf.min.js')]);
-    T = three; op = o;
+    const [three, gltf, mat] = await Promise.all([import('../../vendor/three/three.module.min.js'), import('../../vendor/three/gltf.min.js'), import('./materiales.js')]);
+    T = three; Mat = mat; op = o;
     ligera = o.ligera === undefined ? esLigero() : !!o.ligera;
     tope = o.pixeles || (ligera ? PIXELES_LIGERA : PIXELES);
     lienzo = o.lienzo || document.createElement('canvas');
@@ -53,7 +52,7 @@ export async function preparar(o = {}) {
     cam3 = new T.PerspectiveCamera(50, 1, 0.02, 3);
     luz = crearLuz(T, r, escena);
     lector = new gltf.GLTFLoader(); lector.setMeshoptDecoder(gltf.MeshoptDecoder);
-    dentro = { T, r, escena, cam3, luz, lector, lienzo, op, ligera };
+    dentro = { T, Mat, r, escena, cam3, luz, lector, lienzo, op, ligera };
     return true;
   } catch (e) { soltarTodo(); return false; }
 }
@@ -106,7 +105,7 @@ export function soltar() {
 }
 /** Suelta todo, WebGL incluido. preparar() empieza de nuevo. */
 export function soltarTodo() {
-  apagar(); Mat.soltar();
+  apagar(); if (Mat) Mat.soltar();
   try { soltar(); if (r) { r.dispose(); if (!op.contexto) r.forceContextLoss(); } } catch (e) { /* ya no estaba */ }
   r = null; dentro = null; piso = 0; actual = null; luz = null; escena = null; lector = null; lienzo = null; pidiendo.clear();
 }

@@ -10,7 +10,6 @@ import { capaAvatar } from '../avatares.js';
 import * as FJ from '../fisica-juego.js';
 import * as Visor from './visor.js';
 import * as Poses from './poses.js';
-import * as Mat from './materiales.js';
 
 export const MODELOS = { zombi: 'modelos/zombi/zombi.glb', soldado: 'modelos/soldado/soldado.glb' };
 export const TOPE = 8, TOPE_LIGERA = 5;   // figuras 3D a la vez; las más lejanas salen con el dibujo de siempre
@@ -21,7 +20,7 @@ const CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabeza', 'oficina'
 // Bruto: la misma malla, engordada por zonas al cargar (metros).
 const GORDO = { pecho: 0.055, vientre: 0.080, pelvis: 0.050, brazoD: 0.052, brazoI: 0.052, antebrazoD: 0.034, antebrazoI: 0.034, manoD: 0.010, manoI: 0.010, musloD: 0.045, musloI: 0.045, piernaD: 0.026, piernaI: 0.026, cuello: 0.040, cabeza: 0.004, quijada: 0.012 };
 
-let I = null, T = null, tope = TOPE;
+let I = null, T = null, Mat = null, tope = TOPE;
 const tipos = {};                          // zombi / soldado: { base, mallas, libres, uso }
 export const medidas = { figuras: 0, dibujos: 0, triangulos: 0, ms: 0 };
 
@@ -29,7 +28,7 @@ export const medidas = { figuras: 0, dibujos: 0, triangulos: 0, ms: 0 };
 export async function pedir(tipo) {
   if (tipos[tipo]) return true;
   I = Visor.interno(); if (!I) return false;
-  T = I.T; Poses.iniciar(T);
+  T = I.T; Mat = I.Mat; Poses.iniciar(T);
   const mio = I;
   try {
     const url = MODELOS[tipo], g = await (I.op.leer ? I.op.leer(url).then((b) => I.lector.parseAsync(b, '')) : I.lector.loadAsync(url));

@@ -44,11 +44,12 @@ export function preparar(T) {
 }
 export function soltar() { if (mapas) mapas.trama.dispose(); mapas = null; }
 
+// tapado(): de cada punto al sol, ¿pasa cerca de una cápsula?
 const CAB = `
 uniform sampler2D uTrama; uniform vec3 uDet; uniform vec3 uBorde;
 #ifdef CAPSULAS
 uniform vec4 uCapA[CAPSULAS]; uniform vec3 uCapB[CAPSULAS]; uniform vec3 uSol; uniform float uCerca;
-float tapado(vec3 p) { // de aquí al sol, ¿pasa cerca de una cápsula?
+float tapado(vec3 p) {
   float l = 1.0;
   for (int i = 0; i < CAPSULAS; i++) {
     vec3 a = uCapA[i].xyz, e = uCapB[i], w = a - p; float ee = dot(e, e) + 1e-5, es = dot(e, uSol), we = dot(w, e), ws = dot(w, uSol);
