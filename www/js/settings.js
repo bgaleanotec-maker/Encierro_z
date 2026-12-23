@@ -11,9 +11,10 @@ const KEY_BEST = 'sv.record.v1';
 // y las explosiones (son dos ajustes distintos: apagar uno no apaga el otro).
 // brillo: brillo de la imagen de la cámara (0,7 a 1,6; luz.js). mostrarFps: contador de cuadros en pantalla.
 // giro: ancho del arco donde aparecen los zombis: '90' | '120' (por defecto, contra el mareo) | '180' | '360'. Ver comodo.js.
+// guiaPendiente: acaba de ver las tarjetas del tutorial y falta la guía jugable con blanco (guia.js) · pistaRecarga / pistaCambio: pistas de una vez.
 // comodo: viñeta al girar rápido y aviso de descanso cada 20 min (contra el mareo).
 // calidad: 'auto' (el juego se ajusta solo al celular) | 'alta' | 'ahorro' (batería y celulares sencillos). Ver rendimiento.js.
-const DEF = { sonido: true, vibracion: true, sacudir: true, temblor: true, numerosDano: false, flash: true, destellos: true, avisoLuz: false, audio3d: true, brillo: 1, mostrarFps: false, sens: 1, tutorialVisto: false, nombre: '', orientacion: 'vertical', mano: 'der', calidad: 'auto', giro: '120', comodo: true };
+const DEF = { sonido: true, vibracion: true, sacudir: true, temblor: true, numerosDano: false, flash: true, destellos: true, avisoLuz: false, audio3d: true, brillo: 1, mostrarFps: false, sens: 1, tutorialVisto: false, nombre: '', orientacion: 'vertical', mano: 'der', calidad: 'auto', giro: '120', comodo: true, guiaPendiente: false, pistaRecarga: false, pistaCambio: false };
 // Con "Quitar animaciones" encendido en el celular, el temblor de pantalla empieza apagado (se puede prender).
 try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) DEF.temblor = false; } catch (e) { /* nada */ }
 const RANGOS = { sens: [0.4, 2.2], brillo: [0.7, 1.6] };
