@@ -1290,8 +1290,8 @@ function dibujarArma0(ctx, e, espejo) {
   const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 0.33 && !tamborGira();
   const rapido = vaRapido();
   const firme = quieta && !rapido, h0 = foto.hechas;
-  const conCapas = rec < 0 && !(firme && sirveFoto(m, ctx.canvas ? ctx.canvas.width / cam.W : 0, false))
-    && dibujarCapas(ctx, m, firme ? TOL_QUIETA : Math.abs(a - est.adsPrev) > 0.004 ? TOL_MIRA : TOL_CAPA, est.tiro < 0.5 && gk < 0 && e.cambio >= 1, lente);
+  const conCapas = !(firme && sirveFoto(m, ctx.canvas ? ctx.canvas.width / cam.W : 0, false))
+    && dibujarCapas(ctx, m, firme ? TOL_QUIETA : Math.abs(a - est.adsPrev) > 0.004 ? TOL_MIRA : TOL_CAPA, est.tiro < 0.5 && gk < 0 && e.cambio >= 1 && rec < 0, lente, rec >= 0, sinApoyo, rapido);
   if (!conCapas && !((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente))) {
     dibujarPartes(ctx, m.partes, sinApoyo);
     if (lente) dibujarLente(ctx, m);
@@ -1435,21 +1435,24 @@ const MEMORIA_CAPAS = typeof navigator !== 'undefined' && navigator.deviceMemory
 const N_GUIA = 40;            // puntos con los que se ajusta cada copia
 const SUELTAS = { pistola: [G_CORR], escopeta: [G_BOMBA], rifle: [G_CORR], magnum: [G_TAMBOR, G_MART] };
 const DIRECTAS = { pistola: [], escopeta: [], rifle: [], magnum: [G_MART] };
+// recargando se mueven además el cargador, el tambor que se abre y la mano izquierda (que va aparte, encima)
+const SUELTAS_REC = [G_CORR, G_BOMBA, G_CARG, G_TAMBOR, G_MART], DIRECTAS_REC = [G_CARG, G_TAMBOR, G_MART];
 const BANCO = []; // juegos de fotos: { m, capas, luzC, … }
 /** Para pruebas y mediciones (apagar = dibujar como antes). */
 export const estadoCapas = { banco: BANCO, usadas: 0, hechas: 0, directas: 0, error: 0, apagar: false };
 const GUIA = new Float64Array(N_GUIA * 2);
 
-function tramosDe(m) { // [{ desde, hasta, g, directo }] en orden de dibujo; se calcula una vez por modelo
-  if (m.tramos && m.tramos.de === m.partes) return m.tramos; // las variantes con accesorios se copian del modelo base
+function tramosDe(m, rec) { // [{ desde, hasta, g, directo }] en orden de dibujo; se calcula una vez por modelo (y otra para recargar)
+  const k = rec ? 'tramosRec' : 'tramos', sueltas = rec ? SUELTAS_REC : SUELTAS[m.id], directas = rec ? DIRECTAS_REC : DIRECTAS[m.id];
+  if (m[k] && m[k].de === m.partes) return m[k]; // las variantes con accesorios se copian del modelo base
   const T = [];
   for (let i = 0; i < m.partes.length; i++) {
-    const p = m.partes[i], g = SUELTAS[m.id].includes(p.g) ? p.g : G_BASE, b = !!p.apoyo, u = T[T.length - 1];
+    const p = m.partes[i], g = sueltas.includes(p.g) ? p.g : G_BASE, b = !!p.apoyo, u = T[T.length - 1];
     // el brazo de apoyo va aparte: cruza la pantalla y su perspectiva cambia distinto que la del arma
-    if (u && u.g === g && u.b === b) u.hasta = i + 1; else T.push({ desde: i, hasta: i + 1, g, b, directo: DIRECTAS[m.id].includes(g) });
+    if (u && u.g === g && u.b === b) u.hasta = i + 1; else T.push({ desde: i, hasta: i + 1, g, b, directo: directas.includes(g) });
   }
   T.de = m.partes;
-  return (m.tramos = T);
+  return (m[k] = T);
 }
 function nuevaCapa() {
   const c = document.createElement('canvas'); c.id = 'lienzoArma';
@@ -1556,8 +1559,8 @@ function copiarCapa(ctx, k) {
   ctx.drawImage(k.c, 0, 0, w, h, k.x0, k.y0, w / k.esc, h / k.esc);
   ctx.restore();
 }
-function mismoAspecto(j, m, esc) {
-  return j.m === m && j.esc === esc && j.F === F && j.W === cam.W && j.H === cam.H && j.cal === calidad * 4 + calidadFx() && Math.abs(j.luz - luzAmbiente.contraste) < 0.06;
+function mismoAspecto(j, m, esc, rec) {
+  return j.m === m && j.rec === !!rec && j.esc === esc && j.F === F && j.W === cam.W && j.H === cam.H && j.cal === calidad * 4 + calidadFx() && Math.abs(j.luz - luzAmbiente.contraste) < 0.06;
 }
 /** Error de un juego en la pose de ahora: el del peor de sus tramos. Deja puestas las transformaciones. */
 function errorJuego(j, tope) {
@@ -1571,19 +1574,19 @@ function pesoCapas() {
   return n;
 }
 /** Un juego vacío para esta arma; escF: resolución de sus fotos. Si no caben, reemplaza uno que lleve sin usarse más de libre segundos; null = no hay. */
-function juegoNuevo(m, escF, esc, libre) {
+function juegoNuevo(m, escF, esc, libre, rec) {
   let v = null, ajeno = false; // el de otra arma o, si no hay, el que lleva más tiempo sin usarse
   for (let i = 0; i < BANCO.length; i++) {
-    const b = BANCO[i], otra = !mismoAspecto(b, m, esc);
+    const b = BANCO[i], otra = b.m !== m || (!mismoAspecto(b, m, esc, false) && !mismoAspecto(b, m, esc, true));
     if (!v || (otra && !ajeno) || (otra === ajeno && b.t < v.t)) { v = b; ajeno = otra; }
   }
   const tope = MEMORIA_CAPAS * cam.W * cam.H * esc * esc, lleno = BANCO.length >= 10 || pesoCapas() > tope * 0.75;
   if (lleno && !ajeno && est.t - v.t < libre && v.t <= est.t) return null;
-  if (lleno && ajeno) for (let i = BANCO.length - 1; i >= 0; i--) if (BANCO[i] !== v && !mismoAspecto(BANCO[i], m, esc)) BANCO.splice(i, 1);
-  if (!lleno) { v = { m: null, capas: [], luzC: null, i: 0, listo: false, reposo: false, alumbra: false, completo: 0, de: null, falta: new Float64Array(3), t: 0, esc: 0, escF: 0, F: 0, W: 0, H: 0, cal: 0, luz: 0 }; BANCO.push(v); }
+  if (lleno && ajeno) for (let i = BANCO.length - 1; i >= 0; i--) if (BANCO[i] !== v && BANCO[i].m !== m) BANCO.splice(i, 1);
+  if (!lleno) { v = { m: null, rec: false, capas: [], luzC: null, i: 0, listo: false, reposo: false, alumbra: false, completo: 0, de: null, falta: new Float64Array(3), t: 0, esc: 0, escF: 0, F: 0, W: 0, H: 0, cal: 0, luz: 0 }; BANCO.push(v); }
   else for (let i = 0; i < BANCO.length; i++) { BANCO[i].completo = 0; if (BANCO[i].de === v) BANCO[i].de = null; } // se fue uno: revisar si hacía falta
-  const T = tramosDe(m);
-  v.m = m; v.esc = esc; v.escF = escF; v.de = null; v.F = F; v.W = cam.W; v.H = cam.H; v.cal = calidad * 4 + calidadFx(); v.luz = luzAmbiente.contraste;
+  const T = tramosDe(m, rec);
+  v.m = m; v.rec = !!rec; v.esc = esc; v.escF = escF; v.de = null; v.F = F; v.W = cam.W; v.H = cam.H; v.cal = calidad * 4 + calidadFx(); v.luz = luzAmbiente.contraste;
   v.i = 0; v.listo = v.reposo = v.alumbra = false; v.completo = 0; v.t = est.t; v.capas.length = T.length;
   for (let i = 0; i < T.length; i++) v.capas[i] = T[i].directo ? null : v.capas[i] || nuevaCapa();
   return v;
@@ -1646,18 +1649,18 @@ function prepararCapas(ctx, m, lente, a) {
   if (j.de) { if (j.i >= T.length) j.listo = true; ponerMatriz(0, 0, 0, 0); }
 }
 /** Dibuja el arma con las fotos por tramos. tol: error permitido; tiro: retrocede por un disparo. false = no se pudo. */
-function dibujarCapas(ctx, m, tol, tiro, lente) {
+function dibujarCapas(ctx, m, tol, tiro, lente, rec, sinApoyo, rapido) {
   const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0;
   if (estadoCapas.apagar || !(esc > 0) || typeof document === 'undefined') return false;
   let j = null, e = 1e8, conLuz = null, eLuz = 1e9;
   for (let i = 0; i < BANCO.length; i++) {
     const b = BANCO[i];
-    if (!b.listo || !mismoAspecto(b, m, esc)) continue;
+    if (!b.listo || !mismoAspecto(b, m, esc, rec)) continue;
     if (b.alumbra) { const l = ajustar(b.luzC); if (l < eLuz || !conLuz) { conLuz = b; eLuz = l; } }
     const x = errorJuego(b, 1e8);
     if (x < e) { e = x; j = b; }
   }
-  const luz = luzFlash, T = tramosDe(m);
+  const luz = luzFlash, T = tramosDe(m, rec);
   luzFlash = 0; // la pone la foto de luz
   if (tiro && e > TOL_NUEVA && Math.abs(est.ads - est.adsPrev) <= 0.004) { // lejos de las fotos que hay: una más en esta pose (cuesta lo que dibujarla directo)
     // si nada de lo guardado sirve (subió a la mira sin soltar el gatillo), se cambia sin esperar
@@ -1667,6 +1670,12 @@ function dibujarCapas(ctx, m, tol, tiro, lente) {
       if (n === conLuz) conLuz = null;
       n.listo = true; n.de = conLuz; j = n; e = 0;
     }
+  } else if (rec && !rapido && e > TOL_QUIETA * 2) { // el arma se queda quieta, ladeada, casi toda la recarga
+    const n = juegoNuevo(m, esc, esc, 0.25, true);
+    if (n) {
+      for (let i = 0; i < T.length; i++) if (n.capas[i]) retratar(n.capas[i], m, T[i].desde, T[i].hasta, T[i].g, n.escF, lente && i === T.length - 1);
+      n.listo = true; j = n; e = 0;
+    }
   } else if (j && luz > 0.02 && eLuz > TOL_TIRO && e <= TOL_NUEVA) { retratarLuz(j, m, esc); conLuz = j; eLuz = 0; } // en el cuadro siguiente, para no cargar uno solo
   if (!j || e > (tiro ? TOL_TIRO : tol)) { luzFlash = luz; estadoCapas.directas++; estadoCapas.error = e; return false; }
   errorJuego(j, 1e9);
@@ -1674,6 +1683,7 @@ function dibujarCapas(ctx, m, tol, tiro, lente) {
   if (lente) fueraDeLente(ctx, m);
   for (let i = 0; i < T.length; i++) {
     if (lente && i === T.length - 1) ctx.restore(); // el último tramo trae el tubo, con su hueco ya recortado
+    if (T[i].b && sinApoyo) continue;
     if (j.capas[i] && !(T[i].g === G_TAMBOR && tamborGira())) copiarCapa(ctx, j.capas[i]); // girando, su brillo cambia: directo
     else for (let q = T[i].desde; q < T[i].hasta; q++) dibujarPieza(ctx, m.partes[q]);
   }
