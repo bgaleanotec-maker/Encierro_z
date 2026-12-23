@@ -1113,6 +1113,7 @@ function dibujarArma0(ctx, e, espejo) {
   if (est.martillo < 1) {
     const m0 = est.martillo; est.martillo += dt;
     if (m0 < 0.32 && est.martillo >= 0.32) S.sfxMecanica('martillo');
+    if (est.martillo > 0.33) est.martillo = 1; // ya quedó montado: no se mueve más
   }
   est.tambor += (est.tamborObj - est.tambor) * Math.min(1, dt * 14);
 
@@ -1287,7 +1288,7 @@ function dibujarArma0(ctx, e, espejo) {
   const sinApoyo = rec > 0.08 && rec < 0.92 && (id === 'rifle' || id === 'escopeta');
   const lente = m.mira === 'punto' || m.mira === 'holo';
   // quieta = no se mueve ninguna pieza respecto a las otras ni la alumbra el fogonazo: sirve la foto
-  const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 0.33 && !tamborGira();
+  const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 1 && Math.abs(est.tamborObj - est.tambor) < 0.003;
   const rapido = vaRapido();
   const firme = quieta && !rapido, h0 = foto.hechas;
   const conCapas = !(firme && sirveFoto(m, ctx.canvas ? ctx.canvas.width / cam.W : 0, false))
@@ -1297,7 +1298,7 @@ function dibujarArma0(ctx, e, espejo) {
     if (lente) dibujarLente(ctx, m);
   }
   est.adsPrev = a;
-  if (firme && foto.hechas === h0) prepararCapas(ctx, m, lente, a); // una foto por cuadro
+  if (firme && foto.hechas === h0 && !foto.tres) prepararCapas(ctx, m, lente, a); // una foto por cuadro (y ninguna si la foto es del arma 3D)
   if (gk >= 0 && golpe.tipo === 'puno') dibujarPuno(ctx, gk);
   else if (GR[G_MANOI].vis) {
     const P = piezasMano(id);

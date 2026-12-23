@@ -2,8 +2,8 @@
 import { aim, actualizarPunteria, centrarArrastre, wrap } from './aim.js';
 import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
-import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx, precalentar as precalentarFx } from './fx.js';
-import { dibujarArma, forzarCalidadArma, luzEscena, rehacerDibujos as dibujosArma, precalentar as precalentarArma } from './gun.js';
+import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
+import { dibujarArma, forzarCalidadArma, luzEscena, rehacerDibujos as dibujosArma } from './gun.js';
 import { dibujarFondo, rehacerDibujos as dibujosFondo } from './bg.js';
 import { camara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
@@ -21,6 +21,8 @@ import * as Niv from './armas-niveles.js';
 import * as FJ from './fisica-juego.js';
 import * as Rend from './rendimiento.js';
 import * as Comodo from './comodo.js';
+import { precalentar as precalentarArma } from './gun.js';
+import { precalentar as precalentarFx } from './fx.js';
 import { aspectoArma, onEntitlementChange } from './cuenta.js';
 
 const D2R = Math.PI / 180;
