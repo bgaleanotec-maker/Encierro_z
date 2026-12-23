@@ -171,7 +171,7 @@ export const _enlace = enlace;
 // otro aún no confirma ({t:'a',n} cada ~2 s) y, al volver por un canal nuevo, reenvía desde donde quedó.
 const MAX_SIN_CONFIRMAR = 4000; // ~20 s de una sala de 8 llena; si se pasa, ya no se puede volver
 // Posiciones, estados, impactos y avisos: viejos no sirven (y volver no debe costar la vida por tiros de hace 10 s).
-const EFIMERO = /"d":\{"t":"(ps|state|hit|gr|ping|zona)"/;
+const EFIMERO = /"d":\{"t":"(ps|state|hit|hr|gr|ping|zona)"/;
 function registro() {
   let buf = [], base = 1;            // buf[0] es el mensaje número 'base'
   let recibido = 0, proximo = 1, confirmado = 0, pasos = 0;
