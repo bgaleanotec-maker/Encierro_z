@@ -304,6 +304,7 @@ export function fin(st) {
       (conVidas ? `<td>${r.vidas > 0 ? r.vidas : '✝'}</td>` : '') + '</tr>';
   }
   h += '</tbody></table>';
+  if (st.serie) h += `<p class="md-cuenta">${esc(t('vs.serie'))}: ${st.serie.map((x) => `${esc(x.nombre)} <b>${x.n | 0}</b>`).join(' · ')}</p>`;
   tabla.innerHTML = h;
   tabla.hidden = false;
 }

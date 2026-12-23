@@ -24,7 +24,7 @@ if (workerData.red) {
 const { instalar, el, errores } = await import('../juego/dom.mjs');
 
 const base = new URL('../../www', import.meta.url).pathname;
-instalar({ W: 411, H: 914, url: workerData.url, nativo: !!workerData.nativo,
+instalar({ W: 411, H: 914, url: workerData.url, nativo: !!workerData.nativo, sesion: workerData.sesion,
   storage: Object.assign({ 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true }), 'sv.idioma.v1': 'es' }, workerData.storage || {}) });
 process.on('unhandledRejection', (e) => errores.push(String(e && e.stack || e)));
 

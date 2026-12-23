@@ -371,6 +371,8 @@ export default {
   'vs.doble': 'Double kill',
   'vs.racha': '{n} in a row',
   'vs.venganza': 'Revenge',
+  'vs.retomaste': 'Back in the match',
+  'vs.volviendo': 'Returning to the match…',
   'vs.serie': 'In this room',
   'vs.revancha': 'Rematch',
   'vs.quiereRevancha': '{jugador} wants a rematch',

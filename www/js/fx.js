@@ -371,6 +371,8 @@ export function disparoDesde(yaw) {
   const d = DIR[dc]; dc = (dc + 1) % MAXD;
   d.yaw = yaw; d.t = 0.4; d.f = 0;
 }
+/** Para pruebas: marcas de dirección a la vista (f = 0: pasó cerca). */
+export function _marcas() { return DIR.filter((d) => d.t < 1.3).map((d) => ({ yaw: d.yaw, f: d.f })); }
 export function pulsoDano(v) { pulso = Math.min(1, Math.max(pulso, v)); }
 
 // Textos flotantes "+150"

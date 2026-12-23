@@ -198,6 +198,36 @@ export function empezar(m) {
       : (v.modo === 'equipos' ? t('vs.objetivoEquipos', { n: v.limite, equipo: t('vs.equipo' + yo.equipo) }) : t('vs.objetivoTodos', { n: v.limite })), 3200);
   controles(true);
   actualizarHud();
+  if (m.vuelta && typeof m.vuelta === 'object') retomar(m.vuelta);
+}
+
+/** Anfitrión: cómo va la partida para quien recargó la página. null si ya terminó. */
+export function estadoPara(id) {
+  const f = coop.jugadores.get(id);
+  if (v.terminado || v.cierre || !f) return null;
+  const cuentas = { [coop.myId]: [v.yo.frags, v.yo.muertes, Cb.C.ilimitadas ? -1 : Cb.C.vidas] };
+  for (const x of coop.jugadores.values()) cuentas[x.id] = [x.frags, x.muertes, x.vidas === undefined ? -1 : x.vidas];
+  return { s: Math.round(v.restante), hp: f.vivo ? f.hp : 0, pos: f.conPos ? [r2(f.tx), r2(f.tz)] : null, cuentas };
+}
+/** Volví después de recargar: mis vidas, bajas y vida, y las de los demás, como las tenía el anfitrión. */
+function retomar(e) {
+  const c = e.cuentas || {}, n = (x, max) => Math.max(0, Math.min(max, x | 0));
+  v.t0 = performance.now() - (v.tiempo - n(e.s, v.tiempo)) * 1000; v.restante = n(e.s, v.tiempo);
+  const mio = c[coop.myId] || [0, 0, v.vidas], yo = v.yo;
+  yo.frags = n(mio[0], 999); yo.muertes = n(mio[1], 999);
+  for (const f of coop.jugadores.values()) {
+    const x = c[f.id];
+    if (!x) continue;
+    f.frags = n(x[0], 999); f.muertes = n(x[1], 999);
+    if (v.vidas > 0) { f.vidas = f.vidasFrag = n(x[2], v.vidas); f.eliminado = f.vidas === 0; f.vivo = !f.eliminado; }
+  }
+  if (Array.isArray(e.pos)) { yo.x = numero(e.pos[0], -ARENA, ARENA, yo.x); yo.z = numero(e.pos[1], -ARENA, ARENA, yo.z); mirarAlCentro(); Object.assign(marco, { x: yo.x, z: yo.z, off: yo.off }); }
+  if (v.vidas > 0) Cb.C.vidas = n(mio[2], v.vidas);
+  G.hp = numero(e.hp, 0, G.max, G.max);
+  if (v.vidas > 0 && Cb.C.vidas <= 0) { yo.vivo = false; yo.eliminado = true; G.caido = true; G.hp = 0; mirarAOtro(); }
+  else if (G.hp <= 0) { yo.vivo = false; yo.respawnT = REAPARECER; yo.vuelveEn = performance.now() + REAPARECER * 1000; G.caido = true; }
+  H.hudAviso(t('vs.retomaste'), 2600);
+  actualizarHud();
 }
 
 /** Gira el mundo para que, al salir, el jugador mire hacia el centro de la arena. */
@@ -527,6 +557,7 @@ function recibirFrag(m, from, f) {
 const gastado = new Map(); // id -> { n: ms de fuego aún sin recuperar, t: cuándo se midió }
 const MARGEN_MS = SILENCIO_MS + 1000;
 const ELIM_GRANADA_MS = 4000; // la última granada de quien quedó fuera puede estar en el aire (mecha de 2,2 s)
+const ELIM_BALA_MS = 500; // el tiro que ya había salido cuando cayó por última vez
 const CADENCIA_MIN = Math.min(...WEAPONS.map((w) => w.cadencia));
 const topeArma = (w) => w.dano * w.perdigones * DANO_PVP * CABEZA * 1.1;
 const TOPE_MAX = Math.max(...WEAPONS.map(topeArma)); // arma que esta versión no conoce
@@ -538,7 +569,7 @@ export function impactoValido(from, f, m, ahora) {
   if (!f) return 'desconocido';
   const granada = m.z === 'granada' || m.w === 'granada';
   // muerto o eliminado (tolerancia: un disparo que salió justo antes de caer llega un poco después)
-  if (granada ? f.eliminado && !(ahora - f.eliminadoEn < ELIM_GRANADA_MS) : f.eliminado || (!f.vivo && (f.tm || 0) > 0.5)) return 'no-vivo';
+  if (f.eliminado ? !(ahora - f.eliminadoEn < (granada ? ELIM_GRANADA_MS : ELIM_BALA_MS)) : !granada && !f.vivo && (f.tm || 0) > 0.5) return 'no-vivo';
   if (granada) {
     if (!(numero(m.d, 0, Infinity, 0) <= DANO_GRANADA * 1.05)) return 'dano';
     return permitido(f, 'granada', 5, 2000) ? '' : 'cadencia'; // en la mano caben 5; 2 por vida, y una vida dura más de 4,6 s
@@ -593,7 +624,7 @@ function marcarEliminado(f) {
   f.eliminado = e;
 }
 
-let fragN = 0;
+let fragN = Math.floor(Math.random() * 1e6); // tras recargar la página no puede repetir los de antes: los demás ya los contaron
 /** Morí. by: id de quien me eliminó ('' = zombi o caída). */
 function muerte(by, arma) {
   const yo = v.yo;

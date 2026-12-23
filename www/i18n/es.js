@@ -373,6 +373,8 @@ export default {
   'vs.doble': 'Doble baja',
   'vs.racha': 'Racha de {n}',
   'vs.venganza': 'Venganza',
+  'vs.retomaste': 'De vuelta en la partida',
+  'vs.volviendo': 'Volviendo a la partida…',
   'vs.serie': 'En esta sala',
   'vs.revancha': 'Revancha',
   'vs.quiereRevancha': '{jugador} quiere la revancha',
