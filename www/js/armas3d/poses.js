@@ -122,10 +122,10 @@ export function posarSoldado(z, o) {
   h.arma.position.copy(V0.set(ax, ay, az).sub(sitio(z, 'pecho')).applyQuaternion(Q0.copy(z.q.pecho).invert()));
   // manos: la derecha en la empuñadura, la izquierda bajo el guardamanos
   const qa = z.q.arma, gd = V0.set(0.004, -0.052, 0.108).applyQuaternion(qa), dx = ax + gd.x, dy = ay + gd.y, dz = az + gd.z;
-  alcanzar(z, 'brazoD', 'antebrazoD', z.brazo, dx + 0.012, dy - 0.020, dz + 0.066, 0.75, -0.75, 0.10, -0.2, -0.6);
+  alcanzar(z, 'brazoD', 'antebrazoD', z.brazo, dx + 0.012, dy - 0.020, dz + 0.066, 0.42, -0.95, 0.14, -0.2, -0.6);
   mano(z, 'D', -0.10, 0.20, -1, -1, 0.1, 0);
   const gi = V0.set(0, 0.000, -0.170).applyQuaternion(qa), ix = ax + gi.x, iy = ay + gi.y, iz = az + gi.z, su = suel * 0.8;
-  alcanzar(z, 'brazoI', 'antebrazoI', z.brazo, ix - 0.052 - su * 0.3, iy - 0.040 - su * 0.4, iz + 0.050 + su * 0.2, -0.55, -0.90, 0.05, 0.2, 0.9);
+  alcanzar(z, 'brazoI', 'antebrazoI', z.brazo, ix - 0.052 - su * 0.3, iy - 0.040 - su * 0.4, iz + 0.050 + su * 0.2, -0.32, -1.0, 0.05, 0.2, 0.9);
   mano(z, 'I', 0.62, 0.16, -0.75, 0.30, 0.95, 0.25);
   // piernas: la izquierda adelante; al moverse, cada pie se planta y luego se adelanta hacia donde va
   const vx = o.vx, vz = o.vz, v = Math.hypot(vx, vz) || 1;

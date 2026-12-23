@@ -2,6 +2,7 @@
 // fusil y etiqueta con nombre y vida). Se distinguen de los zombis por la postura erguida, el casco y el color.
 // maquetar(av, a, d): a = ángulo relativo a la cámara (mismo marco que los zombis), d = distancia en metros.
 // Deja en av las formas de impacto en pantalla: cabeza (hx, hy, hr) y cuerpo (bx0, by0, bx1, by1).
+import { sombraPiso } from './enemies.js';
 import { cam, proyectar, direccionPantalla, OJO } from './world.js';
 
 export const ALTO = 1.8;
@@ -38,6 +39,7 @@ export function impacto(av, px, py) {
 
 // Combatientes en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
 // vez (cada uno con sus datos en av.o3); pintar(ctx, av) copia uno y dice si pudo; boca(av): punta del rifle en pantalla.
+const PISO = { T: { ancho: 0.55 }, wx: 0, wz: 0, a: 0 };
 export const capaAvatar = { cuadro: null, pintar: null, boca: null, n: 0 }; // n: cuántos se ven
 /** Antes de dibujar los avatares de un cuadro. */
 export function preparar(ctx, lista) {
@@ -45,10 +47,17 @@ export function preparar(ctx, lista) {
   if (!capaAvatar.cuadro) return;
   try { capaAvatar.cuadro(lista, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaAvatar.cuadro = capaAvatar.pintar = null; }
 }
-function fogonazo(ctx, p) {
-  const r = 0.17 * p.s, g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-  g.addColorStop(0, 'rgba(255,250,225,0.95)'); g.addColorStop(0.3, 'rgba(255,205,110,0.75)'); g.addColorStop(1, 'rgba(255,140,40,0)');
-  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.2832); ctx.fill();
+// fogonazo del rival: núcleo, lenguas que cambian en cada tiro y resplandor
+function fogonazo(ctx, p, n) {
+  const R = 0.25 * p.s, g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R); let s = (n * 7919) % 2147483647 || 1; const az = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.addColorStop(0, 'rgba(255,214,130,0.75)'); g.addColorStop(0.35, 'rgba(255,170,70,0.28)'); g.addColorStop(1, 'rgba(255,120,30,0)');
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 6.2832); ctx.fill();
+  const giro = az() * 6.28;
+  for (const [k, c] of [[1, 'rgba(255,150,50,0.5)'], [0.62, 'rgba(255,238,190,0.95)']]) {
+    ctx.fillStyle = c; ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = giro + i * 1.0472 + (az() - 0.5) * 0.5, l = R * k * (0.42 + 0.5 * az()), b = 0.17 + 0.08 * az(); ctx.lineTo(p.x + Math.cos(a - b) * l * 0.32, p.y + Math.sin(a - b) * l * 0.32); ctx.lineTo(p.x + Math.cos(a) * l, p.y + Math.sin(a) * l); ctx.lineTo(p.x + Math.cos(a + b) * l * 0.32, p.y + Math.sin(a + b) * l * 0.32); }
+    ctx.closePath(); ctx.fill();
+  }
 }
 
 function rr(ctx, x, y, w, h, r) {
@@ -73,15 +82,16 @@ export function dibujar(ctx, av, o) {
   if (o.muerto) alpha = Math.max(0, 1 - Math.max(0, (o.tm || 0) - 0.6) * 2.5);
   if (alpha <= 0.01) { ctx.restore(); return; }
   ctx.globalAlpha = alpha;
-  // sombra
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath(); ctx.ellipse(x, y, 0.42 * u, 0.09 * u, 0, 0, 6.2832); ctx.fill();
-  if (capaAvatar.pintar && capaAvatar.pintar(ctx, av)) {
-    const b = o.flash && !o.muerto && capaAvatar.boca ? capaAvatar.boca(av) : null; if (b) fogonazo(ctx, b);
+  if (capaAvatar.cuadro && !o.muerto) { PISO.wx = av.wx; PISO.wz = av.wz; PISO.a = av.ca; sombraPiso(ctx, PISO, alpha, 0.8); ctx.globalAlpha = alpha; }
+  if (capaAvatar.pintar && capaAvatar.pintar(ctx, av)) { // la figura 3D trae su propia sombra
+    const b = o.flash && !o.muerto && capaAvatar.boca ? capaAvatar.boca(av) : null; if (b) fogonazo(ctx, b, Math.round((o.t || 0) * 30) + 1);
     ctx.restore();
     if (!o.muerto && o.nombre) etiqueta(ctx, av, o);
     return;
   }
+  // sombra
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(x, y, 0.42 * u, 0.09 * u, 0, 0, 6.2832); ctx.fill();
   ctx.translate(x, y);
   if (o.muerto) { // cae de lado
     const k = Math.min(1, (o.tm || 0) * 2.2);

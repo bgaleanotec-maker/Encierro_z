@@ -15,7 +15,7 @@ const { G, aim, Z, paso } = globalThis.__juego, p = (n = 1) => { for (let i = 0;
 el('btnSolo').click(); for (let i = 0; i < 30 && G.estado !== 'juego'; i++) await new Promise((r) => setTimeout(r, 30));
 G.porGenerar = 0; G.oleadaActiva = false; Z.limpiar(); G.oleada = 6; globalThis.__lienzoReal = true;
 const ARMA = env.ARMA || 'rifle', IDX = { pistola: 0, escopeta: 1, rifle: 2, magnum: 3 }[ARMA], vacio = createCanvas(1024, 1024);
-await V.preparar({ ...g3, ...(env.MEDIR ? { imagen: () => vacio } : {}), leer: g3.leer(R + '/www'), pixeles: 1.0e6, ligera: false });
+await V.preparar({ ...g3, ...(env.MEDIR ? { imagen: () => { if (env.PIXELES) g3.gl.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); return vacio; } } : {}), leer: g3.leer(R + '/www'), pixeles: 1.0e6, ligera: false });
 await V.pedir(ARMA); for (const x of ['zombi', 'soldado']) console.log(x, await Fi.pedir(x));
 const fondo = await loadImage(env.FONDO);
 { const C = await import(R + '/www/js/camera.js'); C.camara.activa = true; const m = createCanvas(32, 18), x = m.getContext('2d'); x.drawImage(fondo, 0, 0, 32, 18); V.ponerLuz({ d: x.getImageData(0, 0, 32, 18).data, w: 32, h: 18, n: 1 }); }
@@ -45,6 +45,7 @@ const ES = {
   equipos: () => { guerra([soldado(-0.20, 5, { color: colores[0], nombre: 'Ana', rel: 0.5 }), soldado(0.04, 4, { color: colores[1], nombre: 'Leo' }), soldado(0.22, 7, { color: colores[1], nombre: 'Sam', rel: -0.6, paso: 0.3 }), soldado(-0.03, 12, { color: colores[0], nombre: 'Luz', rel: 2.5, frente: false })]); avanza(6); },
 };
 const limpio = (v) => { E3(v); seed = 7; G.cur = IDX; G.cambioK = 1; G.t = 3; G.modo = null; gente = []; };
+const Q = +env.NITIDEZ || 1; // 2: capturas al tamaño real de la pantalla
 const foto = (x, x0) => { x.drawImage(fondo, x0, 0, W, H); x.drawImage(view, 0, 0, view.width, view.height, x0, 0, W, H); };
 const que = (process.argv[3] || 'tipos,cerca,duelo,equipos').split(','), vs = env.SOLO3D ? [1] : [0, 1];
 if (env.CAB) {
@@ -58,11 +59,11 @@ if (env.CAB) {
   }
 }
 if (env.MEDIR) {
-  const n = +env.MEDIR; g3.gl.drawElements = () => {}; Fi.limitar(n);
+  const n = +env.MEDIR; const VEZ = env.PIXELES ? 30 : 600; if (!env.PIXELES) g3.gl.drawElements = () => {}; Fi.limitar(n); // PIXELES=1: suma el dibujo hecho por software; sirve para comparar dos versiones, no para saber cuánto tarda un celular
   for (const que of ['zombis', 'combatientes']) for (const v of [0, 1, 0, 1]) {
     limpio(v); const l = () => (que === 'zombis' ? poner(Array.from({ length: n }, (_, k) => [(k - (n - 1) / 2) * 0.09, 4 + (k * 2.3) % 6, { fase: k, seed: k / n, tipo: ['walker', 'walker', 'runner', 'brute'][k % 4] }])) : guerra(Array.from({ length: n }, (_, k) => soldado((k - (n - 1) / 2) * 0.09, 4 + (k * 2.3) % 9, { color: colores[k % 2], vx: 1 })))), t = [];
-    l(); p(60); for (let k = 0; k < 600; k++) { if (k % 120 === 0) l(); for (const s of gente) { s.o3.t += 1 / 60; s.o3.paso = (s.o3.paso + 0.02) % 1; } const e = performance.now(); if (que === 'zombis') { En.maquetar(); En.dibujar(G.ctx); } else modo.dibujar(G.ctx); t.push(performance.now() - e); }
-    t.sort((a, b) => a - b); console.log(v ? '3D' : '2D', n, que + ': mediana', t[300].toFixed(2), 'ms, p95', t[570].toFixed(2), 'ms', v ? JSON.stringify(Fi.medidas) : '');
+    l(); p(env.PIXELES ? 6 : 60); for (let k = 0; k < VEZ; k++) { if (k % 120 === 0) l(); for (const s of gente) { s.o3.t += 1 / 60; s.o3.paso = (s.o3.paso + 0.02) % 1; } const e = performance.now(); if (que === 'zombis') { En.maquetar(); En.dibujar(G.ctx); } else modo.dibujar(G.ctx); t.push(performance.now() - e); }
+    t.sort((a, b) => a - b); console.log(v ? '3D' : '2D', n, que + ': mediana', t[VEZ >> 1].toFixed(2), 'ms, p95', t[Math.floor(VEZ * 0.95)].toFixed(2), 'ms', v ? JSON.stringify(Fi.medidas) : '');
   }
   process.exit(0);
 }
@@ -85,6 +86,6 @@ if (env.VIDEO) {
   }
   console.log(Fi.medidas); process.exit(0);
 }
-const c = createCanvas(W * vs.length * que.length, H), x = c.getContext('2d'); let i = 0;
+const c = createCanvas(W * vs.length * que.length * Q, H * Q), x = c.getContext('2d'); x.scale(Q, Q); let i = 0;
 for (const q of que) for (const v of vs) { limpio(v); ES[q](); foto(x, i++ * W); if (v) console.log(q, JSON.stringify(Fi.medidas)); }
 writeFileSync(process.argv[2], c.toBuffer('image/png')); console.log('error GL', g3.gl.getError()); process.exit(0);

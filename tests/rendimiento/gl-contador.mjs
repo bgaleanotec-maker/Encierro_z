@@ -34,7 +34,7 @@ export function contador(raiz) {
   let sig = 90000; const num = (k) => (/^TEXTURE(\d+)$/.test(k) ? 33984 + +k.slice(7) : sig++);
   const FIJAS = { TEXTURE_CUBE_MAP: 34067, TEXTURE_CUBE_MAP_POSITIVE_X: 34069, RGBA8: 32856, SRGB8_ALPHA8: 35908, RGBA16F: 34842, RGBA32F: 34836, RG8: 33323, R8: 33321, RGB8: 32849, SRGB8: 35907, DEPTH_COMPONENT: 6402, UNSIGNED_SHORT: 5123, SHORT: 5122, BYTE: 5120, INT: 5124, MAX_TEXTURE_IMAGE_UNITS: 34930 }; Object.assign(f, FIJAS);
   globalThis.self = globalThis;
-  globalThis.createImageBitmap = async (b) => { const i = await loadImage(Buffer.from(await b.arrayBuffer())); return { width: i.width, height: i.height, close() {} }; };
+  globalThis.createImageBitmap = async (b, o) => { if (b.width) return { width: o.resizeWidth, height: o.resizeHeight, close() {} }; const i = await loadImage(Buffer.from(await b.arrayBuffer())); return { width: i.width, height: i.height, close() {} }; };
   const oy = {}, lienzo = { style: {}, addEventListener: (t, g) => { (oy[t] = oy[t] || []).push(g); }, removeEventListener() {}, getContext: () => gl, get width() { return W; }, set width(v) { if (v !== W) cu.tamanos++; W = v; }, get height() { return H; }, set height(v) { if (v !== H) cu.tamanos++; H = v; } };
   const foto = createCanvas(8, 8), suma = (m) => [...m.values()].reduce((a, b) => a + b, 0);
   return {

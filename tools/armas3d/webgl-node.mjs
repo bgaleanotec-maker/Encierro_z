@@ -12,7 +12,7 @@ export async function lienzoGL(nodo, raizNapi) {
   const sub = gl.texSubImage2D.bind(gl);
   gl.texSubImage2D = (...a) => { const c = a[6]; return a.length === 7 && c && c.getContext ? sub(a[0], a[1], a[2], a[3], c.width, c.height, a[4], a[5], new Uint8Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer)) : sub(...a); };
   const lienzo = { style: {}, addEventListener() {}, removeEventListener() {}, getContext: () => gl, get width() { return W; }, set width(v) { W = v; rs.resize(W, H); }, get height() { return H; }, set height(v) { H = v; rs.resize(W, H); } };
-  globalThis.createImageBitmap = async (b) => { const i = await loadImage(Buffer.from(await b.arrayBuffer())); const c = createCanvas(i.width, i.height); c.getContext('2d').drawImage(i, 0, 0); return c; };
+  globalThis.createImageBitmap = async (b, o) => { if (b.width) { const c = createCanvas(o.resizeWidth, o.resizeHeight); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c; } const i = await loadImage(Buffer.from(await b.arrayBuffer())); const c = createCanvas(i.width, i.height); c.getContext('2d').drawImage(i, 0, 0); return c; };
   let sal = null;
   const imagen = () => {
     const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p);

@@ -4,7 +4,7 @@
 // Cada malla lleva en sus índices las tres versiones seguidas; extras.lod dice dónde empieza y cuánto mide cada una.
 // Las otras pinturas van como materiales sin usar ("pintura-oficina", "cabezaB-oficina"): el juego carga la que necesite.
 import { Document, NodeIO } from '@gltf-transform/core';
-import { EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization } from '@gltf-transform/extensions';
+import { EXTMeshoptCompression, EXTTextureAVIF, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier as S } from 'meshoptimizer';
 import { quantize, prune } from '@gltf-transform/functions';
 import fs from 'node:fs';
@@ -13,9 +13,9 @@ await MeshoptEncoder.ready; await MeshoptDecoder.ready; await S.ready;
 const LOD = [[0.34, 0.012], [0.12, 0.03]]; // parte de los triángulos y error máximo (de la malla)
 const d = new Document(), buf = d.createBuffer(), esc = d.createScene('personaje');
 d.getRoot().getAsset().generator = 'Encierro Z, tools/armas3d'; d.getRoot().getAsset().copyright = 'Diseño propio de Encierro Z';
-d.createExtension(EXTTextureWebP).setRequired(true);
+d.createExtension(EXTTextureAVIF).setRequired(true);
 const pesoTex = {};
-const tex = (dir, n, nombre) => { const b = fs.readFileSync(`${dir}/zombi_${n}.webp`); pesoTex[nombre] = b.length; return d.createTexture(nombre).setMimeType('image/webp').setImage(b); };
+const tex = (dir, n, nombre) => { const b = fs.readFileSync(`${dir}/zombi_${n}.avif`); pesoTex[nombre] = b.length; return d.createTexture(nombre).setMimeType('image/avif').setImage(b); };
 const acc = (tipo, arr) => d.createAccessor().setType(tipo).setArray(arr).setBuffer(buf);
 let piel = null; const cuenta = {};
 
@@ -34,7 +34,7 @@ function sumar(dir, prefijo) {
   const orm = tex(dir, 'orm', prefijo + 'orm'), normal = tex(dir, 'normal', prefijo + 'normal');
   const material = (n, color) => d.createMaterial(n).setBaseColorTexture(color).setNormalTexture(normal).setMetallicRoughnessTexture(orm).setOcclusionTexture(orm).setRoughnessFactor(1).setMetallicFactor(1);
   const base = tex(dir, 'color', prefijo + 'color'), mats = {};
-  for (const f of fs.readdirSync(dir).filter((x) => /^zombi_color_.*\.webp$/.test(x))) { const v = f.slice(12, -5); d.createMaterial((prefijo || 'pintura') + '-' + v).setBaseColorTexture(tex(dir, 'color_' + v, (prefijo || 'pintura') + '-' + v)); }
+  for (const f of fs.readdirSync(dir).filter((x) => /^zombi_color_.*\.avif$/.test(x))) { const v = f.slice(12, -5); d.createMaterial((prefijo || 'pintura') + '-' + v).setBaseColorTexture(tex(dir, 'color_' + v, (prefijo || 'pintura') + '-' + v)); }
   const grupos = new Map();
   for (const n in piezas) { const g = prefijo || piezas[n].malla || 'cuerpo'; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(n); }
   for (const [g, lista] of grupos) {
@@ -63,9 +63,9 @@ function sumar(dir, prefijo) {
 }
 sumar(T, '');
 if (extra) sumar(extra.split('=')[1], extra.split('=')[0]);
-await d.transform(quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12, pattern: /^(POSITION|NORMAL|TEXCOORD)(_\d+)?$/, quantizationVolume: 'scene', cleanup: false }), prune({ propertyTypes: ['Accessor'], keepAttributes: true, keepSolidTextures: true }));
+await d.transform(quantize({ quantizePosition: 12, quantizeNormal: 8, quantizeTexcoord: 12, pattern: /^(POSITION|NORMAL|TEXCOORD)(_\d+)?$/, quantizationVolume: 'scene', cleanup: false }), prune({ propertyTypes: ['Accessor'], keepAttributes: true, keepSolidTextures: true }));
 d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureAVIF, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 fs.writeFileSync(sal, await io.writeBinary(d));
 const tot = fs.statSync(sal).size;
 console.log(JSON.stringify({ total: tot, geometria: tot - Object.values(pesoTex).reduce((a, b) => a + b, 0), triangulos: cuenta, texturas: pesoTex }));

@@ -12,19 +12,18 @@ const PIEZAS = {
   magnum: ['base', 'tambor', 'martillo', 'mano', 'mira', 'silenciador', 'empunadura', 'recarga'],
 };
 for (const [a, piezas] of Object.entries(PIEZAS)) {
-  const { b, j } = leerGlb(`${a}/${a}.glb`), lig = leerGlb(`${a}/${a}-ligera.glb`);
+  const { b, j } = leerGlb(`${a}/${a}.glb`);
   ok(b.toString('latin1', 0, 4) === 'glTF', a + ': es un GLB');
-  ok(b.length < 880000, `${a}: pesa menos de 880 KB: ${b.length}`);
-  ok(lig.b.length < 540000, `${a}: la de gama media-baja pesa menos de 540 KB: ${lig.b.length}`);
+  ok(b.length < 560000, `${a}: pesa menos de 560 KB: ${b.length}`);
   const nom = j.nodes.map((x) => x.name);
   for (const k of piezas) ok(nom.includes(k), `${a}: pieza ${k}`);
   ok(j.nodes.every((x) => x.extras && x.extras.mueve), a + ': cada pieza dice con qué se mueve');
   ok(j.nodes.some((x) => x.extras.mueve === 'manoi'), a + ': trae la mano que recarga');
-  ok(j.images.every((i) => i.mimeType === 'image/webp') && j.images.length === 6, a + ': seis texturas WebP');
+  ok(j.images.every((i) => i.mimeType === 'image/avif') && j.images.length === 6, a + ': seis texturas AVIF');
   ok(triangulos(j) < 25000, `${a}: menos de 25.000 triángulos con todas sus piezas: ${triangulos(j)}`);
   ok(fs.existsSync(`${R}www/modelos/${a}/LICENCIA.md`), a + ': licencia al lado del modelo');
 }
-for (const [a, tope, mallas] of [['zombi', 1300000, ['cabeza', 'cabezaB', 'cuerpo']], ['soldado', 850000, ['cuerpo', 'equipo']]]) {
+for (const [a, tope, mallas] of [['zombi', 740000, ['cabeza', 'cabezaB', 'cuerpo']], ['soldado', 540000, ['cuerpo', 'equipo']]]) {
   const { b, j } = leerGlb(`${a}/${a}.glb`), m = j.nodes.filter((x) => x.extras && x.extras.malla);
   ok(b.length < tope, `${a}: pesa ${b.length}`);
   ok(m.map((x) => x.extras.malla).sort().join() === mallas.join(), a + ': mallas ' + m.map((x) => x.extras.malla));

@@ -474,7 +474,7 @@ function piesDesvanecidos(ctx, e) {
 // zombi (perspectiva y giro correctos), más oscuro bajo los pies, y una mancha tenue.
 const qc = { x: 0, y: 0, d: 0, s: 0 }, ql = { x: 0, y: 0, d: 0, s: 0 }, qr = { x: 0, y: 0, d: 0, s: 0 };
 let gradSombra = null, gradMancha = null;
-function sombraPiso(ctx, e, alpha) {
+export function sombraPiso(ctx, e, alpha, a3 = 1) { // a3: menos fuerte si la figura 3D además proyecta la suya
   const T = e.T, X = e.wx, Z = e.wz, sa = Math.sin(e.a), ca = Math.cos(e.a);
   const r = T.ancho * 0.8;
   if (!proyectar(X, -OJO, Z, qc, 0.1)) return false;
@@ -492,12 +492,12 @@ function sombraPiso(ctx, e, alpha) {
   }
   ctx.save();
   ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y);
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = alpha * a3;
   ctx.fillStyle = gradSombra;
   ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill();
   // oclusión bajo cada pie
   ctx.beginPath(); ctx.ellipse(-0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.ellipse(0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.fill();
-  if (mundo.sala) { // mancha arrastrada hacia el jugador
+  if (mundo.sala && e.seed !== undefined) { // mancha arrastrada hacia el jugador
     ctx.globalAlpha = alpha * 0.8;
     ctx.fillStyle = gradMancha;
     ctx.translate((e.seed - 0.5) * 0.5, -0.9);
@@ -546,7 +546,7 @@ function dibujarUno(ctx, e) {
   if (e.entra > 0) alpha *= 1 - e.entra / 0.6;
   if (alpha <= 0.01) return;
   // sombra en el piso, en perspectiva
-  if (!(sombras() && sombraPiso(ctx, e, alpha))) {
+  if (!(sombras() && sombraPiso(ctx, e, alpha, capaZombi.cuadro ? 0.7 : 1))) {
     const rx = T.ancho * 0.85 * e.s;
     const ry = rx * Math.max(0.08, Math.min(0.5, OJO / e.d * 0.4));
     ctx.globalAlpha = 0.38 * alpha;

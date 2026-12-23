@@ -85,6 +85,11 @@ def culata(p):
     P.mas(b, POLIMERO); P.mas(e, POLIMERO, 0.0120)
     z = p[:, 2]
     ax = np.abs(p[:, 0])
+    # apoyo de goma para la mejilla con surcos y dos bandas
+    y = p[:, 1]; t = np.clip((F(-0.030) - z) / F(0.270), 0, 1); lomo = F(-0.0275) - F(0.0400) * t - F(0.0060) * np.sin(t * 3.14)
+    P.mas(cruza(np.maximum(b - F(0.0016), np.abs(z + F(0.2100)) - F(0.0480)), lomo - F(0.0120) - y, 0.001), GOMA, 0.0008)
+    k = np.clip(np.round((z + F(0.2100)) / F(0.0080)), -5, 5); P.menos(np.maximum(np.maximum(np.abs(z + F(0.2100) - k * F(0.0080)) - F(0.0010), F(-0.0005) - b), ax - F(0.0100)), 0.0006)
+    for zz in (-0.1050, -0.1400): P.mas(np.maximum(np.maximum(np.abs(b - F(0.0010)) - F(0.0011), np.abs(z - F(zz)) - F(0.0045)), z + F(0.06)), GOMA, 0.0004)
     # moleteado en franjas donde apoya la mano atrás, y cantonera de goma
     k = np.clip(np.round((z + F(0.215)) / F(0.0062)), -4, 4)
     P.menos(np.maximum(np.maximum(np.abs(z + F(0.215) - k * F(0.0062)) - F(0.0011), F(0.0112) - ax), np.abs(p[:, 1] + F(0.0920)) - F(0.0170)), 0.0007)

@@ -5,9 +5,10 @@
 // arma), en el mismo orden de siempre. Cuándo se enciende y cuándo se apaga lo decide encender.js.
 import { capa3d } from '../gun.js';
 import { crearLuz } from './luz.js';
+import * as Mat from './materiales.js';
 
-// Una por arma. Agregar un arma = generar sus dos .glb (tools/armas3d) y sumarla aquí.
-const de = (n) => ({ url: `modelos/${n}/${n}.glb`, ligera: `modelos/${n}/${n}-ligera.glb` });
+// Una por arma. Agregar un arma = generar su .glb (tools/armas3d) y sumarla aquí.
+const de = (n) => ({ url: `modelos/${n}/${n}.glb` });
 export const MODELOS = { pistola: de('pistola'), escopeta: de('escopeta'), rifle: de('rifle'), magnum: de('magnum') };
 // índices de los grupos móviles de gun.js
 const GRUPO = { base: 0, corredera: 1, cargador: 2, manoi: 3, bomba: 4, tambor: 5, martillo: 6, gatillo: 7 };
@@ -25,7 +26,7 @@ export function equipoApto(g = globalThis) {
   if (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || '')) return false;
   return typeof g.WebGL2RenderingContext !== 'undefined';
 }
-/** Celular de gama media-baja: texturas a la mitad y menos píxeles. */
+/** Celular de gama media-baja: mismas descargas, pero en memoria las texturas van a la mitad y se pintan menos píxeles. */
 export function esLigero(g = globalThis) { const n = g.navigator || {}; return !!(n.deviceMemory && n.deviceMemory <= 4); }
 
 /**
@@ -78,10 +79,11 @@ const cuadro = () => new Promise((res) => (typeof requestAnimationFrame === 'fun
 export function pedir(id) {
   if (!r || !MODELOS[id] || listos.has(id)) return Promise.resolve(listos.get(id) || null);
   if (pidiendo.has(id)) return pidiendo.get(id);
-  const url = (ligera && MODELOS[id].ligera) || MODELOS[id].url, mio = r;
+  const url = MODELOS[id].url, mio = r;
   const p = (op.leer ? op.leer(url).then((b) => lector.parseAsync(b, '')) : lector.loadAsync(url)).then(async (g) => {
     if (r !== mio) return null;
-    const m = armar(g.scene);
+    const m = armar(g.scene); await achicar(m.texturas);
+    if (r !== mio) return null;
     if (!op.contexto) {
       for (const t of m.texturas) { await cuadro(); if (r !== mio) return null; r.initTexture(t); }
       await r.compileAsync(m.raiz, cam3, escena);
@@ -104,9 +106,20 @@ export function soltar() {
 }
 /** Suelta todo, WebGL incluido. preparar() empieza de nuevo. */
 export function soltarTodo() {
-  apagar();
+  apagar(); Mat.soltar();
   try { soltar(); if (r) { r.dispose(); if (!op.contexto) r.forceContextLoss(); } } catch (e) { /* ya no estaba */ }
   r = null; dentro = null; piso = 0; actual = null; luz = null; escena = null; lector = null; lienzo = null; pidiendo.clear();
+}
+
+/** Gama media-baja: texturas a la mitad, para que ocupen la cuarta parte de la memoria gráfica. */
+export async function achicar(texturas) {
+  if (!ligera || typeof createImageBitmap !== 'function') return;
+  for (const t of texturas) {
+    const i = t.image; if (!i || !(i.width > 300) || t.isDataTexture) continue;
+    const n = await createImageBitmap(i, { resizeWidth: i.width >> 1, resizeHeight: i.height >> 1, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null);
+    if (!n) continue; // sin recorte: se queda la grande
+    t.image = n; t.source.needsUpdate = true; t.needsUpdate = true; if (i.close) i.close();
+  }
 }
 
 function armar(raiz) {
@@ -120,6 +133,7 @@ function armar(raiz) {
     nodos.push({ o, propia, caja: [c.min.x, c.min.y, c.min.z, c.max.x, c.max.y, c.max.z], grupo: GRUPO[o.userData.mueve] || 0, mejora: o.userData.mejora || '', sin: o.userData.sin || '', apoyo: !!o.userData.apoyo, tela: o.material.name === 'mano' });
     o.matrixAutoUpdate = false; o.frustumCulled = false;
     const mt = o.material;
+    if (!mt.vestido) { mt.vestido = true; Mat.vestir(T, mt, mt.name === 'mano' ? { tela: 15, grano: 13, fuerza: 0.42, tono: 0.34 } : { tela: 34, grano: 38, fuerza: 0.16, tono: 0.12 }, luz); }
     if (mt.map) mt.map.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
     for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (mt[k]) texturas.add(mt[k]);
   });

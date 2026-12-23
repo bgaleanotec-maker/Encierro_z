@@ -140,7 +140,8 @@ def camisa(p):
     # mangas: anchas, con arrugas en el codo y rotas a medio antebrazo
     m = une(capsula(s, HOMBRO, CODO, .0600, .0520), capsula(s, CODO, CODO + (MUNECA - CODO) * F(.60), .0520, .0490), .02)
     an = np.arctan2(s[:, 2] - CODO[2], (s - CODO) @ v3(.80, .60, 0))
-    m = m - np.sin(t * 34 + 1.8 * np.sin(an + t * 3) + 6 * fbm(p, 15, 2)) * F(.0042) * (F(.35) + np.exp(-((t - 1.0) / .22) ** 2)) - gr * F(.020)
+    o = np.sin(t * 36 + 2.2 * np.sin(an + t * 3) + 7 * fbm(p, 13, 2)); o = np.sign(o) * np.abs(o) ** F(.65)
+    m = m - o * F(.0062) * (F(.22) + np.exp(-((t - 1.0) / .22) ** 2)) - np.sin(an * 3 + t * 8 + 6 * fbm(p, 10, 2)) * F(.0046) * (1 - np.exp(-((t - 1.0) / .22) ** 2)) - gr * F(.016)
     m = np.maximum(m, (t - np.where(lado, F(1.46), F(1.24)) - (fbm(p, 32, 2) - F(.5)) * F(.42)) * F(.18))
     f = une(np.maximum(f, s[:, 0] - F(.235)), m, .030)
     f = np.maximum(f, (F(.845) + (fbm(p * v3(1, .2, 1), 19, 3) - F(.5)) * F(.15) - y) * F(.8))
@@ -227,7 +228,8 @@ def pantalon(p):
     # arrugas: rodilla, ingle y la tela que se amontona sobre la bota
     an = np.arctan2(s[:, 2], s[:, 0] - F(.112))
     kn = np.exp(-((y - .505) / .075) ** 2); ab = np.exp(-((y - .135) / .060) ** 2); ig = np.exp(-((y - .860) / .070) ** 2)
-    d = d - np.sin(y * 125 + 2.1 * np.sin(an + y * 9) + 6 * fbm(p, 12, 2)) * F(.0052) * (kn * F(.8) + ab * F(1.25) + ig * F(.55) + F(.18)) - gr * F(.022)
+    o = np.sin(y * 118 + 2.4 * np.sin(an + y * 9) + 7 * fbm(p, 12, 2)); o = np.sign(o) * np.abs(o) ** F(.65)
+    d = d - o * F(.0066) * (kn * F(.85) + ab * F(1.2) + ig * F(.65) + F(.10)) - np.sin(an * 3 + y * 15 + 6 * fbm(p, 9, 2)) * F(.0052) * (1 - kn) * (1 - ab) - gr * F(.018)
     d = une(d, pe - gr * F(.014), .040)
     d = np.maximum(d, F(.052) + F(.018) * np.sin(an * 3 + lado * 2.0) - y)
     P.mas(d, JEAN)
@@ -356,7 +358,7 @@ def tono(p, m, conv, oc, z, var=''):
     ba = np.exp(-((X + .012) / .052) ** 2) * paso_s(y, 1.02, 1.36) * (zz > 0)
     he = np.exp(-(((X - .055) / .055) ** 2 + ((y - 1.120) / .100) ** 2)) * (zz > 0) + .8 * np.exp(-(((X + .112) / .05) ** 2 + ((y - .490) / .07) ** 2)) * (zz > 0) + .7 * np.exp(-(((X + .150) / .05) ** 2 + ((y - 1.42) / .06) ** 2))
     sa = np.clip((ba * 1.15 + he * 1.25 + (g1 - .5) * .9 + (g2 - .5) * .9 - {'': .42, 'oficina': .46, 'hospital': .40, 'corredor': .44, 'bruto': .24}[var]) * 3.2, 0, 1) * tela
-    col = mz(col, SANGRE_V * (.55 + .6 * g3)[:, None], sa * .93); rug = rug - .28 * sa
+    col = mz(col, SANGRE_V * (.55 + .6 * g3)[:, None], sa * .93); rug = rug * (1 - sa) + (.24 + .30 * g2) * sa                    # sangre húmeda: brilla
     mu = np.clip((.55 - oc) * 1.4, 0, 1)
     return col * (1 - .35 * mu)[:, None] * (1 - .28 * np.clip((g1 - .55) * 5, 0, 1) * tela)[:, None], np.clip(rug, .06, 1), met
 

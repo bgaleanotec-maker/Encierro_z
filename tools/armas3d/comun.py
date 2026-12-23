@@ -114,8 +114,9 @@ def manga(p, W0, dir, fin=0.40):
     c = p - W0 - t[:, None] * dir
     e1 = v3(1, 0, 0) - dir * dir[0]; e1 = (e1 / np.linalg.norm(e1)).astype(F); e2 = np.cross(dir, e1).astype(F)
     ang = np.arctan2(c @ e2, c @ e1)
-    pl = np.sin(t * 150 + 1.3 * np.sin(ang * 2 + 0.7) + 2.2 * np.sin(ang + t * 21)) * (0.0016 + 0.0016 * np.exp(-np.maximum(t - 0.08, 0) * 12))
-    pl = pl + 0.0022 * np.sin(ang * 3 + t * 34)
+    # pliegues con borde: apretados cerca del puño y más largos hacia el codo
+    o = np.sin(t * 118 + 1.5 * np.sin(ang * 2 + 0.7) + 2.4 * np.sin(ang + t * 21) + 5 * fbm(p, 30, 2)); o = np.sign(o) * np.abs(o) ** 0.65
+    pl = o * (0.0014 + 0.0030 * np.exp(-np.maximum(t - 0.09, 0) * 10)) + 0.0030 * np.sin(ang * 3 + t * 30 + 4 * fbm(p, 22, 2))
     d = capsula(p, W0 + dir * F(0.082), W0 + dir * F(fin + 0.02), 0.0352, 0.0560) - pl.astype(F) * np.clip((t - 0.086) / 0.03, 0, 1)
     d = np.maximum(np.maximum(d, F(0.070) - t), t - F(fin))
     P.mas(d, MANGA)

@@ -1,14 +1,11 @@
-"""PNG -> WebP y mallas .npz -> .uv para empacar.mjs. Uso: python texturas.py arma trabajo q_color q_normal q_orm lado_orm lado_mano"""
+"""PNG -> AVIF y mallas .npz -> .uv para empacar.mjs. Uso: python texturas.py arma trabajo [lado_orm] [lado_mano]"""
 import sys, json, importlib, numpy as np
-from PIL import Image
-T, qc, qn, qo, lo, lm = sys.argv[2], *map(int, sys.argv[3:8])
+from concurrent.futures import ThreadPoolExecutor
+from avif import guardar
+T, lo, lm = sys.argv[2], *map(int, (sys.argv[3:] + [512, 512])[:2])
 PARTES = [z.nombre for z in importlib.import_module(sys.argv[1]).PARTES]
-for a in ('arma', 'mano'):
-    for n, q in (('color', qc), ('normal', qn), ('orm', qo)):
-        im = Image.open(f'{T}/{a}_{n}.png')
-        l = min(im.width, lm if a == 'mano' else im.width, lo if n == 'orm' else im.width)
-        if im.width > l: im = im.resize((l, l), Image.BOX)
-        im.save(f'{T}/{a}_{n}.webp', quality=q, method=6, **({'use_sharp_yuv': True}))
+with ThreadPoolExecutor(4) as e:
+    list(e.map(lambda k: guardar(f'{T}/{k[0]}_{k[1]}.png', f'{T}/{k[0]}_{k[1]}.avif', k[1], min(lo if k[1] == 'orm' else 4096, lm if k[0] == 'mano' else 4096)), [(a, n) for a in ('arma', 'mano') for n in ('color', 'normal', 'orm')]))
 M = {}
 for n in PARTES:
     z = np.load(f'{T}/{n}.npz')

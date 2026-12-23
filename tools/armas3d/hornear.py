@@ -57,7 +57,8 @@ def alto(p, m, z):
     if i.any():
         x = p[i]
         a, b, c = x[:, 0] * .8 + x[:, 1] * .6, x[:, 2] * .9 - x[:, 1] * .45, 2 * np.pi / .0025
-        h[i] = .00024 * np.sin(a * c) * np.sin(b * c) + (fbm(x, 260, 3) - .5) * .0011
+        g = fbm(x * v3(1, 1.5, .8), 105, 3) - .5
+        h[i] = (fbm(x, 260, 3) - .5) * .0008 - np.exp(-(g / .030) ** 2) * .00055               # arrugas finas; el tejido lo pone el juego
     i = m == CUERO
     if i.any(): h[i] = (fbm(p[i], 900, 3) - .5) * .0006
     i = m == MANGA
@@ -67,7 +68,7 @@ def alto(p, m, z):
         t = (x - W0) @ br
         u1 = np.cross(br, v3(0, 0, 1) if abs(br[2]) < .8 else v3(0, 1, 0)); u1 = (u1 / np.linalg.norm(u1)).astype(F); u2 = np.cross(br, u1).astype(F)
         an = np.arctan2((x - W0) @ u1, (x - W0) @ u2)
-        h[i] = .00018 * np.sin((t + an * .042) * 2 * np.pi / .0030) + (fbm(x, 120, 3) - .5) * .0032
+        h[i] = (fbm(x, 120, 3) - .5) * .0030
     i = m == GOMA
     if i.any(): h[i] = (fbm(p[i], 1600, 2) - .5) * .00010
     return h
@@ -123,22 +124,26 @@ def tono(p, m, conv, oc, z):
     w = np.clip(w + rasg * (1 - w), 0, 1)
     col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .5) * (1 - w[:, None]) + v3(.62, .61, .58) * w[:, None]
     rug[i] = .31 + .20 * suc + .10 * (r2[i] - .5) - .06 * w
-    i = pon(POLIMERO, (.050, .051, .053), .60)
-    w = gasta(i, .24, .70) * .75
-    col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .55) + v3(.095, .093, .090) * w[:, None]
-    rug[i] = .60 + .18 * (r1[i] - .5) - .13 * w
+    i = pon(POLIMERO, (.030, .031, .033), .60)
+    # filos claros, rayones finos y polvo en las partes planas
+    w = np.clip(gasta(i, .20, .55) + np.clip((ray[i] - .68) * 7, 0, 1) * .40 * np.clip((r1[i] - .40) * 4, 0, 1), 0, 1); pv = np.clip((fbm(p[i], 60, 4) - .50) * 4, 0, 1)
+    col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .7) + v3(.130, .126, .120) * w[:, None] + v3(.040, .035, .027) * (pv * .55)[:, None]
+    rug[i] = .52 + .22 * pv + .14 * (r1[i] - .5) - .12 * w
     i = pon(CANON, (.60, .59, .57), .27, 1.0)
     col[i] *= (1 - .35 * np.clip((r1[i] - .45) * 3, 0, 1))[:, None]; rug[i] += .14 * (r2[i] - .3)
     i = pon(GOMA, (.034, .034, .035), .78)
     col[i] *= (1 + r1[i] * .6)[:, None]
-    i = pon(GUANTE, (.090, .090, .086), .84)
-    col[i] = col[i] * (1 + (r2[i] - .5)[:, None] * .7) + v3(.120, .112, .095) * (gasta(i, .25, .8) * .6)[:, None] + v3(.060, .050, .034) * (np.clip((r1[i] - .53) * 3, 0, 1) * .5)[:, None]
-    i = pon(CUERO, (.120, .088, .058), .62)
+    i = pon(GUANTE, (.052, .055, .058), .84)
+    col[i] = col[i] * (1 + (r2[i] - .5)[:, None] * .7) + v3(.150, .140, .118) * (gasta(i, .20, .62) * .8)[:, None] + v3(.060, .050, .034) * (np.clip((r1[i] - .53) * 3, 0, 1) * .5)[:, None]
+    i = pon(CUERO, (.175, .112, .060), .58)
     w = gasta(i, .20, .75) * .7
     col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * 1.0) + v3(.085, .070, .050) * w[:, None]
-    i = pon(MANGA, (.150, .152, .098), .93)
-    col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .8) * (1 + (r2[i] - .5)[:, None] * .35)
-    col[i] = col[i] * (1 - .45 * np.clip((fbm(p[i], 34, 3) - .56) * 6, 0, 1))[:, None]      # manchas viejas
+    i = pon(MANGA, (.165, .160, .108), .93)
+    if i.any():                                                                              # tres tonos, como el uniforme de Guerra
+        q = p[i] + v3(.008, .008, .008) * (fbm(p[i], 90, 2) - .5)[:, None] * 2
+        for k, (es, c, lim) in enumerate((((1, 1, 1.8), (.082, .092, .060), .505), ((1.2, 1, 1.6), (.118, .092, .058), .555), ((1, 1.3, 2.2), (.034, .038, .030), .620))):
+            t = np.clip((fbm(q * v3(*es) + v3(k * 3.7, 0, k), (26, 34, 50)[k], 2) - lim) * 40, 0, 1)[:, None]; col[i] = col[i] * (1 - t) + v3(*c) * t
+        col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .5) * (1 + (r2[i] - .5)[:, None] * .3) + v3(.050, .046, .034) * (gasta(i, .20, .7) * .8)[:, None]
     i = pon(INOX, (.56, .56, .555), .30, 1.0)
     w = gasta(i, .20, .55)
     col[i] = col[i] * (1 - .30 * np.clip((r1[i] - .47) * 3, 0, 1))[:, None] * (1 + .12 * w)[:, None]

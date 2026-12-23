@@ -22,16 +22,16 @@ Armas en 3D (archivo GLB) con Three.js, que el proyecto ya trae para el modo AR.
 
 ![Antes y después](realismo/armas-antes-despues.jpg)
 
-| | Archivo | Versión para 4 GB o menos | Triángulos con todas sus piezas |
+| | Archivo | Antes (normal + 4 GB o menos) | Triángulos con todas sus piezas |
 |---|---|---|---|
-| Pistola | 684 KB | 432 KB | 17.280 |
-| Escopeta | 810 KB | 510 KB | 22.146 |
-| Rifle | 853 KB | 530 KB | 23.292 |
-| Magnum | 751 KB | 475 KB | 17.872 |
+| Pistola | 404 KB | 684 KB + 432 KB | 17.280 |
+| Escopeta | 494 KB | 810 KB + 510 KB | 22.146 |
+| Rifle | 521 KB | 853 KB + 530 KB | 23.292 |
+| Magnum | 445 KB | 751 KB + 475 KB | 17.872 |
 
 - Cada archivo trae arma, mano derecha, mano de apoyo, mano que recarga (con su cargador, cartucho o balas) y las piezas de los cinco niveles.
 - **En la app** se cargan primero la que está en la mano y luego, de a una, las que el jugador lleva. **En la web** solo la que saque, para no gastar datos. Mientras una llega, se ve su dibujo de siempre.
-- Memoria de video de las texturas (cálculo): unos 17 MB por arma, 67 MB las cuatro; en la versión liviana, unos 6 y 25 MB.
+- Memoria de video de las texturas (cálculo): unos 16 MB por arma, 64 MB las cuatro; con 4 GB o menos, 4 y 16 MB.
 - El puño y la patada siguen en 2D.
 - **Diseño:** propio. El rifle tiene guardamanos de ocho lados y culata abierta; la escopeta, culata que cae; el revólver, cañón de seis caras. Ninguno copia un modelo real.
 
@@ -78,13 +78,15 @@ Three alcanza para una sola arma en pantalla. Unreal y Unity se descartan por pe
 ### Compresión
 
 - **Malla:** Meshopt. Su lector pesa poco y ya va dentro de `gltf.min.js`. Draco necesita otro decodificador y no justifica el cambio con 15.000 triángulos.
-- **Texturas:** WebP por ahora. KTX2 usa de 4 a 8 veces menos memoria de video (D), pero su lector suma unos 245 KB comprimidos (M) y las normales pesan más que en JPG (D). Conviene cuando haya varias armas o zombis en 3D a la vez. No se midió un KTX2 real: la versión disponible de la herramienta no lo genera.
+- **Texturas:** AVIF. En la pistola y el rival, con 43 % menos peso, el relieve se desvía 9 grados en promedio contra 9,6 en WebP. Lo leen Chrome y Android WebView desde la versión 85 y Safari desde iOS 16; con uno más viejo queda el dibujo de siempre. KTX2 usa de 4 a 8 veces menos memoria de video (D), pero su lector suma unos 245 KB comprimidos (M) y las normales pesan más que en JPG (D). Conviene cuando haya varias armas o zombis en 3D a la vez. No se midió un KTX2 real: la versión disponible de la herramienta no lo genera.
 
 ## Cómo queda inmersiva
 
 - **Luz del cuarto:** cada 0,4 s se mide la cámara reducida a 12×12 y se ajustan brillo, color y lado de la luz.
 - **Disparo:** el fogonazo ilumina el arma, el guante y la manga.
-- **Sombras:** van grabadas en la textura (contacto entre piezas). No hay sombra móvil sobre el piso ni sobre la mano.
+- **Sombras:** el contacto entre piezas va grabado en la textura. Las figuras proyectan su silueta en el piso (las cuatro más cercanas) y su cabeza, sus brazos y su rifle dan sombra sobre el cuerpo, salvo con 4 GB o menos.
+- **Trama de tela, poro de piel, borde de la ropa y pliegues sin sol:** los calcula `materiales.js`; no se descargan.
+- **Disparos:** el fogonazo del rival lo ilumina a él, y el del jugador, a quien tenga cerca.
 - **Retroceso, recarga, sonido, vibración, casquillos y humo:** los mismos de `gun.js`, con la misma posición. No se duplicó nada.
 
 ## Licencias y marcas
@@ -106,7 +108,7 @@ Diseño y texturas propios, hechos por código; ver `LICENCIA.md` en cada carpet
 - **Encendido (`www/js/armas3d/encender.js`):** ya jugando, mide 6 segundos con el dibujo de siempre; descarga Three y el arma que está en la mano; espera 3 segundos y mide otros 6 en 3D. Si el cuadro dura 12 % más y baja de 54 por segundo, vuelve al 2D y lo recuerda hasta la próxima versión.
 - **No se intenta:** sin WebGL2, con menos de 3 GB de memoria, con ahorro de datos, en 2G o 3G, o con "Ahorro de batería".
 - **Se pausa:** si el gobernador de calidad baja dos escalones. Vuelve tras 15 segundos bien; a la tercera pausa queda en 2D.
-- **Versión liviana:** con 4 GB o menos usa los archivos `-ligera.glb` y pinta menos píxeles.
+- **Versión liviana:** ya no hay archivos aparte. Con 4 GB o menos, el juego achica las texturas a la mitad al cargarlas (la cuarta parte de la memoria gráfica) y pinta menos píxeles.
 - **Foto del arma:** se conserva. Quieta, el 3D se pinta una vez dentro de la foto y se copia. Al disparar, recargar o girar rápido se pinta directo.
 - **Luz:** usa la muestra de 32 × 18 que `camera.js` ya toma; no vuelve a leer el video. En las primeras capturas de la muestra la medición no estaba actuando: el arma salía con la luz mínima. Aquí ya responde al brillo y al color.
 

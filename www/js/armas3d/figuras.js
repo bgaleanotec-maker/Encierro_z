@@ -10,6 +10,7 @@ import { capaAvatar } from '../avatares.js';
 import * as FJ from '../fisica-juego.js';
 import * as Visor from './visor.js';
 import * as Poses from './poses.js';
+import * as Mat from './materiales.js';
 
 export const MODELOS = { zombi: 'modelos/zombi/zombi.glb', soldado: 'modelos/soldado/soldado.glb' };
 export const TOPE = 8, TOPE_LIGERA = 5;   // figuras 3D a la vez; las más lejanas salen con el dibujo de siempre
@@ -40,6 +41,7 @@ export async function pedir(tipo) {
       const j = g.parser.json.materials;
       for (let i = 0; i < j.length; i++) if (/^(pintura|cabezaB)-/.test(j[i].name)) { const m = await g.parser.getDependency('material', i); t.pinturas.set(j[i].name, m.map); t.texturas.add(m.map); }
     }
+    await Visor.achicar(t.texturas); if (Visor.interno() !== mio) return false;
     t.libres.push(copia(t));
     if (!I.op.contexto) {
       for (const x of t.texturas) { await new Promise((s) => requestAnimationFrame(s)); if (Visor.interno() !== mio) return false; I.r.initTexture(x); }
@@ -87,7 +89,7 @@ function guardarAparte(t) {
 // Una geometría por nivel de detalle: comparten los mismos puntos y solo cambia el tramo de índices.
 function versiones(o, pos) {
   const l = o.userData.lod || [[0, o.geometry.index.count]];
-  return l.map(([ini, n]) => { const g = new T.BufferGeometry(); for (const k in o.geometry.attributes) g.setAttribute(k, o.geometry.attributes[k]); if (pos) g.setAttribute('position', pos); g.setIndex(o.geometry.index); g.setDrawRange(ini, n); return g; });
+  return l.map(([ini, n]) => { const g = new T.BufferGeometry(); for (const k in o.geometry.attributes) g.setAttribute(k, o.geometry.attributes[k]); if (pos) { g.setAttribute('position', pos); g.gordo = true; } g.setIndex(o.geometry.index); g.setDrawRange(ini, n); return g; });
 }
 // Cada punto se aleja del eje de sus huesos (y un poco por su normal): así la ropa y lo que hay debajo crecen parejo.
 const TRAMOS = { pelvis: 'vientre', vientre: 'pecho', pecho: 'cuello', cuello: 'cabeza', brazoD: 'antebrazoD', antebrazoD: 'manoD', brazoI: 'antebrazoI', antebrazoI: 'manoI', musloD: 'piernaD', piernaD: 'pieD', musloI: 'piernaI', piernaI: 'pieI' };
@@ -120,14 +122,16 @@ function copia(t) {
   raiz.traverse((n) => {
     if (!n.isSkinnedMesh) return;
     const o = t.mallas[n.userData.malla].o; hu = hu || o.skeleton.bones.map((b) => por[b.name]); sk = sk || new T.Skeleton(hu, o.skeleton.boneInverses);
-    n.material = o.material.clone(); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
+    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { tela: 38, grano: 46, fuerza: 0.50, tono: 0.42, capsulas: !I.ligera }, I.luz); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
   });
   return { raiz, m, z: Poses.esqueleto(hu), sirve: false, est: null };
 }
 
 // ---------------------------------------------------------------- cada tipo
 const numero = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-let Q0 = null, Q1, V0, S0, P0, MV, MM;
+let Q0 = null, Q1, V0, S0, P0, MV, MM, M3, V1, SO = null;
+// hacia dónde cae la sombra, en el mundo: metros por metro de alto. No gira con el celular.
+const CORRE = [0.22, -0.16];
 function vestirZombi(t, u, e, lod) {
   const id = e.T.id, par = id === 'runner' ? [numero(e.seed) < 0.5 ? 'cabeza' : 'cabezaB', 'corredor'] : id === 'brute' ? ['cabeza', 'bruto'] : e.bata ? ['cabeza', 'hospital'] : CAMINANTES[(numero(e.seed + 3) * CAMINANTES.length) | 0];
   const gordo = id === 'brute', [cab, pin] = par, f = e.flash > 0 ? 0.5 : 0;
@@ -174,9 +178,16 @@ function ubicarSoldado(u, f) {
   Q0.setFromAxisAngle(V0.set(0, 1, 0), fr);
   if (o.muerto) { const a = Poses.suave((o.tm - 0.05) / 0.48) * 1.45, l = (o.lado || 1) * 0.5; Q0.multiply(Q1.setFromAxisAngle(V0.set(1, 0, -l).normalize(), a)); P0.y += 0.13 * Math.sin(a); }
 }
+/** Lo que hace sombra sobre el cuerpo: cabeza, antebrazos y arma (o el otro brazo). */
+function capsula(u, i, a, b, r, k) {
+  const h = u.z.h, A = V0.setFromMatrixPosition(h[a].matrixWorld), B = V1; if (b) B.setFromMatrixPosition(h[b].matrixWorld); else B.set(k[0], k[1], k[2]).applyMatrix4(h[a].matrixWorld);
+  for (const n in u.m) { const c = u.m[n].cap; if (!c || !c.uCapA) continue; c.uCapA.value[i].set(A.x, A.y, A.z, r); c.uCapB.value[i].copy(B).sub(A); }
+}
+const comunes = (u) => { capsula(u, 0, 'cabeza', '', 0.085, [0, 0.13, 0]); capsula(u, 1, 'antebrazoD', 'manoD', 0.040); capsula(u, 2, 'antebrazoI', 'manoI', 0.040); };
 const HACER = {
-  zombi: { sirve: (e) => !!CUERPO[e.T.id], alto: (e) => e.T.alto, ancho: (e) => (e.T.id === 'brute' ? 0.62 : 0.60), vestir: vestirZombi, posar: (u, e) => Poses.posarZombi(u.z, e), ubicar: ubicarZombi, piso: (e) => e.muerto },
-  soldado: { sirve: (f) => !!f.o3, alto: () => 1.8, ancho: () => 0.5, vestir: vestirSoldado, posar: posarSoldado, ubicar: ubicarSoldado, piso: (f) => f.o3.muerto },
+  zombi: { sirve: (e) => !!CUERPO[e.T.id], alto: (e) => e.T.alto, ancho: (e) => (e.T.id === 'brute' ? 0.62 : 0.60), vestir: vestirZombi, posar: (u, e) => Poses.posarZombi(u.z, e), ubicar: ubicarZombi, piso: (e) => e.muerto, capsulas: comunes, fuego: () => null, vive: (e) => (e.muerto ? Math.max(0, 1 - e.tm * 0.25) : 1) },
+  soldado: { sirve: (f) => !!f.o3, alto: () => 1.8, ancho: () => 0.5, vestir: vestirSoldado, posar: posarSoldado, ubicar: ubicarSoldado, piso: (f) => f.o3.muerto,
+    capsulas: (u) => { comunes(u); capsula(u, 3, 'arma', '', 0.034, [0, 0.03, -0.45]); }, fuego: (u, f) => (f.o3.flash && !f.o3.muerto ? V1.set(0, 0.06, -0.62).applyMatrix4(u.z.h.arma.matrixWorld) : null), vive: () => 1 },
 };
 
 // ---------------------------------------------------------------- cuadro
@@ -185,14 +196,15 @@ function cuadro(tipo, lista, escala) {
   const t = tipos[tipo]; if (!t || !I || Visor.interno() !== I) return;
   t.de = null; // de dónde se copian: del lienzo compartido, salvo que otro tipo lo vaya a borrar
   const H = HACER[tipo], t0 = performance.now(), { r, escena, cam3 } = I;
-  if (!Q0) { Q0 = new T.Quaternion(); Q1 = new T.Quaternion(); V0 = new T.Vector3(); S0 = new T.Vector3(); P0 = new T.Vector3(); MV = new T.Matrix4(); MM = new T.Matrix4(); }
+  if (!Q0) { Q0 = new T.Quaternion(); Q1 = new T.Quaternion(); V0 = new T.Vector3(); S0 = new T.Vector3(); P0 = new T.Vector3(); MV = new T.Matrix4(); MM = new T.Matrix4(); M3 = new T.Matrix3(); V1 = new T.Vector3(); }
+  if (!SO || SO.T !== T) SO = Object.assign(Mat.sombra(T), { T });
   const v = [];
   for (const e of lista) {
     if (!e.vis || !H.sirve(e)) continue;
     const a = H.alto(e) * e.s, piso = H.piso(e), an = piso ? 1.15 : H.ancho(e);
     const z = e.s > 0 ? cam.focal / e.s : 9, c = z < 2.6 ? Math.min(4, z / Math.max(0.2, z - 0.75)) : 1; // muy cerca, los brazos estirados se ven mucho más grandes que el cuerpo
     const x0 = Math.max(-8, e.sx - a * an * c), x1 = Math.min(cam.W + 8, e.sx + a * an * c), y0 = Math.max(-8, e.sy - a * 1.14 * (c > 1 ? 1.15 : 1)), y1 = Math.min(cam.H + 8, e.sy + a * (piso ? 0.9 : c > 1 ? 1.2 : 0.30));
-    if (x1 - x0 >= 4 && y1 - y0 >= 4) v.push({ e, x0, y0, w: x1 - x0, h: y1 - y0, a, orden: e.d - (t.uso.has(e) ? 1.5 : 0) }); // la que ya va en 3D no cambia de dibujo a cada rato
+    if (x1 - x0 >= 4 && y1 - y0 >= 4) v.push({ e, som: 0.46 * H.vive(e), x0, y0, w: x1 - x0, h: y1 - y0, a, orden: e.d - (t.uso.has(e) ? 1.5 : 0) }); // la que ya va en 3D no cambia de dibujo a cada rato
   }
   if (v.length > tope) { v.sort((a, b) => a.orden - b.orden); v.length = tope; }
   for (const [e, u] of t.uso) if (!v.some((x) => x.e === e)) { u.sirve = false; if (lista.indexOf(e) < 0 || t.uso.size > tope * 2) { u.est = null; t.libres.push(u); t.uso.delete(e); } }
@@ -218,21 +230,31 @@ function cuadro(tipo, lista, escala) {
   // la cámara se queda quieta y se mueve el mundo: así la luz medida del cuarto llega igual al arma y a las figuras
   MV.set(cam.rx, 0, -cam.rz, 0, cam.ux, cam.uy, -cam.uz, 0, -cam.fx, -cam.fy, cam.fz, 0, 0, 0, 0, 1);
   r.autoClear = false; r.setScissorTest(false); r.setViewport(0, 0, LADO, alto); r.clear(); r.setScissorTest(true);
+  let sombras = 0; // solo las cuatro más grandes proyectan su figura; las demás llevan la mancha de siempre
   try {
     for (const q of v) {
       const e = q.e; let u = t.uso.get(e);
       if (!u) { u = t.libres.pop() || copia(t); t.uso.set(e, u); }
       const px = q.a * k, lod = px > LEJOS[0] ? 0 : px > LEJOS[1] ? 1 : 2;
       H.vestir(t, u, e, lod); u.par = !u.par; if (lod < 2 || u.par) H.posar(u, e); H.ubicar(u, e); // de lejos, la postura va a medio ritmo
-      u.raiz.matrix.copy(MV).multiply(MM.compose(P0, Q0, S0)); u.raiz.matrixWorldNeedsUpdate = true;
+      u.raiz.matrix.copy(MV).multiply(MM.compose(P0, Q0, S0)); u.raiz.matrixWorldNeedsUpdate = true; u.raiz.updateMatrixWorld(true);
+      if (!I.ligera && lod < 2) H.capsulas(u);
+      I.luz.disparo(H.fuego(u, e));
       const y = alto - q.y - q.ch;
       r.setViewport(q.x, y, q.cw, q.ch); r.setScissor(q.x, y, q.cw, q.ch);
       cam3.setViewOffset(cam.W, cam.H, q.x0 - (cam.cx - cam.W / 2), q.y0 - (cam.cy - cam.H / 2), q.w, q.h);
-      escena.add(u.raiz); r.render(escena, cam3); escena.remove(u.raiz);
+      escena.add(u.raiz);
+      if (q.som > 0 && lod < 2 && sombras++ < 4) { // primero la sombra del piso, con la malla de lejos
+        SO.u.uFuerza.value = q.som; SO.u.uSuelo.value.set(e.wx, -OJO + 0.004, -e.wz).applyMatrix4(MV); SO.u.uArriba.value.set(0, 1, 0).transformDirection(MV); SO.u.uCorre.value.set(CORRE[0], 0, CORRE[1]).applyMatrix3(M3.setFromMatrix4(MV));
+        const c = u.m.cuerpo, ma = c.material, ge = c.geometry, l = t.mallas.cuerpo, oc = []; for (const n in u.m) if (n !== 'cuerpo' && u.m[n].visible) { u.m[n].visible = false; oc.push(u.m[n]); }
+        c.material = SO.m; c.geometry = (ge.gordo ? l.gordo : l.geo)[Math.max(lod, l.geo.length - 2)]; r.render(escena, cam3); medidas.dibujos += r.info.render.calls; medidas.triangulos += r.info.render.triangles;
+        c.material = ma; c.geometry = ge; for (const x of oc) x.visible = true;
+      }
+      r.render(escena, cam3); escena.remove(u.raiz);
       medidas.dibujos += r.info.render.calls; medidas.triangulos += r.info.render.triangles;
       u.sirve = true; u.r = q;
     }
-  } finally { r.autoClear = true; Visor.salir(quien); }
+  } finally { I.luz.disparo(null); r.autoClear = true; Visor.salir(quien); }
   medidas.ms += (performance.now() - t0 - medidas.ms) * 0.05;
 }
 /** Copia una figura ya pintada. false = no está: sale el dibujo de siempre. */
