@@ -15,7 +15,7 @@ import * as Visor from './visor.js';
 
 // INTERRUPTOR: 'no' = apagadas para todos · 'auto' = si el celular puede. En la web, ?figuras3d=no | si (si: sin prueba).
 export const FIGURAS_3D = 'no';
-const CLAVE = 'sv.figuras3d.v1', RECUPERA = 15, PAUSAS = 2;
+const CLAVE = 'sv.figuras3d.v1', RECUPERA = 15, PAUSAS = 2, RESPIRO = 12; // RESPIRO: segundos para que la calidad se recupere con la mitad de figuras
 export const estado = { fase: 'no', motivo: 'apagadas', base: 0, con: 0, tope: 0, pausas: 0 };
 let F = Figuras, V = Visor, modo = FIGURAS_3D, medir = null, suma = 0, n = 0, salta = 0, bien = 0, turno = 0, mio = null, trae = '', fallidas = new Set();
 
@@ -48,8 +48,8 @@ export function revisar(o) {
   const activa = f === 'prueba' || f === 'lista', forzada = modo === 'si';
   if (activa && !capaZombi.cuadro) { no('error'); return; } // falló al dibujar y se apagó sola
   if (activa && !o.calidad && !forzada) {
-    if (f === 'prueba') { bajar(); return; }
-    F.apagar(); bien = 0; ir('pausa'); if (++estado.pausas > PAUSAS) no('calidad'); return;
+    if (f === 'lista') { F.apagar(); bien = 0; ir('pausa'); if (++estado.pausas > PAUSAS) no('calidad'); return; }
+    if (estado.tope === F.maximo()) { bajar(); return; } // con la mitad se espera al final de la prueba
   }
   if (f === 'pausa') { bien = o.calidad ? bien + 1 : 0; if (bien >= RECUPERA) { estado.tope = Math.max(3, Math.round(estado.tope * 0.6)); F.limitar(estado.tope); F.prender(); ir('lista'); } return; }
   if (f === 'espera') {
@@ -61,12 +61,12 @@ export function revisar(o) {
     if (!hay() || !F.medidas.figuras) return; // sin figuras a la vista no hay nada que medir
     if (salta > 0) { salta--; return; }
     const p = promedio(); if (p === null) return;
-    estado.con = p; if (p > medir.LENTO && p > estado.base * medir.PEOR) bajar(); else { ir('lista'); guardar({ si: estado.tope }); }
+    estado.con = p; if ((p > medir.LENTO && p > estado.base * medir.PEOR) || (!o.calidad && !forzada)) bajar(); else { ir('lista'); guardar({ si: estado.tope }); }
   } else if (f === 'lista') { const q = falta(); if (q && q !== trae) cargar(q, 'lista', true); }
 }
 // Va lento en la prueba: con la mitad de figuras, una sola vez; si tampoco, el dibujo de siempre y se recuerda.
 function bajar() {
-  if (estado.tope > 3 && estado.tope === F.maximo()) { estado.tope = Math.ceil(estado.tope / 2); F.limitar(estado.tope); salta = medir.ASIENTO; ir('prueba'); } else no('lento', true);
+  if (estado.tope > 3 && estado.tope === F.maximo()) { estado.tope = Math.ceil(estado.tope / 2); F.limitar(estado.tope); salta = RESPIRO; ir('prueba'); } else no('lento', true);
 }
 
 /** Al arrancar. medidas: las constantes de encender.js. o: para las pruebas (figurasModo, figuras, visor). */
@@ -79,5 +79,7 @@ export function iniciar(medidas, o = {}) {
   if (modo === 'auto' && g && g.v === CONFIG.versionCode && g.no) { ir('no', g.no); return false; }
   ir('espera'); return true;
 }
+/** ¿Están a la vista o llegando? */
+export function pesan() { return estado.fase === 'cargando' || estado.fase === 'prueba' || estado.fase === 'lista'; }
 /** Las armas se apagaron del todo: las figuras también. */
 export function cerrar() { if (estado.fase !== 'no') { turno++; trae = ''; F.soltar(); mio = null; ir('espera'); } }
