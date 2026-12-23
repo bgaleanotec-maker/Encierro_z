@@ -241,7 +241,7 @@ async function alTitulo() {
     if (c) {
       const b = c.querySelector('[data-pol="menu"]') || c.querySelector('[data-pol="volver"]') || c.querySelector('[data-acc="dlg-no"]') || c.querySelector('[data-acc="fin-gratis"]') || c.querySelector('[data-acc="cerrar"]')
         || (c.classList.contains('crec-capa') || c.classList.contains('aviso-luces') ? c.querySelector('.btn.primario') : null) || (c.classList.contains('cal-capa') ? $('calSaltar') : null)
-        || { pTutorial: $('tutSaltar'), pPausa: $('btnSalir'), pFin: $('btnMenuFin'), pNombre: $('btnNombreVolver'), pSala: $('btnSalaCancelar'), pApp: $('btnAppCerrar'), hud: $('btnPausa') }[c.id];
+        || { pTutorial: $('tutSaltar'), pPausa: $('btnSalir'), pFin: $('btnMenuFin'), pNombre: $('btnNombreVolver'), pSala: $('btnSalaCancelar'), pApp: $('btnAppCerrar'), pReto: c.querySelector('.btn.texto'), hud: $('btnPausa') }[c.id];
       if (b) tocar(b);
     }
     await avanzar(300, 50);
