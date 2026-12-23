@@ -49,12 +49,14 @@ export function crearLuz(T, r, escena) {
     sol.intensity = b * 2.9; color(sol.color, est.c, 0.85);
     sol.position.set(-0.45 + est.x * 0.9, 0.95, 0.5);
     cielo.intensity = b * 0.75; color(cielo.color, est.alto, 0.9); color(cielo.groundColor, est.bajo, 0.9); cielo.groundColor.multiplyScalar(0.45);
-    haciaSol.value.copy(sol.position).normalize(); borde.value.set(cielo.color.r, cielo.color.g, cielo.color.b).multiplyScalar(b * 1.5);
+    haciaSol.value.copy(sol.position).normalize(); borde.value.set(cielo.color.r, cielo.color.g, cielo.color.b).multiplyScalar(b * 1.5 + 1.9 * Math.max(0, 0.5 - b)); // con poca luz, más borde: la silueta tiene que leerse
   }
   aplicar();
 
   return {
     borde, sol: haciaSol,
+    /** 0 con buena luz; sube hasta 0,2 en la oscuridad. El rival se aclara con esto para que se lea de lejos. */
+    falta: () => Math.max(0, 0.5 - (0.22 + 0.42 * Math.sqrt(Math.min(1, est.luz)))),
     version: 0, // cambia cuando la luz cambió lo suficiente para notarse: la foto del arma se rehace
     /** muestra: { d, w, h, n } de camera.js, o null sin cámara. Se acerca de a poco; llamar cada segundo o menos. */
     medir(q) {
