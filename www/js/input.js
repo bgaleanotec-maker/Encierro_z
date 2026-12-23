@@ -1,5 +1,5 @@
 // Controles: botones táctiles multitoque, arrastre para girar, gestos, teclado y sacudida.
-import { G, recargar, cambiarArma, ciclarArma } from './game.js';
+import { G, recargar, cambiarArma, ciclarArma, acercado, cambiarAumento } from './game.js';
 import { arrastrar } from './aim.js';
 import { settings } from './settings.js';
 import { initAudio, sfxCura } from './audio.js';
@@ -15,7 +15,7 @@ const ultimoTap = { t: 0, x: 0, y: 0 };
 let ganchos = { pausa: null, ayuda: null };
 
 function sens() {
-  return 0.0042 * (settings.sens || 1) * (1 - G.ads * 0.45);
+  return 0.0042 * (settings.sens || 1) * (1 - G.ads * 0.45) * Math.min(1, 1.5 / acercado()); // con aumento, el dedo mueve lo mismo en pantalla
 }
 
 // Botones sostenidos registrados, para poder soltarlos todos al rotar la pantalla.
@@ -95,6 +95,7 @@ export function iniciarControles(opts) {
 
   botonSostenido($('btnDisparar'), () => { G.gatillo = true; }, () => { G.gatillo = false; });
   botonSostenido($('btnApuntar'), () => { G.apuntando = true; }, () => { G.apuntando = false; });
+  $('btnAumento').addEventListener('pointerdown', (e) => { e.preventDefault(); cambiarAumento(); });
   $('btnRecargar').addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); recargar(); });
   // granada: mantener = sacar el pasador y ver la trayectoria (la mecha corre); soltar = lanzar
   botonSostenido($('btnGranada'), granadaPresionar, () => Gr.soltar());

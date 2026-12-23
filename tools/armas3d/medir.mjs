@@ -5,7 +5,7 @@
 // Uso: GL=/carpeta/con/node_modules/x.js xvfb-run -a node tools/armas3d/medir.mjs
 import { createRequire } from 'node:module';
 const NAPI = '/opt/node-tools/node_modules/@napi-rs/canvas';
-const R = new URL('../../', import.meta.url).pathname;
+const R = process.env.R || new URL('../../', import.meta.url).pathname; // R=/otra/copia/ para comparar versiones
 const { instalar, el } = await import(R + 'tests/juego/dom.mjs');
 const { lienzoGL } = await import('./webgl-node.mjs');
 const W = 360, H = 800, ARMA = process.env.ARMA || 'pistola', IDX = { pistola: 0, escopeta: 1, rifle: 2, magnum: 3 }[ARMA];
@@ -28,6 +28,7 @@ let gl = 0; const de = g3.gl.drawElements.bind(g3.gl); g3.gl.drawElements = (...
 const quieto = () => { Z.limpiar(); G.porGenerar = 5; G.genT = 99; G.hp = 100; G.gatillo = false; };
 const ESC = {
   'en reposo': () => {},
+  'apuntando (con tiros)': (i) => { aim.dragYaw = Math.sin(i / 60 * 0.9) * 0.2; aim.dragPitch = 0; G.apuntando = true; G.gatillo = i % 30 < 2; G.inv[IDX].cargador = 12; },
   'jugando (girar, apuntar, 2 tiros por segundo)': (i) => { aim.dragYaw = Math.sin(i / 60 * 0.9) * 0.9; aim.dragPitch = Math.sin(i / 60 * 0.5) * 0.15; G.apuntando = i % 360 > 200; G.gatillo = i % 30 < 2; G.inv[IDX].cargador = 12; },
 };
 const mediana = (a) => a.sort((x, y) => x - y)[a.length >> 1];

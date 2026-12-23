@@ -95,6 +95,8 @@ const modo = {
   invulnerable() { return v.yo.invulT > 0 || (v.cuarto && !Cuarto.puedeRecibir()); },
   actualizar, dibujar, antesDeZombis, indicadores,
   disparo, finDisparo,
+  /** Rivales y compañeros a la vista, para la retícula de la mira (mira.js). */
+  blancos(f) { if (!v.cuarto) for (const j of coop.jugadores.values()) if (j.vis && j.vivo && j.conectado) f(j.hx, j.hy, j.hr, Math.min(j.bx0, j.hx - j.hr), j.hy - j.hr * 1.1, Math.max(j.bx1, j.hx + j.hr), j.by1, j.d, mismoEquipo(j.id)); },
   morir() { // también al desangrarse: cuenta para quien te hirió hace poco
     const reciente = v.ultimoAtacante && performance.now() - v.ultimoT < 12000;
     muerte(reciente ? v.ultimoAtacante : '', reciente ? v.ultimoArma : '');

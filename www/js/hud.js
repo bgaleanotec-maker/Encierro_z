@@ -16,6 +16,7 @@ export function iniciarHud() {
     alerta: $('alerta'), caido: $('caido'), dolor: $('dolor'),
     comp: $('companero'), compNombre: $('compNombre'), compVida: $('compVida'), compBajas: $('compBajas'),
     compEstado: $('compEstado'), compPunto: $('compPunto'), equipo: $('equipoPuntos'),
+    disparar: $('btnDisparar'), aumento: $('btnAumento'),
     ayuda: $('btnAyuda'), global: $('avisoGlobal'),
     vidasIco: $('vidasIco'), heridasIco: $('heridasIco'), feed: $('killFeed'),
     reap: $('reaparicion'), reapT: $('reapTitulo'), reapS: $('reapSub'), reapV: $('reapVidas'), observar: $('btnObservar'),
@@ -47,6 +48,7 @@ export function hudVida(hp, max) {
   ult.vida = v;
   el.vidaTexto.textContent = String(v);
   el.vidaRelleno.style.transform = `scaleX(${Math.max(0, v / max)})`;
+  el.vidaRelleno.classList.toggle('poca', v < max * 0.3);
 }
 
 export function hudPuntos(p, mult) {
@@ -90,7 +92,17 @@ export function hudMunicion(w, libre) {
   set('cargador', el.cargador, libre ? '∞' : String(w.cargador));
   set('reserva', el.reserva, libre ? '' : `/ ${w.reserva === Infinity ? '∞' : w.reserva}`);
   const bajo = !libre && w.cargador <= Math.ceil(w.def.cargador * 0.25);
-  if (ult.bajo !== bajo) { ult.bajo = bajo; el.cargador.classList.toggle('bajo', bajo); }
+  if (ult.bajo !== bajo) { ult.bajo = bajo; el.cargador.classList.toggle('bajo', bajo); el.disparar.classList.toggle('poca', bajo); }
+  // las balas van alrededor de DISPARAR: un trazo por bala
+  const tot = libre ? 1 : w.def.cargador, k = `${tot}|${libre ? 1 : w.cargador}`;
+  if (ult.anillo !== k) { ult.anillo = k; el.disparar.style.setProperty('--tot', String(tot)); el.disparar.style.setProperty('--bal', String(libre ? 1 : w.cargador / tot)); }
+}
+
+/** Mirando por el visor (mira.js) la pantalla queda limpia. aum: aumentos puestos (0 = no está mirando). */
+export function hudMira(aum) {
+  if (!el || ult.mira === aum) return;
+  if (!ult.mira !== !aum && document.body) document.body.classList.toggle('en-mira', !!aum);
+  ult.mira = aum; if (aum) el.aumento.textContent = aum + '×';
 }
 
 let tAviso = 0, tBanner = 0, tAlerta = 0, tGlobal = 0;

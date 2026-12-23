@@ -204,8 +204,9 @@ export function dibujar(ctx, d, escala) {
     n.o.visible = g.vis && visible(n, d);
     if (n.o.visible) n.o.matrix.copy(pasar(B, g.m, g.p[0], g.p[1], g.p[2], g.t[0], g.t[1], g.t[2])).multiply(n.propia);
   }
-  const ac = d.mejoras && d.mejoras.acabado, tono = ac === 'veterano' ? 0xffd9a0 : 0xffffff; // nivel 5: acero bronceado
-  if (m.tono !== tono) { m.tono = tono; for (const n of m.nodos) if (!n.tela) n.o.material.color.setHex(tono); }
+  // nivel 5: acero bronceado. Aspecto comprado en la tienda: su color sobre la pintura clara del arma
+  const ac = d.mejoras && d.mejoras.acabado, tono = ac && ac.cuerpo ? ac.cuerpo : ac === 'veterano' ? '#ffd9a0' : '#ffffff';
+  if (m.tono !== tono) { m.tono = tono; for (const n of m.nodos) if (!n.tela) { const c = n.o.material.color.set(tono); if (ac && ac.cuerpo) c.setRGB(Math.min(2, c.r / 0.56), Math.min(2, c.g / 0.515), Math.min(2, c.b / 0.425)); } }
   luz.fogonazo(d.flash, d.flX, d.flY, -d.flZ);
   r.render(escena, cam3);
   // WebGL cuenta desde abajo: el rectángulo pintado queda al pie del lienzo

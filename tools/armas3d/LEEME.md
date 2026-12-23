@@ -37,3 +37,9 @@ node empacar-personaje.mjs ../../www/modelos/zombi/zombi.glb TRABAJO_ZOMBI cabez
 
 - `capturas.mjs` (armas) y `capturas-figuras.mjs` (zombis y rival) sacan antes y después sin navegador; necesitan el paquete `gl` y `xvfb-run`.
 - `medir.mjs` compara la fluidez en simulación con el dibujo de siempre y con el 3D (`ARMA=rifle`).
+- `capturas-juego.mjs` saca el juego como se ve en la mano, de lado o de pie, con cámara, rivales y mira. Con `VIDEO=1` hace un guion fijo de 9 segundos, cuadro por cuadro. `R=/otra/copia` captura otra versión con la misma escena.
+
+## Pintura y rótulos
+
+- La pintura clara es el material `HUESO` de `comun.py`; `pinta()` marca dónde va y `rotulo()` escribe el código de cada arma (EZ·17, EZ·09, EZ·12). Son códigos inventados: nada de nombres ni siluetas de marcas reales.
+- El vidrio de la mira es `VIDRIO`, con reflejo de verde a ámbar. Los colores de cada material están en `tono()` (`hornear.py`).

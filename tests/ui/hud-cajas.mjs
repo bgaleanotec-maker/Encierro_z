@@ -45,15 +45,20 @@ export function cajasHud(h) {
   const mu = doc.querySelector('.municion'), fm = parseFloat(h.valor(mu.querySelector('b'), 'font-size'));
   C.municion = cajaAbs(h, mu, br, Math.max(ancho('ESCOPETA', 13), ancho('30', fm) + ancho('/ 150', 18)), 16 + fm);
   C.golpe = cajaAbs(h, $('btnGolpe'), V);
+  if (doc.body.classList.contains('en-mira')) { // con la mira puesta solo quedan estos cuatro botones y la pausa
+    C.aumento = cajaAbs(h, $('btnAumento'), br);
+    for (const n of Object.keys(C)) if (!/^(pausa|apuntar|disparar|recargar|aumento)$/.test(n)) delete C[n];
+  }
   return C;
 }
 
 const PANT = [[320, 568, ''], [360, 640, ''], [360, 584, 'con barra de Chrome'], [360, 640, 'con muesca y barra de gestos', { top: 32, bottom: 24 }], [412, 915, ''], [800, 360, ''], [640, 360, ''], [568, 320, ''], [640, 304, 'con barra de Chrome']];
-const REDONDO = /apuntar|vendar|botiquin|disparar|recargar|granada|bengala|golpe/;
-const BOTON = /pausa|arma|apuntar|ayuda|vendar|botiquin|disparar|recargar|granada|bengala|golpe/;
+const REDONDO = /aumento|apuntar|vendar|botiquin|disparar|recargar|granada|bengala|golpe/;
+const BOTON = /aumento|pausa|arma|apuntar|ayuda|vendar|botiquin|disparar|recargar|granada|bengala|golpe/;
 for (const zurdo of [false, true]) {
   doc.body.classList.toggle('zurdo', zurdo);
-  for (const [W, H, nota, sa] of PANT) {
+  for (const enMira of [false, true]) for (const [W, H, nota, sa] of PANT) {
+    doc.body.classList.toggle('en-mira', enMira);
     globalThis.innerWidth = W; globalThis.innerHeight = H;
     const h = new Hoja(css, W, H, { sa }), C = cajasHud(h), n = Object.keys(C), p = [];
     if (process.env.VER) for (const k of n) console.log(`     ${k.padEnd(9)} x ${C[k].x.toFixed(0)}…${(C[k].x + C[k].w).toFixed(0)}  y ${C[k].y.toFixed(0)}…${(C[k].y + C[k].h).toFixed(0)}  (${C[k].w.toFixed(0)}×${C[k].h.toFixed(0)})`);
@@ -73,7 +78,7 @@ for (const zurdo of [false, true]) {
     }
     const mira = { x: W / 2 - 34, y: H / 2 - 34, w: 68, h: 68 };
     for (const k of n) if (!C[k].soloSala && cruce(C[k], mira)) p.push(`${k} tapa la mira`);
-    ok(!p.length, `${W}×${H}${nota ? ' ' + nota : ''}${zurdo ? ', zurdo' : ''}${p.length ? ': ' + p.join(' · ') : ''}`);
+    ok(!p.length, `${W}×${H}${nota ? ' ' + nota : ''}${zurdo ? ', zurdo' : ''}${enMira ? ', con la mira' : ''}${p.length ? ': ' + p.join(' · ') : ''}`);
   }
 }
 console.log(mal ? `${mal} tamaño(s) con problemas` : 'Todo bien');

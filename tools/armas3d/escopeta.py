@@ -7,6 +7,9 @@ AP = Apoyo((0, -0.036, 0.342), 0.0215, brazo=(-0.75, -0.40, -0.55), alto=0.018)
 YC, YT = -0.0105, -0.0318      # eje del cañón y del tubo
 
 
+_EZ = rotulo('EZ·12', 0.0115)
+
+
 def cajon(p):
     P = Pieza(len(p))
     ax = np.abs(p[:, 0]); y, z = p[:, 1], p[:, 2]
@@ -17,6 +20,8 @@ def cajon(p):
     d = quita(d, caja(sim, (0.0154, -0.0335, 0.1080), (0.0010, 0.0062, 0.0800), 0.0008), 0.0008)   # rebaje lateral
     P.mas(d, ACERO)
     P.mas(cilindro(p, (0, YC, 0.190), (0, YC, 0.214), 0.0136, 0.0012), ACERO, 0.0012)       # collar del cañón
+    pinta(P, (ax > F(0.0125)) & (y < F(-0.0110)), HUESO, (ACERO,)); pinta(P, (ax > F(0.0125)) & (np.abs(y + F(0.0412)) < F(0.0010)), ROJO, (HUESO,))
+    pinta(P, (ax > F(0.0135)) & _EZ(np.where(p[:, 0] < 0, F(0.0720) - z, z - F(0.0140)), y + F(0.0395)), NEGRO, (HUESO,))
     # ventana de expulsión con el cerrojo adentro, y boca de carga por debajo
     P.menos(caja(p, (0.0110, -0.0175, 0.1200), (0.0080, 0.0088, 0.0370), 0.0022), 0.0006)
     P.menos(caja(p, (0, -0.0470, 0.1150), (0.0088, 0.0070, 0.0560), 0.0030), 0.0008)
@@ -85,6 +90,7 @@ def culata(p):
     P.mas(b, POLIMERO); P.mas(e, POLIMERO, 0.0120)
     z = p[:, 2]
     ax = np.abs(p[:, 0])
+    pinta(P, z < F(-0.0750), HUESO, (POLIMERO,)); pinta(P, np.abs(z + F(0.0760)) < F(0.0013), ROJO, (HUESO, POLIMERO))
     # apoyo de goma para la mejilla con surcos y dos bandas
     y = p[:, 1]; t = np.clip((F(-0.030) - z) / F(0.270), 0, 1); lomo = F(-0.0275) - F(0.0400) * t - F(0.0060) * np.sin(t * 3.14)
     P.mas(cruza(np.maximum(b - F(0.0016), np.abs(z + F(0.2100)) - F(0.0480)), lomo - F(0.0120) - y, 0.001), GOMA, 0.0008)
@@ -104,7 +110,7 @@ def bomba(p):
     d = caja(p, (0, -0.0360, 0.3450), (0.0215, 0.0190, 0.0850), 0.0100)
     d = cruza(d, ax * 0.70 - y * 0.714 - F(0.0462), 0.003)
     d = quita(d, caja(q, (0.0245, -0.0350, 0.3450), (0.0042, 0.0070, 0.0600), 0.0030), 0.0015)
-    P.mas(d, POLI2)
+    P.mas(d, HUESO); pinta(P, (z > F(0.4020)) & (((z + y * F(0.8) + ax * F(0.6)) / F(0.0130)) % 1 < F(0.5)), NEGRO, (HUESO,))
     k = np.clip(np.round((z - F(0.2830)) / F(0.0125)), 0, 10)
     P.menos(np.maximum(np.abs(z - F(0.2830) - k * F(0.0125)) - F(0.0019), F(-0.0020) - d), 0.0008)      # surcos de 2 mm
     P.menos(cilindro(p, (0, YT, 0.24), (0, YT, 0.45), 0.0103), 0.0004); P.menos(cilindro(p, (0, YC, 0.24), (0, YC, 0.45), 0.0110), 0.0004)

@@ -8,7 +8,7 @@ import numpy as np
 from sdf import *
 
 (ACERO, POLIMERO, CANON, GUANTE, MANGA, PINTURA, NARANJA, GOMA, CUERO, VIDRIO,
- INOX, MADERA, ROJO, LATON, POLI2, NEGRO) = range(16)
+ INOX, MADERA, ROJO, LATON, POLI2, NEGRO, HUESO) = range(17)
 
 
 @dataclass
@@ -245,6 +245,31 @@ def aro_gatillo(p, y, z, hy, hz, r, ancho, grosor=0.0019):
     r2 = np.abs(q2) - np.array([hy, hz], F) + F(r)
     an = np.sqrt((np.maximum(r2, 0) ** 2).sum(-1)) + np.minimum(r2.max(-1), 0) - F(r)
     return np.maximum(np.abs(an + F(grosor * 0.85)) - F(grosor), np.abs(p[:, 0]) - F(ancho)) - F(0.0004)
+
+
+def pinta(P, donde, mat, sobre=None, cerca=0.0012):
+    """Cambia el color de una zona sin tocar la forma. sobre: solo encima de estos materiales."""
+    c = donde & (np.abs(P.d) < F(cerca))
+    if sobre is not None: c &= np.isin(P.m, sobre)
+    P.m = np.where(c, np.int8(mat), P.m)
+
+
+def rotulo(texto, alto, puentes=True):
+    """Letras de plantilla: devuelve f(u, v) -> dentro, con u a lo largo y v hacia arriba, desde la esquina de abajo a la izquierda."""
+    from PIL import Image, ImageDraw, ImageFont
+    f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 160)
+    x0, y0, x1, y1 = f.getbbox(texto); im = Image.new('L', (x1 - x0 + 8, y1 - y0 + 8)); ImageDraw.Draw(im).text((4 - x0, 4 - y0), texto, font=f, fill=255)
+    a = np.asarray(im) > 128; a = a.copy(); k = alto / a.shape[0]
+    if puentes:                                                                              # cortes de plantilla, uno por letra
+        c = 0
+        for ch in texto:
+            w = int(f.getlength(ch)); a[:, c + w // 2 - 5: c + w // 2 + 6] = False; c += w
+    def en(u, v):
+        i, j = np.floor(a.shape[0] - v / F(k)).astype(int), np.floor(u / F(k)).astype(int)
+        ok = (i >= 0) & (i < a.shape[0]) & (j >= 0) & (j < a.shape[1])
+        return ok & a[np.clip(i, 0, a.shape[0] - 1), np.clip(j, 0, a.shape[1] - 1)]
+    en.largo = a.shape[1] * k
+    return en
 
 
 def simple(fn, mat):
