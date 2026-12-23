@@ -1566,7 +1566,7 @@ function mismoAspecto(j, m, esc, rec) {
 /** Error de un juego en la pose de ahora: el del peor de sus tramos. Deja puestas las transformaciones. */
 function errorJuego(j, tope) {
   let e = 0;
-  for (let i = 0; i < j.capas.length && e <= tope; i++) if (j.capas[i] && !(j.capas[i].g === G_TAMBOR && tamborGira())) e = Math.max(e, ajustar(j.capas[i]));
+  for (let i = 0; i < j.capas.length && e <= tope; i++) if (j.capas[i] && !(j.obra && i < j.i) && !(j.capas[i].g === G_TAMBOR && tamborGira())) e = Math.max(e, ajustar(j.capas[i]));
   return e;
 }
 function pesoCapas() {
@@ -1582,13 +1582,16 @@ function juegoNuevo(m, escF, esc, libre, rec) {
     if (!v || (otra && !ajeno) || (otra === ajeno && b.t < v.t)) { v = b; ajeno = otra; }
   }
   const tope = MEMORIA_CAPAS * cam.W * cam.H * esc * esc, lleno = BANCO.length >= 10 || pesoCapas() > tope * 0.75;
-  if (lleno && !ajeno && est.t - v.t < libre && v.t <= est.t) return null;
+  let sobra = null; // un juego a medio hacer que quedó abandonado se aprovecha siempre
+  for (let i = 0; i < BANCO.length && !sobra; i++) if (BANCO[i].obra) sobra = BANCO[i];
+  if (sobra) { v = sobra; ajeno = false; }
+  else if (lleno && !ajeno && est.t - v.t < libre && v.t <= est.t) return null;
   if (lleno && ajeno) for (let i = BANCO.length - 1; i >= 0; i--) if (BANCO[i] !== v && BANCO[i].m !== m) BANCO.splice(i, 1);
-  if (!lleno) { v = { m: null, rec: false, capas: [], luzC: null, i: 0, listo: false, reposo: false, alumbra: false, completo: 0, de: null, falta: new Float64Array(3), t: 0, esc: 0, escF: 0, F: 0, W: 0, H: 0, cal: 0, luz: 0 }; BANCO.push(v); }
+  if (!lleno && !sobra) { v = { m: null, rec: false, capas: [], luzC: null, i: 0, listo: false, obra: false, reposo: false, alumbra: false, completo: 0, de: null, falta: new Float64Array(3), t: 0, esc: 0, escF: 0, F: 0, W: 0, H: 0, cal: 0, luz: 0 }; BANCO.push(v); }
   else for (let i = 0; i < BANCO.length; i++) { BANCO[i].completo = 0; if (BANCO[i].de === v) BANCO[i].de = null; } // se fue uno: revisar si hacía falta
   const T = tramosDe(m, rec);
   v.m = m; v.rec = !!rec; v.esc = esc; v.escF = escF; v.de = null; v.F = F; v.W = cam.W; v.H = cam.H; v.cal = calidad * 4 + calidadFx(); v.luz = luzAmbiente.contraste;
-  v.i = 0; v.listo = v.reposo = v.alumbra = false; v.completo = 0; v.t = est.t; v.capas.length = T.length;
+  v.i = 0; v.listo = v.obra = v.reposo = v.alumbra = false; v.completo = 0; v.t = est.t; v.capas.length = T.length;
   for (let i = 0; i < T.length; i++) v.capas[i] = T[i].directo ? null : v.capas[i] || nuevaCapa();
   return v;
 }
@@ -1625,7 +1628,7 @@ function prepararCapas(ctx, m, lente, a) {
   let j = null, r = null;
   for (let i = 0; i < BANCO.length; i++) {
     const b = BANCO[i];
-    if (!mismoAspecto(b, m, esc)) continue;
+    if (b.obra || !mismoAspecto(b, m, esc)) continue;
     if (!b.listo) { j = b; break; }
     if (b.reposo && !r && errorJuego(b, TOL_CAPA) < TOL_CAPA * 0.35) r = b;
   }
@@ -1663,21 +1666,22 @@ function dibujarCapas(ctx, m, tol, tiro, lente, rec, sinApoyo, rapido) {
   }
   const luz = luzFlash, T = tramosDe(m, rec);
   luzFlash = 0; // la pone la foto de luz
-  if (tiro && e > TOL_NUEVA && Math.abs(est.ads - est.adsPrev) <= 0.004) { // lejos de las fotos que hay: una más en esta pose (cuesta lo que dibujarla directo)
-    // si nada de lo guardado sirve (subió a la mira sin soltar el gatillo), se cambia sin esperar
-    const n = juegoNuevo(m, esc * 0.75, esc, e > TOL_TIRO ? 0.25 : 3);
+  // Lejos de las fotos que hay (o recargando, con el arma ladeada y quieta): un juego más para esta pose. Se hace en obra,
+  // un tramo por cuadro desde el último, y mientras tanto los que faltan se dibujan directo: ningún cuadro cuesta de más.
+  if (rec ? !rapido && e > TOL_QUIETA * 2 : tiro && e > TOL_NUEVA && Math.abs(est.ads - est.adsPrev) <= 0.004) {
+    let n = null;
+    for (let i = 0; i < BANCO.length && !n; i++) if (BANCO[i].obra && mismoAspecto(BANCO[i], m, esc, rec)) n = BANCO[i];
+    if (n && errorJuego(n, 1e8) > (rec ? TOL_CAPA : TOL_NUEVA)) { n.i = T.length; }
+    // si nada de lo guardado sirve (subió a la mira sin soltar el gatillo), se cambia una sin esperar
+    if (!n && (n = juegoNuevo(m, rec ? esc : esc * 0.75, esc, rec || e > TOL_TIRO ? 0.25 : 3, rec))) { n.obra = true; n.i = T.length; if (n === conLuz) conLuz = null; }
     if (n) {
-      for (let i = 0; i < T.length; i++) if (n.capas[i]) { retratar(n.capas[i], m, T[i].desde, T[i].hasta, T[i].g, n.escF, lente && i === T.length - 1); }
-      if (n === conLuz) conLuz = null;
-      n.listo = true; n.de = conLuz; j = n; e = 0;
+      do n.i--; while (n.i > 0 && T[n.i].directo);
+      const u = T[n.i];
+      if (n.capas[n.i]) retratar(n.capas[n.i], m, u.desde, u.hasta, u.g, n.escF, lente && n.i === T.length - 1);
+      if (n.i === 0) { n.listo = true; n.obra = false; n.de = rec ? null : conLuz; }
+      j = n; e = 0;
     }
-  } else if (rec && !rapido && e > TOL_QUIETA * 2) { // el arma se queda quieta, ladeada, casi toda la recarga
-    const n = juegoNuevo(m, esc, esc, 0.25, true);
-    if (n) {
-      for (let i = 0; i < T.length; i++) if (n.capas[i]) retratar(n.capas[i], m, T[i].desde, T[i].hasta, T[i].g, n.escF, lente && i === T.length - 1);
-      n.listo = true; j = n; e = 0;
-    }
-  } else if (j && luz > 0.02 && eLuz > TOL_TIRO && e <= TOL_NUEVA) { retratarLuz(j, m, esc); conLuz = j; eLuz = 0; } // en el cuadro siguiente, para no cargar uno solo
+  } else if (j && luz > 0.02 && eLuz > TOL_TIRO && e <= TOL_NUEVA) { retratarLuz(j, m, esc); conLuz = j; eLuz = 0; } // en otro cuadro, para no cargar uno solo
   if (!j || e > (tiro ? TOL_TIRO : tol)) { luzFlash = luz; estadoCapas.directas++; estadoCapas.error = e; return false; }
   errorJuego(j, 1e9);
   j.t = est.t; estadoCapas.usadas++; estadoCapas.error = e;
@@ -1685,7 +1689,7 @@ function dibujarCapas(ctx, m, tol, tiro, lente, rec, sinApoyo, rapido) {
   for (let i = 0; i < T.length; i++) {
     if (lente && i === T.length - 1) ctx.restore(); // el último tramo trae el tubo, con su hueco ya recortado
     if (T[i].b && sinApoyo) continue;
-    if (j.capas[i] && !(T[i].g === G_TAMBOR && tamborGira())) copiarCapa(ctx, j.capas[i]); // girando, su brillo cambia: directo
+    if (j.capas[i] && !(j.obra && i < j.i) && !(T[i].g === G_TAMBOR && tamborGira())) copiarCapa(ctx, j.capas[i]); // girando, su brillo cambia: directo
     else for (let q = T[i].desde; q < T[i].hasta; q++) dibujarPieza(ctx, m.partes[q]);
   }
   luzFlash = luz;

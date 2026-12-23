@@ -84,10 +84,10 @@ de un celular):
 |---|---|---|
 | Arma quieta y 4 zombis a 4 m | 13,9 ms | 7,2 ms |
 | 4 zombis a 1,8 m con la cámara | 33,1 ms | 13,2 ms |
-| Disparando 3 tiros por segundo | 14,6 ms | 14,4 ms |
+| Disparando 3 tiros por segundo | 14,6 ms | 14,4 ms (ver «Disparar y recargar») |
 
 - **Foto del arma** (`gun.js`): en reposo se dibuja una vez y se copia siguiendo el balanceo. De 555 trazos y 61
-  degradados por cuadro (pistola) a 7 y 3. Al disparar, recargar o girar rápido se dibuja directo, como antes.
+  degradados por cuadro (pistola) a 7 y 3. Al disparar y recargar: ver más abajo.
   `tests/rendimiento/arma.mjs`.
 - **Pies desvanecidos** (`enemies.js`): solo pasa por el lienzo aparte la franja de los pies que se ve. Antes, dos
   pantallas enteras por cada zombi a menos de 2,4 m. `tests/rendimiento/pies.mjs`.
@@ -95,6 +95,72 @@ de un celular):
   `tests/punteria/punteria.mjs`.
 - **Brillo de la cámara**: se copia un cuadro del video cada 3 s con buena imagen (antes cada segundo).
 - **Sonidos**: tope de 48, 36 o 24 fuentes a la vez según la calidad. `tests/rendimiento/sonidos.mjs`.
+
+## Disparar y recargar (23 dic 2026)
+
+Medido con lienzo de verdad en este servidor (Skia en CPU, 720 × 1600, **sin GPU**, en Zombis sin cámara, un zombi o
+ninguno). Sirve para comparar antes y ahora; **no son cifras de un celular**. Milisegundos por cuadro: media / p95 / peor.
+
+| Escena | Antes | Ahora |
+|---|---|---|
+| Pistola quieta | 5,7 / 6,2 / 7,9 | 5,5 / 5,8 / 7,4 |
+| Pistola, 3 tiros por segundo | 12,3 / 15,9 / 21,4 | 6,4 / 7,8 / 8,8 |
+| Escopeta, 1 tiro por segundo | 13,5 / 19,9 / 23,6 | 9,5 / 13,7 / 18,7 |
+| Rifle a su cadencia | 25,0 / 26,5 / 29,5 | 14,9 / 19,3 / 20,7 |
+| Magnum, 1 tiro por segundo | 16,6 / 18,1 / 24,8 | 7,9 / 11,0 / 15,4 |
+| 4 zombis a 4 m y pistola, 3 por segundo | 14,8 / 19,1 / 23,6 | 9,4 / 11,4 / 14,1 |
+| 4 zombis a 4 m y rifle | 29,6 / 38,3 / 47,7 | 17,8 / 20,0 / 51,3 |
+
+El peor cuadro de la última fila es un arma que sube de nivel en plena ráfaga: cambia de aspecto y hay que
+fotografiarla otra vez (unos cinco cuadros).
+
+| Solo el arma, por cuadro (no depende del equipo) | Antes | Ahora |
+|---|---|---|
+| Trazos disparando (pistola · escopeta · rifle · magnum, de cadera) | 397 · 527 · 871 · 794 | 6 · 23 · 23 · 143 |
+| Peor cuadro del primer tiro, en trazos | 588 · 694 · 854 · 786 | 10 · 10 · 9 · 269 |
+| Trazos recargando | 630 · 631 · 791 · 809 | 181 · 263 · 308 · 308 |
+| Memoria creada y tirada por cuadro (pistola · rifle) | 346 · 737 KB | 29 · 12 KB |
+
+- **Fotos por tramos** (`gun.js`, «capas del arma»). La foto de antes solo servía con el arma quieta. Ahora el arma se
+  guarda en 2 a 5 fotos, una por cada parte que se mueve entera (armazón y mano, corredera o bomba, brazo de apoyo,
+  accesorios), y en el retroceso cada una se copia con la transformación que mejor la lleva a su sitio. La luz del
+  fogonazo sobre el metal es otra foto, a media resolución, que se suma.
+- **Listas antes del primer tiro.** Con el arma quieta se hace una foto por cuadro: las de reposo y las de las poses por
+  donde va a pasar el retroceso, calculadas con los mismos resortes. Si algo no se previó (subir a la mira sin soltar el
+  gatillo), se hace en plena ráfaga, un tramo por cuadro, y lo que falte se dibuja directo.
+- **Recargando** el arma se queda ladeada casi todo el tiempo: también sale de fotos. Cargador, tambor abierto y mano
+  izquierda se dibujan encima, como antes.
+- **Se ve igual.** `tests/rendimiento/disparo.mjs` dibuja la misma secuencia con fotos y pieza por pieza: la silueta
+  coincide en 94 a 99 % (tope de la prueba: 90 %) y el color a 1 a 4 de 255 en promedio (tope: 9 en el peor cuadro).
+- **Memoria**: 4 a 22 MB en fotos a 720 × 1600 (tope de la prueba: 28 MB); menos si el celular dice tener 2 GB o menos.
+- **Brillo del disparo en pantalla**: con la calidad al mínimo (escalones 2 a 4) alumbra la mitad de lejos. En el resto
+  no cambia: es una sola copia, pero llena la pantalla, y ahora es lo más caro de un tiro si no hay GPU.
+
+`node --expose-gc tests/rendimiento/disparo.mjs` · `node --expose-gc tests/rendimiento/basura.mjs`
+
+## Arranque
+
+El sitio publica `www/` sin construir. El navegador descubría los módulos por pisos: `main.js` pide 16, esos piden 40
+más… **cinco idas a la red, una tras otra**, antes de poder jugar.
+
+| | Antes | Ahora |
+|---|---|---|
+| Idas a la red para tener todo el código | 5 | 1 |
+| Módulos que se piden al abrir | 83 | 76 |
+| JavaScript (gzip) | 326 KB | 317 KB |
+| Código listo, 4G normal (120 ms de demora, 6 Mbps)¹ | 1,0 s | 0,5 s |
+| Código listo, señal mala (300 ms, 1,5 Mbps)¹ | 3,2 s | 1,9 s |
+
+¹ Cuenta hecha (idas × demora + peso ÷ velocidad), no medida en un celular.
+
+- **`<link rel="modulepreload">`** en `index.html` con todos los módulos. La lista la escribe `node scripts/precarga.mjs`:
+  hay que correrlo al agregar o quitar un `import`. Si queda vieja, el juego funciona igual (lo que falte se carga como
+  antes) y `tests/rendimiento/arranque.mjs` avisa qué falta. `npm run construir` la quita y pone la suya.
+- **El modo AR** (nueve módulos) solo se pide si el navegador trae WebXR.
+- **En los ratos libres del menú** se arman los modelos de las armas y los dibujos del fogonazo, la sangre y las
+  explosiones. Antes se hacían en el primer tiro o al cambiar de arma por primera vez.
+- Falta (en archivos que estaba cambiando otro equipo): cargar solo el idioma en uso (11 KB menos) y diferir Guerra en el
+  cuarto, la detección de personas y el QR hasta abrir una sala.
 
 ## Otras medidas que ya tiene el juego
 
@@ -112,4 +178,5 @@ de un celular):
 2. Que el gobernador no baje la calidad sin necesidad en un celular de gama alta (debe quedarse en Alta).
 3. Memoria total de la pestaña con la cámara encendida (meta ≤ 150 MB): `chrome://inspect` → Memory.
 4. Temperatura y batería en 15 minutos de juego (Ahorro debería durar notablemente más).
-5. Tiempo hasta poder jugar desde el enlace de WhatsApp con 4G (primera carga de 297 KB + íconos).
+5. Que en ráfaga de rifle no se note el paso de una foto a otra (Ajustes > Mostrar FPS, y mirar la corredera y la mira).
+6. Tiempo hasta poder jugar desde el enlace de WhatsApp con 4G (primera carga de 297 KB + íconos).
