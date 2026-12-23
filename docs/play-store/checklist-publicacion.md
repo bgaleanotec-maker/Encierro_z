@@ -23,7 +23,7 @@ Supone que abres la cuenta el 23 de diciembre y que Google la verifica en 2 a 4 
 
 | Decisión | Valor | Cuándo queda fija |
 |---|---|---|
-| Identificador (*package name*) | `co.cumpliasoft.encierroz` | **Al crear la app en la consola**, antes de subir nada. No se borra ni se reutiliza. |
+| Identificador (*package name*) | `com.encierroz.juego` (propuesto, falta tu confirmación) | **Al crear la app en la consola**, antes de subir nada. No se borra ni se reutiliza. |
 | Gratis o de pago | Gratis | Una vez ofrecida gratis, no puede pasar a ser de pago. Los cobros dentro de la app sí se agregan después. |
 | Tipo de cuenta | Personal | No se convierte en cuenta de empresa. Se abre otra y se transfiere el juego. |
 | Número de versión | Empieza en 1 | Cada paquete nuevo debe llevar un número mayor. Uno usado no se repite. |
@@ -37,7 +37,7 @@ Supone que abres la cuenta el 23 de diciembre y que Google la verifica en 2 a 4 
 
 1. Usa una cuenta de Google con verificación en dos pasos. Será la dueña del juego.
 2. Entra a https://play.google.com/console/signup y elige **personal**. Debes tener 18 años o más.
-3. Escribe el nombre de desarrollador. Sugerido: **Cumpliasoft Games**. No uses «S.A.S.» hasta que la sociedad exista.
+3. Escribe el nombre de desarrollador. Propuesta: **Encierro Studio**, pendiente de tu confirmación. Se puede cambiar después. No escribas ahí el nombre de tu sociedad.
 4. Paga los 25 USD, una sola vez, con tarjeta de crédito o débito a tu nombre. No reciben prepago. Si tus datos resultan inválidos, no los devuelven.
 5. Declara si eres comerciante (*trader*) para Europa y Reino Unido. La cuenta nueva lo pregunta al crearse. Vender dentro del juego de forma habitual apunta a que sí; la decisión es tuya. Si dices que sí, también se muestra tu **teléfono**.
 
@@ -59,12 +59,21 @@ Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin e
 3. Decide qué puede hacer en el juego quien tiene 16 o 17 años. Está en `clasificacion.md`, «Propuesta para el juego», y conviene resolverlo antes de publicar.
 4. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
 
+## Antes de crear la app: el identificador cambió
+
+El identificador **ya no es el anterior**, el que llevaba el nombre de tu sociedad. El propuesto es `com.encierroz.juego`. No sigas al paso 4 hasta que:
+
+1. Confirmes ese identificador.
+2. El juego esté compilado con él. Un paquete con el anterior no entra en la app nueva.
+
+Si la consola dice que ya está en uso, para y avísame: se elige otro y se cambia también en el juego.
+
 ## Paso 4. Crea la app
 
 *Home > Create app*
 
 1. Nombre: `Encierro Z: guerra y zombis`.
-2. Identificador: `co.cumpliasoft.encierroz`. **Revísalo letra por letra: aquí queda fijo.**
+2. Identificador: `com.encierroz.juego`. **Revísalo letra por letra: aquí queda fijo.**
 3. Idioma principal: español (Latinoamérica). Tipo: juego. Precio: gratis.
 4. Correo de contacto: el de soporte.
 5. Lee y decide las declaraciones: políticas para desarrolladores, leyes de exportación de Estados Unidos y términos de la firma de apps de Google Play.
@@ -90,7 +99,7 @@ En *Dashboard* aparece la lista. Las respuestas propuestas están en `seguridad-
 
 No metas aquí a los 12: quien acepta la prueba interna deja de ser elegible para la cerrada. Cuando termines, sal de la prueba interna desde el mismo enlace.
 
-**Usa un paquete compilado desde la versión del 22 de diciembre o una posterior, no el primer APK.** Aquel tenía fallos en el enlace, el invitado y la cámara. Antes de invitar a nadie, juega una Guerra a distancia entre dos celulares con redes distintas: es lo primero que promete la ficha y solo se ha probado con jugadores simulados.
+**Usa un paquete compilado después de cambiar el identificador a `com.encierroz.juego`. Los anteriores no sirven, y menos el primer APK.** Aquel tenía fallos en el enlace, el invitado y la cámara. Antes de invitar a nadie, juega una Guerra a distancia entre dos celulares con redes distintas: es lo primero que promete la ficha y solo se ha probado con jugadores simulados.
 
 De dónde sale el paquete: en GitHub, repositorio Encierro_z, *Actions > Android (AAB + APK) > Run workflow*. Descarga el archivo que termina en `release-aab` y descomprímelo. Los detalles están en `docs/compilar.md`.
 
@@ -147,7 +156,9 @@ Tu meta es el mundo entero. Casi todos se abren con un clic; estos piden algo an
 
 La primera ola sugerida es Colombia, Ecuador, Perú y Chile. Son los que ya revisé para 16 y 17 años; México pide revisar antes su ley civil. Los demás se abren al confirmar qué exigen para esa edad (`clasificacion.md`).
 
-## Cuando exista la SAS
+## Si algún día quieres pasarlo a una empresa
+
+No es obligatorio: el juego puede seguir en tu cuenta personal. En una cuenta de empresa, Play Store muestra el nombre de la sociedad. Si usas la que no quieres ver aquí, aparecerá.
 
 1. Pide el número D-U-N-S gratis. Tarda hasta 30 días.
 2. Abre una cuenta de empresa, otros 25 USD.

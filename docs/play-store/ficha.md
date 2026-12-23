@@ -8,7 +8,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 
 | Campo | Valor |
 |---|---|
-| Nombre de desarrollador | Cumpliasoft Games (propuesta; ver abajo) |
+| Nombre de desarrollador | Encierro Studio (propuesta; ver abajo) |
 | Tipo | Juego, gratis |
 | Categoría | Acción |
 | Etiquetas | Las más cercanas que ofrezca la lista de Google a: disparos, multijugador, zombis, supervivencia |
@@ -17,7 +17,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 | Política de privacidad | https://encierro-z.onrender.com/privacidad.html (dirección prevista; todavía no está publicada) |
 | Edad | 16 |
 
-**Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. Opciones sin «S.A.S.», porque la sociedad todavía no existe: **Cumpliasoft Games** (sugerido, coincide con `co.cumpliasoft.encierroz`), **Cumpliasoft** o **Encierro Studio**.
+**Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. Propuesta: **Encierro Studio**, con el identificador `com.encierroz.juego`. **Los dos esperan la confirmación de Brian.** El nombre legal de su sociedad no aparece en el juego, por decisión suya. En las búsquedas del 23 de diciembre de 2026 no salió ningún desarrollador ni app con esos nombres exactos.
 
 **Título.** Hay dos propuestas y las dos caben:
 
