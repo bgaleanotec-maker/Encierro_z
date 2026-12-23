@@ -14,6 +14,7 @@ import * as Amigos from './amigos.js';
 import * as Comp from './compartir.js';
 import * as Met from './metricas.js';
 import * as Inv from './invitaciones.js';
+import * as Pen from '../modos/penitencias.js';
 
 const $ = (id) => document.getElementById(id);
 export function textoRacha(n) { return n === 1 ? t('crec.reto.racha1') : t('crec.reto.racha', { n }); }
@@ -111,6 +112,7 @@ export function datosTarjeta(r) {
   const puntos = st.coop ? (st.equipo | 0) : (st.puntos | 0);
   const pr = Reto.progresoHoy(r.reto.estado);
   return {
+    paga: Pen.linea(st.pen, Pen.pierde(st)),
     versus, puntos, bajas, modo: r.modoTexto, esc: r.escTexto,
     enlace: Comp.enlaceJuego(),
     titulo: CONFIG.nombre,

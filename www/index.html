@@ -58,6 +58,7 @@
 <link rel="modulepreload" href="js/crecimiento/permisos.js">
 <link rel="modulepreload" href="js/crecimiento/post-partida.js">
 <link rel="modulepreload" href="js/crecimiento/reto-diario.js">
+<link rel="modulepreload" href="js/cubrirse.js">
 <link rel="modulepreload" href="js/cuenta.js">
 <link rel="modulepreload" href="js/deteccion/personas.js">
 <link rel="modulepreload" href="js/enemies.js">
@@ -82,6 +83,8 @@
 <link rel="modulepreload" href="js/modos/duelo.js">
 <link rel="modulepreload" href="js/modos/guerra-cuarto-calculo.js">
 <link rel="modulepreload" href="js/modos/guerra-cuarto.js">
+<link rel="modulepreload" href="js/modos/infeccion.js">
+<link rel="modulepreload" href="js/modos/penitencias.js">
 <link rel="modulepreload" href="js/modos/qr.js">
 <link rel="modulepreload" href="js/modos/registro.js">
 <link rel="modulepreload" href="js/modos/tarjeta.js">
@@ -252,6 +255,11 @@
     <a id="btnDescargar" class="btn primario grande" target="_blank" rel="noopener" data-i18n="app.descargar">Descargar la app</a>
     <button id="btnAppCerrar" class="btn texto" data-i18n="app.ahoraNo">Ahora no</button>
   </div>
+</section>
+
+<!-- El duelo que espera: el contenido lo pone www/js/modos/reto-ui.js -->
+<section id="pReto" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="retoTitulo" hidden>
+  <div class="tarjeta" id="retoCaja"><h2 id="retoTitulo">…</h2></div>
 </section>
 
 <!-- Sin la app (web pública): presentación sin enlace de sala y descarga al terminar (www/js/invitado.js) -->

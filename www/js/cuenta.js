@@ -45,6 +45,7 @@ function entrada(p) {
   if (p.da && p.da.ventaja) e.ventaja = p.da.ventaja;
   if (p.da && p.da.contenido) e.contenido = Object.freeze({ ...p.da.contenido });
   if (p.da && p.da.aspecto) { e.cosmetico = true; e.colores = Object.freeze({ ...p.da.aspecto }); }
+  if (p.da && p.da.sello) { e.cosmetico = true; e.sello = p.da.sello; }
   return Object.freeze(e);
 }
 export const CATALOGO = Object.freeze(Object.fromEntries(COBRO.productos.map((p) => [p.id, entrada(p)])));
@@ -213,7 +214,8 @@ function avisar() {
 }
 
 // ---------- paquetes, consumibles y aspectos (caché local) ----------
-// { activos: { municionInfinita: hastaMs }, consumibles: { kit: cargas }, aspectos: [ids], aspecto: id|null,
+// { activos: { municionInfinita: hastaMs }, consumibles: { kit: cargas }, aspectos: [ids comprados, también los sellos],
+//   aspecto: id|null (el de las armas), sello: id|null (el de victoria),
 //   entregados: [tokens de consumibles ya dados], ausentes: { id de aspecto: desde cuándo Google no lo lista } }
 function tienda(d = leerJSON(KEY_TIENDA)) {
   if (!d || typeof d !== 'object') d = {};
@@ -221,11 +223,12 @@ function tienda(d = leerJSON(KEY_TIENDA)) {
   if (d.activos && typeof d.activos === 'object') for (const [k, v] of Object.entries(d.activos)) if (Number.isFinite(v)) activos[k] = v;
   if (d.consumibles && typeof d.consumibles === 'object') for (const [k, v] of Object.entries(d.consumibles)) if (Number.isInteger(v) && v > 0) consumibles[k] = v;
   const aspectos = Array.isArray(d.aspectos) ? d.aspectos.filter((x) => CATALOGO[x] && CATALOGO[x].cosmetico) : [];
-  const aspecto = aspectos.includes(d.aspecto) ? d.aspecto : null;
+  const aspecto = aspectos.includes(d.aspecto) && CATALOGO[d.aspecto].colores ? d.aspecto : null;
+  const sello = aspectos.includes(d.sello) && CATALOGO[d.sello].sello ? d.sello : null;
   const entregados = Array.isArray(d.entregados) ? d.entregados.filter((x) => typeof x === 'string').slice(-60) : [];
   const ausentes = {};
   if (d.ausentes && typeof d.ausentes === 'object') for (const x of aspectos) if (d.ausentes[x] > 0) ausentes[x] = d.ausentes[x];
-  return { activos, consumibles, aspectos, aspecto, entregados, ausentes };
+  return { activos, consumibles, aspectos, aspecto, sello, entregados, ausentes };
 }
 function guardarTienda(s) { escribirJSON(KEY_TIENDA, s); avisar(); }
 
@@ -261,8 +264,21 @@ export function gastarConsumible(id, modo) {
 export function aspectos() { const s = tienda(); return { comprados: s.aspectos.slice(), puesto: s.aspecto }; }
 export function ponerAspecto(id) {
   const s = tienda();
-  if (id !== null && !s.aspectos.includes(id)) return false;
+  if (id !== null && (!s.aspectos.includes(id) || !CATALOGO[id].colores)) return false;
   s.aspecto = id; guardarTienda(s); return true;
+}
+// Sello de victoria (modos/sello.js): la animación que ve tu rival cuando le ganas. Solo se ve, no da ventaja.
+// 'cerco' es de todos; los demás se compran. El orden no se cambia: el duelo que espera guarda el número en el enlace.
+export const SELLOS = Object.freeze(['cerco', 'sirena', 'cuarentena', 'garra']);
+export function selloValido(id) { return SELLOS.includes(id) ? id : 'cerco'; }
+/** El sello que llevo puesto: 'cerco' si no he comprado (o me lo quité). */
+export function selloPuesto() { const s = tienda(); return s.sello ? selloValido(CATALOGO[s.sello].sello) : 'cerco'; }
+/** Id del producto del sello puesto, o null. */
+export function selloComprado() { return tienda().sello; }
+export function ponerSello(id) {
+  const s = tienda();
+  if (id !== null && (!s.aspectos.includes(id) || !CATALOGO[id].sello)) return false;
+  s.sello = id; guardarTienda(s); return true;
 }
 /** Colores del aspecto puesto ({ cuerpo, detalle }) o null. Cosmético: vale en todos los modos. */
 export function aspectoArma(modo) {
@@ -295,7 +311,7 @@ export function otorgar(id, info = {}, ahora = hora()) {
     s.consumibles[p.ventaja] = (s.consumibles[p.ventaja] | 0) + p.cargas;
   } else if (p.cosmetico) {
     if (!s.aspectos.includes(id)) s.aspectos.push(id);
-    if (!s.aspecto) s.aspecto = id;
+    if (p.sello) { if (!s.sello) s.sello = id; } else if (!s.aspecto) s.aspecto = id;
   }
   guardarTienda(s);
   return true;
@@ -572,6 +588,7 @@ function revisarAusentes(presentes, ahora = hora()) {
     s.aspectos = s.aspectos.filter((x) => x !== id);
     delete s.ausentes[id];
     if (s.aspecto === id) s.aspecto = null;
+    if (s.sello === id) s.sello = null;
     cambio = true;
   }
   if (cambio) guardarTienda(s);

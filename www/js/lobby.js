@@ -3,7 +3,7 @@
 // Agrega sus propios elementos dentro de las pantallas pNombre, pSala y pFin (no cambia su estructura).
 // Modos en la interfaz: Zombis (zonas) o Guerra; Guerra tiene "dónde" (mismo cuarto / a distancia), reglas
 // (todos contra todos / equipos), vidas, tiempo y, en el cuarto, área y detección de personas. Internamente:
-// modo 'zonas' | 'todos' | 'equipos' (a distancia) | 'cuarto' (+ reglas). En la sala del cuarto, código QR.
+// modo 'zonas' | 'todos' | 'equipos' | 'infeccion' (a distancia) | 'cuarto' (+ reglas). En la sala del cuarto, código QR.
 import * as Co from './coop.js';
 import * as Esc from './escenarios.js';
 import { t, onLang } from './i18n.js';
@@ -11,17 +11,20 @@ import { esc, estilos } from './modos/tarjeta.js';
 import { COLOR_EQUIPO, VIDAS, vidasValidas, TIEMPO } from './modos/versus.js';
 import * as Qr from './modos/qr.js';
 import * as Det from './deteccion/personas.js';
+import * as Pen from './modos/penitencias.js';
 
 const CLAVE = 'sv.sala.v1';
+const REGLAS = ['todos', 'equipos', 'infeccion']; // Infección solo a distancia
 export const opcionesSala = leer();
 function leer() {
-  const o = { modo: 'zonas', max: 8, mixto: false, vidas: VIDAS, reglas: 'todos', lugar: 'remoto', tiempo: TIEMPO, radio: 2, det: false };
+  const o = { modo: 'zonas', max: 8, mixto: false, vidas: VIDAS, reglas: 'todos', lugar: 'remoto', tiempo: TIEMPO, radio: 2, det: false, pen: 'ninguna' };
   try { Object.assign(o, JSON.parse(localStorage.getItem(CLAVE) || '{}')); } catch (e) { /* nada */ }
   if (!Co.MODOS.includes(o.modo)) o.modo = 'zonas';
   o.max = Math.max(2, Math.min(8, o.max | 0 || 8));
   o.mixto = !!o.mixto;
   o.vidas = vidasValidas(o.vidas);
-  if (o.reglas !== 'equipos') o.reglas = 'todos';
+  if (!REGLAS.includes(o.reglas) || (o.reglas === 'infeccion' && o.modo === 'cuarto')) o.reglas = 'todos';
+  o.pen = Pen.valida(o.pen);
   o.lugar = o.modo === 'cuarto' ? 'cuarto' : (o.lugar === 'cuarto' && o.modo === 'zonas' ? 'cuarto' : 'remoto');
   if (!Co.TIEMPOS.includes(o.tiempo | 0)) o.tiempo = TIEMPO;
   if (!Co.RADIOS.includes(+o.radio)) o.radio = 2;
@@ -33,32 +36,33 @@ function guardarOpciones() { try { localStorage.setItem(CLAVE, JSON.stringify(op
 /** Opciones elegidas para crear la sala. */
 export function opciones() {
   const o = opcionesSala;
-  return { modo: o.modo, max: o.max, mixto: o.mixto, vidas: o.vidas, reglas: o.reglas, tiempo: o.tiempo, radio: o.radio, det: o.det };
+  return { modo: o.modo, max: o.max, mixto: o.mixto, vidas: o.vidas, reglas: o.reglas, tiempo: o.tiempo, radio: o.radio, det: o.det, pen: o.pen };
 }
 /**
  * Cambia opciones (desde la interfaz, el selector de modos o pruebas). Si ya hay sala y soy anfitrión, avisa a todos.
- * o: { modo: 'zonas'|'todos'|'equipos'|'cuarto'|'guerra', lugar: 'cuarto'|'remoto', reglas: 'todos'|'equipos',
- *      max, mixto, vidas (0-5), tiempo (s), radio (m), det }
+ * o: { modo: 'zonas'|'todos'|'equipos'|'infeccion'|'cuarto'|'guerra', lugar: 'cuarto'|'remoto', reglas: 'todos'|'equipos'|'infeccion',
+ *      pen (penitencias.js), max, mixto, vidas (0-5), tiempo (s), radio (m), det }
  */
 export function elegir(o) {
   const s = opcionesSala;
   if (o && o.modo === 'guerra') o = Object.assign({}, o, { modo: s.lugar === 'cuarto' ? 'cuarto' : s.reglas });
   if (o && Co.MODOS.includes(o.modo)) {
     s.modo = o.modo;
-    if (o.modo === 'todos' || o.modo === 'equipos') { s.reglas = o.modo; s.lugar = 'remoto'; }
-    if (o.modo === 'cuarto') s.lugar = 'cuarto';
+    if (REGLAS.includes(o.modo)) { s.reglas = o.modo; s.lugar = 'remoto'; }
+    if (o.modo === 'cuarto') { s.lugar = 'cuarto'; if (s.reglas === 'infeccion') s.reglas = 'todos'; }
   }
-  if (o && (o.reglas === 'todos' || o.reglas === 'equipos')) { s.reglas = o.reglas; if (s.modo === 'todos' || s.modo === 'equipos') s.modo = o.reglas; }
-  if (o && (o.lugar === 'cuarto' || o.lugar === 'remoto')) { s.lugar = o.lugar; if (s.modo !== 'zonas') s.modo = o.lugar === 'cuarto' ? 'cuarto' : s.reglas; }
+  if (o && REGLAS.includes(o.reglas) && !(o.reglas === 'infeccion' && s.modo === 'cuarto')) { s.reglas = o.reglas; if (REGLAS.includes(s.modo)) s.modo = o.reglas; }
+  if (o && (o.lugar === 'cuarto' || o.lugar === 'remoto')) { s.lugar = o.lugar; if (o.lugar === 'cuarto' && s.reglas === 'infeccion') s.reglas = 'todos'; if (s.modo !== 'zonas') s.modo = o.lugar === 'cuarto' ? 'cuarto' : s.reglas; }
   if (o && o.max) s.max = Math.max(2, Math.min(8, o.max | 0));
   if (o && 'mixto' in o) s.mixto = !!o.mixto;
   if (o && 'vidas' in o) s.vidas = vidasValidas(o.vidas);
   if (o && 'tiempo' in o && Co.TIEMPOS.includes(o.tiempo | 0)) s.tiempo = o.tiempo | 0;
   if (o && 'radio' in o && Co.RADIOS.includes(+o.radio)) s.radio = +o.radio;
   if (o && 'det' in o) s.det = !!o.det;
+  if (o && 'pen' in o) s.pen = Pen.valida(o.pen);
   guardarOpciones();
   if (Co.coop.s && Co.coop.host) {
-    Co.configurar({ modo: s.modo, mixto: s.mixto, vidas: s.vidas, reglas: s.reglas, tiempo: s.tiempo, radio: s.radio, det: s.det });
+    Co.configurar({ modo: s.modo, mixto: s.mixto, vidas: s.vidas, reglas: s.reglas, tiempo: s.tiempo, radio: s.radio, det: s.det, pen: s.pen });
   }
   pintarFormulario();
   pintarSala();
@@ -80,6 +84,7 @@ function estilosGuerra() {
 .md-qr{display:grid;justify-items:center;gap:4px;margin:6px 0}
 .md-qr canvas{width:180px;height:180px;image-rendering:pixelated;border-radius:8px;background:#fff}
 .md-qr[hidden]{display:none}
+.md-pen select{max-width:60%}
 `;
   (document.head || document.body).appendChild(st);
 }
@@ -128,7 +133,8 @@ function htmlModos(nombre, actual) {
   const pill = (n, v, sel, txt) => `<label class="md-pill${sel ? ' sel' : ''}"><input type="radio" name="${n}" value="${v}"${sel ? ' checked' : ''}><span>${esc(txt)}</span></label>`;
   h += `<div class="md-op"><span>${esc(t('modo.lugar'))}</span><span class="md-pills">${pill(nombre + 'Lugar', 'cuarto', lugar === 'cuarto', t('modo.cuarto'))}${pill(nombre + 'Lugar', 'remoto', lugar === 'remoto', t('modo.remoto'))}</span></div>`;
   h += `<p class="md-cuenta">${esc(t(lugar === 'cuarto' ? 'modo.cuarto.x' : 'modo.remoto.x'))}</p>`;
-  h += `<div class="md-op"><span>${esc(t('modo.reglas'))}</span><span class="md-pills">${pill(nombre + 'Reglas', 'todos', reglas === 'todos', t('modo.todos'))}${pill(nombre + 'Reglas', 'equipos', reglas === 'equipos', t('modo.equipos'))}</span></div>`;
+  h += `<div class="md-op"><span>${esc(t('modo.reglas'))}</span><span class="md-pills">${pill(nombre + 'Reglas', 'todos', reglas === 'todos', t('modo.todos'))}${pill(nombre + 'Reglas', 'equipos', reglas === 'equipos', t('modo.equipos'))}${lugar === 'remoto' ? pill(nombre + 'Reglas', 'infeccion', reglas === 'infeccion', t('modo.infeccion')) : ''}</span></div>`;
+  if (reglas === 'infeccion') h += `<p class="md-cuenta">${esc(t('modo.infeccion.x'))}</p>`;
   return h;
 }
 function htmlTiempo(id, s, modo) {
@@ -144,15 +150,20 @@ function htmlCuarto(idRadio, idDet, o, modo) {
   return h;
 }
 function htmlMixto(id, on, modo) {
-  if (modo === 'zonas' || modo === 'cuarto') return '';
+  if (modo === 'zonas' || modo === 'cuarto' || modo === 'infeccion') return '';
   return `<label class="md-op"><span>${esc(t('modo.mixto'))}</span><input type="checkbox" id="${id}"${on ? ' checked' : ''}></label>`;
 }
 // Guerra (todos / equipos): vidas por jugador, de 1 a 5, o sin límite (gana quien llegue al límite de bajas).
 function htmlVidas(id, n, modo) {
-  if (modo === 'zonas') return '';
+  if (modo === 'zonas' || modo === 'infeccion') return '';
   let ops = `<option value="0"${n === 0 ? ' selected' : ''}>${esc(t('modo.vidasSinLimite'))}</option>`;
   for (let i = 1; i <= 5; i++) ops += `<option value="${i}"${i === n ? ' selected' : ''}>${i}</option>`;
   return `<label class="md-op"><span>${esc(t('modo.vidas'))}</span><select id="${id}">${ops}</select></label>`;
+}
+// «El que pierde…»: la penitencia, en todas las reglas de Guerra.
+function htmlPen(id, pen, modo) {
+  if (!esGuerra(modo)) return '';
+  return `<label class="md-op md-pen"><span>${esc(t('pen.titulo'))}</span><select id="${id}">${Pen.opciones(pen, esc)}</select></label>`;
 }
 // Escenario de la sala: lo elige el anfitrión y se aplica a todos.
 function htmlEscenario(id) {
@@ -165,9 +176,11 @@ function textoVidas(n) { return n > 0 ? t('modo.vidasN', { n }) : t('modo.vidasS
 export function resumenModo(c) {
   if (c.modo === 'zonas') return `${t('modo.zonas')} · ${t('esc.' + Esc.idActual())}`;
   const partes = [t('modo.guerra'), t(c.modo === 'cuarto' ? 'modo.cuarto' : 'modo.remoto'), t('modo.' + (c.modo === 'cuarto' ? c.reglas : c.modo))];
-  if (c.modo !== 'cuarto' && c.mixto) partes.push(t('modo.mixtoCorto'));
-  partes.push(textoVidas(c.vidas), t('modo.tiempoN', { n: (c.tiempo || TIEMPO) / 60 }));
+  if ((c.modo === 'todos' || c.modo === 'equipos') && c.mixto) partes.push(t('modo.mixtoCorto'));
+  if (c.modo !== 'infeccion') partes.push(textoVidas(c.vidas));
+  partes.push(t('modo.tiempoN', { n: (c.tiempo || TIEMPO) / 60 }));
   if (c.modo !== 'cuarto') partes.push(t('esc.' + Esc.idActual()));
+  if (Pen.texto(c.pen)) partes.push(`${t('pen.titulo')}: ${Pen.texto(c.pen)}`);
   return partes.join(' · ');
 }
 
@@ -178,12 +191,13 @@ function pintarFormulario() {
   for (let i = 2; i <= 8; i++) maxOps += `<option value="${i}"${i === o.max ? ' selected' : ''}>${i}</option>`;
   form.innerHTML = `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModo', o.modo)}</div>` +
     htmlMixto('mdMixto', o.mixto, o.modo) + htmlVidas('mdVidas', o.vidas, o.modo) + htmlTiempo('mdTiempo', o.tiempo, o.modo) +
-    htmlCuarto('mdRadio', 'mdDet', o, o.modo) +
+    htmlCuarto('mdRadio', 'mdDet', o, o.modo) + htmlPen('mdPen', o.pen, o.modo) +
     `<label class="md-op"><span>${esc(t('modo.maxJugadores'))}</span><select id="mdMax">${maxOps}</select></label>`;
-  cablearOpciones(form, 'mdModo', 'mdMixto', 'mdVidas', 'mdTiempo', 'mdRadio', 'mdDet');
+  cablearOpciones(form, 'mdModo', 'mdMixto', 'mdVidas', 'mdTiempo', 'mdRadio', 'mdDet', 'mdPen');
   escuchar(form, '#mdMax', 'change', (e) => elegir({ max: +e.target.value }));
 }
-function cablearOpciones(raiz, nModo, idMixto, idVidas, idTiempo, idRadio, idDet) {
+function cablearOpciones(raiz, nModo, idMixto, idVidas, idTiempo, idRadio, idDet, idPen) {
+  escuchar(raiz, '#' + idPen, 'change', (e) => elegir({ pen: e.target.value }));
   escuchar(raiz, `input[name="${nModo}"]`, 'change', (e) => elegir({ modo: e.target.value }));
   escuchar(raiz, `input[name="${nModo}Lugar"]`, 'change', (e) => elegir({ lugar: e.target.value }));
   escuchar(raiz, `input[name="${nModo}Reglas"]`, 'change', (e) => elegir({ reglas: e.target.value }));
@@ -239,7 +253,7 @@ export function estadoSala() {
   const c = Co.coop;
   return {
     modo: c.modo, mixto: c.mixto, max: c.max, vidas: c.vidas, jugadores: l, listos: l.filter((p) => p.listo).length,
-    reglas: c.reglas, tiempo: c.tiempo, radio: c.radio, det: c.det,
+    reglas: c.reglas, tiempo: c.tiempo, radio: c.radio, det: c.det, pen: c.pen,
   };
 }
 
@@ -251,10 +265,10 @@ export function pintarSala() {
   if (c.host && !c.enPartida) {
     const o = { radio: c.radio, det: c.det };
     h += `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModoSala', c.modo)}</div>` + htmlMixto('mdMixtoSala', c.mixto, c.modo) +
-      htmlVidas('mdVidasSala', c.vidas, c.modo) + htmlTiempo('mdTiempoSala', c.tiempo, c.modo) + htmlCuarto('mdRadioSala', 'mdDetSala', o, c.modo) + htmlEscenario('mdEscSala');
+      htmlVidas('mdVidasSala', c.vidas, c.modo) + htmlTiempo('mdTiempoSala', c.tiempo, c.modo) + htmlCuarto('mdRadioSala', 'mdDetSala', o, c.modo) + htmlPen('mdPenSala', c.pen, c.modo) + htmlEscenario('mdEscSala');
   } else {
     h += `<p class="md-cuenta">${esc(resumenModo(c))}</p>`;
-    if (c.modo === 'cuarto') h += `<p class="md-cuenta">${esc(t('modo.cuarto.x'))}</p>`;
+    if (c.modo === 'cuarto' || c.modo === 'infeccion') h += `<p class="md-cuenta">${esc(t('modo.' + c.modo + '.x'))}</p>`;
   }
   h += `<p class="md-cuenta">${esc(t('lobby.jugadores', { n: l.length, max: c.max }))} · <b id="mdListos">${esc(t('lobby.listosN', { n: l.filter((p) => p.listo).length, total: l.length }))}</b></p><ul class="md-lista">`;
   for (const p of l) {
@@ -265,10 +279,11 @@ export function pintarSala() {
   }
   h += '</ul>';
   if (c.modo === 'equipos') h += `<p class="md-cuenta">${esc(t('lobby.equiposAuto'))}</p>`;
+  if (c.modo === 'infeccion' && l.length < Co.minimo()) h += `<p class="md-cuenta" id="mdFaltan"><b>${esc(t('inf.minimo', { n: Co.minimo() }))}</b></p>`;
   if (!c.host) h += `<button type="button" id="mdListo" class="btn ${c.listo ? 'secundario' : 'primario'}">${esc(t(c.listo ? 'lobby.noListo' : 'lobby.estoyListo'))}</button>`;
   sala.innerHTML = h;
   sala.hidden = false;
-  cablearOpciones(sala, 'mdModoSala', 'mdMixtoSala', 'mdVidasSala', 'mdTiempoSala', 'mdRadioSala', 'mdDetSala');
+  cablearOpciones(sala, 'mdModoSala', 'mdMixtoSala', 'mdVidasSala', 'mdTiempoSala', 'mdRadioSala', 'mdDetSala', 'mdPenSala');
   pintarQR(c.host && c.modo === 'cuarto' && !c.enPartida);
   escuchar(sala, '#mdEscSala', 'change', (e) => { Esc.elegir(e.target.value); Co.configurar({}); });
   escuchar(sala, '#mdListo', 'click', () => Co.ponerListo(!Co.coop.listo));
@@ -295,16 +310,18 @@ export function fin(st) {
   if (st.equipos) {
     h += `<p class="md-cuenta"><b style="color:${COLOR_EQUIPO[0]}">${esc(t('vs.equipo0'))} ${st.equipos[0]}</b> · <b style="color:${COLOR_EQUIPO[1]}">${esc(t('vs.equipo1'))} ${st.equipos[1]}</b></p>`;
   }
-  const conVidas = st.vidas > 0;
+  const conVidas = st.vidas > 0, inf = st.modo === 'infeccion';
   h += `<table class="md-tabla"><thead><tr><th>${esc(t('vs.jugador'))}</th><th>${esc(t('vs.bajas'))}</th><th>${esc(t('vs.muertes'))}</th><th>${esc(t('vs.kd'))}</th>` +
-    (conVidas ? `<th>${esc(t('vs.vidasCol'))}</th>` : '') + '</tr></thead><tbody>';
+    (conVidas ? `<th>${esc(t('vs.vidasCol'))}</th>` : inf ? '<th></th>' : '') + '</tr></thead><tbody>';
   for (const r of st.tabla || []) {
     const color = st.equipos ? ` style="color:${COLOR_EQUIPO[r.equipo | 0]}"` : '';
     h += `<tr class="${r.id === st.yo ? 'yo' : ''}"><td${color}>${esc(r.nombre)}</td><td>${r.frags | 0}</td><td>${r.muertes | 0}</td><td>${kd(r.frags, r.muertes)}</td>` +
-      (conVidas ? `<td>${r.vidas > 0 ? r.vidas : '✝'}</td>` : '') + '</tr>';
+      (conVidas ? `<td>${r.vidas > 0 ? r.vidas : '✝'}</td>` : inf ? `<td>${esc(t(r.z ? 'inf.zombi' : 'inf.enPie'))}</td>` : '') + '</tr>';
   }
   h += '</tbody></table>';
   if (st.serie) h += `<p class="md-cuenta">${esc(t('vs.serie'))}: ${st.serie.slice().sort((a, b) => b.n - a.n).slice(0, 3).map((x) => `${esc(x.nombre)} <b>${x.n | 0}</b>`).join(' · ')}</p>`;
+  const paga = Pen.linea(st.pen, Pen.pierde(st));
+  if (paga) h += `<p class="md-paga">${esc(paga)}</p>`;
   tabla.innerHTML = h;
   tabla.hidden = false;
 }

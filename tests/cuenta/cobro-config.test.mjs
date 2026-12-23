@@ -49,14 +49,14 @@ await prueba('cuenta.js arma el catálogo, el orden y las reglas desde la config
 });
 
 await prueba('ids estables de Play Console', () => {
-  assert.deepEqual(COBRO.productos.map((p) => p.id), ['pase_encierro', 'municion_ilimitada', 'kit_supervivencia', 'aspecto_oxido', 'aspecto_camuflaje', 'aspecto_oro']);
+  assert.deepEqual(COBRO.productos.map((p) => p.id), ['pase_encierro', 'municion_ilimitada', 'kit_supervivencia', 'aspecto_oxido', 'aspecto_camuflaje', 'aspecto_oro', 'sello_sirena', 'sello_cuarentena', 'sello_garra']);
   assert.equal(K.producto('pase_encierro').plan.id, 'prepago-3m');
   assert.equal(K.producto('pase_encierro').plan.renovable, false, 'un solo pago: no se renueva solo');
   assert.equal(C.ID_PASE, 'pase_encierro');
   assert.ok(COBRO.productos.every((p) => !/\d/.test(p.id)), 'ningún id dice precio ni duración: Google no deja cambiarlos');
   assert.deepEqual(K.producto('pase_encierro').ofertas.slice(), [], 'un plan prepago no admite ofertas');
   assert.deepEqual(COBRO.productos.filter((p) => p.tipo === 'consumible').map((p) => p.id), ['municion_ilimitada', 'kit_supervivencia']);
-  assert.ok(COBRO.productos.filter((p) => p.tipo === 'permanente').every((p) => /^aspecto_/.test(p.id)));
+  assert.ok(COBRO.productos.filter((p) => p.tipo === 'permanente').every((p) => /^(aspecto|sello)_/.test(p.id)));
 });
 
 await prueba('la prueba dura lo que diga la configuración, y los textos lo dicen', () => {

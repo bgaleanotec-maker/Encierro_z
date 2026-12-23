@@ -691,6 +691,14 @@ export function sfxGolpe(tipo, fase) {
   if (tipo === 'cachazo' || tipo === 'culatazo') { clic(t, 1500, 6, 0.4, d, 0.05); clic(t + 0.03, 2500, 8, 0.2, d, 0.04); } // el arma
 }
 
+/** Barricada de «Cúbrete»: golpe seco de lámina. fuerza 0..1: al ponerla, o una bala que pega en ella. */
+export function sfxBarricada(pan, fuerza) {
+  if (!ok()) return;
+  const t = ctx.currentTime, v = Math.max(0.1, Math.min(1, fuerza)), d = salida(pan, 0.15);
+  tono(t, 0.12, 'triangle', 210, 90, 0.4 * v, d); clic(t, 1250, 5, 0.3 * v, d, 0.06);
+  ruido(t, 0.07, 'bandpass', 900, 380, 1.4, 0.35 * v, d);
+}
+
 /** Subir de nivel un arma: tres golpes de metal y un acorde corto. */
 export function sfxNivel() {
   haptico('nivel');

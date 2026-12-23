@@ -1,5 +1,5 @@
 // Controles: botones táctiles multitoque, arrastre para girar, gestos, teclado y sacudida.
-import { G, recargar, cambiarArma, ciclarArma, acercado, cambiarAumento } from './game.js';
+import { G, recargar, cambiarArma, ciclarArma, acercado, cambiarAumento, sinArma, sinGranadas } from './game.js';
 import { arrastrar } from './aim.js';
 import { settings } from './settings.js';
 import { initAudio, sfxCura } from './audio.js';
@@ -64,7 +64,7 @@ export function cancelarToques() {
 
 // Vendar / botiquín: mantener el botón; soltar antes de tiempo cancela.
 function empezarCura(tipo) {
-  if (G.estado !== 'juego' || G.caido) return;
+  if (G.estado !== 'juego' || G.caido || sinArma()) return;
   const r = Cb.empezarCura(tipo);
   if (r && r !== 'ocupado') hudAviso(t('equipo.' + r), 1400);
   else if (!r) sfxCura(tipo);
@@ -72,11 +72,11 @@ function empezarCura(tipo) {
 function soltarCura(tipo) { if (Cb.C.curando === tipo) Cb.cancelarCura(); }
 
 function granadaPresionar() {
-  if (G.estado !== 'juego' || G.caido) return;
+  if (G.estado !== 'juego' || G.caido || sinGranadas()) return;
   if (!Gr.preparar() && Gr.inv.granadas <= 0) hudAviso(t('equipo.sinGranadas'), 1200);
 }
 function bengala() {
-  if (G.estado !== 'juego' || G.caido) return;
+  if (G.estado !== 'juego' || G.caido || sinGranadas()) return;
   if (!Gr.lanzarBengala() && Gr.inv.bengalas <= 0) hudAviso(t('equipo.sinBengalas'), 1200);
 }
 
@@ -148,7 +148,7 @@ export function iniciarControles(opts) {
       if (dt > 800) return;
       if (dy > 60 && dy > Math.abs(dx) * 1.2) recargar();
       else if (dy < -70 && -dy > Math.abs(dx) * 1.2 && dt < 450) { // gesto rápido hacia arriba: lanzar granada
-        if (!Gr.lanzarRapido() && Gr.inv.granadas <= 0) hudAviso(t('equipo.sinGranadas'), 1200);
+        if (!sinGranadas() && !Gr.lanzarRapido() && Gr.inv.granadas <= 0) hudAviso(t('equipo.sinGranadas'), 1200);
       }
       else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) ciclarArma(dx < 0 ? 1 : -1);
     } else if (p.tipo === 'raton' && p.movio < 6) {
