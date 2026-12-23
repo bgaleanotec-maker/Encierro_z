@@ -25,7 +25,7 @@ PENDIENTE = {
     "direccion": "[PENDIENTE: dirección]",
     "telefono": "[PENDIENTE: teléfono]",
     "email_soporte": "[PENDIENTE: correo de soporte]",
-    "edad": "[PENDIENTE: edad mínima, 16 o 18]",
+    "edad": "[PENDIENTE: edad mínima]",
 }
 LIMITES = {"titulo": 30, "breve": 80, "completa": 4000, "novedades": 500, "compras": 500}
 # plantilla -> [(archivo de salida, bloques activos)]

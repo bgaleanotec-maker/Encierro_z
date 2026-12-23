@@ -15,7 +15,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 | Correo público | [PENDIENTE: correo de soporte] |
 | Teléfono y sitio web de la ficha | Opcionales. Sitio sugerido: https://encierro-z.onrender.com |
 | Política de privacidad | https://encierro-z.onrender.com/privacidad.html (dirección prevista; todavía no está publicada) |
-| Edad | [PENDIENTE: edad mínima, 16 o 18] |
+| Edad | 16 |
 
 **Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. Opciones sin «S.A.S.», porque la sociedad todavía no existe: **Cumpliasoft Games** (sugerido, coincide con `co.cumpliasoft.encierroz`), **Cumpliasoft** o **Encierro Studio**.
 
@@ -79,7 +79,7 @@ La imagen de la cámara se queda en tu celular: el juego no la graba ni la enví
 JUEGA CON CUIDADO
 Juega en un lugar cerrado, despejado y con luz. Quédate en tu puesto: gira, no corras. No juegues cerca de escaleras, ventanas o vías. Apunta solo a personas que aceptaron jugar. El juego tiene destellos y sonidos fuertes.
 
-Contiene violencia y sangre. Para mayores de [PENDIENTE: edad mínima, 16 o 18] años.
+Contiene violencia y sangre. Para personas de 16 años en adelante.
 <!-- /campo -->
 
 Novedades de la versión
@@ -139,7 +139,7 @@ The camera image stays on your phone: the game doesn't record it or send it. Onl
 PLAY SAFELY
 Play indoors, in a clear and well-lit space. Hold your spot: turn, don't run. Don't play near stairs, windows or roads. Only aim at people who agreed to play. The game has flashes and loud sounds.
 
-Contains violence and blood. For ages [PENDIENTE: edad mínima, 16 o 18] and up.
+Contains violence and blood. For ages 16 and up.
 <!-- /campo -->
 
 Release notes
@@ -219,11 +219,11 @@ Cómo tomarlas: escoge un cuarto sin fotos, documentos, pantallas ni personas; p
 |---|---|---|
 | titulo_es | 30 | 27 |
 | breve_es | 80 | 76 |
-| completa_es | 4000 | 1858 |
+| completa_es | 4000 | 1840 |
 | novedades_es | 500 | 272 |
 | titulo_en | 30 | 27 |
 | breve_en | 80 | 78 |
-| completa_en | 4000 | 1787 |
+| completa_en | 4000 | 1756 |
 | novedades_en | 500 | 270 |
 | compras_es | 500 | 243 |
 | compras_en | 500 | 245 |

@@ -17,7 +17,7 @@ Hola, te pido un favor. Hice un juego para Android: te enfrentas a tus amigos ap
 3. Que lo pruebes con alguien más: entre dos es mejor.
 4. Que no lo desinstales ni te salgas de la prueba en esas dos semanas.
 
-Tiene violencia y sangre, es para mayores de [16 o 18]. No cuesta nada.
+Tiene violencia y sangre, es para personas de 16 años en adelante. No cuesta nada.
 ```
 
 **2. Cuando Google publique el enlace** (reemplaza la línea ENLACE)
@@ -94,7 +94,7 @@ Google pregunta por tres temas. Llena los corchetes con datos reales; no invente
 - Los comentarios llegaron por WhatsApp y por correo. Lo que más se repitió fue […].
 
 **Sobre el juego**
-- Es para personas de [16 o 18] años o más a quienes les gustan los juegos de disparos con amigos.
+- Es para personas de 16 años o más a quienes les gustan los juegos de disparos con amigos.
 - Lo distinto: retas a un amigo con un enlace y él juega desde el navegador sin instalar nada, aunque esté lejos. Se apunta moviendo el celular y, si no hay rival, los zombis aparecen sobre la cámara.
 - Instalaciones esperadas el primer año: [rango que elijas].
 

@@ -20,8 +20,8 @@ Empieza por `checklist-publicacion.md`. Revisado con la ayuda oficial el 22 de d
 
 ## Pendiente de Brian
 
-1. Edad de salida: 16+ o 18+.
-2. Nombre completo, correo, dirección y teléfono públicos para la política.
+1. Qué puede hacer en el juego quien tiene 16 o 17 años (`clasificacion.md`, «Propuesta para el juego»). La edad mínima ya está decidida: 16.
+2. Nombre completo para la política.
 3. Aprobar la política.
 4. Nombre de desarrollador: Cumpliasoft Games propuesto.
 5. Países de la primera ola.

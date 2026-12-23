@@ -55,8 +55,9 @@ Supone que abres la cuenta el 23 de diciembre y que Google la verifica en 2 a 4 
 Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin ella no hay prueba.
 
 1. Lee `privacidad.html`. Al activar el cobro la reemplaza `privacidad-lanzamiento.html`.
-2. Define los cuatro datos que faltan (nombre completo, dirección, teléfono y correo de soporte) y la edad, 16 o 18. La norma colombiana pide los cuatro primeros. Usa un correo solo para el juego, porque queda público.
-3. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
+2. Define los cuatro datos públicos: nombre completo, dirección, teléfono y correo de soporte. La norma colombiana los pide. Usa un correo solo para el juego. La edad ya está: 16 años en adelante.
+3. Decide qué puede hacer en el juego quien tiene 16 o 17 años. Está en `clasificacion.md`, «Propuesta para el juego», y conviene resolverlo antes de publicar.
+4. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
 
 ## Paso 4. Crea la app
 
@@ -138,13 +139,13 @@ Tu meta es el mundo entero. Casi todos se abren con un clic; estos piden algo an
 | País o zona | Qué piden | Sugerencia |
 |---|---|---|
 | Unión Europea y Reino Unido | Declarar si eres comerciante. Si lo eres, tu dirección y tu teléfono quedan públicos. | Abrir cuando lo aceptes |
-| Estados Unidos | Texas ya exige señales de edad y California desde enero de 2027. Debes evaluar si te aplican. Google ofrece una herramienta para leerlas. | Abrir después de revisarlo |
-| Brasil | Ley de protección digital de menores: usar la edad que informa la tienda si es probable que jueguen adolescentes. Para cobrar, comprobante de dirección. | Segunda ola |
+| Estados Unidos | En Texas la tienda pide permiso de los padres para cada descarga o compra de un menor de 18, y el juego debe leer esa señal. California empieza en enero de 2027. | Abrir cuando el juego lea la señal de edad |
+| Brasil | Ley de protección digital de menores: con 16+ te aplica. Leer la edad que informa la tienda, limitar de entrada el juego entre usuarios hasta tener permiso de los padres y, en principio, tener representante en Brasil. Para cobrar, comprobante de dirección. | Segunda ola |
 | Japón | Nombre, teléfono y dirección visibles al vender, y una notificación ante la autoridad financiera local. | Segunda ola |
 | Corea del Sur | Certificado propio solo si la clasificación sale para mayores de 19. | Abrir si sale 15 o menos |
 | Vietnam | Licencia local para juegos en línea. | No abrir por ahora |
 
-La primera ola sugerida es Latinoamérica sin Brasil, Canadá, Australia, Nueva Zelanda y el resto de países sin requisitos propios en la lista de Google.
+La primera ola sugerida es Colombia, Ecuador, Perú y Chile. Son los que ya revisé para 16 y 17 años; México pide revisar antes su ley civil. Los demás se abren al confirmar qué exigen para esa edad (`clasificacion.md`).
 
 ## Cuando exista la SAS
 

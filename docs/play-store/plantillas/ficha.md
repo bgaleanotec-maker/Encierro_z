@@ -79,7 +79,7 @@ La imagen de la cámara se queda en tu celular: el juego no la graba ni la enví
 JUEGA CON CUIDADO
 Juega en un lugar cerrado, despejado y con luz. Quédate en tu puesto: gira, no corras. No juegues cerca de escaleras, ventanas o vías. Apunta solo a personas que aceptaron jugar. El juego tiene destellos y sonidos fuertes.
 
-Contiene violencia y sangre. Para mayores de {{edad}} años.
+Contiene violencia y sangre. Para personas de {{edad}} años en adelante.
 <!-- /campo -->
 
 Novedades de la versión
