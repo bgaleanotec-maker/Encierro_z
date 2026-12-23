@@ -6,7 +6,7 @@ Una TWA es una app Android mínima que abre el sitio del juego en **Chrome** a p
 
 ## Decisión: cómo convive con Capacitor
 
-- **La TWA reemplaza a la app Capacitor en Play cuando exista el sitio con HTTPS.** Usa el mismo `packageId` (`co.cumpliasoft.encierroz`) y la misma llave de subida, así que llega como una **actualización** de la misma ficha de Play (con `versionCode` mayor al último publicado).
+- **La TWA reemplaza a la app Capacitor en Play cuando exista el sitio con HTTPS.** Usa el mismo `packageId` (`com.encierroz.juego`) y la misma llave de subida, así que llega como una **actualización** de la misma ficha de Play (con `versionCode` mayor al último publicado).
 - **Capacitor queda como respaldo** en el repositorio (`android/`). Sigue sirviendo si la TWA falla en algún celular o si algún día se necesita algo nativo. No se borra nada.
 - La TWA usa `fallbackType: "customtabs"`. **No uses `"webview"`**: el WebView no tiene WebXR.
 
@@ -52,7 +52,7 @@ cd ../encierroz-twa && bubblewrap update && bubblewrap build
 
 ## Plantillas (`twa/`)
 
-- `twa-manifest.plantilla.json`: `startUrl: "/?origen=app"` (así el juego sabe que corre en la app y muestra el menú completo; ver `docs/v2/invitado.md`), `packageId` `co.cumpliasoft.encierroz`, `host` desde `marca.json > webUrl`, `display: fullscreen`, `orientation: default` (el juego fija vertical u horizontal según los ajustes), `fallbackType: customtabs`, `minSdkVersion: 24` (Android 7, lo mínimo de ARCore).
+- `twa-manifest.plantilla.json`: `startUrl: "/?origen=app"` (así el juego sabe que corre en la app y muestra el menú completo; ver `docs/v2/invitado.md`), `packageId` `com.encierroz.juego`, `host` desde `marca.json > webUrl`, `display: fullscreen`, `orientation: default` (el juego fija vertical u horizontal según los ajustes), `fallbackType: customtabs`, `minSdkVersion: 24` (Android 7, lo mínimo de ARCore).
 - `assetlinks.plantilla.json`: relación `delegate_permission/common.handle_all_urls` con las dos huellas.
 - `generar.mjs`: llena las dos plantillas; valida el formato de las huellas y avisa si la dirección todavía es la de ejemplo.
 - `salida/` no se sube al repositorio.

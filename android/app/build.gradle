@@ -14,10 +14,10 @@ def hayFirma = rutaLlave && file(rutaLlave).exists() && firma('ANDROID_KEYSTORE_
 android {
     // namespace = paquete Java interno. Es FIJO y no depende del nombre del juego.
     // El id público en Play es applicationId (lo escribe `npm run marca` desde marca.json).
-    namespace "co.cumpliasoft.survivor"
+    namespace "com.encierroz.juego"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "co.cumpliasoft.encierroz"
+        applicationId "com.encierroz.juego"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

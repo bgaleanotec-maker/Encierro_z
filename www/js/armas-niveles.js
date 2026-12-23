@@ -97,7 +97,7 @@ export function alternarSilenciador(id) {
  * Mejoras visibles y de sonido (se ven igual en Guerra). Si hay un aspecto comprado en la tienda
  * ({ id, cuerpo, detalle }), manda sobre el acabado de nivel 5. Devuelve objetos reusados (sin basura).
  */
-const ASPECTOS = [0, 1, 2, 3, 4, 5].map((n) => Object.freeze({ mira: n >= 1, silenciador: n >= 3, empunadura: n >= 4, acabado: n >= 5 ? 'veterano' : '' }));
+const ASPECTOS = [0, 1, 2, 3, 4, 5].map((n) => Object.freeze({ mira: n >= 1, cargador: n >= 2, silenciador: n >= 3, empunadura: n >= 4, acabado: n >= 5 ? 'veterano' : '' }));
 const conTienda = new Map();
 const SIN_SIL = ASPECTOS.map((a) => Object.freeze(Object.assign({}, a, { silenciador: false })));
 export function aspecto(id, tienda) {

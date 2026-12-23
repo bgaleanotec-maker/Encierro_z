@@ -35,7 +35,7 @@ ok(P.decidir({ usaCamara: true, hayApi: true, estado: 'prompt', explicadoSesion:
 
 sala = 'K7QXM'; G.estado = 'titulo'; S.mostrar('pTitulo'); M.ocultar(true); M.ocultar(false); await espera(20);
 ok(S.pantallaActual() === 'pNombre', 'un enlace de invitación tocado en WhatsApp lleva a la sala');
-ok(/^intent:\/\/encierro-z\.onrender\.com\/\?sala=K7QXM#Intent;scheme=https;package=co\.cumpliasoft\.encierroz;.*;end$/.test(Sis.urlEnApp('K7QXM')), 'dirección para abrir la app desde Chrome');
+ok(/^intent:\/\/encierro-z\.onrender\.com\/\?sala=K7QXM#Intent;scheme=https;package=com\.encierroz\.juego;.*;end$/.test(Sis.urlEnApp('K7QXM')), 'dirección para abrir la app desde Chrome');
 
 // salida a otras apps
 let ventanas = 0; globalThis.open = () => { ventanas++; return null; };

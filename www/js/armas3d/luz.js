@@ -1,0 +1,69 @@
+// La luz del arma sale de lo que se ve: brillo, color y lado de donde viene. No vuelve a leer el video: usa la
+// muestra de 32 × 18 que camera.js ya toma para saber si la imagen está oscura.
+//
+// Reflejos: un entorno neutro pequeño, fijo, hecho por código (no se descarga). Lo que cambia con la cámara
+// son números (intensidad, color y dirección), así que seguir la luz del cuarto casi no cuesta.
+
+export function crearLuz(T, r, escena) {
+  // entorno: cielo gris, piso oscuro, una ventana grande a la izquierda y arriba y otra angosta a la derecha
+  const W = 64, H = 32, px = new Float32Array(W * H * 4);
+  const mancha = (u, v, u0, v0, a, b) => Math.exp(-(((u - u0) / a) ** 4) - (((v - v0) / b) ** 4));
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const u = (i + 0.5) / W, v = (j + 0.5) / H; // v = 0 abajo
+    let l = v > 0.5 ? 0.34 + 0.5 * (v - 0.5) : 0.30 - 0.42 * (0.5 - v);
+    l += 8.5 * mancha(u, v, 0.52, 0.80, 0.085, 0.085) + 4.2 * mancha(u, v, 0.30, 0.66, 0.028, 0.12) + 2.6 * mancha(u, v, 0.80, 0.60, 0.022, 0.14);
+    const o = (j * W + i) * 4; px[o] = l; px[o + 1] = l; px[o + 2] = l * 1.02; px[o + 3] = 1;
+  }
+  const eq = new T.DataTexture(px, W, H, T.RGBAFormat, T.FloatType);
+  eq.mapping = T.EquirectangularReflectionMapping; eq.magFilter = eq.minFilter = T.LinearFilter; eq.needsUpdate = true;
+  const pm = new T.PMREMGenerator(r);
+  escena.environment = pm.fromEquirectangular(eq).texture;
+  eq.dispose(); pm.dispose();
+
+  const sol = new T.DirectionalLight(0xffffff, 1), cielo = new T.HemisphereLight(0xffffff, 0x222222, 0.5);
+  const fuego = new T.PointLight(0xffb060, 0, 1.2, 2);
+  sol.position.set(-0.5, 0.9, 0.45); escena.add(sol, sol.target, cielo, fuego);
+
+  const SIN_CAMARA = { luz: 0.10, c: [0.96, 1, 1.04], x: -0.3, alto: [0.1, 0.1, 0.1], bajo: [0.05, 0.05, 0.05] };
+  const est = JSON.parse(JSON.stringify(SIN_CAMARA)), obj = JSON.parse(JSON.stringify(SIN_CAMARA));
+  let n = -1;
+
+  function leer(d, W2, H2) {
+    const s = [0, 0, 0], up = [0, 0, 0], dn = [0, 0, 0]; let iz = 0, de = 0;
+    for (let i = 0; i < W2 * H2; i++) {
+      const y = (i / W2) | 0, x = i % W2, arriba = y < H2 / 2 ? up : dn; let l = 0;
+      for (let k = 0; k < 3; k++) { const v = (d[i * 4 + k] / 255) ** 2.2; s[k] += v; arriba[k] += v; l += v; }
+      if (x < W2 / 2) iz += l; else de += l;
+    }
+    const t = W2 * H2, m = (s[0] + s[1] + s[2]) / 3 / t + 1e-4;
+    obj.luz = m;
+    for (let k = 0; k < 3; k++) { obj.c[k] = s[k] / t / m; obj.alto[k] = up[k] / (t / 2); obj.bajo[k] = dn[k] / (t / 2); }
+    obj.x = Math.max(-1, Math.min(1, ((de - iz) / (de + iz + 1e-4)) * 1.6));
+  }
+  const color = (o, a, mz) => { const m = (a[0] + a[1] + a[2]) / 3 + 1e-4; o.setRGB(1 + (a[0] / m - 1) * mz, 1 + (a[1] / m - 1) * mz, 1 + (a[2] / m - 1) * mz); };
+  function aplicar() {
+    // en la oscuridad el arma no se pierde: hay un mínimo para que siempre se lea
+    const b = 0.22 + 0.42 * Math.sqrt(Math.min(1, est.luz));
+    escena.environmentIntensity = b * 0.95;
+    sol.intensity = b * 2.5; color(sol.color, est.c, 0.85);
+    sol.position.set(-0.45 + est.x * 0.9, 0.95, 0.5);
+    cielo.intensity = b * 0.75; color(cielo.color, est.alto, 0.9); color(cielo.groundColor, est.bajo, 0.9); cielo.groundColor.multiplyScalar(0.45);
+  }
+  aplicar();
+
+  return {
+    version: 0, // cambia cuando la luz cambió lo suficiente para notarse: la foto del arma se rehace
+    /** muestra: { d, w, h, n } de camera.js, o null sin cámara. Se acerca de a poco; llamar cada segundo o menos. */
+    medir(q) {
+      if (!q || !q.d) { if (n !== -2) { n = -2; Object.assign(obj, JSON.parse(JSON.stringify(SIN_CAMARA))); } } else if (q.n !== n) { const primera = n < 0; n = q.n; leer(q.d, q.w, q.h); if (primera) Object.assign(est, JSON.parse(JSON.stringify(obj))); }
+      let dif = Math.max(Math.abs(obj.luz - est.luz) / (est.luz + 0.05), Math.abs(obj.x - est.x));
+      for (let k = 0; k < 3; k++) dif = Math.max(dif, Math.abs(obj.c[k] - est.c[k]));
+      if (dif < 0.04 && this.version) return;
+      const p = this.version ? 0.5 : 1;
+      est.luz += (obj.luz - est.luz) * p; est.x += (obj.x - est.x) * p;
+      for (const c of ['c', 'alto', 'bajo']) for (let k = 0; k < 3; k++) est[c][k] += (obj[c][k] - est[c][k]) * p;
+      aplicar(); this.version++;
+    },
+    fogonazo(k, x, y, z) { fuego.intensity = Math.min(1, k) * 0.13; fuego.position.set(x, y + 0.03, z + 0.05); },
+  };
+}

@@ -8,10 +8,23 @@ const corrido = workerData.reloj || 0;
 const pn = performance.now.bind(performance), dn = Date.now.bind(Date);
 Object.defineProperty(performance, 'now', { value: () => pn() + corrido, configurable: true, writable: true });
 Date.now = () => dn() + corrido;
+// Mala red (workerData.red = { ms, varia, cada, traba }): el canal es ordenado y no pierde nada, como el de verdad; lo que
+// en la calle es un paquete perdido, aquí es una traba: ese mensaje y los que siguen esperan 'traba' ms.
+// 'red.corte' = ms de reloj hasta los que no sale ni entra nada (zona sin señal, sin que el canal se cierre).
+const red = Object.assign({ ms: 0, varia: 0, cada: 0, traba: 0, corte: 0 }, workerData.red || {});
+if (workerData.red) {
+  const enviar = BroadcastChannel.prototype.postMessage, turno = new WeakMap();
+  BroadcastChannel.prototype.postMessage = function (m) {
+    const a = pn(); let n = Math.max(a, red.corte) + red.ms + Math.random() * red.varia;
+    if (red.cada && Math.random() < 1 / red.cada) n += red.traba * (0.4 + Math.random() * 0.6);
+    n = Math.max(n, turno.get(this) || 0); turno.set(this, n);
+    setTimeout(() => { try { enviar.call(this, m); } catch (e) { /* canal ya cerrado */ } }, n - a);
+  };
+}
 const { instalar, el, errores } = await import('../juego/dom.mjs');
 
 const base = new URL('../../www', import.meta.url).pathname;
-instalar({ W: 411, H: 914, url: workerData.url, nativo: !!workerData.nativo,
+instalar({ W: 411, H: 914, url: workerData.url, nativo: !!workerData.nativo, sesion: workerData.sesion,
   storage: Object.assign({ 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true }), 'sv.idioma.v1': 'es' }, workerData.storage || {}) });
 process.on('unhandledRejection', (e) => errores.push(String(e && e.stack || e)));
 
@@ -59,7 +72,7 @@ setInterval(() => {
   g.avanzar(dt);
 }, 16);
 
-const ctx = { el, G, J, imp, espera, errores, g, Co, coop: Co.coop, V, v: V.v, Cb, Gr, Cu, cu: Cu.cu, aim, A, bot, apuntar, camara: cj.camara,
+const ctx = { red, ahoraRed: pn, el, G, J, imp, espera, errores, g, Co, coop: Co.coop, V, v: V.v, Cb, Gr, Cu, cu: Cu.cu, aim, A, bot, apuntar, camara: cj.camara,
   detener: (x) => { corriendo = !x; }, congelar: (ms) => { const t = pn(); while (pn() - t < ms) { /* bloqueado */ } },
   marcador() { // [id, bajas, caídas, vidas] de todos, visto desde este celular
     const r = [[Co.coop.myId, V.v.yo.frags, V.v.yo.muertes, Cb.C.ilimitadas ? -1 : Cb.C.vidas]];
@@ -69,7 +82,7 @@ const ctx = { el, G, J, imp, espera, errores, g, Co, coop: Co.coop, V, v: V.v, C
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 parentPort.on('message', async (m) => {
   let r;
-  try { r = await new AsyncFunction('c', 'const { el, G, imp, espera, errores, g, Co, coop, V, v, Cb, Gr, Cu, cu, aim, A, bot, apuntar, camara, marcador } = c; ' + m.js)(ctx); } catch (e) { r = { error: String(e && e.stack || e) }; }
+  try { r = await new AsyncFunction('c', 'const { red, ahoraRed, el, G, imp, espera, errores, g, Co, coop, V, v, Cb, Gr, Cu, cu, aim, A, bot, apuntar, camara, marcador } = c; ' + m.js)(ctx); } catch (e) { r = { error: String(e && e.stack || e) }; }
   parentPort.postMessage({ id: m.id, r });
 });
 parentPort.postMessage({ listo: true });

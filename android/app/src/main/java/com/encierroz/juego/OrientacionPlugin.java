@@ -1,4 +1,4 @@
-package co.cumpliasoft.survivor;
+package com.encierroz.juego;
 
 import android.app.Activity;
 import android.content.Context;

@@ -44,6 +44,7 @@ try {
   ok(['zona-start', 'vfin', 'roster', 'crec', 'invulT'].every((k) => junto.includes(k)), 'los nombres de los mensajes entre jugadores no se acortan');
   const lic = leer('licencias.txt');
   ok(/three\.js authors/i.test(lic) && /Arase/.test(lic), 'acompañan las licencias del código ajeno');
+  if (existsSync(join(WWW, 'vendor/three/gltf.min.js'))) ok(/Arseny Kapoulkine/.test(lic) && /Permission is hereby granted/.test(lic.slice(lic.indexOf('LICENSE-meshoptimizer'))), 'y la de meshoptimizer, que va dentro del lector de las armas 3D');
   for (const f of readdirSync(WWW, { recursive: true }).map(String)) if (/\.(png|webmanifest|json|webp|jpg|mp3|ogg|wasm|tflite)$/.test(f) && !existsSync(join(D, f))) ok(false, `falta copiar ${f}`);
 
   // Cada archivo que pide otro existe

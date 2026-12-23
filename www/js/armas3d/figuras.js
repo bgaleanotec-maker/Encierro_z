@@ -1,0 +1,252 @@
+// Zombis y combatientes en 3D sobre el lienzo del juego.
+//
+// enemies.js y avatares.js siguen mandando: dónde está cada uno, qué hace y qué zona se le puede dar. Aquí se pone la
+// postura (poses.js) y se pintan todos los del cuadro de una vez, cada uno en su recuadro, en el mismo WebGL de las
+// armas (visor.js). Ellos copian cada recuadro en su orden de siempre, de lejos a cerca, con su sombra y su nombre.
+// Si algo falla o no cabe, esa figura sale con el dibujo de siempre. Cuándo se prende lo decide encender.js.
+import { cam, OJO } from '../world.js';
+import { capaZombi, intercalar } from '../enemies.js';
+import { capaAvatar } from '../avatares.js';
+import * as FJ from '../fisica-juego.js';
+import * as Visor from './visor.js';
+import * as Poses from './poses.js';
+
+export const MODELOS = { zombi: 'modelos/zombi/zombi.glb', soldado: 'modelos/soldado/soldado.glb' };
+export const TOPE = 8, TOPE_LIGERA = 5;   // figuras 3D a la vez; las más lejanas salen con el dibujo de siempre
+const LADO = 1024;                        // lienzo compartido, en píxeles
+const LEJOS = [230, 95];                  // px de alto: por debajo, menos triángulos
+// Qué cabeza y qué ropa le toca a cada zombi: [cabeza, pintura]. Comparten la misma malla del cuerpo.
+const CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabeza', 'oficina'], ['cabezaB', ''], ['cabeza', 'corredor']];
+// Bruto: la misma malla, engordada por zonas al cargar (metros).
+const GORDO = { pecho: 0.055, vientre: 0.080, pelvis: 0.050, brazoD: 0.052, brazoI: 0.052, antebrazoD: 0.034, antebrazoI: 0.034, manoD: 0.010, manoI: 0.010, musloD: 0.045, musloI: 0.045, piernaD: 0.026, piernaI: 0.026, cuello: 0.040, cabeza: 0.004, quijada: 0.012 };
+
+let I = null, T = null, tope = TOPE;
+const tipos = {};                          // zombi / soldado: { base, mallas, libres, uso }
+export const medidas = { figuras: 0, dibujos: 0, triangulos: 0, ms: 0 };
+
+/** Carga un tipo ('zombi' o 'soldado'). Las armas 3D tienen que estar listas: se usa su mismo WebGL. */
+export async function pedir(tipo) {
+  if (tipos[tipo]) return true;
+  I = Visor.interno(); if (!I) return false;
+  T = I.T; Poses.iniciar(T);
+  const mio = I;
+  try {
+    const url = MODELOS[tipo], g = await (I.op.leer ? I.op.leer(url).then((b) => I.lector.parseAsync(b, '')) : I.lector.loadAsync(url));
+    if (Visor.interno() !== mio) return false;
+    const t = { base: g.scene, parser: g.parser, mallas: {}, pinturas: new Map(), libres: [], uso: new Map(), texturas: new Set() };
+    g.scene.traverse((o) => { if (o.isSkinnedMesh) { t.mallas[o.userData.malla] = { o, geo: versiones(o), gordo: null }; for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) t.texturas.add(o.material[k]); } });
+    if (tipo === 'zombi') {
+      for (const n of ['cuerpo', 'cabeza']) t.mallas[n].gordo = versiones(t.mallas[n].o, engordar(t.mallas[n].o));
+      const j = g.parser.json.materials;
+      for (let i = 0; i < j.length; i++) if (/^(pintura|cabezaB)-/.test(j[i].name)) { const m = await g.parser.getDependency('material', i); t.pinturas.set(j[i].name, m.map); t.texturas.add(m.map); }
+    }
+    t.libres.push(copia(t));
+    if (!I.op.contexto) {
+      for (const x of t.texturas) { await new Promise((s) => requestAnimationFrame(s)); if (Visor.interno() !== mio) return false; I.r.initTexture(x); }
+      const c = t.libres[0]; I.escena.add(c.raiz); const listo = I.r.compileAsync(I.escena, I.cam3); I.escena.remove(c.raiz); await listo;
+      if (Visor.interno() !== mio) return false;
+    }
+    tope = I.ligera ? TOPE_LIGERA : TOPE;
+    tipos[tipo] = t;
+    return true;
+  } catch (e) { if (I && I.op.contexto) throw e; return false; }
+}
+export function lista(tipo) { return !!tipos[tipo]; }
+export function prender() {
+  Visor.reservar(LADO);
+  Object.assign(capaZombi, { cuadro: (l, k) => cuadro('zombi', l, k), pintar: (c, e) => pintar('zombi', c, e) });
+  Object.assign(capaAvatar, { cuadro: (l, k) => cuadro('soldado', l, k), pintar: (c, e) => pintar('soldado', c, e), boca });
+}
+export function apagar() { capaZombi.cuadro = capaZombi.pintar = capaAvatar.cuadro = capaAvatar.pintar = null; Visor.reservar(0); }
+/** Menos figuras a la vez cuando el celular va justo (0 = todas las de siempre). */
+export function limitar(n) { tope = n; }
+export function maximo() { return I && I.ligera ? TOPE_LIGERA : TOPE; }
+export function soltar() {
+  apagar();
+  for (const k in tipos) {
+    const t = tipos[k];
+    try { for (const x of t.texturas) x.dispose(); for (const n in t.mallas) for (const g of [...t.mallas[n].geo, ...(t.mallas[n].gordo || [])]) g.dispose(); } catch (e) { /* ya no estaba */ }
+    delete tipos[k];
+  }
+  I = null; if (aparte) aparte.width = aparte.height = 1; aparte = null;
+}
+
+// Guerra con zombis: primero se pintan los rivales, luego los zombis en el mismo lienzo, y después se copian todos
+// intercalados por distancia. Los rivales se guardan aparte antes de que los zombis borren el lienzo; si no, cada rival
+// salía con el recorte de un zombi.
+let aparte = null;
+const imagen = () => (I.op.imagen ? I.op.imagen() : I.lienzo);
+function guardarAparte(t) {
+  let h = 0; for (const u of t.uso.values()) if (u.sirve) h = Math.max(h, u.r.y + u.r.ch);
+  if (!h) return;
+  if (!aparte) { aparte = document.createElement('canvas'); aparte.width = aparte.height = LADO; }
+  const c = aparte.getContext('2d'); c.clearRect(0, 0, LADO, LADO); c.drawImage(imagen(), 0, 0, LADO, h, 0, 0, LADO, h);
+  t.de = aparte;
+}
+
+// Una geometría por nivel de detalle: comparten los mismos puntos y solo cambia el tramo de índices.
+function versiones(o, pos) {
+  const l = o.userData.lod || [[0, o.geometry.index.count]];
+  return l.map(([ini, n]) => { const g = new T.BufferGeometry(); for (const k in o.geometry.attributes) g.setAttribute(k, o.geometry.attributes[k]); if (pos) g.setAttribute('position', pos); g.setIndex(o.geometry.index); g.setDrawRange(ini, n); return g; });
+}
+// Cada punto se aleja del eje de sus huesos (y un poco por su normal): así la ropa y lo que hay debajo crecen parejo.
+const TRAMOS = { pelvis: 'vientre', vientre: 'pecho', pecho: 'cuello', cuello: 'cabeza', brazoD: 'antebrazoD', antebrazoD: 'manoD', brazoI: 'antebrazoI', antebrazoI: 'manoI', musloD: 'piernaD', piernaD: 'pieD', musloI: 'piernaI', piernaI: 'pieI' };
+function engordar(o) {
+  const a = o.geometry.attributes, n = a.position.count, hu = o.skeleton.bones, inv = o.skeleton.boneInverses, m = new T.Matrix4(), sitio = {}, r = new Float32Array(n * 3);
+  const esc = new T.Vector3().setFromMatrixScale(inv[0]).x; // la malla viene cuantizada: se trabaja en sus unidades
+  hu.forEach((b, i) => { sitio[b.name] = new T.Vector3().setFromMatrixPosition(m.copy(inv[i]).invert()); });
+  const nor = new Map(), clave = (i) => a.position.getX(i).toFixed(5) + ',' + a.position.getY(i).toFixed(5) + ',' + a.position.getZ(i).toFixed(5), p = new T.Vector3(), q = new T.Vector3(), d = new T.Vector3();
+  for (let i = 0; i < n; i++) { const k = clave(i), v = nor.get(k) || [0, 0, 0]; v[0] += a.normal.getX(i); v[1] += a.normal.getY(i); v[2] += a.normal.getZ(i); nor.set(k, v); }
+  for (let i = 0; i < n; i++) {
+    p.fromBufferAttribute(a.position, i); d.set(0, 0, 0); let c = 0, pa = 0;
+    for (let j = 0; j < 4; j++) {
+      const w = a.skinWeight.getComponent(i, j), b = hu[a.skinIndex.getComponent(i, j)].name; if (!w) continue;
+      c += w * (GORDO[b] || 0); if (b === 'vientre' || b === 'pelvis') pa += w;
+      const s = sitio[b], f = sitio[TRAMOS[b]]; q.copy(p).sub(s);
+      if (f) { const e = f.clone().sub(s), l = e.lengthSq(); q.addScaledVector(e, -Math.max(0, Math.min(1, q.dot(e) / l))); }
+      d.addScaledVector(q.normalize(), w);
+    }
+    const v = nor.get(clave(i)), l = Math.hypot(v[0], v[1], v[2]) || 1; d.normalize().multiplyScalar(0.8); d.x += v[0] / l * 0.2; d.y = d.y * 0.4 + v[1] / l * 0.1; d.z += v[2] / l * 0.2;
+    const fr = Math.max(0, -d.z) * pa * 0.05; // barriga
+    r[i * 3] = p.x + d.x * c / esc; r[i * 3 + 1] = p.y + (d.y * c - fr * 0.4) / esc; r[i * 3 + 2] = p.z + (d.z * c - fr) / esc;
+  }
+  return new T.BufferAttribute(r, 3);
+}
+/** Una figura: huesos propios; malla y texturas, las mismas de todas. */
+function copia(t) {
+  const raiz = t.base.clone(true), por = {}, m = {}; raiz.matrixAutoUpdate = false;
+  raiz.traverse((n) => { if (n.name) por[n.name] = n; });
+  let hu = null, sk = null;
+  raiz.traverse((n) => {
+    if (!n.isSkinnedMesh) return;
+    const o = t.mallas[n.userData.malla].o; hu = hu || o.skeleton.bones.map((b) => por[b.name]); sk = sk || new T.Skeleton(hu, o.skeleton.boneInverses);
+    n.material = o.material.clone(); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
+  });
+  return { raiz, m, z: Poses.esqueleto(hu), sirve: false, est: null };
+}
+
+// ---------------------------------------------------------------- cada tipo
+const numero = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+let Q0 = null, Q1, V0, S0, P0, MV, MM;
+function vestirZombi(t, u, e, lod) {
+  const id = e.T.id, par = id === 'runner' ? [numero(e.seed) < 0.5 ? 'cabeza' : 'cabezaB', 'corredor'] : id === 'brute' ? ['cabeza', 'bruto'] : e.bata ? ['cabeza', 'hospital'] : CAMINANTES[(numero(e.seed + 3) * CAMINANTES.length) | 0];
+  const gordo = id === 'brute', [cab, pin] = par, f = e.flash > 0 ? 0.5 : 0;
+  for (const n in u.m) {
+    const o = u.m[n], q = t.mallas[n]; o.visible = n === 'cuerpo' || n === cab; if (!o.visible) continue;
+    const mapa = (pin && t.pinturas.get((n === 'cabezaB' ? 'cabezaB-' : 'pintura-') + pin)) || q.o.material.map;
+    if (o.material.map !== mapa) o.material.map = mapa;
+    o.geometry = (gordo && q.gordo ? q.gordo : q.geo)[Math.min(lod, q.geo.length - 1)]; o.material.emissive.setRGB(f, f * 0.9, f * 0.8);
+  }
+}
+const CUERPO = { walker: 1.78, runner: 1.70, brute: 1.83 }; // alto del modelo que corresponde al alto del juego
+function ubicarZombi(u, e) {
+  const k = e.T.alto / CUERPO[e.T.id] * (e.lunge > 0 ? 1.04 : 1), fl = e.T.id === 'runner' ? 0.90 : 1;
+  S0.set(k * fl, k, k * fl); P0.set(e.wx, -OJO, -e.wz);
+  Q0.setFromAxisAngle(V0.set(0, 1, 0), Math.atan2(e.wx, -e.wz) + (e.muerto ? 0 : 0.18 * Math.sin(e.fase * 0.5 + e.seed * 6)));
+  if (e.muerto) {
+    let dx = Math.sin(e.a) * 0.9 + Math.cos(e.a) * 0.4 * e.lado, dz = Math.cos(e.a) * 0.9 - Math.sin(e.a) * 0.4 * e.lado, ang = Poses.suave(e.tm / 0.75) * 1.5;
+    if (e.rag) { const c = FJ.leerCaida(e.rag); dx = c.dx; dz = c.dz; ang = c.ang; }
+    const n = Math.hypot(dx, dz) || 1, a = Math.min(1.5, ang);
+    Q0.premultiply(Q1.setFromAxisAngle(V0.set(-dz / n, 0, -dx / n), a)); P0.y += (e.T.id === 'brute' ? 0.16 : 0.10) * Math.sin(a);
+  }
+}
+const BLANCO = 0.12;
+function vestirSoldado(t, u, f, lod) {
+  const o = f.o3; for (const n in u.m) { const m = u.m[n]; m.geometry = t.mallas[n].geo[Math.min(lod, t.mallas[n].geo.length - 1)]; }
+  if (u.color !== o.color) { // el color del equipo, un poco más claro y con algo de luz propia para que se lea en la oscuridad
+    u.color = o.color; const c = u.m.equipo.material.color.set(o.color); c.r += (1 - c.r) * BLANCO; c.g += (1 - c.g) * BLANCO; c.b += (1 - c.b) * BLANCO; u.m.equipo.material.emissive.copy(c).multiplyScalar(0.35);
+  }
+}
+function posarSoldado(u, f) {
+  const o = f.o3, e = u.est || (u.est = {}), dt = e.t === undefined || o.t < e.t ? 0 : Math.min(0.1, o.t - e.t);
+  if (e.de !== f) Object.assign(e, { de: f, hp: o.hp, retro: 0, golpe: 0, gl: 1, muerto: o.muerto, nace: 0, vx: 0, vz: 0, mov: 0 });
+  e.t = o.t;
+  if (o.flash && !e.fl) e.retro = 1; e.fl = o.flash; e.retro = Math.max(0, e.retro - dt * 9);
+  if (o.hp < e.hp && !o.muerto) { e.golpe = 1; e.gl = -e.gl; } e.hp = o.hp; e.golpe = Math.max(0, e.golpe - dt * 4.5);
+  if (e.muerto && !o.muerto) e.nace = 1; e.muerto = o.muerto; e.nace = Math.max(0, e.nace - dt * 1.4);
+  const k = 1 - Math.exp(-dt * 8), v = Math.hypot(o.vx || 0, o.vz || 0);
+  e.vx += ((o.vx || 0) - e.vx) * k; e.vz += ((o.vz || 0) - e.vz) * k; e.mov += (Math.min(1, v / 1.2) - e.mov) * k;
+  const g = Math.sin(e.golpe * Math.PI) * e.golpe;
+  Poses.posarSoldado(u.z, { t: o.t + (f.wx || 0), paso: o.paso || 0, vx: e.vx, vz: e.vz, mov: e.mov, retro: e.retro, golpe: g, golpeLado: e.gl, muerto: o.muerto, tm: o.tm, lado: o.lado || 1, nace: Poses.suave(e.nace) });
+}
+function ubicarSoldado(u, f) {
+  const o = f.o3; S0.setScalar(0.99); P0.set(f.wx, -OJO, -f.wz); const fr = Math.atan2(f.wx, -f.wz) - (o.rel || 0);
+  Q0.setFromAxisAngle(V0.set(0, 1, 0), fr);
+  if (o.muerto) { const a = Poses.suave((o.tm - 0.05) / 0.48) * 1.45, l = (o.lado || 1) * 0.5; Q0.multiply(Q1.setFromAxisAngle(V0.set(1, 0, -l).normalize(), a)); P0.y += 0.13 * Math.sin(a); }
+}
+const HACER = {
+  zombi: { sirve: (e) => !!CUERPO[e.T.id], alto: (e) => e.T.alto, ancho: (e) => (e.T.id === 'brute' ? 0.62 : 0.60), vestir: vestirZombi, posar: (u, e) => Poses.posarZombi(u.z, e), ubicar: ubicarZombi, piso: (e) => e.muerto },
+  soldado: { sirve: (f) => !!f.o3, alto: () => 1.8, ancho: () => 0.5, vestir: vestirSoldado, posar: posarSoldado, ubicar: ubicarSoldado, piso: (f) => f.o3.muerto },
+};
+
+// ---------------------------------------------------------------- cuadro
+/** Pinta de una vez las figuras que se ven. escala: píxeles del lienzo del juego por px de pantalla. */
+function cuadro(tipo, lista, escala) {
+  const t = tipos[tipo]; if (!t || !I || Visor.interno() !== I) return;
+  t.de = null; // de dónde se copian: del lienzo compartido, salvo que otro tipo lo vaya a borrar
+  const H = HACER[tipo], t0 = performance.now(), { r, escena, cam3 } = I;
+  if (!Q0) { Q0 = new T.Quaternion(); Q1 = new T.Quaternion(); V0 = new T.Vector3(); S0 = new T.Vector3(); P0 = new T.Vector3(); MV = new T.Matrix4(); MM = new T.Matrix4(); }
+  const v = [];
+  for (const e of lista) {
+    if (!e.vis || !H.sirve(e)) continue;
+    const a = H.alto(e) * e.s, piso = H.piso(e), an = piso ? 1.15 : H.ancho(e);
+    const z = e.s > 0 ? cam.focal / e.s : 9, c = z < 2.6 ? Math.min(4, z / Math.max(0.2, z - 0.75)) : 1; // muy cerca, los brazos estirados se ven mucho más grandes que el cuerpo
+    const x0 = Math.max(-8, e.sx - a * an * c), x1 = Math.min(cam.W + 8, e.sx + a * an * c), y0 = Math.max(-8, e.sy - a * 1.14 * (c > 1 ? 1.15 : 1)), y1 = Math.min(cam.H + 8, e.sy + a * (piso ? 0.9 : c > 1 ? 1.2 : 0.30));
+    if (x1 - x0 >= 4 && y1 - y0 >= 4) v.push({ e, x0, y0, w: x1 - x0, h: y1 - y0, a, orden: e.d - (t.uso.has(e) ? 1.5 : 0) }); // la que ya va en 3D no cambia de dibujo a cada rato
+  }
+  if (v.length > tope) { v.sort((a, b) => a.orden - b.orden); v.length = tope; }
+  for (const [e, u] of t.uso) if (!v.some((x) => x.e === e)) { u.sirve = false; if (lista.indexOf(e) < 0 || t.uso.size > tope * 2) { u.est = null; t.libres.push(u); t.uso.delete(e); } }
+  medidas.figuras = v.length; medidas.dibujos = medidas.triangulos = 0;
+  if (!v.length) return;
+  // se acomodan por estantes; si no caben, baja la nitidez de todas por igual
+  v.sort((a, b) => b.h - a.h);
+  let k = Math.min(escala || 1, I.ligera ? 1.5 : 2), cabe = false;
+  for (let n = 0; n < 14 && !cabe; n++) {
+    let x = 0, y = 0, fila = 0; cabe = true;
+    for (const u of v) {
+      const w = Math.ceil(u.w * k) + 2, h = Math.ceil(u.h * k) + 2;
+      if (x + w > LADO) { x = 0; y += fila; fila = 0; }
+      if (w > LADO || y + h > LADO) { cabe = false; break; }
+      u.x = x; u.y = y; u.cw = w - 2; u.ch = h - 2; x += w; fila = Math.max(fila, h);
+    }
+    if (!cabe) k *= 0.87;
+  }
+  if (!cabe) { for (const u of t.uso.values()) u.sirve = false; return; }
+  if (tipo === 'zombi' && intercalar.lista && tipos.soldado) guardarAparte(tipos.soldado);
+  const alto = Visor.reservar(LADO), quien = Visor.entrar(); // alto real del lienzo: WebGL cuenta desde abajo
+  cam3.near = 0.05; cam3.far = 60; cam3.fov = 2 * Math.atan(cam.H / 2 / cam.focal) * 180 / Math.PI; cam3.aspect = cam.W / cam.H;
+  // la cámara se queda quieta y se mueve el mundo: así la luz medida del cuarto llega igual al arma y a las figuras
+  MV.set(cam.rx, 0, -cam.rz, 0, cam.ux, cam.uy, -cam.uz, 0, -cam.fx, -cam.fy, cam.fz, 0, 0, 0, 0, 1);
+  r.autoClear = false; r.setScissorTest(false); r.setViewport(0, 0, LADO, alto); r.clear(); r.setScissorTest(true);
+  try {
+    for (const q of v) {
+      const e = q.e; let u = t.uso.get(e);
+      if (!u) { u = t.libres.pop() || copia(t); t.uso.set(e, u); }
+      const px = q.a * k, lod = px > LEJOS[0] ? 0 : px > LEJOS[1] ? 1 : 2;
+      H.vestir(t, u, e, lod); u.par = !u.par; if (lod < 2 || u.par) H.posar(u, e); H.ubicar(u, e); // de lejos, la postura va a medio ritmo
+      u.raiz.matrix.copy(MV).multiply(MM.compose(P0, Q0, S0)); u.raiz.matrixWorldNeedsUpdate = true;
+      const y = alto - q.y - q.ch;
+      r.setViewport(q.x, y, q.cw, q.ch); r.setScissor(q.x, y, q.cw, q.ch);
+      cam3.setViewOffset(cam.W, cam.H, q.x0 - (cam.cx - cam.W / 2), q.y0 - (cam.cy - cam.H / 2), q.w, q.h);
+      escena.add(u.raiz); r.render(escena, cam3); escena.remove(u.raiz);
+      medidas.dibujos += r.info.render.calls; medidas.triangulos += r.info.render.triangles;
+      u.sirve = true; u.r = q;
+    }
+  } finally { r.autoClear = true; Visor.salir(quien); }
+  medidas.ms += (performance.now() - t0 - medidas.ms) * 0.05;
+}
+/** Copia una figura ya pintada. false = no está: sale el dibujo de siempre. */
+function pintar(tipo, ctx, e) {
+  const t = tipos[tipo], u = t && t.uso.get(e);
+  if (!u || !u.sirve || Visor.interno() !== I) return false;
+  const q = u.r; ctx.drawImage(t.de || imagen(), q.x, q.y, q.cw, q.ch, q.x0, q.y0, q.w, q.h);
+  return true;
+}
+/** Punto de un hueso en la pantalla: { x, y, s } con s en px por metro. null si no está en 3D. */
+export function punto(tipo, e, hueso, x, y, z) {
+  const t = tipos[tipo], u = t && t.uso.get(e); if (!u || !u.sirve) return null;
+  u.raiz.updateMatrixWorld(true); const p = V0.set(x, y, z).applyMatrix4(u.z.h[hueso].matrixWorld), d = -p.z; if (d < 0.1) return null;
+  return { x: cam.cx + p.x / d * cam.focal, y: cam.cy - p.y / d * cam.focal, s: cam.focal / d };
+}
+/** Boca del rifle del combatiente, para el fogonazo. */
+function boca(f) { return punto('soldado', f, 'arma', 0, 0.038, -0.52); }

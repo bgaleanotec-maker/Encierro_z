@@ -14,6 +14,7 @@ import { exponerParaPruebas } from './entorno.js';
 import { iniciarSistema } from './sistema.js';
 import { iniciarAtras } from './atras.js';
 import { iniciarVersion } from './version.js';
+import { iniciarArmas3d } from './armas3d/encender.js';
 
 if (window.__errores) window.__errores.ponerVersion(`${CONFIG.version} (${CONFIG.versionCode})`);
 const raiz = document.documentElement;
@@ -34,6 +35,7 @@ iniciarBucle(document.getElementById('view'));
 iniciarSistema(); // pantalla encendida, segundo plano, permiso real de la cámara, enlaces de sala
 iniciarAtras(); // botón Atrás
 iniciarVersion(); // app de Android: ¿hay que actualizar? No espera ni frena el menú
+iniciarArmas3d(); // armas en 3D si el celular puede; se descarga ya empezada la partida y se prueba sola
 
 window.__arranco = true; // señal de «el juego cargó» para quien vigile el arranque (no usar __juego: no se publica)
 // Acceso para pruebas automáticas: solo en desarrollo y en Node (entorno.js), nunca en el juego publicado.

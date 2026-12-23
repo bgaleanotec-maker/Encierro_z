@@ -3,7 +3,7 @@ import { aim, actualizarPunteria, centrarArrastre, wrap } from './aim.js';
 import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
 import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
-import { dibujarArma, forzarCalidadArma, luzEscena, rehacerDibujos as dibujosArma } from './gun.js';
+import { dibujarArma, forzarCalidadArma, luzEscena, capa3d, rehacerDibujos as dibujosArma } from './gun.js';
 import { dibujarFondo, rehacerDibujos as dibujosFondo } from './bg.js';
 import { camara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
@@ -21,6 +21,9 @@ import * as Niv from './armas-niveles.js';
 import * as FJ from './fisica-juego.js';
 import * as Rend from './rendimiento.js';
 import * as Comodo from './comodo.js';
+import * as Guia from './guia.js';
+import { precalentar as precalentarArma } from './gun.js';
+import { precalentar as precalentarFx } from './fx.js';
 import { aspectoArma, onEntitlementChange } from './cuenta.js';
 
 const D2R = Math.PI / 180;
@@ -91,6 +94,7 @@ export function nuevaPartida(coop) {
   // Zombis al frente (contra el mareo): el frente se fija con el primer zombi de la partida.
   Z.mundo.frente = null; Z.mundo.arco = Comodo.arcoAjuste(settings.giro);
   Comodo.reiniciar(); G.descansoPendiente = false;
+  Guia.cancelar();
   Z.limpiar(); limpiarFx(); FJ.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos();
   Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
   G.estado = 'juego';
@@ -124,15 +128,17 @@ export function iniciarOleada(n) {
   S.sfxOleada();
   // armas nuevas
   let sub = t(n === 1 ? 'juego.aguanta' : 'juego.recibiste');
+  let armaNueva = false;
   for (const w of G.inv) {
     if (w.def.oleada === n && n > 1 && prev < n) {
-      if (disponibilidad(w.def, n, G.app) === 'ok') sub = t('juego.nuevaArma', { arma: w.def.nombre });
+      if (disponibilidad(w.def, n, G.app) === 'ok') { sub = t('juego.nuevaArma', { arma: w.def.nombre }); armaNueva = true; }
       else if (w.def.soloApp && !G.app) sub = t('juego.armaEnApp', { arma: w.def.nombre });
     }
   }
   const ban = G.modo && G.modo.banner ? G.modo.banner(n, sub) : null;
   if (ban) H.hudBanner(ban[0], ban[1], 2600);
   else H.hudBanner(t('hud.oleada', { n }), sub, 2200);
+  if (armaNueva) { const pista = Guia.pistaCambio(); if (pista) setTimeout(() => { if (G.estado === 'juego') H.hudAviso(pista, 4200); }, 2400); }
   actualizarHud();
 }
 
@@ -219,6 +225,7 @@ export function seguir() {
 }
 
 export function salir() {
+  Guia.cancelar();
   G.estado = 'titulo';
   G.coop = false;
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
@@ -344,6 +351,7 @@ export function recargar() {
   if (w.reserva <= 0) { H.hudAviso(t('juego.sinReserva'), 2000); return; }
   G.recargaT = 0; G.recargaFase = 0;
   S.sfxRecarga(0);
+  Guia.alRecargar();
 }
 
 function disparar() {
@@ -352,6 +360,7 @@ function disparar() {
   if (!(G.municionLibre && !enGuerra())) w.cargador--;
   G.fuegoCd = def.cadencia;
   G.kick = 1;
+  Guia.alDisparar();
   // retroceso con patrón propio de cada arma (sube y se va de lado; la empuñadura lo reduce fuera de Guerra)
   const kR = Niv.factorRetroceso(def.id) * (1 - 0.5 * G.ads);
   if (G.t - (w.ultimoT || -9) > Math.max(0.35, def.cadencia * 2.5)) w.racha = 0;
@@ -448,6 +457,17 @@ export function iniciarBucle(canvas) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) rehacerDibujos(); });
   ultimo = performance.now();
   requestAnimationFrame(cuadro);
+  precalentar();
+}
+
+// Lo que se arma una sola vez (modelos de las armas, dibujos del fogonazo, la sangre y las explosiones) se hace de a
+// poco en los ratos libres del menú, no de golpe en el primer cuadro de la partida, el primer tiro o el primer impacto.
+function precalentar() {
+  const pasos = [() => precalentarArma(), precalentarFx, Gr.precalentar,
+    ...WEAPONS.map((d) => () => precalentarArma(d.modelo, Niv.aspecto(d.id, skinTienda)))];
+  const libre = typeof requestIdleCallback === 'function' ? (f) => requestIdleCallback(f, { timeout: 2000 }) : (f) => setTimeout(f, 60);
+  const uno = () => { const p = pasos.shift(); if (!p) return; try { p(); } catch (e) { /* se hará al usarlo */ } libre(uno); };
+  libre(uno);
 }
 
 export function rehacerDibujos() { dibujosFx(); dibujosArma(); dibujosFondo(); Z.rehacerDibujos(); Gr.rehacerDibujos(); }
@@ -544,7 +564,7 @@ function medirFps(dt) {
   fps.t += dt; fps.n++; fps.peor = Math.max(fps.peor, dt);
   if (fps.t >= 0.5) {
     fps.valor = Math.round(fps.n / fps.t);
-    fps.el.textContent = `${fps.valor} fps · ${Math.round(fps.peor * 1000)} ms · ${Rend.rend.escalon}/${Rend.MINIMO} · x${G.dpr}`;
+    fps.el.textContent = `${fps.valor} fps · ${Math.round(fps.peor * 1000)} ms · ${Rend.rend.escalon}/${Rend.MINIMO} · x${G.dpr}${capa3d.activa ? ' · 3D' : ''}`;
     fps.t = 0; fps.n = 0; fps.peor = 0;
   }
 }
@@ -588,8 +608,13 @@ function actualizar(dt) {
     }
   }
   if (!G.gatillo) G.latch = false;
-  // recarga automática
-  if (w.cargador === 0 && w.reserva > 0 && G.recargaT < 0 && G.fuegoCd <= 0 && G.cambioK >= 1) recargar();
+  // recarga automática (la primera vez, una pista de cómo hacerlo a mano)
+  if (w.cargador === 0 && w.reserva > 0 && G.recargaT < 0 && G.fuegoCd <= 0 && G.cambioK >= 1) {
+    const pista = !G.modo && !G.coop ? Guia.pistaRecarga() : null;
+    if (pista) H.hudAviso(pista, 4200);
+    recargar();
+  }
+  Guia.actualizar(dt);
 
   // combo
   if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) { G.combo = 0; G.mult = 1; } }
@@ -693,7 +718,9 @@ function dibujar(dt) {
   Esc.dibujarMundo(ctx); // malla del piso al calibrar
   if (jugando0 || G.estado === 'fin') { dibujarSuelo(ctx, dt); Gr.dibujarLuces(ctx); }
   if (jugando0 || G.estado === 'fin') FJ.dibujar(ctx); // casquillos y escombros en el piso
+  if (G.modo && G.modo.antesDeZombis && (jugando0 || G.estado === 'fin')) G.modo.antesDeZombis(ctx); // rivales intercalados con los zombis
   Z.dibujar(ctx);
+  if (jugando0) Guia.dibujar(ctx); // blanco de práctica de la primera partida
   const jugando = G.estado === 'juego' || G.estado === 'pausa';
   if (G.modo && G.modo.dibujar && (jugando || G.estado === 'fin')) G.modo.dibujar(ctx, dt);
   dibujarFx(ctx);

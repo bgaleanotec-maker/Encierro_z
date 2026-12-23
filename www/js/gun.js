@@ -585,6 +585,29 @@ function proy(x, y, z, out, i) {
   out[i + 1] = CYs - (y / zz) * F;
 }
 
+// Capa 3D opcional (armas3d/). Si está puesta y tiene lista el arma pedida, la dibuja ella con esta misma pose,
+// también dentro de la foto; si no, o si falla, se usa el dibujo de siempre. Nunca hay un cuadro sin arma.
+//   mano(d): el modelo trae la mano que recarga, y entonces no se dibuja la de siempre
+//   dibujar(ctx, d, escala) · medir(d, r) pone r.x0 y0 x1 y1 en px de pantalla · lista(d) · luz(): cambia si cambió la luz
+export const capa3d = { dibujar: null, medir: null, lista: null, mano: null, luz: null, activa: false };
+const datos3d = { id: '', mejoras: null, grupos: null, GM: null, GP: null, GO: null, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0, sinApoyo: false, sinMano: false };
+const caja3d = { x0: 0, y0: 0, x1: 0, y1: 0 };
+function apagar3d() { capa3d.dibujar = null; capa3d.activa = false; foto.ok = false; }
+function preparar3d(id, mejoras, sinApoyo, sinMano) {
+  if (!capa3d.dibujar) return false;
+  const d = datos3d;
+  d.sinApoyo = sinApoyo; d.sinMano = sinMano;
+  d.id = id; d.mejoras = mejoras; d.grupos = GR; d.GM = GM; d.GP = GP; d.GO = GO; d.F = F; d.W = cam.W; d.H = cam.H;
+  d.flash = luzFlash; d.flX = flX; d.flY = flY; d.flZ = flZ;
+  try { return !!capa3d.lista(d); } catch (e) { apagar3d(); return false; }
+}
+function dibujar3d(ctx, m, rapido, sinApoyo, quieta) {
+  try {
+    if (quieta && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, false, true)) return true;
+    return capa3d.dibujar(ctx, datos3d, ctx.canvas ? ctx.canvas.width / cam.W : 1) === true;
+  } catch (e) { apagar3d(); return false; }
+}
+
 // ================================================================ luz y color
 const LK = norm([-0.42, 0.82, -0.38]);
 const LF = norm([0.75, -0.15, -0.55]);
@@ -597,8 +620,18 @@ function col(r, g, b) {
   if (!s) { if (cache.size > 6000) cache.clear(); s = `rgb(${r},${g},${b})`; cache.set(k, s); }
   return s;
 }
+// soloLuz: en vez del color de la pieza, la luz que le pone el fogonazo (para la foto de luz de las capas).
+let soloLuz = false;
+function taparLuz(ctx) { // lo que esta cara tapa ya no recibe luz
+  ctx.fillStyle = '#000'; ctx.globalCompositeOperation = 'destination-out'; ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+}
 function sombra(m, nx, ny, nz, px, py, pz, normalizar) {
   if (normalizar) { const l = 1 / (Math.hypot(nx, ny, nz) || 1); nx *= l; ny *= l; nz *= l; }
+  if (soloLuz) {
+    const lx = flX - px, ly = flY - py, lz = flZ - pz, ll = 1 / (Math.hypot(lx, ly, lz) || 1);
+    const f = Math.max(0, (nx * lx + ny * ly + nz * lz) * ll) * Math.min(1.6, 0.09 * ll);
+    return `rgba(255,160,70,${Math.min(1, f).toFixed(3)})`;
+  }
   const il = 1 / (Math.hypot(px, py, pz) || 1);
   const vx = -px * il, vy = -py * il, vz = -pz * il;
   const dk = Math.max(0, nx * LK[0] + ny * LK[1] + nz * LK[2]);
@@ -652,7 +685,7 @@ function dibujarPieza(ctx, p) {
   }
   if (p.tapas & 1) nf = tapa(0, nv0, nv0 + 1, nP, -1, nf);
   if (p.tapas & 2) nf = tapa(nS - 1, nv0 + nS - 1, nv0 + nS - 2, nP, -2, nf);
-  if (p.suave) { dibujarTiras(ctx, p, nf, nS, nP, nv0); if (p.decals) dibujarDecals(ctx, p, g); return; }
+  if (p.suave) { dibujarTiras(ctx, p, nf, nS, nP, nv0); if (p.decals && !soloLuz) dibujarDecals(ctx, p, g); return; }
   for (let i = 1; i < nf; i++) {
     const k = ORD[i], dk = FD[k];
     let j = i - 1;
@@ -681,10 +714,12 @@ function dibujarPieza(ctx, p) {
       const s = id === -1 ? 0 : nS - 1;
       for (let j = 0; j < nP; j++) { const v = s * nP + j; if (j === 0) ctx.moveTo(SP[v * 2], SP[v * 2 + 1]); else ctx.lineTo(SP[v * 2], SP[v * 2 + 1]); }
     }
-    ctx.closePath(); ctx.fill();
+    ctx.closePath();
+    if (soloLuz) { taparLuz(ctx); ctx.fillStyle = color; ctx.fill(); continue; }
+    ctx.fill();
     if (borde) ctx.stroke();
   }
-  if (p.decals) dibujarDecals(ctx, p, g);
+  if (p.decals && !soloLuz) dibujarDecals(ctx, p, g);
 }
 
 
@@ -764,8 +799,9 @@ function dibujarTiras(ctx, p, nf, nS, nP, nv0) {
       } else color = sombra(m, FN[k * 3], FN[k * 3 + 1], FN[k * 3 + 2], FC[k * 3], FC[k * 3 + 1], FC[k * 3 + 2]);
     }
     ctx.closePath();
+    if (soloLuz) taparLuz(ctx);
     ctx.fillStyle = color; ctx.fill();
-    if (fino) { ctx.strokeStyle = color; ctx.lineWidth = 0.8; ctx.stroke(); }
+    if (fino && !soloLuz) { ctx.strokeStyle = color; ctx.lineWidth = 0.8; ctx.stroke(); }
   }
 }
 
@@ -867,7 +903,7 @@ const est = {
   id: '', t: -1, kickPrev: 0, flashPrev: false, tiro: 9, recPrev: -1,
   rp: 0, vp: 0, rz: 0, vz: 0, ry: 0, vy: 0, rr: 0, vr: 0,
   lagX: 0, lagY: 0, bomba: 9, martillo: 1, tambor: 0, tamborObj: 0,
-  yaw: 0, vyaw: 0, sube: 0, calor: 0, humoT: 0, cuadro: 0, grande: false,
+  yaw: 0, vyaw: 0, sube: 0, calor: 0, humoT: 0, ads: 0, adsPrev: 0, cuadro: 0, grande: false,
 };
 const pose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
 // Solo para pruebas: desplaza / gira la vista del arma.
@@ -1048,6 +1084,7 @@ export function dibujarArma(ctx, e) {
   }
 }
 
+function tamborGira() { return Math.abs(est.tamborObj - est.tambor) >= 0.003; }
 function dibujarArma0(ctx, e, espejo) {
   const id = FABRICAS[e.id] ? e.id : 'pistola';
   const m = modeloCon(id, e.mejoras);
@@ -1066,7 +1103,7 @@ function dibujarArma0(ctx, e, espejo) {
     est.rp = est.vp = est.rz = est.vz = est.ry = est.vy = est.rr = est.vr = 0;
     est.yaw = est.vyaw = est.sube = est.calor = 0;
   }
-  const a = e.ads;
+  const a = est.ads = e.ads;
   const disparo = (e.kick > est.kickPrev + 0.25) || (e.flash && !est.flashPrev && e.kick > 0.5);
   est.kickPrev = e.kick; est.flashPrev = e.flash;
 
@@ -1099,6 +1136,7 @@ function dibujarArma0(ctx, e, espejo) {
   if (est.martillo < 1) {
     const m0 = est.martillo; est.martillo += dt;
     if (m0 < 0.32 && est.martillo >= 0.32) S.sfxMecanica('martillo');
+    if (est.martillo > 0.33) est.martillo = 1; // ya quedó montado: no se mueve más
   }
   est.tambor += (est.tamborObj - est.tambor) * Math.min(1, dt * 14);
 
@@ -1164,7 +1202,7 @@ function dibujarArma0(ctx, e, espejo) {
     rotEje(gm.m, 1, 0, 0, -0.55 * amartillado);
     gm.p[1] = -0.022; gm.p[2] = 0.004;
     const gt = GR[G_TAMBOR];
-    rotEje(gt.m, 0, 0, 1, est.tambor * Math.PI / 3);
+    rotEje(gt.m, 0, 0, 1, tamborGira() ? est.tambor * Math.PI / 3 : 0); // cada sexto de vuelta se ve igual
     gt.p[1] = -0.026;
   }
   const rec = e.recarga;
@@ -1260,7 +1298,8 @@ function dibujarArma0(ctx, e, espejo) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.min(0.5, (0.18 + 0.22 * luzEscena.oscuro) * luzEscena.k);
-    const R = Math.max(cam.W, cam.H) * (0.6 + 0.25 * luzEscena.k);
+    // con la calidad al mínimo alumbra la mitad de lejos: es lo que más píxeles llena de todo el disparo
+    const R = Math.max(cam.W, cam.H) * (0.6 + 0.25 * luzEscena.k) * (calidadFx() === 0 ? 0.5 : 1);
     ctx.drawImage(brilloSpr, bocaPantalla.x - R, bocaPantalla.y - R, R * 2, R * 2);
     ctx.restore();
   }
@@ -1274,12 +1313,20 @@ function dibujarArma0(ctx, e, espejo) {
   // quieta = no se mueve ninguna pieza respecto a las otras ni la alumbra el fogonazo: sirve la foto
   const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 1 && Math.abs(est.tamborObj - est.tambor) < 0.003;
   const rapido = vaRapido();
-  if (!((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente))) {
+  const firme = quieta && !rapido, h0 = foto.hechas;
+  // el arma 3D manda si está lista; si no, la foto o las fotos por tramos; si tampoco, pieza por pieza
+  const conPuno = gk >= 0 && golpe.tipo === 'puno';
+  capa3d.activa = preparar3d(id, e.mejoras, sinApoyo, conPuno) && dibujar3d(ctx, m, rapido, sinApoyo, quieta);
+  const conCapas = !capa3d.activa && !(firme && sirveFoto(m, ctx.canvas ? ctx.canvas.width / cam.W : 0, false))
+    && conFotos(dibujarCapas, ctx, m, firme ? TOL_QUIETA : Math.abs(a - est.adsPrev) > 0.004 ? tolMira() : TOL_CAPA, est.tiro < 0.5 && gk < 0 && e.cambio >= 1 && rec < 0, lente, rec >= 0, sinApoyo, rapido);
+  if (!capa3d.activa && !conCapas && !((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente, false))) {
     dibujarPartes(ctx, m.partes, sinApoyo);
     if (lente) dibujarLente(ctx, m);
   }
-  if (gk >= 0 && golpe.tipo === 'puno') dibujarPuno(ctx, gk);
-  else if (GR[G_MANOI].vis) {
+  est.adsPrev = a;
+  if (firme && !capa3d.activa && foto.hechas === h0 && !foto.tres) conFotos(prepararCapas, ctx, m, lente, a); // una foto por cuadro (y ninguna si la foto es del arma 3D)
+  if (conPuno) dibujarPuno(ctx, gk);
+  else if (GR[G_MANOI].vis && !(capa3d.activa && capa3d.mano && capa3d.mano(datos3d))) {
     const P = piezasMano(id);
     for (let i = 0; i < P.length; i++) dibujarPieza(ctx, P[i]);
   }
@@ -1303,7 +1350,7 @@ function dibujarPartes(ctx, partes, sinApoyo) {
 // Con mira de punto rojo se usa siempre: el hueco de la lente se recorta en la foto y no en la pantalla (antes
 // borraba también al zombi que estaba en la mira).
 const MARGEN = 48; // px alrededor de la pantalla que se guardan (al balancearse, esa parte entra)
-const foto = { ok: false, m: null, esc: 0, F: 0, W: 0, H: 0, cal: -1, luz: 0, x0: 0, y0: 0, w: 0, h: 0, G: new Float64Array(6), pose: { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }, hechas: 0, usadas: 0 };
+const foto = { ok: false, m: null, esc: 0, F: 0, W: 0, H: 0, cal: -1, luz: 0, tres: false, mj: null, luz3d: 0, x0: 0, y0: 0, w: 0, h: 0, G: new Float64Array(6), pose: { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }, hechas: 0, usadas: 0 };
 const guia = new Float64Array(6);
 const antes = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 }; // pose del cuadro anterior
 /** Retroceso o giro brusco: la foto serviría menos de seis cuadros y hacerla cuesta más que dibujar directo. */
@@ -1318,16 +1365,21 @@ let lienzo = null, lctx = null;
 /** Cuántas veces se dibujó y cuántas se copió la foto (pruebas y mediciones). */
 export const estadoFoto = foto;
 /** La memoria gráfica pudo perderse (segundo plano): se rehacen la foto y los dibujos guardados. */
-export function rehacerDibujos() { foto.ok = false; lienzo = null; lctx = null; estrella = null; brilloSpr = null; }
+export function rehacerDibujos() { foto.ok = false; lienzo = null; lctx = null; estrella = null; brilloSpr = null; BANCO.length = 0; }
+
+/** Arma por adelantado lo que si no se haría en el primer cuadro: el modelo de un arma (id) o los dibujos del fogonazo (sin id). */
+export function precalentar(id, mejoras) {
+  if (id) tramosDe(modeloCon(FABRICAS[id] ? id : 'pistola', mejoras)); else if (!estrella) sprites();
+}
 
 function puntosGuia(m) { // boca, abajo del agarre y a un lado: dicen cómo se movió el arma en la pantalla
   xf(GR[0], m.boca[0], m.boca[1], m.boca[2]); proy(pt[0], pt[1], pt[2], guia, 0);
   xf(GR[0], m.pivote[0], m.pivote[1] - 0.06, 0.05); proy(pt[0], pt[1], pt[2], guia, 2);
   xf(GR[0], m.pivote[0] + 0.08, m.pivote[1], 0.05); proy(pt[0], pt[1], pt[2], guia, 4);
 }
-function sirveFoto(m, esc) {
+function sirveFoto(m, esc, tres) {
   const p = foto.pose;
-  return foto.ok && foto.m === m && foto.esc === esc && foto.F === F && foto.W === cam.W && foto.H === cam.H
+  return foto.ok && foto.tres === tres && (!tres || (foto.mj === datos3d.mejoras && foto.luz3d === capa3d.luz())) && foto.m === m && foto.esc === esc && foto.F === F && foto.W === cam.W && foto.H === cam.H
     && foto.cal === calidad * 4 + calidadFx() && Math.abs(foto.luz - luzAmbiente.contraste) < 0.06
     && Math.abs(pose.pitch - p.pitch) < 0.006 && Math.abs(pose.yaw - p.yaw) < 0.006 && Math.abs(pose.roll - p.roll) < 0.05
     && Math.abs(pose.x - p.x) < 0.003 && Math.abs(pose.y - p.y) < 0.003 && Math.abs(pose.z - p.z) < 0.003;
@@ -1344,34 +1396,40 @@ function medirPartes(partes, sinApoyo) { // rectángulo que ocupa el arma en la 
       if (bp[1] < y0) y0 = bp[1]; if (bp[1] > y1) y1 = bp[1];
     }
   }
+  return encuadrar(x0, y0, x1, y1);
+}
+function medir3d() { const c = caja3d; return capa3d.medir(datos3d, c) && encuadrar(c.x0, c.y0, c.x1, c.y1); }
+function encuadrar(x0, y0, x1, y1) {
   foto.x0 = Math.floor(Math.max(-MARGEN, x0 - 4)); foto.y0 = Math.floor(Math.max(-MARGEN, y0 - 4));
   foto.w = Math.ceil(Math.min(cam.W + MARGEN, x1 + 4)) - foto.x0; foto.h = Math.ceil(Math.min(cam.H + MARGEN, y1 + 4)) - foto.y0;
   return foto.w > 0 && foto.h > 0;
 }
 /** Dibuja el arma desde la foto (la rehace si hace falta). false = no se pudo: se dibuja directo. */
-function dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente) {
+function dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente, tres) {
   const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0; // píxeles del lienzo por px de pantalla
   if (!(esc > 0) || typeof document === 'undefined') return false;
   const Q = foto.G;
-  if (!quieta || !sirveFoto(m, esc)) {
+  if (!quieta || !sirveFoto(m, esc, tres)) {
     if (rapido && !lente) return false;
     if (lienzo === null) {
       try { lienzo = document.createElement('canvas'); lienzo.id = 'lienzoArma'; lctx = lienzo.getContext('2d'); } catch (e) { lctx = null; }
       if (!lctx) lienzo = false;
     }
-    if (!lienzo || !medirPartes(m.partes, sinApoyo)) return false;
+    if (!lienzo || !(tres ? medir3d() : medirPartes(m.partes, sinApoyo))) return false;
+    foto.ok = false; // si falla a medio dibujar, esta foto no se usa
     const w = Math.ceil(foto.w * esc), h = Math.ceil(foto.h * esc);
     // crece de a bloques y solo se achica si sobra mucho (cambio de orientación o de calidad)
     if (lienzo.width < w || lienzo.height < h || lienzo.width * lienzo.height > w * h * 3) { lienzo.width = Math.ceil(w / 64) * 64; lienzo.height = Math.ceil(h / 64) * 64; }
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.clearRect(0, 0, lienzo.width, lienzo.height);
     lctx.setTransform(esc, 0, 0, esc, -foto.x0 * esc, -foto.y0 * esc);
-    dibujarPartes(lctx, m.partes, sinApoyo);
+    if (tres) { if (capa3d.dibujar(lctx, datos3d, esc) !== true) return false; } else dibujarPartes(lctx, m.partes, sinApoyo);
     if (lente) dibujarLente(lctx, m);
     puntosGuia(m);
     Q.set(guia);
     const p = foto.pose; p.x = pose.x; p.y = pose.y; p.z = pose.z; p.pitch = pose.pitch; p.yaw = pose.yaw; p.roll = pose.roll;
     foto.m = m; foto.esc = esc; foto.F = F; foto.W = cam.W; foto.H = cam.H; foto.cal = calidad * 4 + calidadFx(); foto.luz = luzAmbiente.contraste;
+    foto.tres = tres; foto.mj = datos3d.mejoras; foto.luz3d = tres ? capa3d.luz() : 0;
     foto.ok = quieta; foto.hechas++;
   }
   puntosGuia(m);
@@ -1390,6 +1448,307 @@ function dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente) {
   ctx.restore();
   foto.usadas++;
   return true;
+}
+
+// ================================================================ capas del arma (disparo)
+// Al disparar, el arma entera se mueve y además unas pocas piezas se mueven respecto a ella (corredera, bomba, tambor,
+// martillo). Eso obligaba a dibujar unos 555 trazos y 61 degradados en cada cuadro del retroceso. Ahora el arma se
+// guarda en fotos por tramos rígidos, en el orden en que se pintan, y cada tramo se copia con la transformación que
+// mejor lo lleva a donde está (mínimos cuadrados sobre puntos de sus piezas). Las piezas sueltas pequeñas se dibujan
+// directo entre medio. La luz del fogonazo sobre el metal es otra foto, a media resolución, que se suma encima.
+// Las fotos se hacen de a una por cuadro con el arma quieta: primero las de reposo y luego las de las poses por donde va
+// a pasar el retroceso (se calculan con los mismos resortes). Así el primer tiro ya las encuentra listas.
+const TOL_CAPA = 7;           // px: hasta aquí la copia vale tal cual (el arma se mueve 40 a 120 px en esos cuadros)
+const TOL_MIRA = 20;          // px: mientras sube a la mira o baja (dura un cuarto de segundo y recorre media pantalla)
+const escalaTol = () => Math.max(0.35, Math.min(1, cam.H / 900)); // acostado el arma es mucho más chica: los mismos px se notan más
+const tolMira = () => TOL_MIRA * escalaTol();
+const TOL_TIRO = 40;          // px: tope mientras retrocede si ya no caben más fotos; de ahí en adelante, dibujo directo
+const TOL_NUEVA = 11;         // px: retrocediendo más lejos que esto de todas las fotos, se hace un juego en esa pose
+const TOL_QUIETA = 1.2;       // px: con el arma quieta
+const MARGEN_CAPA = 96;       // px alrededor de la pantalla: el retroceso trae a la vista esa parte de la manga
+const MEMORIA_CAPAS = typeof navigator !== 'undefined' && navigator.deviceMemory <= 2 ? 2 : 3.5; // cuándo dejar de guardar juegos, en pantallas de juego
+const N_GUIA = 40;            // puntos con los que se ajusta cada copia
+const SUELTAS = { pistola: [G_CORR], escopeta: [G_BOMBA], rifle: [G_CORR], magnum: [G_TAMBOR, G_MART] };
+const DIRECTAS = { pistola: [], escopeta: [], rifle: [], magnum: [G_MART] };
+// recargando se mueven además el cargador, el tambor que se abre y la mano izquierda (que va aparte, encima)
+const SUELTAS_REC = [G_CORR, G_BOMBA, G_CARG, G_TAMBOR, G_MART], DIRECTAS_REC = [G_CARG, G_TAMBOR, G_MART];
+const BANCO = []; // juegos de fotos: { m, capas, luzC, … }
+/** Para pruebas y mediciones (apagar = dibujar como antes). */
+export const estadoCapas = { banco: BANCO, usadas: 0, hechas: 0, directas: 0, error: 0, apagar: false };
+const GUIA = new Float64Array(N_GUIA * 2);
+
+function tramosDe(m, rec) { // [{ desde, hasta, g, directo }] en orden de dibujo; se calcula una vez por modelo (y otra para recargar)
+  const k = rec ? 'tramosRec' : 'tramos', sueltas = rec ? SUELTAS_REC : SUELTAS[m.id], directas = rec ? DIRECTAS_REC : DIRECTAS[m.id];
+  if (m[k] && m[k].de === m.partes) return m[k]; // las variantes con accesorios se copian del modelo base
+  const T = [];
+  for (let i = 0; i < m.partes.length; i++) {
+    const p = m.partes[i], g = sueltas.includes(p.g) ? p.g : G_BASE, b = !!p.apoyo, u = T[T.length - 1];
+    // el brazo de apoyo va aparte: cruza la pantalla y su perspectiva cambia distinto que la del arma
+    if (u && u.g === g && u.b === b) u.hasta = i + 1; else T.push({ desde: i, hasta: i + 1, g, b, directo: directas.includes(g) });
+  }
+  T.de = m.partes;
+  return (m[k] = T);
+}
+function nuevaCapa() {
+  const c = document.createElement('canvas'); c.id = 'lienzoArma';
+  const x = c.getContext('2d');
+  if (!x) throw new Error('sin memoria para otro lienzo'); // conFotos() lo recibe y se sigue sin fotos
+  return { c, x, g: 0, x0: 0, y0: 0, w: 0, h: 0, esc: 1, n: 0, P: new Float32Array(N_GUIA * 3), Q: new Float64Array(N_GUIA * 2), mx: 0, my: 0, i11: 0, i12: 0, i22: 0, A: new Float64Array(6), corte: 0 };
+}
+function aVista(M0) { return pt[2] > 0.08 && bp[0] > -M0 && bp[0] < cam.W + M0 && bp[1] > -M0 && bp[1] < cam.H + M0; }
+/** Fotografía las piezas [desde, hasta) de m como están ahora. */
+function retratar(k, m, desde, hasta, g, esc, lente) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, nv0 = 0;
+  const M0 = MARGEN_CAPA, XM = cam.W + M0, YM = cam.H + M0, G0 = GR[g];
+  for (let q = desde; q < hasta; q++) {
+    const p = m.partes[q], L = p.L, n = p.nS * p.nP * 3;
+    for (let i = 0; i < n; i += 3) {
+      xf(G0, L[i], L[i + 1], L[i + 2]); proy(pt[0], pt[1], pt[2], bp, 0);
+      if (bp[0] < x0) x0 = bp[0]; if (bp[0] > x1) x1 = bp[0];
+      if (bp[1] < y0) y0 = bp[1]; if (bp[1] > y1) y1 = bp[1];
+      if (aVista(M0)) nv0++;
+    }
+  }
+  k.corte = (x0 - 4 < -M0 ? 1 : 0) | (x1 + 4 > XM ? 2 : 0) | (y0 - 4 < -M0 ? 4 : 0) | (y1 + 4 > YM ? 8 : 0); // lados recortados
+  k.x0 = Math.floor(Math.max(-M0, x0 - 4)); k.y0 = Math.floor(Math.max(-M0, y0 - 4));
+  k.w = Math.ceil(Math.min(XM, x1 + 4)) - k.x0; k.h = Math.ceil(Math.min(YM, y1 + 4)) - k.y0;
+  k.g = g; k.esc = esc; k.n = 0;
+  if (!(k.w > 0 && k.h > 0)) { k.w = 0; return; } // fuera de la pantalla: nada que copiar
+  // puntos guía repartidos entre las piezas, y la parte del ajuste que no cambia
+  const cada = Math.max(1, nv0 / N_GUIA);
+  let v = 0, sig = cada / 2, sx = 0, sy = 0;
+  for (let q = desde; q < hasta; q++) {
+    const p = m.partes[q], L = p.L, n = p.nS * p.nP * 3;
+    for (let i = 0; i < n; i += 3) {
+      xf(G0, L[i], L[i + 1], L[i + 2]); proy(pt[0], pt[1], pt[2], bp, 0);
+      if (!aVista(M0) || ++v < sig || k.n >= N_GUIA) continue;
+      sig += cada;
+      k.P[k.n * 3] = L[i]; k.P[k.n * 3 + 1] = L[i + 1]; k.P[k.n * 3 + 2] = L[i + 2];
+      k.Q[k.n * 2] = bp[0]; k.Q[k.n * 2 + 1] = bp[1]; sx += bp[0]; sy += bp[1]; k.n++;
+    }
+  }
+  k.mx = sx / k.n; k.my = sy / k.n;
+  let a = 0, b = 0, d = 0;
+  for (let i = 0; i < k.n; i++) { const x = k.Q[i * 2] - k.mx, y = k.Q[i * 2 + 1] - k.my; a += x * x; b += x * y; d += y * y; }
+  const det = a * d - b * b, bien = k.n >= 4 && det > 1;
+  k.i11 = bien ? d / det : 0; k.i12 = bien ? -b / det : 0; k.i22 = bien ? a / det : 0;
+  const w = Math.ceil(k.w * esc), h = Math.ceil(k.h * esc), c = k.c, x = k.x;
+  // crece de a bloques; se achica si sobra mucho
+  if (c.width < w || c.height < h || c.width * c.height > w * h * 1.6 + 8192) { c.width = Math.ceil(w / 32) * 32; c.height = Math.ceil(h / 32) * 32; }
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(0, 0, c.width, c.height);
+  x.setTransform(esc, 0, 0, esc, -k.x0 * esc, -k.y0 * esc);
+  for (let q = desde; q < hasta; q++) dibujarPieza(x, m.partes[q]);
+  if (lente) { x.setTransform(esc, 0, 0, esc, 0, 0); dibujarLente(x, m, k.x0, k.y0); }
+  estadoCapas.hechas++;
+}
+function retratarLuz(j, m, esc) {
+  if (!j.luzC) j.luzC = nuevaCapa();
+  xf(GR[0], m.boca[0], m.boca[1], m.boca[2]); flX = pt[0]; flY = pt[1] + 0.01; flZ = pt[2];
+  soloLuz = true; retratar(j.luzC, m, 0, m.partes.length, G_BASE, esc * 0.5, false); soloLuz = false;
+  j.alumbra = true;
+}
+/** Transformación afín que lleva la foto a donde está ahora ese tramo. Devuelve el error más grande, en px. */
+function ajustar(k) {
+  const P = k.P, Q = k.Q, A = k.A, n = k.n;
+  if (!n) return 0;
+  // El recorrido completo pieza → pantalla en una sola matriz, y las cuentas aquí mismo: esto corre varias veces por
+  // cuadro y pasar cada punto por xf() y proy() dejaba 20 KB de basura en cada uno.
+  const g = GR[k.g], m = g.m, p = g.p, t = g.t;
+  const cx = p[0] + t[0] - GP[0], cy = p[1] + t[1] - GP[1], cz = p[2] + t[2] - GP[2];
+  const m0 = GM[0] * m[0] + GM[1] * m[3] + GM[2] * m[6], m1 = GM[0] * m[1] + GM[1] * m[4] + GM[2] * m[7], m2 = GM[0] * m[2] + GM[1] * m[5] + GM[2] * m[8];
+  const m3 = GM[3] * m[0] + GM[4] * m[3] + GM[5] * m[6], m4 = GM[3] * m[1] + GM[4] * m[4] + GM[5] * m[7], m5 = GM[3] * m[2] + GM[4] * m[5] + GM[5] * m[8];
+  const m6 = GM[6] * m[0] + GM[7] * m[3] + GM[8] * m[6], m7 = GM[6] * m[1] + GM[7] * m[4] + GM[8] * m[7], m8 = GM[6] * m[2] + GM[7] * m[5] + GM[8] * m[8];
+  const tx = GM[0] * cx + GM[1] * cy + GM[2] * cz + GP[0] + GO[0] - m0 * p[0] - m1 * p[1] - m2 * p[2];
+  const ty = GM[3] * cx + GM[4] * cy + GM[5] * cz + GP[1] + GO[1] - m3 * p[0] - m4 * p[1] - m5 * p[2];
+  const tz = GM[6] * cx + GM[7] * cy + GM[8] * cz + GP[2] + GO[2] - m6 * p[0] - m7 * p[1] - m8 * p[2];
+  let sx = 0, sy = 0, xx = 0, xy = 0, yx = 0, yy = 0;
+  for (let i = 0; i < n; i++) {
+    const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], q = F / Math.max(0.02, m6 * x + m7 * y + m8 * z + tz);
+    const X = CXs + (m0 * x + m1 * y + m2 * z + tx) * q, Y = CYs - (m3 * x + m4 * y + m5 * z + ty) * q;
+    GUIA[i * 2] = X; GUIA[i * 2 + 1] = Y;
+    const u = Q[i * 2] - k.mx, v = Q[i * 2 + 1] - k.my;
+    sx += X; sy += Y; xx += X * u; xy += X * v; yx += Y * u; yy += Y * v;
+  }
+  if (k.i11 > 0) { A[0] = xx * k.i11 + xy * k.i12; A[2] = xx * k.i12 + xy * k.i22; A[1] = yx * k.i11 + yy * k.i12; A[3] = yx * k.i12 + yy * k.i22; }
+  else { A[0] = A[3] = 1; A[1] = A[2] = 0; }
+  A[4] = sx / n - A[0] * k.mx - A[2] * k.my; A[5] = sy / n - A[1] * k.mx - A[3] * k.my;
+  let e = 0;
+  for (let i = 0; i < n; i++) {
+    const X = A[0] * Q[i * 2] + A[2] * Q[i * 2 + 1] + A[4] - GUIA[i * 2], Y = A[1] * Q[i * 2] + A[3] * Q[i * 2 + 1] + A[5] - GUIA[i * 2 + 1];
+    if (X * X + Y * Y > e) e = X * X + Y * Y;
+  }
+  // un lado de la foto que se recortó no puede entrar a la pantalla: se vería el corte
+  if (k.corte) {
+    const x0 = k.x0, y0 = k.y0, x1 = x0 + k.w, y1 = y0 + k.h;
+    if ((k.corte & 1) && Math.max(A[2] * y0, A[2] * y1) + A[0] * x0 + A[4] > 0) return 1e9;
+    if ((k.corte & 2) && Math.min(A[2] * y0, A[2] * y1) + A[0] * x1 + A[4] < cam.W) return 1e9;
+    if ((k.corte & 4) && Math.max(A[1] * x0, A[1] * x1) + A[3] * y0 + A[5] > 0) return 1e9;
+    if ((k.corte & 8) && Math.min(A[1] * x0, A[1] * x1) + A[3] * y1 + A[5] < cam.H) return 1e9;
+  }
+  return Math.sqrt(e);
+}
+function copiarCapa(ctx, k) {
+  if (!k.w) return;
+  const A = k.A, w = Math.ceil(k.w * k.esc), h = Math.ceil(k.h * k.esc);
+  ctx.save();
+  ctx.transform(A[0], A[1], A[2], A[3], A[4], A[5]);
+  ctx.drawImage(k.c, 0, 0, w, h, k.x0, k.y0, w / k.esc, h / k.esc);
+  ctx.restore();
+}
+function mismoAspecto(j, m, esc, rec) {
+  return j.m === m && j.rec === !!rec && j.esc === esc && j.F === F && j.W === cam.W && j.H === cam.H && j.cal === calidad * 4 + calidadFx() && Math.abs(j.luz - luzAmbiente.contraste) < 0.06;
+}
+/** Error de un juego en la pose de ahora: el del peor de sus tramos. Deja puestas las transformaciones. */
+function errorJuego(j, tope) {
+  let e = 0;
+  for (let i = 0; i < j.capas.length && e <= tope; i++) if (j.capas[i] && !(j.obra && i < j.i) && !(j.capas[i].g === G_TAMBOR && tamborGira())) e = Math.max(e, ajustar(j.capas[i]));
+  return e;
+}
+function pesoCapas() {
+  let n = 0;
+  for (let i = 0; i < BANCO.length; i++) { const j = BANCO[i]; for (let q = 0; q < j.capas.length; q++) if (j.capas[q]) n += j.capas[q].c.width * j.capas[q].c.height; if (j.luzC) n += j.luzC.c.width * j.luzC.c.height; }
+  return n;
+}
+/** Un juego vacío para esta arma; escF: resolución de sus fotos. Si no caben, reemplaza uno que lleve sin usarse más de libre segundos; null = no hay. */
+function juegoNuevo(m, escF, esc, libre, rec) {
+  let v = null, ajeno = false; // el de otra arma o, si no hay, el que lleva más tiempo sin usarse
+  for (let i = 0; i < BANCO.length; i++) {
+    const b = BANCO[i], otra = b.m !== m || (!mismoAspecto(b, m, esc, false) && !mismoAspecto(b, m, esc, true));
+    if (!v || (otra && !ajeno) || (otra === ajeno && b.t < v.t)) { v = b; ajeno = otra; }
+  }
+  const tope = MEMORIA_CAPAS * cam.W * cam.H * esc * esc, lleno = BANCO.length >= 10 || pesoCapas() > tope * 0.75;
+  let sobra = null; // un juego a medio hacer que quedó abandonado se aprovecha siempre
+  for (let i = 0; i < BANCO.length && !sobra; i++) if (BANCO[i].obra) sobra = BANCO[i];
+  if (sobra) { v = sobra; ajeno = false; }
+  else if (lleno && !ajeno && est.t - v.t < libre && v.t <= est.t) return null;
+  if (lleno && ajeno) for (let i = BANCO.length - 1; i >= 0; i--) if (BANCO[i] !== v && BANCO[i].m !== m) BANCO.splice(i, 1);
+  if (!lleno && !sobra) { v = { m: null, rec: false, capas: [], luzC: null, i: 0, listo: false, obra: false, reposo: false, alumbra: false, completo: 0, de: null, falta: new Float64Array(3), t: 0, esc: 0, escF: 0, F: 0, W: 0, H: 0, cal: 0, luz: 0 }; BANCO.push(v); }
+  else for (let i = 0; i < BANCO.length; i++) { BANCO[i].completo = 0; if (BANCO[i].de === v) BANCO[i].de = null; } // se fue uno: revisar si hacía falta
+  const T = tramosDe(m, rec);
+  v.m = m; v.rec = !!rec; v.esc = esc; v.escF = escF; v.de = null; v.F = F; v.W = cam.W; v.H = cam.H; v.cal = calidad * 4 + calidadFx(); v.luz = luzAmbiente.contraste;
+  v.i = 0; v.listo = v.obra = v.reposo = v.alumbra = false; v.completo = 0; v.t = est.t; v.capas.length = T.length;
+  for (let i = 0; i < T.length; i++) v.capas[i] = T[i].directo ? null : v.capas[i] || nuevaCapa();
+  return v;
+}
+// El navegador puede dejar lo dibujado en un lienzo aparte para cuando se copie por primera vez, que sería el primer
+// tiro. Copiar un píxel (el de la esquina, vacío) lo obliga a pintarlo ahora.
+function calentar(ctx, k) { if (k.w) ctx.drawImage(k.c, 0, 0, 1, 1, 0, 0, 1, 1); }
+function ponerMatriz(dp, dyaw, dz, dy) {
+  euler(GM, pose.pitch + dp, pose.yaw + dyaw, pose.roll);
+  GO[0] = pose.x; GO[1] = pose.y + dy; GO[2] = pose.z + dz;
+}
+/** Recorre el retroceso que tendrá el arma y deja puesta la primera pose lejos de todas las fotos. false = no falta ninguna. */
+const RAFAGA = { rifle: { tiros: 9, cada: 0.09 } };
+function poseQueFalta(j, m, a) {
+  const R = m.retro, K = m.resorte, kA = 1 - 0.4 * a, raf = RAFAGA[m.id] || { tiros: 1, cada: 1 };
+  let rp = 0, vp = 0, rz = 0, vz = 0, ry = 0, vy = 0, sube = 0, h = 1 / 120;
+  const n = Math.round((raf.tiros * raf.cada + 0.12) / h) , c = Math.round(raf.cada / h);
+  for (let i = 0; i < (raf.tiros > 1 ? n : 18); i++) {
+    if (i % c === 0 && i / c < raf.tiros) { vp += R.p * kA; vz -= R.z * kA; vy += R.y * kA; sube = Math.min(0.075, sube + (K.sube || 0) * kA); }
+    vp += (-K.k * rp - K.c * vp) * h; rp += vp * h;
+    vz += (-300 * rz - 24 * vz) * h; rz += vz * h;
+    vy += (-280 * ry - 22 * vy) * h; ry += vy * h;
+    if (i % 3) continue;
+    ponerMatriz(rp + sube * (1 - a * 0.5), 0, rz, ry);
+    let e = 1e9;
+    for (let q = 0; q < BANCO.length && e > TOL_CAPA; q++) if (BANCO[q].listo && mismoAspecto(BANCO[q], m, j.esc)) e = Math.min(e, errorJuego(BANCO[q], TOL_CAPA));
+    if (e > TOL_CAPA) { j.falta[0] = rp + sube * (1 - a * 0.5); j.falta[1] = rz; j.falta[2] = ry; return true; }
+  }
+  return false;
+}
+/** Con el arma quieta: hace una foto por cuadro hasta tener el juego de reposo con su foto de luz y los del retroceso. */
+function prepararCapas(ctx, m, lente, a) {
+  const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0;
+  if (!(esc > 0) || typeof document === 'undefined') return;
+  let j = null, r = null;
+  for (let i = 0; i < BANCO.length; i++) {
+    const b = BANCO[i];
+    if (b.obra || !mismoAspecto(b, m, esc)) continue;
+    if (!b.listo) { j = b; break; }
+    if (b.reposo && !r && errorJuego(b, TOL_CAPA) < TOL_CAPA * 0.35) r = b;
+  }
+  if (r) for (let i = 0; i < BANCO.length; i++) if (BANCO[i] === r || BANCO[i].de === r) BANCO[i].t = est.t;
+  if (!j && r) {
+    if (est.t < r.completo) return;
+    r.completo = poseQueFalta(r, m, a) ? ((j = juegoNuevo(m, esc * 0.75, esc, 0.6)) ? 0 : est.t + 1) : 1e9; // sin sitio: en 1 s vuelve a mirar
+    if (!j) { ponerMatriz(0, 0, 0, 0); return; }
+    j.de = r; j.falta.set(r.falta);
+  }
+  if (!j) j = juegoNuevo(m, esc, esc, 0);
+  const T = tramosDe(m);
+  j.t = est.t;
+  if (j.de) ponerMatriz(j.falta[0], 0, j.falta[1], j.falta[2]);
+  while (j.i < T.length && T[j.i].directo) j.i++;
+  if (j.i < T.length) { const t = T[j.i]; retratar(j.capas[j.i], m, t.desde, t.hasta, t.g, j.escF, lente && j.i === T.length - 1); calentar(ctx, j.capas[j.i]); j.i++; while (j.i < T.length && T[j.i].directo) j.i++; }
+  else {
+    retratarLuz(j, m, esc);
+    calentar(ctx, j.luzC);
+    j.listo = j.reposo = true;
+  }
+  if (j.de) { if (j.i >= T.length) j.listo = true; ponerMatriz(0, 0, 0, 0); }
+}
+/** Corre f; si el celular no da más lienzos, apaga las fotos por tramos y se dibuja como antes. */
+function conFotos(f, ...a) {
+  if (estadoCapas.apagar) return false;
+  const luz = luzFlash;
+  try { return f(...a); } catch (e) { estadoCapas.apagar = true; BANCO.length = 0; luzFlash = luz; soloLuz = false; return false; }
+}
+/** Dibuja el arma con las fotos por tramos. tol: error permitido; tiro: retrocede por un disparo. false = no se pudo. */
+function dibujarCapas(ctx, m, tol, tiro, lente, rec, sinApoyo, rapido) {
+  const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0;
+  if (!(esc > 0) || typeof document === 'undefined') return false;
+  let j = null, e = 1e8, conLuz = null, eLuz = 1e9;
+  for (let i = 0; i < BANCO.length; i++) {
+    const b = BANCO[i];
+    if (!b.listo || !mismoAspecto(b, m, esc, rec)) continue;
+    if (b.alumbra) { const l = ajustar(b.luzC); if (l < eLuz || !conLuz) { conLuz = b; eLuz = l; } }
+    const x = errorJuego(b, 1e8);
+    if (x < e) { e = x; j = b; }
+  }
+  const luz = luzFlash, T = tramosDe(m, rec);
+  luzFlash = 0; // la pone la foto de luz
+  // Lejos de las fotos que hay (o recargando, con el arma ladeada y quieta): un juego más para esta pose. Se hace en obra,
+  // un tramo por cuadro desde el último, y mientras tanto los que faltan se dibujan directo: ningún cuadro cuesta de más.
+  if (rec ? !rapido && e > TOL_QUIETA * 2 : tiro && e > TOL_NUEVA && Math.abs(est.ads - est.adsPrev) <= 0.004) {
+    let n = null;
+    for (let i = 0; i < BANCO.length && !n; i++) if (BANCO[i].obra && mismoAspecto(BANCO[i], m, esc, rec)) n = BANCO[i];
+    if (n && errorJuego(n, 1e8) > (rec ? TOL_CAPA : TOL_NUEVA)) { n.i = T.length; }
+    // si nada de lo guardado sirve (subió a la mira sin soltar el gatillo), se cambia una sin esperar
+    if (!n && (n = juegoNuevo(m, rec ? esc : esc * 0.75, esc, rec || e > TOL_TIRO ? 0.25 : 3, rec))) { n.obra = true; n.i = T.length; if (n === conLuz) conLuz = null; }
+    if (n) {
+      do n.i--; while (n.i > 0 && T[n.i].directo);
+      const u = T[n.i];
+      if (n.capas[n.i]) retratar(n.capas[n.i], m, u.desde, u.hasta, u.g, n.escF, lente && n.i === T.length - 1);
+      if (n.i === 0) { n.listo = true; n.obra = false; n.de = rec ? null : conLuz; }
+      j = n; e = 0;
+    }
+  } else if (j && luz > 0.02 && eLuz > TOL_TIRO && e <= TOL_NUEVA) { retratarLuz(j, m, esc); conLuz = j; eLuz = 0; } // en otro cuadro, para no cargar uno solo
+  // subiendo a la mira en pleno retroceso manda el tope de la mira: con el del retroceso la pistola salía torcida un cuadro
+  if (!j || e > (tiro && Math.abs(est.ads - est.adsPrev) <= 0.004 ? TOL_TIRO * escalaTol() : tol)) { luzFlash = luz; estadoCapas.directas++; estadoCapas.error = e; return false; }
+  errorJuego(j, 1e9);
+  j.t = est.t; estadoCapas.usadas++; estadoCapas.error = e;
+  if (lente) fueraDeLente(ctx, m);
+  for (let i = 0; i < T.length; i++) {
+    if (lente && i === T.length - 1) ctx.restore(); // el último tramo trae el tubo, con su hueco ya recortado
+    if (T[i].b && sinApoyo) continue;
+    if (j.capas[i] && !(j.obra && i < j.i) && !(T[i].g === G_TAMBOR && tamborGira())) copiarCapa(ctx, j.capas[i]); // girando, su brillo cambia: directo
+    else for (let q = T[i].desde; q < T[i].hasta; q++) dibujarPieza(ctx, m.partes[q]);
+  }
+  luzFlash = luz;
+  if (luz > 0.02 && eLuz <= TOL_TIRO * 2) {
+    conLuz.t = est.t;
+    ajustar(conLuz.luzC);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, luz);
+    copiarCapa(ctx, conLuz.luzC);
+    ctx.restore();
+  }
+  return true;
+}
+function fueraDeLente(ctx, m) { // recorta la pantalla para que nada del arma tape lo que se ve por la lente
+  ctx.save();
+  if (!medirLente(m)) return;
+  ctx.beginPath(); ctx.rect(0, 0, cam.W, cam.H); ctx.arc(TMP[2], TMP[3], aro.rf, 0, 6.2832); ctx.clip('evenodd');
 }
 
 // ================================================================ golpe cuerpo a cuerpo
@@ -1510,8 +1869,9 @@ function medirLente(m) {
   return true;
 }
 // Interior oscuro del tubo con el hueco de la lente: se ve lo que hay detrás.
-function dibujarLente(ctx, m) {
+function dibujarLente(ctx, m, x0, y0) { // x0, y0: esquina de la foto en la que se dibuja
   if (!medirLente(m)) return;
+  if (x0) { TMP[0] -= x0; TMP[1] -= y0; TMP[2] -= x0; TMP[3] -= y0; }
   const rr = aro.rr, rf = aro.rf;
   ctx.save();
   ctx.beginPath(); ctx.arc(TMP[0], TMP[1], rr, 0, 6.2832);

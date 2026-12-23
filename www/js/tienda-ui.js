@@ -131,8 +131,9 @@ function botonCompra(id) {
     }
   }
   if (!prov || prov.nombre === 'web') {
-    const url = `https://play.google.com/store/apps/details?id=${encodeURIComponent(CONFIG.appId || '')}`;
-    return `<a class="btn secundario" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('tienda.enAppBoton'))}</a>`;
+    // Sin ficha publicada (playStoreUrl vacío en marca.json) no hay a dónde llevar: "Muy pronto en Google Play".
+    if (!CONFIG.playStoreUrl) return `<button class="btn secundario" disabled>${esc(t('inv.pronto'))}</button>`;
+    return `<a class="btn secundario" href="${esc(CONFIG.playStoreUrl)}" target="_blank" rel="noopener">${esc(t('tienda.enAppBoton'))}</a>`;
   }
   if (prov.nombre === 'pronto') return `<button class="btn secundario" disabled>${esc(t('tienda.prontoBoton'))}</button>`;
   if (!prov.puedeComprar) return `<button class="btn secundario" disabled>${esc(t('tienda.prontoBoton'))}</button>`;

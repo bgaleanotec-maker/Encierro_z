@@ -51,7 +51,7 @@ el('barraArmas').dispatch('click', { target: { closest: () => ({ dataset: { i: S
 for (let i = 0; i < 5; i++) paso(1 / 60);
 ok(G.cur === 0, 'no cambia a la escopeta');
 ok(capa.hidden === false && /tnd-item enfoque" data-item="pase_encierro"/.test(cuerpo.innerHTML), 'tocarla abre la tienda con el Pase resaltado');
-ok(/viene con el Pase/.test(cuerpo.innerHTML) && /Disponible en la app/.test(cuerpo.innerHTML), 'explica y, en la web, manda a la app');
+ok(/viene con el Pase/.test(cuerpo.innerHTML) && /Muy pronto en Google Play/.test(cuerpo.innerHTML) && !/play\.google\.com\/store\/apps/.test(cuerpo.innerHTML), 'explica y, sin ficha publicada, dice "Muy pronto en Google Play" sin enlace roto');
 ok(!/data-acc="comprar"/.test(cuerpo.innerHTML), 'en la web no hay botón de compra');
 ok(G.estado === 'pausa', 'la partida queda en pausa');
 TU.cerrar();

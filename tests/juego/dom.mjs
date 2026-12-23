@@ -60,7 +60,7 @@ export function stub(id, extra) {
     click() { el.dispatch('click'); },
     querySelector(sel) { if (sel.includes(':not') || sel === 'input' && !kids.has(sel)) { if (!kids.has(sel)) kids.set(sel, stub(id + ' ' + sel)); return kids.get(sel); } if (!kids.has(sel)) kids.set(sel, stub(id + ' ' + sel)); return kids.get(sel); },
     querySelectorAll() { return []; },
-    appendChild(c) { if (c && c.t !== undefined) el._txt = c.t; return c; }, after() {}, remove() {}, setAttribute() {}, getAttribute() { return null; },
+    appendChild(c) { if (c && c.t !== undefined) el._txt = c.t; return c; }, after() {}, before() {}, remove() {}, setAttribute() {}, getAttribute() { return null; },
     focus() {}, select() {}, setPointerCapture() {}, closest() { return el; },
     previousElementSibling: null,
     getContext() { return null; },
@@ -112,6 +112,8 @@ export function instalar(opts) {
   g.location = new URL(opts.url || 'http://localhost:8080/');
   g.history = { replaceState(a, b, u) { g.location = new URL(u, g.location.href); } };
   g.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  const ses = g._sesion = new Map(Object.entries(opts.sesion || {})); // sessionStorage: sobrevive a recargar la página
+  Object.defineProperty(g, 'sessionStorage', { value: { getItem: (k) => (ses.has(k) ? ses.get(k) : null), setItem: (k, v) => ses.set(k, String(v)), removeItem: (k) => ses.delete(k) }, configurable: true });
   Object.defineProperty(g, 'navigator', { value: { vibrate: () => true, clipboard: { writeText: async () => {} }, mediaDevices: undefined, userAgent: 'node' }, configurable: true });
   g.matchMedia = () => ({ matches: false });
   g.open = () => ({});

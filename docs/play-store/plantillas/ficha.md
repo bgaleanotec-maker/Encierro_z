@@ -18,9 +18,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 
 **Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. Opciones sin «S.A.S.», porque la sociedad todavía no existe:
 
-1. **Cumpliasoft Games** (sugerido): coincide con el identificador `{{paquete}}` y sirve igual cuando el juego pase a la empresa.
-2. **Cumpliasoft**: el más corto, pero mezcla el juego con las apps legales.
-3. **Encierro Studio**: separa del todo el juego de la empresa.
+1. **Encierro Studio** (sugerido): va con el identificador `{{paquete}}` y separa el juego de las apps legales.
 
 ---
 

@@ -156,7 +156,7 @@ await prueba('interruptor en "simulado": la TWA de Play no cobra (dice "pronto")
 });
 
 await prueba('enlace del Pase en Google Play', () => {
-  assert.equal(T.enlaceSuscripciones('co.cumpliasoft.encierroz'), 'https://play.google.com/store/account/subscriptions?sku=pase_encierro&package=co.cumpliasoft.encierroz');
+  assert.equal(T.enlaceSuscripciones('com.encierroz.juego'), 'https://play.google.com/store/account/subscriptions?sku=pase_encierro&package=com.encierroz.juego');
 });
 
 await prueba('ningún precio fijo fuera de la tabla de referencia', () => {

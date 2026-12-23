@@ -3,6 +3,6 @@
 <resources>
     <string name="app_name">Encierro Z</string>
     <string name="title_activity_main">Encierro Z</string>
-    <string name="package_name">co.cumpliasoft.encierroz</string>
-    <string name="custom_url_scheme">co.cumpliasoft.encierroz</string>
+    <string name="package_name">com.encierroz.juego</string>
+    <string name="custom_url_scheme">com.encierroz.juego</string>
 </resources>

@@ -203,6 +203,33 @@ export function sfxDisparo(def, opc) {
   src.start();
 }
 
+/**
+ * Disparo de otro jugador (Guerra a distancia): la misma muestra, desde donde está. Un tiro se oye lejos, así que
+ * la distancia pesa la mitad que en un zombi. Al menos 35 ms entre uno y otro: una sala de 8 no satura el sonido.
+ */
+let lejosT = -1;
+export function sfxDisparoLejos(def, pan, dist) {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  if (t - lejosT < 0.035 && t >= lejosT) return;
+  lejosT = t;
+  varAnt = (varAnt + 1 + ((Math.random() * (VARIANTES - 1)) | 0)) % VARIANTES;
+  const clave = recetaDe(def.id, false, def), e = ENVIO[clave] || [0.3, 0.2];
+  const b = bufferDisparo(clave, varAnt);
+  if (!cabe(t, b.duration || 0.5)) return;
+  const src = ctx.createBufferSource();
+  src.buffer = b;
+  src.playbackRate.value = rnd(0.94, 1.03);
+  src.connect(espacial(pan, (dist || 0) * 0.5, Math.min(0.7, e[0] * 1.4), e[1]));
+  src.start();
+}
+/** Bala que pasa cerca. lejos: 0 (rozando) a 1. */
+export function sfxSilbido(pan, lejos) {
+  if (!ok()) return;
+  const t = ctx.currentTime, k = 1 - 0.6 * Math.max(0, Math.min(1, lejos || 0));
+  ruido(t + 0.02, 0.13, 'bandpass', 4200, 1100, 5, 0.5 * k, salida(pan, 0.06), 0.02);
+}
+
 function disparoSilenciado(def, t) {
   const v = rnd(0.94, 1.06);
   const fuerte = def.id === 'magnum' || def.id === 'escopeta';
