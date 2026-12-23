@@ -718,6 +718,7 @@ function dibujar(dt) {
   Esc.dibujarMundo(ctx); // malla del piso al calibrar
   if (jugando0 || G.estado === 'fin') { dibujarSuelo(ctx, dt); Gr.dibujarLuces(ctx); }
   if (jugando0 || G.estado === 'fin') FJ.dibujar(ctx); // casquillos y escombros en el piso
+  if (G.modo && G.modo.antesDeZombis && (jugando0 || G.estado === 'fin')) G.modo.antesDeZombis(ctx); // rivales intercalados con los zombis
   Z.dibujar(ctx);
   if (jugando0) Guia.dibujar(ctx); // blanco de práctica de la primera partida
   const jugando = G.estado === 'juego' || G.estado === 'pausa';

@@ -376,18 +376,27 @@ function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; re
 // vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
 export const capaZombi = { cuadro: null, pintar: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
 
+// Otras figuras del mundo que se intercalan con los zombis por profundidad (rivales en Guerra con zombis):
+// lista = figuras con .prof (misma medida que los zombis), pintar(ctx, figura). Sin esto, un rival lejano
+// se pintaba encima de un zombi cercano. hecho = true cuando dibujar() ya las pintó en este cuadro.
+export const intercalar = { lista: null, pintar: null, hecho: false };
+
 export function dibujar(ctx) {
   if (mundo.ocultar) return;
   capaZombi.n = enemigos.length;
   if (capaZombi.cuadro) try { capaZombi.cuadro(enemigos, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaZombi.cuadro = capaZombi.pintar = null; }
   const k = luzAmbiente.contraste;
+  const otras = intercalar.lista && intercalar.pintar ? intercalar.lista : null; // ordenadas de lejos a cerca
+  let j = 0;
   for (let i = 0; i < enemigos.length; i++) {
     const e = enemigos[i];
     if (!e.vis) continue;
+    if (otras) while (j < otras.length && otras[j].prof >= e.prof) intercalar.pintar(ctx, otras[j++]);
     if (k > 0.02 && !e.muerto) halo(ctx, e, k);
     if (mundo.desvanecerPies && !e.muerto && e.d < 2.4 && piesDesvanecidos(ctx, e)) continue;
     dibujarUno(ctx, e);
   }
+  if (otras) { while (j < otras.length) intercalar.pintar(ctx, otras[j++]); intercalar.hecho = true; }
 }
 
 // Sobre un fondo oscuro (cámara con poca luz) un zombi oscuro se pierde: un halo claro y suave detrás de la

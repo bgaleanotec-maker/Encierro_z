@@ -93,7 +93,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 const modo = {
   id: 'versus', sinFin: true, maxVivos: 4, sinParedes: true,
   invulnerable() { return v.yo.invulT > 0 || (v.cuarto && !Cuarto.puedeRecibir()); },
-  actualizar, dibujar, indicadores,
+  actualizar, dibujar, antesDeZombis, indicadores,
   disparo, finDisparo,
   morir() { // también al desangrarse: cuenta para quien te hirió hace poco
     const reciente = v.ultimoAtacante && performance.now() - v.ultimoT < 12000;
@@ -110,7 +110,7 @@ const modo = {
   },
   hud: pintarHud,
   fin() { return resumen(); },
-  alSalir() { controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); },
+  alSalir() { Z.intercalar.lista = null; Z.intercalar.hecho = false; controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); },
 };
 
 // Ganchos para guerra-cuarto.js (sin importar versus desde allá).
@@ -310,8 +310,25 @@ function relativo(f) {
 }
 
 const orden = [];
+let preparado = false;
+// Antes de los zombis: se ubican los rivales y, con zombis (mixto), enemies.js los pinta intercalados por
+// profundidad; así un rival lejano ya no tapa a un zombi que está más cerca.
+function antesDeZombis(ctx) {
+  Z.intercalar.lista = null; Z.intercalar.hecho = false; preparado = false;
+  if (v.cuarto) return;
+  prepararRivales(ctx);
+  preparado = true;
+  if (v.mixto) { Z.intercalar.lista = orden; Z.intercalar.pintar = pintarRival; }
+}
+function pintarRival(ctx, f) { Av.dibujar(ctx, f, f.o3); }
 function dibujar(ctx) {
   if (v.cuarto) { Cuarto.dibujar(ctx); return; } // personas reales: solo marcas, sin avatares
+  if (!preparado) prepararRivales(ctx);
+  if (!Z.intercalar.hecho) for (const f of orden) Av.dibujar(ctx, f, f.o3);
+  Z.intercalar.lista = null; Z.intercalar.hecho = false; preparado = false;
+  Duelo.dibujar(ctx, aLocal);
+}
+function prepararRivales(ctx) {
   orden.length = 0;
   for (const f of coop.jugadores.values()) {
     if (!f.conPos || !f.conectado) continue;
@@ -331,8 +348,6 @@ function dibujar(ctx) {
     };
   }
   Av.preparar(ctx, orden);
-  for (const f of orden) Av.dibujar(ctx, f, f.o3);
-  Duelo.dibujar(ctx, aLocal);
 }
 
 function indicadores(ctx) {
