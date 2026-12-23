@@ -616,8 +616,11 @@ function pedirNombre(modo, codigo) {
   modoNombre = modo;
   codigoInvitacion = codigo || null;
   pedirEnlaceModo = false;
-  texto($('nombreTitulo'), modo === 'unirse' ? 'nombre.unirseTitulo' : 'nombre.crearTitulo');
-  texto($('nombreTexto'), modo === 'unirse' ? 'nombre.unirseTexto' : 'nombre.crearTexto', { codigo });
+  // Al crear, el título dice qué se va a jugar (quien entra por primera vez llega aquí desde Guerra).
+  const m = Lobby.opciones().modo;
+  const clase = modo === 'unirse' ? 'unirse' : m === 'cuarto' ? 'cuarto' : (m === 'todos' || m === 'equipos') ? 'guerra' : 'crear';
+  texto($('nombreTitulo'), 'nombre.' + clase + 'Titulo');
+  texto($('nombreTexto'), 'nombre.' + clase + 'Texto', { codigo });
   texto($('btnNombreOk'), modo === 'unirse' ? 'nombre.entrar' : 'nombre.crear');
   $('btnNombreOk').disabled = false;
   texto($('nombreError'), () => '');
