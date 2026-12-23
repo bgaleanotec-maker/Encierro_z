@@ -5,7 +5,7 @@
 // armas (visor.js). Ellos copian cada recuadro en su orden de siempre, de lejos a cerca, con su sombra y su nombre.
 // Si algo falla o no cabe, esa figura sale con el dibujo de siempre. Cuándo se prende lo decide encender.js.
 import { cam, OJO } from '../world.js';
-import { capaZombi } from '../enemies.js';
+import { capaZombi, intercalar } from '../enemies.js';
 import { capaAvatar } from '../avatares.js';
 import * as FJ from '../fisica-juego.js';
 import * as Visor from './visor.js';
@@ -68,7 +68,20 @@ export function soltar() {
     try { for (const x of t.texturas) x.dispose(); for (const n in t.mallas) for (const g of [...t.mallas[n].geo, ...(t.mallas[n].gordo || [])]) g.dispose(); } catch (e) { /* ya no estaba */ }
     delete tipos[k];
   }
-  I = null;
+  I = null; if (aparte) aparte.width = aparte.height = 1; aparte = null;
+}
+
+// Guerra con zombis: primero se pintan los rivales, luego los zombis en el mismo lienzo, y después se copian todos
+// intercalados por distancia. Los rivales se guardan aparte antes de que los zombis borren el lienzo; si no, cada rival
+// salía con el recorte de un zombi.
+let aparte = null;
+const imagen = () => (I.op.imagen ? I.op.imagen() : I.lienzo);
+function guardarAparte(t) {
+  let h = 0; for (const u of t.uso.values()) if (u.sirve) h = Math.max(h, u.r.y + u.r.ch);
+  if (!h) return;
+  if (!aparte) { aparte = document.createElement('canvas'); aparte.width = aparte.height = LADO; }
+  const c = aparte.getContext('2d'); c.clearRect(0, 0, LADO, LADO); c.drawImage(imagen(), 0, 0, LADO, h, 0, 0, LADO, h);
+  t.de = aparte;
 }
 
 // Una geometría por nivel de detalle: comparten los mismos puntos y solo cambia el tramo de índices.
@@ -170,6 +183,7 @@ const HACER = {
 /** Pinta de una vez las figuras que se ven. escala: píxeles del lienzo del juego por px de pantalla. */
 function cuadro(tipo, lista, escala) {
   const t = tipos[tipo]; if (!t || !I || Visor.interno() !== I) return;
+  t.de = null; // de dónde se copian: del lienzo compartido, salvo que otro tipo lo vaya a borrar
   const H = HACER[tipo], t0 = performance.now(), { r, escena, cam3 } = I;
   if (!Q0) { Q0 = new T.Quaternion(); Q1 = new T.Quaternion(); V0 = new T.Vector3(); S0 = new T.Vector3(); P0 = new T.Vector3(); MV = new T.Matrix4(); MM = new T.Matrix4(); }
   const v = [];
@@ -198,6 +212,7 @@ function cuadro(tipo, lista, escala) {
     if (!cabe) k *= 0.87;
   }
   if (!cabe) { for (const u of t.uso.values()) u.sirve = false; return; }
+  if (tipo === 'zombi' && intercalar.lista && tipos.soldado) guardarAparte(tipos.soldado);
   const alto = Visor.reservar(LADO), quien = Visor.entrar(); // alto real del lienzo: WebGL cuenta desde abajo
   cam3.near = 0.05; cam3.far = 60; cam3.fov = 2 * Math.atan(cam.H / 2 / cam.focal) * 180 / Math.PI; cam3.aspect = cam.W / cam.H;
   // la cámara se queda quieta y se mueve el mundo: así la luz medida del cuarto llega igual al arma y a las figuras
@@ -224,7 +239,7 @@ function cuadro(tipo, lista, escala) {
 function pintar(tipo, ctx, e) {
   const t = tipos[tipo], u = t && t.uso.get(e);
   if (!u || !u.sirve || Visor.interno() !== I) return false;
-  const q = u.r; ctx.drawImage(I.op.imagen ? I.op.imagen() : I.lienzo, q.x, q.y, q.cw, q.ch, q.x0, q.y0, q.w, q.h);
+  const q = u.r; ctx.drawImage(t.de || imagen(), q.x, q.y, q.cw, q.ch, q.x0, q.y0, q.w, q.h);
   return true;
 }
 /** Punto de un hueso en la pantalla: { x, y, s } con s en px por metro. null si no está en 3D. */
