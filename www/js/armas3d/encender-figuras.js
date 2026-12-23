@@ -16,12 +16,13 @@ import * as Visor from './visor.js';
 // INTERRUPTOR: 'no' = apagadas para todos · 'auto' = si el celular puede. En la web, ?figuras3d=no | si (si: sin prueba).
 export const FIGURAS_3D = 'auto';
 const CLAVE = 'sv.figuras3d.v1', RECUPERA = 15, PAUSAS = 2, RESPIRO = 12; // RESPIRO: segundos para que la calidad se recupere con la mitad de figuras
+const MUY = 24, VECES = 1.35, SEGUIDOS = 3; // tan lento durante 3 segundos (menos de 42 cuadros): no se espera al final de la prueba
 export const estado = { fase: 'no', motivo: 'apagadas', base: 0, con: 0, tope: 0, pausas: 0 };
-let F = Figuras, V = Visor, modo = FIGURAS_3D, medir = null, suma = 0, n = 0, salta = 0, bien = 0, turno = 0, mio = null, trae = '', fallidas = new Set();
+let F = Figuras, V = Visor, modo = FIGURAS_3D, medir = null, suma = 0, n = 0, salta = 0, bien = 0, turno = 0, mio = null, trae = '', fallidas = new Set(), mal = 0;
 
 function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) { return null; } }
 function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify({ v: CONFIG.versionCode, ...o })); } catch (e) { /* nada */ } }
-function ir(fase, motivo) { estado.fase = fase; estado.motivo = motivo || ''; suma = n = 0; }
+function ir(fase, motivo) { estado.fase = fase; estado.motivo = motivo || ''; suma = n = mal = 0; }
 function no(motivo, recordar) { turno++; trae = ''; F.soltar(); ir('no', motivo); if (recordar) guardar({ no: motivo }); }
 function promedio() { suma += rend.media; n++; return n >= medir.MUESTRAS ? suma / n : null; }
 /** Qué hace falta en este momento: 'soldado', 'zombi' o ''. */
@@ -59,6 +60,9 @@ export function revisar(o) {
     const p = promedio(); if (p !== null) { estado.base = p; cargar(q, 'prueba'); }
   } else if (f === 'prueba') {
     if (!hay() || !F.medidas.figuras) return; // sin figuras a la vista no hay nada que medir
+    // va muy lento: que el jugador no lo sufra 20 segundos. Un tirón suelto no cuenta; tienen que ser casi seguidos
+    mal = !forzada && rend.media > MUY && rend.media > estado.base * VECES ? mal + 1 : Math.max(0, mal - 0.5);
+    if (mal >= SEGUIDOS) { estado.con = rend.media; const mitad = (estado.con + estado.base) / 2; if (mitad > MUY) no('lento', true); else bajar(); return; }
     if (salta > 0) { salta--; return; }
     const p = promedio(); if (p === null) return;
     estado.con = p; if ((p > medir.LENTO && p > estado.base * medir.PEOR) || (!o.calidad && !forzada)) bajar(); else { ir('lista'); guardar({ si: estado.tope }); }

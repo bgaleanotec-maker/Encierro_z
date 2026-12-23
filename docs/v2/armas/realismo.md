@@ -48,6 +48,9 @@ Armas en 3D (archivo GLB) con Three.js, que el proyecto ya trae para el modo AR.
 | `soldado/soldado.glb` | 793 KB | Combatiente de Guerra; casco, chaleco, hombreras y rodilleras toman el color del equipo |
 
 - **Cuándo se prenden:** después de las armas y solo si esas pasaron. Se mide la base, se baja lo que pide el modo (rival o zombis, no los dos) y se compara. Si va lento, prueba con la mitad de figuras; si sigue lento, queda el dibujo de siempre y se recuerda. Si baja la calidad durante la partida, se apagan primero las figuras y vuelven con menos; las armas solo se tocan si sigue lento sin ellas.
+- **Si va muy lento, no se espera:** tres segundos casi seguidos por encima de 24 ms y 35 % peor que la base bastan para pasar a la mitad de figuras o, si ni así alcanzaría, al dibujo de siempre. Antes un celular justo pasaba unos 20 segundos a tirones; ahora unos 7 (`tests/rendimiento/figuras3d.mjs`, con celulares simulados).
+- **Lo que pide en la peor escena** (M, con WebGL que solo cuenta): 14 zombis y ráfaga, 21 dibujos y 96 mil triángulos por cuadro; 7 rivales y 14 zombis, 34 y 163 mil. Con 4 GB o menos, 15 y 81 mil; 25 y 138 mil. Texturas con las cuatro armas, zombis y rival: 96 MB, o 56 con 4 GB o menos, más unos 36 del lienzo. Al apagarse se devuelven. Cuánto tarda en un celular no se sabe hasta medirlo.
+- **Descarga del invitado en Guerra:** 1,6 MB en 3D (1,4 con 4 GB o menos), ya empezada la partida.
 - **A distancia:** tres niveles de detalle en el mismo archivo, según el alto en pantalla. Zombi: 14.228, 4.858 y 1.704 triángulos. Rival: 15.640, 5.284 y 1.838. De lejos la postura se calcula cada dos cuadros.
 - **Tope:** 8 figuras a la vez, 5 en celulares con 4 GB o menos. Las más lejanas salen con el dibujo de siempre.
 - **Reglas intactas:** los tiros se calculan igual que antes; las figuras se acomodan a las zonas de cabeza y cuerpo que ya usa el juego.
