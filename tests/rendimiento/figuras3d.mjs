@@ -92,10 +92,10 @@ const di = (r) => `armas ${r.armas}, figuras ${r.fig}; al final ${r.fin.toFixed(
 
 // ---------------------------------------------------------------- descarga
 const pesa = (l) => l.reduce((a, f) => a + (/\.glb$/.test(f) ? fs.statSync(WWW + f).size : gzipSync(fs.readFileSync(WWW + f), { level: 9 }).length), 0) / 1024;
-const motor = pesa(['vendor/three/three.module.min.js', 'vendor/three/three.core.min.js', 'vendor/three/gltf.min.js']);
-for (const [q, s] of [['normal', ''], ['4 GB o menos', '-ligera']]) {
-  const a = ['pistola', 'escopeta', 'rifle', 'magnum'].map((n) => pesa([`modelos/${n}/${n}${s}.glb`])), z = pesa(['modelos/zombi/zombi.glb']), so = pesa(['modelos/soldado/soldado.glb']);
-  ok(motor + a[0] + so < 1900, `${q} · invitado por enlace en Guerra: ${Math.round(motor + a[0] + so)} KB en 3D ya empezada la partida (motor ${Math.round(motor)}, pistola ${Math.round(a[0])}, rival ${Math.round(so)}); todo junto ${Math.round(motor + z + so + a.reduce((x, y) => x + y))}`);
+const motor = pesa(['vendor/three/three.module.min.js', 'vendor/three/gltf.min.js']);
+{
+  const a = ['pistola', 'escopeta', 'rifle', 'magnum'].map((n) => pesa([`modelos/${n}/${n}.glb`])), z = pesa(['modelos/zombi/zombi.glb']), so = pesa(['modelos/soldado/soldado.glb']);
+  ok(motor + a[0] + so < 1250, `invitado por enlace en Guerra: ${Math.round(motor + a[0] + so)} KB en 3D ya empezada la partida (motor ${Math.round(motor)}, pistola ${Math.round(a[0])}, rival ${Math.round(so)}); todo junto ${Math.round(motor + z + so + a.reduce((x, y) => x + y))}`);
 }
 ok(!errores.length, `sin errores ${errores.slice(0, 2).join(' | ')}`);
 process.exit(process.exitCode || 0);

@@ -1,6 +1,6 @@
 // Une mallas y texturas en un GLB. node empacar.mjs trabajo salida.glb calidadColor calidadNormal [ladoMano]
 import { Document, NodeIO } from '@gltf-transform/core';
-import { EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization } from '@gltf-transform/extensions';
+import { EXTMeshoptCompression, EXTTextureAVIF, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
 import { reorder, quantize, weld } from '@gltf-transform/functions';
 import fs from 'node:fs';
@@ -9,10 +9,10 @@ const partes = JSON.parse(fs.readFileSync(T + '/partes.json')), mallas = JSON.pa
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const d = new Document(), buf = d.createBuffer(), esc = d.createScene('arma');
 d.getRoot().getAsset().generator = 'Encierro Z, tools/armas3d'; d.getRoot().getAsset().copyright = 'Diseño propio de Encierro Z';
-d.createExtension(EXTTextureWebP).setRequired(true);
+d.createExtension(EXTTextureAVIF).setRequired(true);
 const mats = {};
 for (const a of ['arma', 'mano']) {
-  const tex = (n) => d.createTexture(a + '_' + n).setMimeType('image/webp').setImage(fs.readFileSync(`${T}/${a}_${n}.webp`));
+  const tex = (n) => d.createTexture(a + '_' + n).setMimeType('image/avif').setImage(fs.readFileSync(`${T}/${a}_${n}.avif`));
   mats[a] = d.createMaterial(a).setBaseColorTexture(tex('color')).setNormalTexture(tex('normal')).setRoughnessFactor(1).setMetallicFactor(1);
   const orm = tex('orm'); mats[a].setMetallicRoughnessTexture(orm).setOcclusionTexture(orm);
 }
@@ -37,10 +37,10 @@ for (const [g, q] of grupos) {
   esc.addChild(d.createNode(g).setMesh(d.createMesh(g).addPrimitive(pr)).setExtras({ mueve: q.mueve, ...(q.mejora ? { mejora: q.mejora } : {}), ...(q.sin ? { sin: q.sin } : {}), ...(q.apoyo ? { apoyo: true } : {}) }));
   tri += I.length / 3; cuenta[g] = I.length / 3;
 }
-await d.transform(weld(), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12, quantizationVolume: 'scene' }));
+await d.transform(weld(), reorder({ encoder: MeshoptEncoder }), quantize({ quantizePosition: 13, quantizeNormal: 8, quantizeTexcoord: 12, quantizationVolume: 'scene' }));
 d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureAVIF, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 fs.writeFileSync(sal, await io.writeBinary(d));
-const w = ['arma', 'mano'].flatMap((a) => ['color', 'normal', 'orm'].map((n) => [a + '_' + n, fs.statSync(`${T}/${a}_${n}.webp`).size]));
+const w = ['arma', 'mano'].flatMap((a) => ['color', 'normal', 'orm'].map((n) => [a + '_' + n, fs.statSync(`${T}/${a}_${n}.avif`).size]));
 const tot = fs.statSync(sal).size, tx = w.reduce((a, b) => a + b[1], 0);
 console.log(JSON.stringify({ total: tot, texturas: tx, geometria: tot - tx, triangulos: tri, cuenta, w: Object.fromEntries(w) }));

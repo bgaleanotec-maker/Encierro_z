@@ -91,6 +91,12 @@ def culata(p):
     d = une(d, caja(p, (0, -0.0960, -0.1960), (0.0105, 0.0330, 0.0090), 0.005), 0.006)
     d = cruza(np.maximum(d, F(-0.2040) - z), z + F(0.0760), 0.003)
     P.mas(d, POLIMERO)
+    # apoyo para la mejilla con surcos, línea de molde, dos bandas de goma y tornillos
+    e = (c[1] - c[0]) / np.linalg.norm(c[1] - c[0]); t = (p - c[0]) @ e
+    P.mas(cruza(np.maximum(lomo - F(0.0016), np.abs(t - F(0.0640)) - F(0.0330)), F(-0.0040) - (y - (c[0][1] + t * e[1])), 0.001), GOMA, 0.0008)
+    k = np.clip(np.round((t - F(0.0640)) / F(0.0066)), -4, 4); P.menos(np.maximum(np.maximum(np.abs(t - F(0.0640) - k * F(0.0066)) - F(0.0009), F(-0.0004) - lomo), np.abs(p[:, 0]) - F(0.0100)), 0.0006)
+    for tt in (0.0140, 0.1120): P.mas(np.maximum(np.abs(lomo - F(0.0010)) - F(0.0011), np.abs(t - F(tt)) - F(0.0042)), GOMA, 0.0004)
+    P.menos(np.maximum(np.abs(p[:, 0]) - F(0.0004), np.maximum(np.abs(lomo) - F(0.0010), np.abs(t - F(0.0640)) * F(-1) + F(0.0350))), 0.0004)
     P.mas(caja(p, (0, -0.0960, -0.2090), (0.0125, 0.0400, 0.0060), 0.0045), GOMA)
     return P.d, P.m
 

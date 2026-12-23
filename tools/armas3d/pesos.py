@@ -1,4 +1,4 @@
-"""Personaje: mallas horneadas + huesos -> .uv con pesos y esqueleto. Uso: python pesos.py zombi TRABAJO [q_color q_normal q_orm]"""
+"""Personaje: mallas horneadas + huesos -> .uv con pesos y esqueleto. Uso: python pesos.py zombi TRABAJO"""
 import sys, json, importlib, numpy as np
 M = importlib.import_module(sys.argv[1]); T = sys.argv[2]
 N = [h[0] for h in M.HUESOS]; info = {}
@@ -10,10 +10,12 @@ for z in M.PARTES:
     info[z.nombre] = dict(nv=len(v), nt=len(g['t']), malla=z.mejora or getattr(M, 'MALLA', {}).get(z.nombre, 'cuerpo'))
 json.dump(dict(piezas=info, huesos=[dict(n=a, padre=N.index(b) if b else -1, p=[float(x) for x in c]) for a, b, c in M.HUESOS]), open(f'{T}/mallas.json', 'w'))
 
-# texturas a WebP: normales a tamaño completo; sombra y otras pinturas a la mitad
+# texturas a AVIF: normales a tamaño completo; sombra y otras pinturas a la mitad
 import glob, os
+from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
-for f in glob.glob(f'{T}/zombi_*.png'):
-    n = os.path.basename(f)[6:-4]; im = Image.open(f)
-    if n != 'normal' and n != 'color': im = im.resize((im.width // 2, im.height // 2), Image.BOX)
-    im.save(f[:-3] + 'webp', quality=82 if n[:3] != 'orm' else 76, method=6, use_sharp_yuv=True)
+from avif import guardar
+def _tex(f):
+    n = os.path.basename(f)[6:-4]; t = n.split('_')[0]
+    guardar(f, f[:-3] + 'avif', t, 0 if n in ('normal', 'color') else Image.open(f).width // 2)
+with ThreadPoolExecutor(4) as e: list(e.map(_tex, glob.glob(f'{T}/zombi_*.png')))

@@ -85,19 +85,29 @@ def _chaleco(p):
     return fr, at, ci, ti
 
 
+def _manga(p, s, t):
+    """Manga con pliegues: cruzados en el codo, largos en el brazo y apretada en el puño."""
+    gr = fbm(p * v3(1, .6, 1), 14, 3) - F(.5)
+    m = une(capsula(s, HOMBRO, CODO, .0620, .0510), capsula(s, CODO, CODO + (MUNECA - CODO) * F(.90), .0510, .0365), .02)
+    an = np.arctan2(s[:, 2] - CODO[2], (s - CODO) @ v3(.80, .60, 0))
+    c = np.exp(-((t - 1.0) / .22) ** 2); u = np.exp(-((t - 1.72) / .16) ** 2)
+    o = np.sin(t * 40 + 2.2 * np.sin(an + t * 3) + 7 * fbm(p, 13, 2)); l = np.sin(an * 3 + t * 9 + 6 * fbm(p, 10, 2))
+    m = m - (o * F(1.3) / (np.abs(o) + F(.3))) * F(.0062) * (F(.16) + c + F(.7) * u) - l * F(.0042) * (1 - c) * (1 - u) - gr * F(.016)
+    return m, gr
+
+
 def tronco(p):
     s = espejo(p); X, y, z = p[:, 0], p[:, 1], p[:, 2]; x = s[:, 0]
     P = Pieza(len(p))
     b = torso(p); t = _brazo_t(s)
-    gr = fbm(p * v3(1, .6, 1), 14, 3) - F(.5)
+    m, gr = _manga(p, s, t)
     cu = b - F(.0080) - gr * F(.016) - np.sin(y * 120 + 5 * fbm(p, 12, 2) + X * 14) * F(.0030) * paso_s(-y, -1.10, -1.00)
     cu = np.maximum(cu, F(.940) - y)
     # mangas largas con arrugas
-    m = une(capsula(s, HOMBRO, CODO, .0610, .0500), capsula(s, CODO, CODO + (MUNECA - CODO) * F(.90), .0500, .0365), .02)
-    an = np.arctan2(s[:, 2] - CODO[2], (s - CODO) @ v3(.80, .60, 0))
-    m = m - np.sin(t * 36 + 1.8 * np.sin(an + t * 3) + 6 * fbm(p, 15, 2)) * F(.0040) * (F(.30) + np.exp(-((t - 1.0) / .20) ** 2)) - gr * F(.018)
     m = np.maximum(m, (t - F(1.88)) * F(.25))
     P.mas(une(cu, m, .035), UNIF)
+    # hombrera de tela rígida, con pespunte
+    hb = np.maximum(np.maximum(np.abs(np.minimum(m, une(cu, m, .035)) - F(.0085)) - F(.0058), t - F(.27) - np.abs(s[:, 2] + F(.014)) * F(.9)), F(.150) - x); hb = quita(hb, np.maximum(np.abs(t - F(.200) + np.abs(s[:, 2] + F(.014)) * F(.9)) - F(.006), F(.0122) - np.minimum(m, une(cu, m, .035))), .001); P.mas(hb, CHAL, .002)
     P.mas(np.maximum(np.abs(np.sqrt(np.maximum((largo(s - (CODO + (MUNECA - CODO) * F(.86))) ** 2 - ((s - (CODO + (MUNECA - CODO) * F(.86))) @ ((MUNECA - CODO) / np.linalg.norm(MUNECA - CODO)).astype(F)) ** 2), 0)) - F(.0385)) - F(.0030), np.abs(t - F(1.86)) - F(.045)), CORREA, .002)
     # cuello alto
     P.mas(np.maximum(np.abs(capsula(p, (0, 1.440, -.030), (0, 1.60, -.022), .0760, .0700)) - F(.0050), np.maximum(F(1.460) - y, y - F(1.530) + z * F(.20))), UNIF, .008)
@@ -134,11 +144,10 @@ def eq_tronco(p):
     fr, at, _, _ = _chaleco(p)
     a = np.maximum(np.abs(fr - F(.0030)) - F(.0034), np.maximum(np.maximum(np.abs(y - F(1.3180)) - F(.0230), np.abs(p[:, 0] - F(.022)) - F(.0880)), F(.09) - z))
     mo = np.maximum(np.maximum(np.abs(caja(p, (0, 1.2900, -.1760), (.1040, .1420, .0420), .0280) - F(.0050)) - F(.0034), np.abs(y - F(1.3850)) - F(.0230)), z + F(.150))
-    e = elip(s, tuple(HOMBRO + v3(.030, -.012, .000)), (.0720, .0780, .0700))
-    h = cruza(np.abs(e) - F(.0055), (HOMBRO[1] - F(.050)) - y + (s[:, 0] - HOMBRO[0]) * F(-.45), .006)
-    h = np.maximum(h, F(.158) - s[:, 0] + np.maximum(y - F(1.49), 0) * F(.5))
-    k = np.abs(((y - F(1.402)) / F(.050)) % 1 - F(.5)) * F(.050)
-    h = quita(h, np.maximum(k - F(.0010), F(.0030) - e), .001)
+    t = _brazo_t(s); m = _manga(p, s, t)[0]
+    h = np.maximum(np.abs(m - F(.0040)) - F(.0030), np.abs(t - F(.50)) - F(.135))                              # brazalete
+    h = np.minimum(h, np.maximum(np.maximum(np.abs(m - F(.0062)) - F(.0030), np.abs(np.abs(t - F(.50)) - F(.120)) - F(.014)), F(.16) - s[:, 0]))
+    h = np.maximum(h, F(.150) - s[:, 0])
     return np.minimum(np.minimum(a, mo), h), np.full(len(p), EQUIPO, np.int8)
 
 
@@ -185,7 +194,7 @@ def pantalon(p):
     c = une(c, elip(s, (.114, .360, -.034), (.0560, .1100, .0560)), .03)
     d = une(m, c, .025); an = np.arctan2(s[:, 2], s[:, 0] - F(.112))
     kn = np.exp(-((y - .575) / .06) ** 2); ab = np.exp(-((y - .220) / .060) ** 2); ig = np.exp(-((y - .860) / .070) ** 2)
-    d = d - np.sin(y * 120 + 2.1 * np.sin(an + y * 9) + 6 * fbm(p, 12, 2)) * F(.0050) * (kn * F(.8) + ab * F(1.2) + ig * F(.5) + F(.15)) - gr * F(.020)
+    d = d - np.sin(y * 120 + 2.1 * np.sin(an + y * 9) + 6 * fbm(p, 12, 2)) * F(.0066) * (kn * F(.9) + ab * F(1.25) + ig * F(.7) + F(.12)) - np.sin(an * 3 + y * 16 + 6 * fbm(p, 9, 2)) * F(.0046) * (1 - kn) * (1 - ab) - gr * F(.018)
     d = une(d, pe - gr * F(.012), .040); d = np.maximum(d, F(.150) - y)
     P.mas(d, UNIF)
     # bolsillos de los muslos
@@ -193,11 +202,11 @@ def pantalon(p):
     # funda en el muslo derecho y correas
     h = caja(p, (.2020, .780, .020), (.0190, .0800, .0360), .0100); P.mas(h, PLAST, .002)
     P.mas(cadena(p, [(.2040, .850, .010), (.2060, .900, -.012)], [.0150, .0140], .004), PLAST, .002)
-    for yy in (.830, .715): P.mas(np.maximum(np.maximum(np.abs(capsula(p, (.086, .930, -.004), RODILLA, .1020, .0760)) - F(.0030), np.abs(y - F(yy)) - F(.0110)), -X), CORREA, .001)
+    for yy in (.830, .715): P.mas(np.maximum(np.maximum(np.abs(capsula(p, (.086, .930, -.004), RODILLA, .1060, .0800)) - F(.0040), np.abs(y - F(yy)) - F(.0110)), -X), CORREA, .001)
     # rodilleras
     e = elip(s, (.114, .512, .034), (.0640, .0860, .0560))
     P.mas(cruza(cruza(np.abs(e) - F(.0070), F(.030) - z, .006), F(-.010) - e, .002), PLAST, .003)
-    for yy in (.555, .470): P.mas(np.maximum(np.abs(capsula(s, (.100, .70, .004), (.114, .36, .000), .0760, .0720)) - F(.0030), np.abs(y - F(yy)) - F(.0090)), CORREA, .001)
+    for yy in (.555, .470): P.mas(np.maximum(np.abs(capsula(s, (.100, .70, .004), (.114, .36, .000), .0800, .0755)) - F(.0036), np.abs(y - F(yy)) - F(.0090)), CORREA, .001)
     return P.d, P.m
 
 
@@ -265,17 +274,19 @@ def tono(p, m, conv, oc, z):
         i = m == mat; col[i] = (v3(*c)[None] * (1 - v / 2 + v * g3)[:, None] * (.80 + .40 * g2)[:, None])[i]; rug[i] = r; met[i] = k; return i
     gasta = np.clip((conv + (g2 - .5) * .5 - .22) * 1.8, 0, 1)
     # tela lisa con manchas suaves de tono (no es un camuflaje de ningún ejército)
-    c = mz(v3(.190, .205, .205), v3(.125, .140, .148), (fbm(p * v3(1, 1.6, 1), 16, 2) - .46) * 9)
-    c = c * (.74 + .52 * g3)[:, None]; c = mz(c, v3(.180, .175, .155), gasta * .45); c = mz(c, v3(.120, .095, .065), paso_s(-y, -.55, -.12) * (.25 + .8 * g1))
+    q = p + v3(.012, .010, .012) * (np.stack([fbm(p + v3(k, 0, 0), 46, 2) for k in (0, 3, 7)], -1) - .5) * 2
+    f1, f2, f3 = fbm(q * v3(1, 1.9, 1), 13, 2), fbm(q * v3(1, 1.7, 1) + v3(5, 0, 0), 17, 2), fbm(q * v3(1, 2.4, 1) + v3(0, 7, 0), 26, 2)
+    c = mz(v3(.205, .205, .190), v3(.098, .112, .116), paso_s(f1, .490, .515)); c = mz(c, v3(.130, .118, .092), paso_s(f2, .545, .570)); c = mz(c, v3(.042, .048, .052), paso_s(f3, .625, .650))
+    c = c * (.80 + .40 * g3)[:, None]; c = mz(c, c * 1.0 + v3(.050, .048, .042), gasta * .7); c = mz(c, v3(.120, .095, .065), paso_s(-y, -.55, -.12) * (.15 + .7 * g1))
     i = m == UNIF; col[i] = c[i]; rug[i] = .92
     i = pon(CHAL, (.068, .080, .070), .88); col[i] += (v3(.060, .058, .050) * (gasta * .6)[:, None])[i]
     i = pon(PLACA, (.100, .115, .098), .84); col[i] += (v3(.070, .066, .055) * (gasta * .6)[:, None])[i]
     pon(PASA, (.040, .042, .045), .93)
     i = pon(CASCO, (.115, .130, .110), .62, 0, .3); col[i] += (v3(.10, .098, .088) * (gasta * .8)[:, None])[i]
-    pon(LENTE, (.020, .055, .080), .07, .35, 0)
-    i = pon(EQUIPO, (.86, .86, .85), .52, 0, .16); col[i] *= (1 - .30 * np.clip((g2 - .56) * 5, 0, 1))[i][:, None]
-    pon(GUAN, (.024, .025, .027), .82); pon(PALMA, (.090, .074, .050), .76); i = pon(BOTA, (.060, .048, .036), .74); col[i] = mz(col, v3(.120, .098, .070), (g1 - .35) * 2 * paso_s(-y, -.16, -.02))[i]
-    pon(SUELA, (.018, .018, .018), .88); pon(CORREA, (.034, .037, .034), .86); i = pon(METAL, (.17, .172, .18), .38, .9); i = pon(PLAST, (.030, .031, .033), .55); col[i] += (v3(.05, .05, .048) * (gasta * .7)[:, None])[i]
+    pon(LENTE, (.16, .085, .020), .10, .75, 0)
+    i = pon(EQUIPO, (.84, .84, .83), .80, 0, .22); col[i] *= (1 - .30 * np.clip((g2 - .56) * 5, 0, 1))[i][:, None]
+    i = pon(GUAN, (.085, .078, .062), .84); col[i] += (v3(.05, .046, .036) * (gasta * .8)[:, None])[i]; pon(PALMA, (.040, .038, .034), .74); i = pon(BOTA, (.060, .048, .036), .74); col[i] = mz(col, v3(.120, .098, .070), (g1 - .35) * 2 * paso_s(-y, -.16, -.02))[i]
+    pon(SUELA, (.018, .018, .018), .88); pon(CORREA, (.034, .037, .034), .86); i = pon(METAL, (.17, .172, .18), .38, .9); i = pon(PLAST, (.026, .027, .029), .46); col[i] += (v3(.075, .075, .072) * (gasta * .7)[:, None])[i]
     mu = np.clip((.55 - oc) * 1.4, 0, 1)
     return col * (1 - .35 * mu)[:, None], np.clip(rug, .06, 1), met
 
@@ -296,7 +307,7 @@ def pesos(nombre, p):
             br = paso_s((q - HOMBRO) @ ej, -.055, .060) * paso_s(s, .130, .190) * (1 - paso_s(eje, .076, .125))
             fr, at, ci, ti = _chaleco(p); rig = np.minimum(np.minimum(fr, at), np.minimum(ti, np.minimum(caja(p, (0, 1.29, -.18), (.12, .15, .06), .02), caja(p, (0, 1.24, .15), (.13, .16, .05), .02))))
             du = np.clip(1 - rig / .006, 0, 1); br = br * (1 - du); te = np.where(y > 1.09, te + (1 - te) * du, te)      # el chaleco va rígido con el pecho
-        elif nombre == 'eq_tronco': br = np.where(s > .150, .75 + .25 * paso_s(s, .17, .22), 0); te = np.ones(len(p), F); tr = te
+        elif nombre == 'eq_tronco': br = np.where(s > .150, 1.0, 0); te = np.ones(len(p), F); tr = te
         else: br = np.ones(len(p), F)
         co = paso_s(t, .84, 1.16); mu = paso_s(t, 1.88, 2.06) if nombre[:4] == 'mano' else 0 * t
         for sg, l in ((1, 'D'), (-1, 'I')):

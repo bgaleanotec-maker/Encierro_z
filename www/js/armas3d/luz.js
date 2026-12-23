@@ -25,8 +25,9 @@ export function crearLuz(T, r, escena) {
   sol.position.set(-0.5, 0.9, 0.45); escena.add(sol, sol.target, cielo, fuego);
 
   const SIN_CAMARA = { luz: 0.10, c: [0.96, 1, 1.04], x: -0.3, alto: [0.1, 0.1, 0.1], bajo: [0.05, 0.05, 0.05] };
+  const borde = { value: new T.Vector3() }, haciaSol = { value: new T.Vector3() }; // para materiales.js
   const est = JSON.parse(JSON.stringify(SIN_CAMARA)), obj = JSON.parse(JSON.stringify(SIN_CAMARA));
-  let n = -1;
+  let n = -1, ultimo = 0;
 
   function leer(d, W2, H2) {
     const s = [0, 0, 0], up = [0, 0, 0], dn = [0, 0, 0]; let iz = 0, de = 0;
@@ -45,13 +46,17 @@ export function crearLuz(T, r, escena) {
     // en la oscuridad el arma no se pierde: hay un mínimo para que siempre se lea
     const b = 0.22 + 0.42 * Math.sqrt(Math.min(1, est.luz));
     escena.environmentIntensity = b * 0.95;
-    sol.intensity = b * 2.5; color(sol.color, est.c, 0.85);
+    sol.intensity = b * 2.9; color(sol.color, est.c, 0.85);
     sol.position.set(-0.45 + est.x * 0.9, 0.95, 0.5);
     cielo.intensity = b * 0.75; color(cielo.color, est.alto, 0.9); color(cielo.groundColor, est.bajo, 0.9); cielo.groundColor.multiplyScalar(0.45);
+    haciaSol.value.copy(sol.position).normalize(); borde.value.set(cielo.color.r, cielo.color.g, cielo.color.b).multiplyScalar(b * 1.5 + 1.9 * Math.max(0, 0.5 - b)); // con poca luz, más borde: la silueta tiene que leerse
   }
   aplicar();
 
   return {
+    borde, sol: haciaSol,
+    /** 0 con buena luz; sube hasta 0,2 en la oscuridad. El rival se aclara con esto para que se lea de lejos. */
+    falta: () => Math.max(0, 0.5 - (0.22 + 0.42 * Math.sqrt(Math.min(1, est.luz)))),
     version: 0, // cambia cuando la luz cambió lo suficiente para notarse: la foto del arma se rehace
     /** muestra: { d, w, h, n } de camera.js, o null sin cámara. Se acerca de a poco; llamar cada segundo o menos. */
     medir(q) {
@@ -64,6 +69,11 @@ export function crearLuz(T, r, escena) {
       for (const c of ['c', 'alto', 'bajo']) for (let k = 0; k < 3; k++) est[c][k] += (obj[c][k] - est[c][k]) * p;
       aplicar(); this.version++;
     },
-    fogonazo(k, x, y, z) { fuego.intensity = Math.min(1, k) * 0.13; fuego.position.set(x, y + 0.03, z + 0.05); },
+    /** Mientras se pintan las figuras: p = boca del rifle del rival, o null: les llega el fogonazo del jugador, si acaba de disparar. */
+    disparo(p) {
+      const k = Math.min(1, ultimo); fuego.distance = p || k > 0 ? 9 : 1.2; fuego.decay = p ? 2 : 1.25;
+      if (p) { fuego.intensity = 1.5; fuego.position.copy(p); } else { fuego.intensity = k * 2.6; fuego.position.set(0.05, -0.12, -0.7); }
+    },
+    fogonazo(k, x, y, z) { ultimo = k; fuego.distance = 1.2; fuego.decay = 2; fuego.intensity = Math.min(1, k) * 0.13; fuego.position.set(x, y + 0.03, z + 0.05); },
   };
 }

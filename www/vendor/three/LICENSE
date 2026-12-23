@@ -1,4 +1,4 @@
-three.js r178 (paquete npm three@0.178.0), archivos build/three.module.min.js y build/three.core.min.js sin cambios.
+three.js r178 (paquete npm three@0.178.0): solo las partes que usa el juego, unidas en three.module.min.js.
 Licencia MIT, texto original:
 
 The MIT License
