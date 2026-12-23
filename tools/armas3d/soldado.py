@@ -92,7 +92,7 @@ def _manga(p, s, t):
     an = np.arctan2(s[:, 2] - CODO[2], (s - CODO) @ v3(.80, .60, 0))
     c = np.exp(-((t - 1.0) / .22) ** 2); u = np.exp(-((t - 1.72) / .16) ** 2)
     o = np.sin(t * 40 + 2.2 * np.sin(an + t * 3) + 7 * fbm(p, 13, 2)); l = np.sin(an * 3 + t * 9 + 6 * fbm(p, 10, 2))
-    m = m - (np.abs(o) ** .7 * np.sign(o)) * F(.0062) * (F(.16) + c + F(.7) * u) - l * F(.0042) * (1 - c) * (1 - u) - gr * F(.016)
+    m = m - (o * F(1.3) / (np.abs(o) + F(.3))) * F(.0062) * (F(.16) + c + F(.7) * u) - l * F(.0042) * (1 - c) * (1 - u) - gr * F(.016)
     return m, gr
 
 

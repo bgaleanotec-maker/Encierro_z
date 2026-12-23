@@ -133,7 +133,7 @@ function armar(raiz) {
     nodos.push({ o, propia, caja: [c.min.x, c.min.y, c.min.z, c.max.x, c.max.y, c.max.z], grupo: GRUPO[o.userData.mueve] || 0, mejora: o.userData.mejora || '', sin: o.userData.sin || '', apoyo: !!o.userData.apoyo, tela: o.material.name === 'mano' });
     o.matrixAutoUpdate = false; o.frustumCulled = false;
     const mt = o.material;
-    if (!mt.vestido) { mt.vestido = true; Mat.vestir(T, mt, mt.name === 'mano' ? { tela: 15, grano: 13, fuerza: 0.42, tono: 0.34 } : { tela: 34, grano: 38, fuerza: 0.16, tono: 0.12 }, luz); }
+    if (!mt.vestido) { mt.vestido = true; Mat.vestir(T, mt, mt.name === 'mano' ? { trama: 15, fuerza: 0.42, tono: 0.13 } : { trama: 36, fuerza: 0.16, tono: 0.05 }, luz); }
     if (mt.map) mt.map.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
     for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (mt[k]) texturas.add(mt[k]);
   });

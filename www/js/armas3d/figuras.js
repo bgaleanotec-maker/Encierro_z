@@ -122,7 +122,7 @@ function copia(t) {
   raiz.traverse((n) => {
     if (!n.isSkinnedMesh) return;
     const o = t.mallas[n.userData.malla].o; hu = hu || o.skeleton.bones.map((b) => por[b.name]); sk = sk || new T.Skeleton(hu, o.skeleton.boneInverses);
-    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { tela: 38, grano: 46, fuerza: 0.50, tono: 0.42, capsulas: !I.ligera }, I.luz); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
+    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera }, I.luz); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
   });
   return { raiz, m, z: Poses.esqueleto(hu), sirve: false, est: null };
 }
@@ -212,7 +212,7 @@ function cuadro(tipo, lista, escala) {
   if (!v.length) return;
   // se acomodan por estantes; si no caben, baja la nitidez de todas por igual
   v.sort((a, b) => b.h - a.h);
-  let k = Math.min(escala || 1, I.ligera ? 1.5 : 2), cabe = false;
+  let k = Math.min(escala || 1, I.ligera ? 1.4 : 2), cabe = false;
   for (let n = 0; n < 14 && !cabe; n++) {
     let x = 0, y = 0, fila = 0; cabe = true;
     for (const u of v) {
@@ -230,7 +230,7 @@ function cuadro(tipo, lista, escala) {
   // la cámara se queda quieta y se mueve el mundo: así la luz medida del cuarto llega igual al arma y a las figuras
   MV.set(cam.rx, 0, -cam.rz, 0, cam.ux, cam.uy, -cam.uz, 0, -cam.fx, -cam.fy, cam.fz, 0, 0, 0, 0, 1);
   r.autoClear = false; r.setScissorTest(false); r.setViewport(0, 0, LADO, alto); r.clear(); r.setScissorTest(true);
-  let sombras = 0; // solo las cuatro más grandes proyectan su figura; las demás llevan la mancha de siempre
+  let sombras = 0; // solo las cuatro más grandes (dos en gama baja) proyectan su figura; las demás llevan la mancha de siempre
   try {
     for (const q of v) {
       const e = q.e; let u = t.uso.get(e);
@@ -238,16 +238,16 @@ function cuadro(tipo, lista, escala) {
       const px = q.a * k, lod = px > LEJOS[0] ? 0 : px > LEJOS[1] ? 1 : 2;
       H.vestir(t, u, e, lod); u.par = !u.par; if (lod < 2 || u.par) H.posar(u, e); H.ubicar(u, e); // de lejos, la postura va a medio ritmo
       u.raiz.matrix.copy(MV).multiply(MM.compose(P0, Q0, S0)); u.raiz.matrixWorldNeedsUpdate = true; u.raiz.updateMatrixWorld(true);
-      if (!I.ligera && lod < 2) H.capsulas(u);
+      if (!I.ligera) { for (const n in u.m) u.m[n].cap.uCerca.value = lod ? 0 : 1; if (!lod) H.capsulas(u); }
       I.luz.disparo(H.fuego(u, e));
       const y = alto - q.y - q.ch;
       r.setViewport(q.x, y, q.cw, q.ch); r.setScissor(q.x, y, q.cw, q.ch);
       cam3.setViewOffset(cam.W, cam.H, q.x0 - (cam.cx - cam.W / 2), q.y0 - (cam.cy - cam.H / 2), q.w, q.h);
       escena.add(u.raiz);
-      if (q.som > 0 && lod < 2 && sombras++ < 4) { // primero la sombra del piso, con la malla de lejos
+      if (q.som > 0 && lod < 2 && sombras++ < (I.ligera ? 2 : 4)) { // primero la sombra del piso, con la malla más liviana
         SO.u.uFuerza.value = q.som; SO.u.uSuelo.value.set(e.wx, -OJO + 0.004, -e.wz).applyMatrix4(MV); SO.u.uArriba.value.set(0, 1, 0).transformDirection(MV); SO.u.uCorre.value.set(CORRE[0], 0, CORRE[1]).applyMatrix3(M3.setFromMatrix4(MV));
         const c = u.m.cuerpo, ma = c.material, ge = c.geometry, l = t.mallas.cuerpo, oc = []; for (const n in u.m) if (n !== 'cuerpo' && u.m[n].visible) { u.m[n].visible = false; oc.push(u.m[n]); }
-        c.material = SO.m; c.geometry = (ge.gordo ? l.gordo : l.geo)[Math.max(lod, l.geo.length - 2)]; r.render(escena, cam3); medidas.dibujos += r.info.render.calls; medidas.triangulos += r.info.render.triangles;
+        c.material = SO.m; c.geometry = (ge.gordo ? l.gordo : l.geo)[l.geo.length - 1]; r.render(escena, cam3); medidas.dibujos += r.info.render.calls; medidas.triangulos += r.info.render.triangles;
         c.material = ma; c.geometry = ge; for (const x of oc) x.visible = true;
       }
       r.render(escena, cam3); escena.remove(u.raiz);

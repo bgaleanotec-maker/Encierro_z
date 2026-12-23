@@ -37,27 +37,28 @@ Armas en 3D (archivo GLB) con Three.js, que el proyecto ya trae para el modo AR.
 
 ## Zombis y rival de Guerra en 3D
 
-![Rival de Guerra, antes y después](realismo/guerra-antes-despues.jpg)
-![Zombis, antes y después](realismo/zombis-antes-despues.jpg)
+![Rival de Guerra, antes y después](realismo/guerra-mejorada.jpg)
+![Zombis, antes y después](realismo/zombis-mejorados.jpg)
 
 **Interruptor:** `FIGURAS_3D` en `www/js/armas3d/encender-figuras.js`. En `'no'` no se dibujan ni se descargan; en `'auto'`, si el celular puede. En la web, `?figuras3d=si | no` (`si` se salta la prueba; con `?armas3d=si` para ver todo de una vez).
 
 | Archivo | Peso | Qué trae |
 |---|---|---|
-| `zombi/zombi.glb` | 1.183 KB | Un cuerpo, dos cabezas y cinco ropas: siete combinaciones entre caminante, corredor, bruto y bata |
-| `soldado/soldado.glb` | 793 KB | Combatiente de Guerra; casco, chaleco, hombreras y rodilleras toman el color del equipo |
+| `zombi/zombi.glb` | 721 KB (antes 1.183) | Un cuerpo, dos cabezas y cinco ropas: siete combinaciones entre caminante, corredor, bruto y bata |
+| `soldado/soldado.glb` | 512 KB (antes 793) | Combatiente de Guerra; casco, chaleco, brazaletes y rodilleras toman el color del equipo |
 
 - **Cuándo se prenden:** después de las armas y solo si esas pasaron. Se mide la base, se baja lo que pide el modo (rival o zombis, no los dos) y se compara. Si va lento, prueba con la mitad de figuras; si sigue lento, queda el dibujo de siempre y se recuerda. Si baja la calidad durante la partida, se apagan primero las figuras y vuelven con menos; las armas solo se tocan si sigue lento sin ellas.
 - **Si va muy lento, no se espera:** tres segundos casi seguidos por encima de 24 ms y 35 % peor que la base bastan para pasar a la mitad de figuras o, si ni así alcanzaría, al dibujo de siempre. Antes un celular justo pasaba unos 20 segundos a tirones; ahora unos 7 (`tests/rendimiento/figuras3d.mjs`, con celulares simulados).
-- **Lo que pide en la peor escena** (M, con WebGL que solo cuenta): 14 zombis y ráfaga, 21 dibujos y 96 mil triángulos por cuadro; 7 rivales y 14 zombis, 34 y 163 mil. Con 4 GB o menos, 15 y 81 mil; 25 y 138 mil. Texturas con las cuatro armas, zombis y rival: 96 MB, o 56 con 4 GB o menos, más unos 36 del lienzo. Al apagarse se devuelven. Cuánto tarda en un celular no se sabe hasta medirlo.
-- **Descarga del invitado en Guerra:** 1,6 MB en 3D (1,4 con 4 GB o menos), ya empezada la partida.
+- **Lo que pide en la peor escena** (M, con WebGL que solo cuenta): 14 zombis y ráfaga, 25 dibujos por cuadro; 7 rivales y 14 zombis, 42. Con 4 GB o menos, 17 y 29. Triángulos: 101 y 174 mil; 83 y 144 mil. Texturas con las cuatro armas, zombis y rival: 96 MB, o 25 con 4 GB o menos (antes 56), más unos 36 del lienzo. Al apagarse se devuelven. Cuánto tarda en un celular no se sabe hasta medirlo.
+- **Descarga del invitado en Guerra:** 1,05 MB en 3D (antes 1,6), ya empezada la partida.
 - **A distancia:** tres niveles de detalle en el mismo archivo, según el alto en pantalla. Zombi: 14.228, 4.858 y 1.704 triángulos. Rival: 15.640, 5.284 y 1.838. De lejos la postura se calcula cada dos cuadros.
 - **Tope:** 8 figuras a la vez, 5 en celulares con 4 GB o menos. Las más lejanas salen con el dibujo de siempre.
 - **Reglas intactas:** los tiros se calculan igual que antes; las figuras se acomodan a las zonas de cabeza y cuerpo que ya usa el juego.
 - **El bruto** es el mismo cuerpo, ensanchado al cargar: no suma peso.
 - **Estados del rival:** apunta, camina, dispara, recibe un tiro, cae y reaparece. «Guerra en el mismo cuarto» no dibuja rivales, así que no lo usa.
 - **Orden de dibujo (ya era así):** en Guerra con zombis, `game.js` pinta los rivales después de los zombis, así que uno lejano se ve por encima de un zombi que está cerca. En 3D se nota más.
-- **Falta:** medir en celulares reales la tarjeta gráfica, el calor y la batería. Si se apagan del todo, conviene sacar los dos archivos del APK (2 MB).
+- **Trabajo gráfico de la mejora** (M, por software, tres figuras cerca; solo sirve para comparar): con 4 GB o menos baja de 19,4 a 16,3 ms; en los demás sube de 22,9 a 25,3, cerca de 10 %.
+- **Falta:** medir en celulares reales la tarjeta gráfica, el calor y la batería. Si se apagan del todo, conviene sacar los dos archivos del APK (1,2 MB).
 
 ## Alternativas
 

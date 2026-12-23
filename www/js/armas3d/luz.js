@@ -46,7 +46,7 @@ export function crearLuz(T, r, escena) {
     // en la oscuridad el arma no se pierde: hay un mínimo para que siempre se lea
     const b = 0.22 + 0.42 * Math.sqrt(Math.min(1, est.luz));
     escena.environmentIntensity = b * 0.95;
-    sol.intensity = b * 2.5; color(sol.color, est.c, 0.85);
+    sol.intensity = b * 2.9; color(sol.color, est.c, 0.85);
     sol.position.set(-0.45 + est.x * 0.9, 0.95, 0.5);
     cielo.intensity = b * 0.75; color(cielo.color, est.alto, 0.9); color(cielo.groundColor, est.bajo, 0.9); cielo.groundColor.multiplyScalar(0.45);
     haciaSol.value.copy(sol.position).normalize(); borde.value.set(cielo.color.r, cielo.color.g, cielo.color.b).multiplyScalar(b * 1.5);

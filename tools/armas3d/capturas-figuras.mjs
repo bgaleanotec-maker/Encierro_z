@@ -15,7 +15,7 @@ const { G, aim, Z, paso } = globalThis.__juego, p = (n = 1) => { for (let i = 0;
 el('btnSolo').click(); for (let i = 0; i < 30 && G.estado !== 'juego'; i++) await new Promise((r) => setTimeout(r, 30));
 G.porGenerar = 0; G.oleadaActiva = false; Z.limpiar(); G.oleada = 6; globalThis.__lienzoReal = true;
 const ARMA = env.ARMA || 'rifle', IDX = { pistola: 0, escopeta: 1, rifle: 2, magnum: 3 }[ARMA], vacio = createCanvas(1024, 1024);
-await V.preparar({ ...g3, ...(env.MEDIR ? { imagen: () => { if (env.PIXELES) g3.gl.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); return vacio; } } : {}), leer: g3.leer(R + '/www'), pixeles: 1.0e6, ligera: false });
+await V.preparar({ ...g3, ...(env.MEDIR ? { imagen: () => { if (env.PIXELES) g3.gl.readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); return vacio; } } : {}), leer: g3.leer(R + '/www'), pixeles: env.LIGERA ? 0 : 1.0e6, ligera: !!env.LIGERA });
 await V.pedir(ARMA); for (const x of ['zombi', 'soldado']) console.log(x, await Fi.pedir(x));
 const fondo = await loadImage(env.FONDO);
 { const C = await import(R + '/www/js/camera.js'); C.camara.activa = true; const m = createCanvas(32, 18), x = m.getContext('2d'); x.drawImage(fondo, 0, 0, 32, 18); V.ponerLuz({ d: x.getImageData(0, 0, 32, 18).data, w: 32, h: 18, n: 1 }); }

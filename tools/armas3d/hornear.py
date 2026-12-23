@@ -4,7 +4,7 @@ Salen por atlas: color, normales y ORM (sombra en R, aspereza en G, metal en B),
 """
 import sys, json, time, importlib, numpy as np, xatlas
 from concurrent.futures import ProcessPoolExecutor
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, median_filter
 from PIL import Image
 from sdf import *
 from comun import *
@@ -276,7 +276,9 @@ def main():
                 a = slice(s, s + 24000)
                 tar.append((nom, P[y[a], x[a]], N[y[a], x[a]])); idx.append((y[a], x[a]))
         for (y, x), (n, c, oc, ru, me) in zip(idx, pool.map(bloque, tar)):
-            n, c, oc = np.nan_to_num(n), np.nan_to_num(c), np.nan_to_num(oc, nan=1.0)      # algún punto suelto con normal degenerada
+            ok = np.isfinite(n).all(-1) & np.isfinite(c).all(-1) & np.isfinite(oc) & np.isfinite(ru) & np.isfinite(me) & (c[:, :3].max(-1) > 1e-4)
+            val[y[~ok], x[~ok]] = False                                                     # punto suelto sin dato: toma el del vecino
+            n, c, oc, ru, me = (np.nan_to_num(v) for v in (n, c, oc, ru, me))
             nl, t, b = N[y, x], Tt[y, x], Bb[y, x]
             M = np.stack([t, b, nl], -1).astype(np.float64)
             de = np.abs(np.linalg.det(M)); mal = de < 1e-3
@@ -288,6 +290,8 @@ def main():
         dd, ii = distance_transform_edt(~val, return_indices=True)
         lejos = np.clip((dd - 6) / 5, 0, 1)[..., None]
         col, orm, nor = (a[ii[0], ii[1]] * (1 - lejos) + (v3(0, 0, 1) if a is nor else a[val].mean(0)) * lejos for a in (col, orm, nor))
+        if atlas == 'zombi':                                                                # sin puntos negros sueltos en la sombra; los pliegues quedan
+            md = median_filter(orm[..., 0], 9); orm[..., 0] = np.where(orm[..., 0] < md * .40, md * .80, orm[..., 0])
         g = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.maximum(a, 1e-9) ** (1 / 2.4) - .055)
         im = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))
         im(g(col[..., :3])).save(f'{T}/{atlas}_color.png');

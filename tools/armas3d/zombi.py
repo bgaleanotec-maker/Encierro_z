@@ -140,7 +140,7 @@ def camisa(p):
     # mangas: anchas, con arrugas en el codo y rotas a medio antebrazo
     m = une(capsula(s, HOMBRO, CODO, .0600, .0520), capsula(s, CODO, CODO + (MUNECA - CODO) * F(.60), .0520, .0490), .02)
     an = np.arctan2(s[:, 2] - CODO[2], (s - CODO) @ v3(.80, .60, 0))
-    o = np.sin(t * 36 + 2.2 * np.sin(an + t * 3) + 7 * fbm(p, 13, 2)); o = np.sign(o) * np.abs(o) ** F(.65)
+    o = np.sin(t * 36 + 2.2 * np.sin(an + t * 3) + 7 * fbm(p, 13, 2)); o = o * F(1.35) / (np.abs(o) + F(.35))
     m = m - o * F(.0062) * (F(.22) + np.exp(-((t - 1.0) / .22) ** 2)) - np.sin(an * 3 + t * 8 + 6 * fbm(p, 10, 2)) * F(.0046) * (1 - np.exp(-((t - 1.0) / .22) ** 2)) - gr * F(.016)
     m = np.maximum(m, (t - np.where(lado, F(1.46), F(1.24)) - (fbm(p, 32, 2) - F(.5)) * F(.42)) * F(.18))
     f = une(np.maximum(f, s[:, 0] - F(.235)), m, .030)
@@ -228,7 +228,7 @@ def pantalon(p):
     # arrugas: rodilla, ingle y la tela que se amontona sobre la bota
     an = np.arctan2(s[:, 2], s[:, 0] - F(.112))
     kn = np.exp(-((y - .505) / .075) ** 2); ab = np.exp(-((y - .135) / .060) ** 2); ig = np.exp(-((y - .860) / .070) ** 2)
-    o = np.sin(y * 118 + 2.4 * np.sin(an + y * 9) + 7 * fbm(p, 12, 2)); o = np.sign(o) * np.abs(o) ** F(.65)
+    o = np.sin(y * 118 + 2.4 * np.sin(an + y * 9) + 7 * fbm(p, 12, 2)); o = o * F(1.35) / (np.abs(o) + F(.35))
     d = d - o * F(.0066) * (kn * F(.85) + ab * F(1.2) + ig * F(.65) + F(.10)) - np.sin(an * 3 + y * 15 + 6 * fbm(p, 9, 2)) * F(.0052) * (1 - kn) * (1 - ab) - gr * F(.018)
     d = une(d, pe - gr * F(.014), .040)
     d = np.maximum(d, F(.052) + F(.018) * np.sin(an * 3 + lado * 2.0) - y)
@@ -295,7 +295,7 @@ def alto(p, m, z):
 
 # otras pinturas de la misma forma: oficina, hospital, corredor y bruto
 VARIANTES = ('oficina', 'hospital', 'corredor', 'bruto')
-SANGRE_V = np.array([.115, .010, .008], F)
+SANGRE_V = np.array([.200, .013, .010], F)
 
 
 def tono(p, m, conv, oc, z, var=''):
