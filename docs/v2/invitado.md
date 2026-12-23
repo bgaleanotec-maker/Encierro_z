@@ -23,12 +23,12 @@ El premio por invitar sigue igual: en la sala cada uno manda su id anónimo de i
 `marca.json > playStoreUrl`:
 
 - `""` (hoy): todos los botones de descarga dicen **"Muy pronto en Google Play"** y no llevan a ningún lado (antes llevaban a una página de error de Play).
-- Al publicar: `"https://play.google.com/store/apps/details?id=co.cumpliasoft.encierroz"` y correr `npm run marca` (lo copia a `www/js/config.js`). Durante la prueba cerrada conviene dejarlo vacío: un invitado que no es probador no puede descargarla.
+- Al publicar: `"https://play.google.com/store/apps/details?id=com.encierroz.juego"` y correr `npm run marca` (lo copia a `www/js/config.js`). Durante la prueba cerrada conviene dejarlo vacío: un invitado que no es probador no puede descargarla.
 
 ## Cómo se reconoce la app
 
 1. **Capacitor**: `window.Capacitor.isNativePlatform()`.
-2. **TWA** (cuando se publique así): en la primera carga, `document.referrer` empieza por `android-app://co.cumpliasoft.encierroz` (Chrome lo pone al abrir una TWA), **o** la dirección trae `?origen=app`. `twa/twa-manifest.plantilla.json` ya usa `"startUrl": "/?origen=app"`. La marca se guarda en `sessionStorage`, así que sigue valiendo al ir a `ar.html` o cuando el juego limpia la dirección.
+2. **TWA** (cuando se publique así): en la primera carga, `document.referrer` empieza por `android-app://com.encierroz.juego` (Chrome lo pone al abrir una TWA), **o** la dirección trae `?origen=app`. `twa/twa-manifest.plantilla.json` ya usa `"startUrl": "/?origen=app"`. La marca se guarda en `sessionStorage`, así que sigue valiendo al ir a `ar.html` o cuando el juego limpia la dirección.
 3. **Desarrollo**: en `localhost` / `127.0.0.1` por http, `?app=1` simula la app. En localhost sin nada se ve el menú completo; `?invitado=1` simula al invitado.
 
 ## Qué tan fácil es saltarlo (y por qué está bien)
@@ -58,6 +58,6 @@ Con la TWA publicada, el enlace `https://encierro-z.onrender.com/?sala=X` abre *
 
    No hay que activar nada extra en Bubblewrap; basta con que `host` sea el del sitio y que `assetlinks.json` tenga la huella de la llave con que Play firma la app.
 3. Al abrir así, la TWA carga la dirección del enlace (`/?sala=X`), no `startUrl`. Por eso la app se reconoce también por el `referrer` `android-app://…` y no solo por `?origen=app`.
-4. Comprobar en el celular: `adb shell pm get-app-links co.cumpliasoft.encierroz` debe decir `verified` para el dominio. WhatsApp abre los enlaces en su navegador interno a veces; si el enlace se queda en el navegador, tocar "Abrir en Chrome" o el menú ⋮ › "Abrir en la app".
+4. Comprobar en el celular: `adb shell pm get-app-links com.encierroz.juego` debe decir `verified` para el dominio. WhatsApp abre los enlaces en su navegador interno a veces; si el enlace se queda en el navegador, tocar "Abrir en Chrome" o el menú ⋮ › "Abrir en la app".
 
 La app Capacitor actual ya trae el filtro y pasa el código de sala al juego. Falta publicar las huellas: `docs/enlaces-app.md`.

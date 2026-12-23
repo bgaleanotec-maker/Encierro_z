@@ -7,7 +7,7 @@ Para quien trabaja en `www/` y `android/`. Esta carpeta no cambia código.
 1. **Regenerar `www/privacidad.html`.** La copia de `v2` (d2c14ae) salió del borrador de la 1.0 y no menciona la detección de personas, la posición en el cuarto, el identificador de instalación, la tabla de amigos ni la foto que se comparte. `docs/play-store/privacidad.html` ya es el de la versión 2: basta con `npm run marca`.
 2. **No pasar `v2` a `main` con la política sin aprobar.** `main` publica el sitio solo, y hoy la página diría «[PENDIENTE: dirección]». Faltan los datos de Brian (`DATOS_PRIVADOS`), su aprobación y quitar el bloque `BORRADOR`.
 3. **Enlace a la política junto al aviso de cámara.** Ya está en Ajustes y en la presentación; falta en la tarjeta que explica el permiso (`crecimiento/permisos.js`).
-4. **`marca.json`:** `correoSoporte` sigue con una dirección de ejemplo, y `desarrollador` dice «Cumpliasoft S.A.S.», que aún no existe. Propuesta: «Cumpliasoft Games». La dirección web ya quedó corregida.
+4. **`marca.json`:** `correoSoporte` sigue con una dirección de ejemplo, y `desarrollador` ya dice «Encierro Studio» (propuesta; sin relación con otras empresas). La dirección web ya quedó corregida.
 5. **`versionCode`:** debe subir en cada paquete. El primero que se cargue gasta el 1.
 
 ## Antes del lanzamiento

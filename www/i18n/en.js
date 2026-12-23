@@ -58,7 +58,7 @@ export default {
   'esc.casa': 'Your home',
   'esc.casa.x': 'Your room as it is, well lit. The classic.',
   'esc.apagon': 'Blackout',
-  'esc.apagon.x': 'Only your flashlight. Slow, and from every side.',
+  'esc.apagon.x': 'Only your flashlight. Slower and harder to see.',
   'esc.cuarentena': 'Quarantine',
   'esc.cuarentena.x': 'Emergency lights and a siren. More runners.',
   'esc.hospital': 'Overrun hospital',

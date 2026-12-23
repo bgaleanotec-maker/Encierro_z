@@ -3,7 +3,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "co.cumpliasoft.encierroz",
+      "package_name": "com.encierroz.juego",
       "sha256_cert_fingerprints": [
         "{{SHA256_FIRMA_DE_GOOGLE_PLAY}}",
         "{{SHA256_LLAVE_DE_SUBIDA}}"

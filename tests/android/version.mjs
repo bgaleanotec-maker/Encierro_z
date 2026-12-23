@@ -9,7 +9,7 @@ const V = await mod('js/version.js');
 const { G } = await mod('js/game.js');
 const { coop } = await mod('js/coop.js');
 G.estado = 'titulo';
-const PLAY = 'https://play.google.com/store/apps/details?id=co.cumpliasoft.encierroz';
+const PLAY = 'https://play.google.com/store/apps/details?id=com.encierroz.juego';
 
 const archivo = JSON.parse(readFileSync(base + '/version.json', 'utf8'));
 ok(V.leerMinima(archivo) === 1, 'el version.json publicado es válido y no bloquea a nadie');

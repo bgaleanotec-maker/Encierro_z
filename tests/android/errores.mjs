@@ -25,7 +25,7 @@ const win = (t, e) => globalThis._wl[t].forEach((f) => f(e));
 
 const err = new Error('x is undefined'); err.stack = 'TypeError: x\n    at dibujar (https://localhost/js/game.js:120:7)\n    at cuadro (https://localhost/js/game.js:88:3)';
 win('error', { message: 'Uncaught TypeError: x is undefined', error: err, target: window });
-win('unhandledrejection', { reason: new Error('Could not connect to peer co-cumpliasoft-encierroz-K7QXM') });
+win('unhandledrejection', { reason: new Error('Could not connect to peer com-encierroz-juego-K7QXM') });
 win('error', { target: { src: 'https://localhost/js/gun.js?v=2' } });
 M.emitir('contextlost');
 console.error('fallo de sala', new Error('Marcela no entró a https://encierro-z.onrender.com/?sala=K7QXM desde 190.24.1.33 marce@correo.co token abcdefghijabcdefghijabcdefghijabcdefghijABC'));

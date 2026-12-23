@@ -68,7 +68,7 @@ Antes de subir algo a Play, instala el `…-release-apk` y juega con ese. La ver
 3. `npm run iconos` (rehace el gráfico destacado con el nombre nuevo, los íconos y el splash; requiere Python con Pillow: `pip install pillow`).
 4. `npm run construir`, `npx cap sync android` y vuelve a compilar.
 
-**Ojo con `appId`:** es la identidad de la app en Play y **no se puede cambiar después de la primera publicación**. Cambiar `nombre` sí se puede siempre. El paquete Java interno (`co.cumpliasoft.survivor`) es fijo a propósito y no hay que tocarlo.
+**Ojo con `appId`:** es la identidad de la app en Play y **no se puede cambiar después de la primera publicación**. Cambiar `nombre` sí se puede siempre. El paquete Java interno (`com.encierroz.juego`) es fijo a propósito y no hay que tocarlo.
 
 Antes de cada publicación sube `versionCode` en 1 (y `version` si quieres, por ejemplo 1.0.1).
 

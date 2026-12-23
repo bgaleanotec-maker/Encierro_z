@@ -60,7 +60,7 @@ export default {
   'esc.casa': 'Tu casa',
   'esc.casa.x': 'Tu cuarto tal cual, con buena luz. El de siempre.',
   'esc.apagon': 'Apagón',
-  'esc.apagon.x': 'Solo tu linterna. Lentos y por todos lados.',
+  'esc.apagon.x': 'Solo tu linterna. Más lentos y difíciles de ver.',
   'esc.cuarentena': 'Cuarentena',
   'esc.cuarentena.x': 'Luces de emergencia y sirena. Más corredores.',
   'esc.hospital': 'Hospital tomado',

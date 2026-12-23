@@ -152,7 +152,7 @@ Opcional en la app actual, obligatorio en la TWA. **No está creado.** Opción s
 
 ```
 POST {verificarUrl}
-{ "paquete": "co.cumpliasoft.encierroz", "itemId": "pase_encierro", "purchaseToken": "…",
+{ "paquete": "com.encierroz.juego", "itemId": "pase_encierro", "purchaseToken": "…",
   "tipo": "suscripcion" | "consumible" | "permanente", "jugador": "id anónimo" }
 
 200 { "ok": true, "expira": 1808222400000 }      // ms, o null si no vence

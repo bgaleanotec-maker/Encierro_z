@@ -52,7 +52,7 @@ const ANF = lanzar({ url: 'http://localhost:8080/?net=local', W: 411, H: 914 });
 const LAND = lanzar({ url: WEB + '/', W: 360, H: 640 });
 const VENC = lanzar({ url: WEB + '/?sala=ZZZZZ&net=local' });
 const TWA = lanzar({ url: WEB + '/?origen=app' });
-const REF = lanzar({ url: WEB + '/', referrer: 'android-app://co.cumpliasoft.encierroz/' });
+const REF = lanzar({ url: WEB + '/', referrer: 'android-app://com.encierroz.juego/' });
 const NAT = lanzar({ url: 'https://localhost/', nativo: true });
 const D3 = lanzar({ url: 'http://localhost:8080/?sala=ZZZZZ&net=local' });
 await Promise.all([ANF.listo, LAND.listo, VENC.listo, TWA.listo, REF.listo, NAT.listo, D3.listo]);
@@ -74,7 +74,7 @@ for (const [W, nombre] of [[TWA, 'TWA con ?origen=app'], [REF, 'TWA por referrer
   r = await W.js(`${PANT} const S = await c.imp('screens.js'); const T = await c.imp('tienda-ui.js'); return { P, inv: S.esInvitado(), app: c.G.app, tienda: !!T._capas().capa };`);
   ok(!r.inv && r.app && r.P.join() === 'pTitulo' && r.tienda, `${nombre}: menú completo y tienda (${r.P.join()})`);
 }
-r = await TWA.js(`const A = await c.imp('acceso.js'); history.replaceState(null, '', '/'); return { app: A.esAppInstalada(), ref: A.referrerDeApp('android-app://co.cumpliasoft.encierroz'), otro: A.referrerDeApp('android-app://com.otra.app') };`);
+r = await TWA.js(`const A = await c.imp('acceso.js'); history.replaceState(null, '', '/'); return { app: A.esAppInstalada(), ref: A.referrerDeApp('android-app://com.encierroz.juego'), otro: A.referrerDeApp('android-app://com.otra.app') };`);
 ok(r.app && r.ref && !r.otro, 'TWA: la marca queda en la sesión aunque se limpie la dirección; otro paquete no cuenta');
 
 // ar.html: sin la app, vuelve a la presentación

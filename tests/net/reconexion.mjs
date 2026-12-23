@@ -26,7 +26,7 @@ async function sala(n, max) {
 async function crudo(code) {
   const p = new PeerFalso({}); const l = [];
   await new Promise((r) => p.on('open', r));
-  const c = p.connect('co-cumpliasoft-encierroz-' + code);
+  const c = p.connect('com-encierroz-juego-' + code);
   c.on('data', (x) => l.push(JSON.parse(x))); c.on('close', () => l.push({ t: 'CERRADO' }));
   await new Promise((r) => c.on('open', r));
   return { p, c, l, put: (m) => c.send(typeof m === 'string' ? m : JSON.stringify(m)) };
@@ -175,7 +175,7 @@ await caso('invitado anterior (sin número ni llave): entra, y un corte lo saca 
   A.close(); await espera(260);
 });
 await caso('anfitrión anterior (bienvenida sin número): el invitado entra', async () => {
-  const p = new PeerFalso('co-cumpliasoft-encierroz-VIEJA'); await new Promise((r) => p.on('open', r));
+  const p = new PeerFalso('com-encierroz-juego-VIEJA'); await new Promise((r) => p.on('open', r));
   p.on('connection', (c) => c.on('data', (x) => { if (JSON.parse(x).t === 'h') c.send(JSON.stringify({ t: 'w', id: 'j1', name: 'Ana', max: 8, roster: [{ id: 'host', name: 'Ana', isHost: true }] })); }));
   const s = await net.joinRoom('vieja', { name: 'B' }); assert.equal(s.myId, 'j1'); const l = oir(s);
   cortar(0); await hasta(() => l.de('host-left').length, 100, 'sin reconexión, termina de una vez');
@@ -187,7 +187,7 @@ await caso('versión distinta: mensaje claro según quién esté atrasado', asyn
   assert.deepEqual(c.l[0], { t: 'ver', v: net.PROTOCOLO }); assert.deepEqual(la.de('error').map((x) => x.d), ['version-anfitrion']); assert.equal(A.players().length, 1);
   A.close(); await espera(260);
   for (const [resp, code] of [[{ t: 'ver', v: net.PROTOCOLO + 1 }, 'version-vieja'], [{ t: 'ver', v: 0 }, 'version-sala'], [{ t: 'w', id: 'j1', name: 'A', v: net.PROTOCOLO + 1 }, 'version-vieja']]) {
-    const p = new PeerFalso('co-cumpliasoft-encierroz-OTRAV'); await new Promise((r) => p.on('open', r));
+    const p = new PeerFalso('com-encierroz-juego-OTRAV'); await new Promise((r) => p.on('open', r));
     p.on('connection', (k) => k.on('data', () => k.send(JSON.stringify(resp))));
     await assert.rejects(net.joinRoom('OTRAV', { name: 'B' }), (e) => e.code === code && /distintas/.test(e.message));
     p.destroy(); await espera(20);
@@ -195,7 +195,7 @@ await caso('versión distinta: mensaje claro según quién esté atrasado', asyn
 });
 await caso('servidor de salas caído con la partida andando: la sala sigue y avisa una sola vez', async () => {
   const { A, G: [g], la } = await sala(1);
-  const p = red.salas.get('co-cumpliasoft-encierroz-' + A.code);
+  const p = red.salas.get('com-encierroz-juego-' + A.code);
   red.servidor = false; p.emit('error', { type: 'network' }); p.soltar();
   await espera(2300); p.emit('error', { type: 'network' });
   g.send({ t: 'k', n: 1 }); await espera(40);

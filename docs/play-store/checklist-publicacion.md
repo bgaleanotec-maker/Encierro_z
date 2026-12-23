@@ -23,7 +23,7 @@ Supone que abres la cuenta el 22 de diciembre y que Google la verifica en 2 a 4 
 
 | Decisión | Valor | Cuándo queda fija |
 |---|---|---|
-| Identificador (*package name*) | `co.cumpliasoft.encierroz` | **Al crear la app en la consola**, antes de subir nada. No se borra ni se reutiliza. |
+| Identificador (*package name*) | `com.encierroz.juego` | **Al crear la app en la consola**, antes de subir nada. No se borra ni se reutiliza. |
 | Gratis o de pago | Gratis | Una vez ofrecida gratis, no puede pasar a ser de pago. Los cobros dentro de la app sí se agregan después. |
 | Tipo de cuenta | Personal | No se convierte en cuenta de empresa. Se abre otra y se transfiere el juego. |
 | Número de versión | Empieza en 1 | Cada paquete nuevo debe llevar un número mayor. Uno usado no se repite. |
@@ -37,7 +37,7 @@ Supone que abres la cuenta el 22 de diciembre y que Google la verifica en 2 a 4 
 
 1. Usa una cuenta de Google con verificación en dos pasos. Será la dueña del juego.
 2. Entra a https://play.google.com/console/signup y elige **personal**. Debes tener 18 años o más.
-3. Escribe el nombre de desarrollador. Sugerido: **Cumpliasoft Games**. No uses «S.A.S.» hasta que la sociedad exista.
+3. Escribe el nombre de desarrollador. Sugerido: **Encierro Studio**. No uses «S.A.S.» hasta que la sociedad exista.
 4. Paga los 25 USD, una sola vez, con tarjeta de crédito o débito a tu nombre. No reciben prepago. Si tus datos resultan inválidos, no los devuelven.
 5. Declara si eres comerciante (*trader*) para Europa y Reino Unido. La cuenta nueva lo pregunta al crearse. Vender dentro del juego de forma habitual apunta a que sí; la decisión es tuya. Si dices que sí, también se muestra tu **teléfono**.
 
@@ -63,7 +63,7 @@ Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin e
 *Home > Create app*
 
 1. Nombre: `Encierro Z: Zombis en tu casa`.
-2. Identificador: `co.cumpliasoft.encierroz`. **Revísalo letra por letra: aquí queda fijo.**
+2. Identificador: `com.encierroz.juego`. **Revísalo letra por letra: aquí queda fijo.**
 3. Idioma principal: español (Latinoamérica). Tipo: juego. Precio: gratis.
 4. Correo de contacto: el de soporte.
 5. Lee y decide las declaraciones: políticas para desarrolladores, leyes de exportación de Estados Unidos y términos de la firma de apps de Google Play.

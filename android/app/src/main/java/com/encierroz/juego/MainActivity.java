@@ -1,4 +1,4 @@
-package co.cumpliasoft.survivor;
+package com.encierroz.juego;
 
 import android.content.Intent;
 import android.os.Build;
@@ -23,7 +23,7 @@ import com.getcapacitor.WebViewListener;
 /**
  * Actividad principal del juego.
  *
- * El paquete Java (namespace "co.cumpliasoft.survivor") es interno y NO cambia al renombrar
+ * El paquete Java (namespace "com.encierroz.juego") es interno y NO cambia al renombrar
  * el juego: el identificador público en Play es applicationId, que se toma de marca.json.
  *
  * - La pantalla siempre encendida la pide el juego (SistemaPlugin.pantalla): solo jugando o en una sala.

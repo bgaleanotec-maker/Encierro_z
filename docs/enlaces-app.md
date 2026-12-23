@@ -20,7 +20,7 @@ El enlace que se manda por WhatsApp es `https://encierro-z.onrender.com/?sala=XX
 2. La de tu llave de subida, para que también sirva el APK que instalas tú: `keytool -list -v -keystore upload.jks -alias upload`.
 3. En `marca.json`: `"huellasFirma": ["AB:CD:…", "12:34:…"]`. Las huellas son públicas, no son una clave.
 4. `npm run marca` crea `www/.well-known/assetlinks.json`. Publica el sitio y abre `https://encierro-z.onrender.com/.well-known/assetlinks.json`: debe verse el archivo.
-5. Instala la app **después** de publicarlo; Android verifica al instalar o actualizar. Para revisar: `adb shell pm get-app-links co.cumpliasoft.encierroz` debe decir `verified`.
+5. Instala la app **después** de publicarlo; Android verifica al instalar o actualizar. Para revisar: `adb shell pm get-app-links com.encierroz.juego` debe decir `verified`.
 
 Si cambia la dirección del sitio, cambia `webUrl`, corre `npm run marca` y publica una versión nueva: el sitio va dentro de la app.
 
