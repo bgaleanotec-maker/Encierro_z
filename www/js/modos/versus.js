@@ -323,13 +323,15 @@ function dibujar(ctx) {
   for (const f of orden) {
     // ¿me mira? (su rumbo apunta hacia mí)
     const haciaMi = Math.atan2(v.yo.x - f.x, v.yo.z - f.z);
-    const rel = wrap(f.a - haciaMi);
-    Av.dibujar(ctx, f, {
-      color: colorDe(f.id), nombre: f.nombre, hp: f.hp, frente: Math.abs(rel) < Math.PI / 2,
+    const rel = wrap(f.a - haciaMi), vx = f.vivo ? f.vx || 0 : 0, vz = f.vivo ? f.vz || 0 : 0, sa = Math.sin(f.a), ca = Math.cos(f.a);
+    f.o3 = {
+      color: colorDe(f.id), nombre: f.nombre, hp: f.hp, frente: Math.abs(rel) < Math.PI / 2, rel, vx: vx * ca - vz * sa, vz: vx * sa + vz * ca,
       lado: rel >= 0 ? -1 : 1, flash: f.flash > 0, muerto: !f.vivo, tm: f.tm || 0, inv: f.inv && f.vivo, t: G.t, paso: f.paso,
       golpe: f.golpeT > 0, senal: f.lento ? t('vs.sinSenalCorto') : '',
-    });
+    };
   }
+  Av.preparar(ctx, orden);
+  for (const f of orden) Av.dibujar(ctx, f, f.o3);
   Duelo.dibujar(ctx, aLocal);
 }
 

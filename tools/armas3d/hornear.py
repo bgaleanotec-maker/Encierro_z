@@ -11,6 +11,7 @@ from comun import *
 
 MOD = importlib.import_module(sys.argv[1])
 PZ = {z.nombre: z for z in MOD.PARTES}
+VARIAN = getattr(MOD, 'VARIANTES', ())                    # otras pinturas de la misma forma
 DETALLE = getattr(MOD, 'DETALLE', {})                      # más o menos textura por pieza
 T, LA, LM = sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 SOLO = sys.argv[5] if len(sys.argv) > 5 else ''
@@ -174,7 +175,7 @@ def bloque(a):
     n0 = grad(f, p, 6e-4 if not tela else 1e-3)
     n = grad(f, p, 1.4e-4 if not tela else 2.6e-4, m, z)
     # bordes: cuánto se aleja la superficie al caminar de lado
-    t1 = np.cross(n0, np.where(np.abs(n0[:, :1]) < .7, v3(1, 0, 0), v3(0, 1, 0))); t1 /= largo(t1)[:, None]
+    t1 = np.cross(n0, np.where(np.abs(n0[:, :1]) < .7, v3(1, 0, 0), v3(0, 1, 0))); t1 /= largo(t1)[:, None] + F(1e-9)
     t2 = np.cross(n0, t1)
     e, c = F(.0007 if not tela else .003), 0
     for k in range(6):
@@ -194,7 +195,7 @@ def bloque(a):
         oc += ab * F(peso)
     oc /= 1 + 5 * .75
     col, rug, met = getattr(MOD, 'tono', tono)(p, m, c, oc, z)
-    return n, col, oc, rug, met
+    return n, np.concatenate([col] + [MOD.tono(p, m, c, oc, z, v)[0] for v in VARIAN], 1), oc, rug, met
 
 
 def main():
@@ -208,14 +209,16 @@ def main():
         co, po = xatlas.ChartOptions(), xatlas.PackOptions()
         co.max_iterations = 4; co.normal_deviation_weight = 1.2; co.roundness_weight = .05; co.max_cost = 3.2
         po.padding = max(2, lado // 340); po.bilinear = True; po.rotate_charts = True; po.bruteForce = True
-        po.texels_per_unit = lado * (2.0 if atlas != 'zombi' else .20); mejor = None
-        for _ in range(7):                                                              # agranda hasta llenar la textura
+        # con el tamaño fijo se busca la mayor nitidez que cabe en una sola textura
+        po.resolution = lado; po.bruteForce = atlas != 'zombi'; mejor = None
+        a, b = (lado * .04, lado * 1.0) if atlas == 'zombi' else (lado * .5, lado * 4.0)
+        for _ in range(9 if atlas == 'zombi' else 7):
+            po.texels_per_unit = (a + b) / 2
             X = xatlas.Atlas()
             for nom, (v, t) in zip(noms, mall): X.add_mesh(v * F(DETALLE.get(nom, 1)), t)
             X.generate(co, po)
-            m = max(X.width, X.height)
-            if m <= lado and (mejor is None or po.texels_per_unit > mejor[1]): mejor = (X, po.texels_per_unit)
-            po.texels_per_unit *= (lado / m) * (.997 if m > lado else 1.0) if abs(m - lado) > lado * .01 else 1.006 if m <= lado else .992
+            if X.atlas_count == 1 and max(X.width, X.height) <= lado: mejor = (X, po.texels_per_unit); a = po.texels_per_unit
+            else: b = po.texels_per_unit
         X = mejor[0]
         W = H = lado
         esc = 1.0
@@ -260,7 +263,7 @@ def main():
                 Tt[y0:y1, x0:x1][o] = tt * es; Bb[y0:y1, x0:x1][o] = -bb * es
                 q[o] = k
         val = quien >= 0
-        col, orm, nor = np.zeros((H, W, 3), F), np.zeros((H, W, 3), F), np.zeros((H, W, 3), F)
+        col, orm, nor = np.zeros((H, W, 3 + 3 * len(VARIAN)), F), np.zeros((H, W, 3), F), np.zeros((H, W, 3), F)
         tar, idx = [], []
         for k, nom in enumerate(noms):
             y, x = np.nonzero(quien == k)
@@ -268,6 +271,7 @@ def main():
                 a = slice(s, s + 24000)
                 tar.append((nom, P[y[a], x[a]], N[y[a], x[a]])); idx.append((y[a], x[a]))
         for (y, x), (n, c, oc, ru, me) in zip(idx, pool.map(bloque, tar)):
+            n, c, oc = np.nan_to_num(n), np.nan_to_num(c), np.nan_to_num(oc, nan=1.0)      # algún punto suelto con normal degenerada
             nl, t, b = N[y, x], Tt[y, x], Bb[y, x]
             M = np.stack([t, b, nl], -1).astype(np.float64)
             de = np.abs(np.linalg.det(M)); mal = de < 1e-3
@@ -281,7 +285,9 @@ def main():
         col, orm, nor = (a[ii[0], ii[1]] * (1 - lejos) + (v3(0, 0, 1) if a is nor else a[val].mean(0)) * lejos for a in (col, orm, nor))
         g = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.maximum(a, 1e-9) ** (1 / 2.4) - .055)
         im = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))
-        im(g(col)).save(f'{T}/{atlas}_color.png'); im(orm).save(f'{T}/{atlas}_orm.png'); im(nor * .5 + .5).save(f'{T}/{atlas}_normal.png')
+        im(g(col[..., :3])).save(f'{T}/{atlas}_color.png');
+        for k, v in enumerate(VARIAN): im(g(col[..., 3 + 3 * k:6 + 3 * k])).save(f'{T}/{atlas}_color_{v}.png')
+        im(orm).save(f'{T}/{atlas}_orm.png'); im(nor * .5 + .5).save(f'{T}/{atlas}_normal.png')
         info[atlas] = dict(uso=round(float(val.mean()), 3), lado=lado)
         print(atlas, X.chart_count, 'islas', round(mejor[1] / 1000, 2), 'px/mm uso', info[atlas]['uso'], 'xatlas', X.width, X.height, f'{time.time() - t0:.0f}s', flush=True)
     json.dump({n: dict(mueve=z.mueve, atlas=z.atlas, mejora=z.mejora, sin=z.sin, apoyo=z.apoyo) for n, z in PZ.items()}, open(f'{T}/partes.json', 'w'))

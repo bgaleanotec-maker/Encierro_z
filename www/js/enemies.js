@@ -372,12 +372,13 @@ function gradientes(ctx, pal, T) {
 
 function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
 
-// Muestra del zombi en 3D (armas3d/zombi.js), apagada si nadie la pone. cuadro(lista, escala) los pinta todos de una
+// Zombis en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
 // vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
-export const capaZombi = { cuadro: null, pintar: null };
+export const capaZombi = { cuadro: null, pintar: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
 
 export function dibujar(ctx) {
   if (mundo.ocultar) return;
+  capaZombi.n = enemigos.length;
   if (capaZombi.cuadro) try { capaZombi.cuadro(enemigos, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaZombi.cuadro = capaZombi.pintar = null; }
   const k = luzAmbiente.contraste;
   for (let i = 0; i < enemigos.length; i++) {
@@ -422,12 +423,12 @@ function piesDesvanecidos(ctx, e) {
   // con el celular inclinado, el mundo dibujado gira y entra parte de lo que queda fuera
   const sobra = 8 + Math.abs(Math.sin(aim.roll)) * Math.max(cam.W, cam.H) * 0.5;
   if (y0 > cam.H + sobra) return false; // los pies no se ven: se dibuja directo
-  const medio = e.T.ancho * 1.25 * e.s;
+  const medio = e.T.ancho * (capaZombi.cuadro ? 4 : 1.25) * e.s; // en 3D el brazo estirado pasa por delante y más afuera
   const x0 = Math.floor(Math.max(-sobra, e.sx - medio)), x1 = Math.ceil(Math.min(cam.W + sobra, e.sx + medio));
   // hasta donde llega la mancha del piso, que sale hacia el jugador
   const kp = Math.max(0, 1 - e.T.ancho * 1.75 / e.d);
   const hayMancha = proyectar(e.wx * kp, -OJO, e.wz * kp, tmp, 0.1);
-  const y1 = Math.ceil(Math.min(cam.H + sobra, hayMancha ? Math.max(tmp.y, e.sy + 0.35 * e.s) : cam.H + sobra));
+  const y1 = Math.ceil(Math.min(cam.H + sobra, hayMancha && !capaZombi.cuadro ? Math.max(tmp.y, e.sy + 0.35 * e.s) : cam.H + sobra));
   if (x1 <= x0 || y1 <= y0) return false;
   if (!lienzoPies) {
     if (lienzoPies === null) try { lienzoPies = document.createElement('canvas'); lienzoPies.id = 'lienzoPies'; } catch (err) { lienzoPies = null; }
