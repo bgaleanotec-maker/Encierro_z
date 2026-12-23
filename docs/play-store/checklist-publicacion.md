@@ -10,14 +10,14 @@ La prueba cerrada también pasa por revisión de Google, que puede tardar 7 día
 
 | Paso | Si Google responde rápido | Si usa los 7 días |
 |---|---|---|
-| Cuenta abierta y verificada | 24 dic | 26 dic |
-| Paquete y formularios enviados | 26 dic | 26 dic |
-| Prueba aprobada y 12 personas adentro | 28 dic | 2 ene |
-| Se cumplen los 14 días | 11 ene | 16 ene |
-| Google da acceso a producción | antes del 18 ene | 23 ene |
-| Revisión final y publicación | cerca del 18 ene | 30 ene |
+| Cuenta abierta y verificada | 25 dic | 27 dic |
+| Paquete y formularios enviados | 27 dic | 27 dic |
+| Prueba aprobada y 12 personas adentro | 29 dic | 3 ene |
+| Se cumplen los 14 días | 12 ene | 17 ene |
+| Google da acceso a producción | antes del 19 ene | 24 ene |
+| Revisión final y publicación | cerca del 19 ene | 31 ene |
 
-Supone que abres la cuenta el 22 de diciembre y que Google la verifica en 2 a 4 días. El 18 de enero es el mejor caso. Hasta el 30 de enero entra en lo normal, y Google avisa que a veces tarda más.
+Supone que abres la cuenta el 23 de diciembre y que Google la verifica en 2 a 4 días. Cada día que se corra la cuenta corre todo lo demás. El 19 de enero es el mejor caso; hasta el 31 de enero entra en lo normal, y Google avisa que a veces tarda más.
 
 ## Lo que no se puede cambiar después
 
@@ -55,14 +55,14 @@ Supone que abres la cuenta el 22 de diciembre y que Google la verifica en 2 a 4 
 Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin ella no hay prueba.
 
 1. Lee `privacidad.html`. Al activar el cobro la reemplaza `privacidad-lanzamiento.html`.
-2. Define los cuatro datos que faltan: nombre completo, dirección, teléfono y correo de soporte. La norma colombiana pide los cuatro. Usa un correo solo para el juego, porque queda público.
+2. Define los cuatro datos que faltan (nombre completo, dirección, teléfono y correo de soporte) y la edad, 16 o 18. La norma colombiana pide los cuatro primeros. Usa un correo solo para el juego, porque queda público.
 3. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
 
 ## Paso 4. Crea la app
 
 *Home > Create app*
 
-1. Nombre: `Encierro Z: Zombis en tu casa`.
+1. Nombre: `Encierro Z: guerra y zombis`.
 2. Identificador: `co.cumpliasoft.encierroz`. **Revísalo letra por letra: aquí queda fijo.**
 3. Idioma principal: español (Latinoamérica). Tipo: juego. Precio: gratis.
 4. Correo de contacto: el de soporte.
@@ -73,14 +73,14 @@ Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin e
 En *Dashboard* aparece la lista. Las respuestas propuestas están en `seguridad-datos.md` y `clasificacion.md`. Son declaraciones tuyas: revísalas antes de enviarlas.
 
 - [ ] Política de privacidad: la dirección del paso 3.
-- [ ] Acceso a la app: todo está disponible sin iniciar sesión.
+- [ ] Acceso a la app: todo está disponible sin iniciar sesión. Pega la nota para el revisor.
 - [ ] Anuncios: no tiene.
 - [ ] Clasificación de contenido.
 - [ ] Público objetivo.
 - [ ] Seguridad de los datos.
 - [ ] Identificador de publicidad: no lo usa.
 - [ ] Apps de gobierno, financieras, de salud y de noticias: no.
-- [ ] Ficha: textos de **prueba** de `ficha.md` en español e inglés, ícono, gráfico destacado, 4 capturas y sus textos alternativos.
+- [ ] Ficha: textos de `ficha.md` en español e inglés, ícono, gráfico destacado, 7 capturas por idioma y sus textos alternativos.
 - [ ] Google Play Games en PC: desactívalo. Los juegos gratis entran por defecto y este necesita cámara y movimiento.
 
 ## Paso 6. Prueba tú primero (opcional, el mismo día)
@@ -89,7 +89,7 @@ En *Dashboard* aparece la lista. Las respuestas propuestas están en `seguridad-
 
 No metas aquí a los 12: quien acepta la prueba interna deja de ser elegible para la cerrada. Cuando termines, sal de la prueba interna desde el mismo enlace.
 
-**Usa el paquete corregido, no el primero.** Las pruebas del 22 de diciembre encontraron fallos que lo frenan: el enlace de invitación, lo que puede hacer el invitado y la cámara que no vuelve. Los corrige el equipo del juego.
+**Usa un paquete compilado desde la versión del 22 de diciembre o una posterior, no el primer APK.** Aquel tenía fallos en el enlace, el invitado y la cámara. Antes de invitar a nadie, juega una Guerra a distancia entre dos celulares con redes distintas: es lo primero que promete la ficha y solo se ha probado con jugadores simulados.
 
 De dónde sale el paquete: en GitHub, repositorio Encierro_z, *Actions > Android (AAB + APK) > Run workflow*. Descarga el archivo que termina en `release-aab` y descomprímelo. Los detalles están en `docs/compilar.md`.
 
@@ -98,7 +98,7 @@ De dónde sale el paquete: en GitHub, repositorio Encierro_z, *Actions > Android
 *Test and release > Testing > Closed testing > Manage track*
 
 1. *Countries / regions*: Colombia y los países donde vivan tus probadores.
-2. *Testers > Create email list*: pega los correos de Google, uno por línea. Mete **20**, no 12, por si alguien se sale.
+2. *Testers > Create email list*: pega los correos de Google, uno por línea. Mete **20 a 24**, no 12, en parejas: Guerra se prueba de a dos y alguno se sale.
 3. Escribe el correo donde recibirás los comentarios. Los probadores lo verán.
 4. *Create new release*: sube el `.aab` y pega las novedades de `ficha.md`.
 5. Revisa y envía. Cuando el estado diga *Published*, aparece el enlace para aceptar. Puede tardar unas horas.
@@ -115,7 +115,7 @@ Sigue `prueba-cerrada.md`. Tres reglas:
 ## Paso 9. Prepara los cobros (en paralelo)
 
 1. Crea tu perfil de pagos de comercio en la consola. Colombia está habilitada; Google paga en dólares o euros, según la ubicación.
-2. Crea y activa el pase y los paquetes con los datos que deja la tarea del cobro.
+2. Crea y activa el Pase y los paquetes con los datos de `docs/monetizacion.md`.
 3. *Manage account > Play apps settings > Monetization settings > License testing*: agrega la lista de probadores para que compren sin que se les cobre.
 4. Antes del primer cobro real, revisa con tu contador el IVA y la renta: con cuenta personal los ingresos son tuyos.
 5. Si agregas compras, actualiza clasificación, seguridad de los datos y política **antes** de subir esa versión.
@@ -126,7 +126,7 @@ Al cumplirse los 14 días, *Dashboard > Apply for production*. Pregunta por la p
 
 ## Paso 11. Publica
 
-1. Cambia la ficha a los textos e imágenes de **lanzamiento**, si esa versión ya tiene lo que prometen.
+1. Compara la ficha con el paquete final y borra lo que no esté. Si ya cobra, agrega el párrafo del punto 3 de `ficha.md`.
 2. Elige los países con la tabla de abajo.
 3. Sube la versión final y publica por partes: 20 %, 50 % y 100 %, con uno o dos días entre cada una.
 4. Prueba el enlace de descarga desde un celular ajeno.

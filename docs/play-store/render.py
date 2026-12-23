@@ -9,7 +9,7 @@ Uso:  python3 docs/play-store/render.py            (desde cualquier carpeta)
   se pueden dar en otro archivo con DATOS_PRIVADOS=/ruta/privado.json, que manda sobre los dos.
 - Bloques <!-- si:compras --> ... <!-- /si --> y <!-- si:v2 --> ... <!-- /si -->: solo salen en las
   versiones que los usan: privacidad.html (versión 2 sin ventas; es la que `npm run marca` copia a www/) y
-  privacidad-lanzamiento.html (versión 2 con ventas y servidor de compras).
+  privacidad-lanzamiento.html (versión 2 con ventas).
 Falla si un texto de la ficha pasa el límite de Google.
 """
 import json
@@ -25,12 +25,12 @@ PENDIENTE = {
     "direccion": "[PENDIENTE: dirección]",
     "telefono": "[PENDIENTE: teléfono]",
     "email_soporte": "[PENDIENTE: correo de soporte]",
-    "verificador_compras": "[PENDIENTE: servicio que aloja el servidor de compras]",
+    "edad": "[PENDIENTE: edad mínima, 16 o 18]",
 }
-LIMITES = {"titulo": 30, "breve": 80, "completa": 4000, "novedades": 500, "alt": 140}
+LIMITES = {"titulo": 30, "breve": 80, "completa": 4000, "novedades": 500, "compras": 500}
 # plantilla -> [(archivo de salida, bloques activos)]
 SALIDAS = {
-    "ficha.md": [("ficha.md", {"compras", "v2"})],
+    "ficha.md": [("ficha.md", {"v2"})],
     "privacidad.html": [("privacidad.html", {"v2"}), ("privacidad-lanzamiento.html", {"compras", "v2"})],
 }
 

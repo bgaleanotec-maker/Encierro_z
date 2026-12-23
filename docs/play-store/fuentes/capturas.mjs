@@ -1,7 +1,7 @@
-// Capturas para la ficha de Google Play, hechas con el motor de dibujo del juego (sin botones encima).
+// Capturas de Zombis para la ficha de Google Play (las de Guerra: guerra.mjs), hechas con el motor de dibujo del juego (sin botones encima).
 // El fondo es un cuarto inventado (cuarto.py), puesto debajo del lienzo igual que el video de la cámara.
 //
-// Uso:  node docs/play-store/fuentes/capturas.mjs prueba|lanzamiento|destacado
+// Uso:  node docs/play-store/fuentes/capturas.mjs
 //   WWW=carpeta www del juego    CUARTOS=carpeta con sala.png y pasillo.png    OUT=carpeta de salida
 import { instalar, el, errores } from '../../../tests/juego/dom.mjs';
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
@@ -10,13 +10,11 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createCanvas, Image } = require('/opt/node-tools/node_modules/@napi-rs/canvas');
 
-const juego = ['lanzamiento', 'destacado'].includes(process.argv[2]) ? process.argv[2] : 'prueba';
-const ancha = juego === 'destacado'; // escena apaisada para el gráfico destacado
-const W = ancha ? 2048 : 1080, H = ancha ? 1000 : 1920, PITCH = ancha ? -0.08 : -0.16;
+const W = 1080, H = 1920, PITCH = -0.16;
 const OUT = process.env.OUT; const CUARTOS = process.env.CUARTOS;
 if (!OUT || !CUARTOS) { console.error('Faltan OUT y CUARTOS'); process.exit(1); }
 mkdirSync(OUT, { recursive: true });
-const { view } = instalar({ W, H, url: 'http://localhost:8080/', nativo: true, storage: { 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true }) } });
+const { view } = instalar({ W, H, url: 'http://localhost:8080/', nativo: true, storage: { 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true, avisoLuz: true }) } });
 const base = process.env.WWW || new URL('../../../www', import.meta.url).pathname;
 const imp = (p) => import(pathToFileURL(base + p).href);
 await imp('/js/main.js');
@@ -72,27 +70,9 @@ function escena({ cuarto, esc, arma, zombis, disparo, pitch = PITCH, extra }) {
   if (disparo) { G.fuegoCd = 0; G.latch = false; G.gatillo = true; fijar(); paso(1 / 60); G.gatillo = false; fijar(); paso(1 / 60); }
 }
 
-if (juego === 'prueba') {
-  escena({ cuarto: 'sala', arma: 'pistola', zombis: [['walker', 0.25, 4.3, 0.42], ['walker', -0.13, 3.1, 0.77]] });
-  guardar('01-sala-pistola', 'sala');
-  escena({ cuarto: 'pasillo', arma: 'escopeta', zombis: [['walker', -0.02, 5.6, 0.31], ['runner', 0.12, 4.2, 0.66], ['walker', -0.17, 3.0, 0.15]] });
-  guardar('02-pasillo-escopeta', 'pasillo');
-  escena({ cuarto: 'pasillo', arma: 'rifle', disparo: true, zombis: [['brute', -0.09, 4.4, 0.52], ['walker', 0.10, 5.7, 0.91]] });
-  guardar('03-pasillo-rifle', 'pasillo');
-  escena({ arma: 'magnum', pitch: -0.02, zombis: [['walker', -0.24, 5.2, 0.12], ['brute', 0.16, 8, 0.44], ['walker', 0.02, 11, 0.58], ['runner', -0.12, 14, 0.83], ['walker', 0.27, 15, 0.22], ['walker', -0.3, 19, 0.35]] });
-  guardar('04-noche-magnum', null);
-} else if (juego === 'destacado') {
-  escena({ cuarto: 'sala', esc: 'cuarentena', arma: 'pistola', zombis: [['walker', 0.255, 4.1, 0.42], ['walker', 0.40, 3.0, 0.77]], extra() { if (Esc) Esc.ESCENARIOS.cuarentena.capa = null; } });
-  guardar('escena', 'sala');
-} else {
-  escena({ cuarto: 'sala', esc: 'apagon', arma: 'pistola', zombis: [['walker', 0.25, 4.2, 0.42], ['walker', -0.1, 2.9, 0.77]] });
-  guardar('01-apagon', 'sala');
-  escena({ cuarto: 'pasillo', esc: 'cuarentena', arma: 'escopeta', zombis: [['runner', 0.0, 5.4, 0.31], ['runner', 0.13, 4.1, 0.66], ['walker', -0.16, 3.0, 0.15]] });
-  guardar('02-cuarentena', 'pasillo');
-  escena({ cuarto: 'pasillo', esc: 'hospital', arma: 'rifle', zombis: [['walker', -0.12, 3.6, 0.42, true], ['brute', 0.09, 5.2, 0.6]] });
-  guardar('03-hospital-tomado', 'pasillo');
-  escena({ esc: 'niebla', arma: 'magnum', pitch: -0.02, zombis: [['walker', -0.24, 5.2, 0.12], ['brute', 0.16, 8, 0.44], ['walker', 0.02, 11, 0.58], ['runner', -0.12, 14, 0.83], ['walker', 0.27, 15, 0.22], ['walker', -0.3, 19, 0.35]] });
-  guardar('04-noche-de-niebla', null);
-}
+escena({ cuarto: 'sala', esc: 'casa', arma: 'pistola', disparo: true, zombis: [['walker', 0.25, 4.3, 0.42], ['walker', -0.1, 3.0, 0.77]] });
+guardar('05-zombis-en-casa', 'sala');
+escena({ cuarto: 'pasillo', esc: 'cuarentena', arma: 'escopeta', zombis: [['runner', 0.0, 5.4, 0.31], ['runner', 0.13, 4.1, 0.66], ['walker', -0.16, 3.0, 0.15]] });
+guardar('06-cuarentena', 'pasillo');
 if (errores.length) { console.error(errores.slice(0, 3)); process.exit(1); }
 process.exit(0);
