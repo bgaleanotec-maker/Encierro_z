@@ -122,9 +122,17 @@ ok(V.esLigero({ navigator: { deviceMemory: 4 } }) && !V.esLigero({ navigator: { 
   await tic(1, 17, { calidad: false }); es('pausa', 'si baja la calidad, vuelve el dibujo de siempre'); await tic(15, 17); es('lista', 'y al recuperarse vuelven'); ok(log[log.length - 1] < 8, 'figuras: con menos a la vez');
   mem = {}; await tic(1, 17); es('espera', 'si se suelta la memoria gráfica, se vuelven a cargar');
   abre('auto'); await tic(2, 16.7); es('lista', 'la próxima vez arranca sin prueba, porque ya pasó'); localStorage.removeItem('sv.figuras3d.v1');
-  abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(E.MUESTRAS + E.ASIENTO, 24); es('prueba', 'si va lento, prueba con la mitad'); ok(log[log.length - 1] === 4, 'figuras: la mitad son 4'); await tic(E.MUESTRAS + E.ASIENTO, 24); es('no', 'si sigue lento, queda el dibujo de siempre'); abre('auto'); es('no', 'y lo recuerda');
+  abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(E.MUESTRAS + E.ASIENTO, 24); es('prueba', 'si va lento, prueba con la mitad'); ok(log[log.length - 1] === 4, 'figuras: la mitad son 4'); await tic(E.MUESTRAS + 12, 24); es('no', 'si sigue lento, queda el dibujo de siempre'); abre('auto'); es('no', 'y lo recuerda');
+  localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(1, 20, { calidad: false }); ok(log[log.length - 1] === 4, 'figuras: si baja la calidad en la prueba, la mitad'); await tic(8, 20, { calidad: false }); es('prueba', 'y se espera a que se recupere'); await tic(20, 17); es('lista', 'con la mitad pasa');
+  localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(24, 20, { calidad: false }); es('no', 'si la calidad no vuelve ni con la mitad, dibujo de siempre');
   localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); llegan = false; await tic(E.MUESTRAS, 16.7); es('no', 'si no se pueden descargar, queda el dibujo de siempre'); llegan = true;
   abre('auto'); await tic(E.MUESTRAS, 16.7); fig.apagar(); await tic(1, 16.7); es('no', 'si fallan al dibujar, no insisten'); Fe.iniciar(M); fig.apagar();
+  // las dos cosas juntas: si va lento, se van las figuras y las armas se quedan
+  localStorage.removeItem('sv.figuras3d.v1'); visor.interno = () => mem; hayF.clear(); fig.apagar(); empezar({ figuras: fig, figurasModo: 'auto' });
+  const junto = async (k, ms) => { for (let i = 0; i < k; i++) { Zb.capaZombi.n = 3; await seg(1, ms); } };
+  await junto(40, 16.7); ok(E.estado.fase === 'lista' && Fe.estado.fase === 'lista', `armas y figuras en 3D (${E.estado.fase} ${Fe.estado.fase})`);
+  rend.escalon = 2; await junto(3, 22); ok(E.estado.fase === 'lista' && Fe.estado.fase === 'pausa' && !!G.capa3d.dibujar, `si va lento, se apagan las figuras y siguen las armas (${E.estado.fase} ${Fe.estado.fase})`);
+  await junto(30, 22); ok(E.estado.fase === 'pausa', 'si sigue lento sin figuras, también las armas'); Fe.iniciar(M); fig.apagar(); visor.apagar();
   ok(Fi.TOPE === 8 && Fi.TOPE_LIGERA === 5, 'figuras: tope de 8, y 5 con 4 GB o menos');
 }
 console.log(`${n - mal}/${n} bien`); process.exit(mal ? 1 : 0);

@@ -47,7 +47,7 @@ Armas en 3D (archivo GLB) con Three.js, que el proyecto ya trae para el modo AR.
 | `zombi/zombi.glb` | 1.183 KB | Un cuerpo, dos cabezas y cinco ropas: siete combinaciones entre caminante, corredor, bruto y bata |
 | `soldado/soldado.glb` | 793 KB | Combatiente de Guerra; casco, chaleco, hombreras y rodilleras toman el color del equipo |
 
-- **Cuándo se prenden:** después de las armas y solo si esas pasaron. Se mide la base, se baja lo que pide el modo (rival o zombis, no los dos) y se compara. Si va lento, prueba con la mitad de figuras; si sigue lento, queda el dibujo de siempre y se recuerda. Si baja la calidad durante la partida, se apagan y vuelven con menos.
+- **Cuándo se prenden:** después de las armas y solo si esas pasaron. Se mide la base, se baja lo que pide el modo (rival o zombis, no los dos) y se compara. Si va lento, prueba con la mitad de figuras; si sigue lento, queda el dibujo de siempre y se recuerda. Si baja la calidad durante la partida, se apagan primero las figuras y vuelven con menos; las armas solo se tocan si sigue lento sin ellas.
 - **A distancia:** tres niveles de detalle en el mismo archivo, según el alto en pantalla. Zombi: 14.228, 4.858 y 1.704 triángulos. Rival: 15.640, 5.284 y 1.838. De lejos la postura se calcula cada dos cuadros.
 - **Tope:** 8 figuras a la vez, 5 en celulares con 4 GB o menos. Las más lejanas salen con el dibujo de siempre.
 - **Reglas intactas:** los tiros se calculan igual que antes; las figuras se acomodan a las zonas de cabeza y cuerpo que ya usa el juego.
@@ -131,7 +131,7 @@ El procesador trabaja menos con las armas y parecido con los zombis. **La carga 
 
 ## Pruebas
 
-`tests/armas/arma3d.mjs` (158 comprobaciones): peso, piezas y licencia de las cuatro armas y de las figuras, respaldo al 2D, foto y encendido automático. Todas las pruebas de Node pasan con estos cambios (`npm run probar`; dos necesitan navegador y se omiten). El camino completo (medir, descargar, probar, quedarse) también se corrió con el juego de `www/` y con el construido, con WebGL por software: el arma apareció a los 7 segundos y luego llegaron las otras tres. Las capturas salen del juego real con WebGL por software, con el doble de resolución.
+`tests/armas/arma3d.mjs` (165 comprobaciones): peso, piezas y licencia de las cuatro armas y de las figuras, respaldo al 2D, foto y encendido automático. Todas las pruebas de Node pasan con estos cambios (`npm run probar`; dos necesitan navegador y se omiten). El camino completo (medir, descargar, probar, quedarse) también se corrió con el juego de `www/` y con el construido, con WebGL por software: el arma apareció a los 7 segundos y luego llegaron las otras tres. Las capturas salen del juego real con WebGL por software, con el doble de resolución.
 
 ## Fuentes
 

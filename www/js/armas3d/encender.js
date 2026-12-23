@@ -32,7 +32,8 @@ export const PEOR = 1.12;         // un cuadro 12 % más largo que con el 2D...
 export const LENTO = 18.5;        // ...y por debajo de 54 cuadros por segundo: no pasa
 const MENU_SUELTA = 30;           // segundos en el menú para soltar la memoria gráfica
 const ENTRE = 4;                  // segundos entre un arma y la siguiente
-const RECUPERA = 15, PAUSAS = 2, PERDIDAS = 2;
+const RECUPERA = 15, PAUSAS = 2, PERDIDAS = 2, GRACIA = 20; // GRACIA: segundos para recuperarse sin las figuras antes de tocar las armas
+let gracia = 0;
 
 export const estado = { fase: 'espera', motivo: '', base: 0, con: 0, pausas: 0, perdidas: 0 };
 let V = Visor, modo = ARMAS_3D, suma = 0, n = 0, salta = 0, menu = 0, bien = 0, opciones = {}, reloj = null, turno = 0;
@@ -76,6 +77,8 @@ function perdida() { turno++; estado.perdidas++; if (estado.perdidas > PERDIDAS)
 /** Una vez por segundo. Exportado para las pruebas. */
 export function revisar() {
   if (typeof document !== 'undefined' && document.hidden) return;
+  // si va lento, primero se apagan las figuras: son lo que más pesa. Las armas solo se juzgan si sigue lento sin ellas
+  if (Fig.pesan()) gracia = GRACIA; else if (gracia > 0) gracia--;
   revisarArmas();
   Fig.revisar({ armas: estado.fase === 'lista', jugando: G.estado === 'juego', calidad: calidadDa() });
   capaZombi.n = capaAvatar.n = 0; // cada cuadro los vuelve a contar: al cambiar de modo no queda la cuenta vieja
@@ -89,6 +92,7 @@ function revisarArmas() {
   if (encendida && !capa3d.dibujar) { no('error'); return; } // gun.js la apagó porque falló al dibujar
   if (encendida) V.ponerLuz(verCamara() ? muestraColor : null);
   if (G.estado !== 'juego') return;
+  if (f === 'lista' && !calidadDa() && gracia > 0 && settings.calidad !== 'ahorro') return;
   if (encendida && !calidadDa() && modo !== 'si') {
     // lo de probarla fue lo que lo puso lento: no insistir. Si ya había pasado, puede ser otra cosa (calor, batería).
     if (f === 'prueba') { estado.con = rend.media; no('lento', settings.calidad !== 'ahorro'); return; }
