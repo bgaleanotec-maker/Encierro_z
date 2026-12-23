@@ -880,7 +880,7 @@ const est = {
   id: '', t: -1, kickPrev: 0, flashPrev: false, tiro: 9, recPrev: -1,
   rp: 0, vp: 0, rz: 0, vz: 0, ry: 0, vy: 0, rr: 0, vr: 0,
   lagX: 0, lagY: 0, bomba: 9, martillo: 1, tambor: 0, tamborObj: 0,
-  yaw: 0, vyaw: 0, sube: 0, calor: 0, humoT: 0, adsPrev: 0, cuadro: 0, grande: false,
+  yaw: 0, vyaw: 0, sube: 0, calor: 0, humoT: 0, ads: 0, adsPrev: 0, cuadro: 0, grande: false,
 };
 const pose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
 // Solo para pruebas: desplaza / gira la vista del arma.
@@ -1080,7 +1080,7 @@ function dibujarArma0(ctx, e, espejo) {
     est.rp = est.vp = est.rz = est.vz = est.ry = est.vy = est.rr = est.vr = 0;
     est.yaw = est.vyaw = est.sube = est.calor = 0;
   }
-  const a = e.ads;
+  const a = est.ads = e.ads;
   const disparo = (e.kick > est.kickPrev + 0.25) || (e.flash && !est.flashPrev && e.kick > 0.5);
   est.kickPrev = e.kick; est.flashPrev = e.flash;
 
@@ -1497,6 +1497,12 @@ function retratar(k, m, desde, hasta, g, esc, lente) {
   if (lente) { x.setTransform(esc, 0, 0, esc, 0, 0); dibujarLente(x, m, k.x0, k.y0); }
   estadoCapas.hechas++;
 }
+function retratarLuz(j, m, esc) {
+  if (!j.luzC) j.luzC = nuevaCapa();
+  xf(GR[0], m.boca[0], m.boca[1], m.boca[2]); flX = pt[0]; flY = pt[1] + 0.01; flZ = pt[2];
+  soloLuz = true; retratar(j.luzC, m, 0, m.partes.length, G_BASE, esc * 0.5, false); soloLuz = false;
+  j.alumbra = true;
+}
 /** Transformación afín que lleva la foto a donde está ahora ese tramo. Devuelve el error más grande, en px. */
 function ajustar(k) {
   const g = GR[k.g], P = k.P, Q = k.Q, A = k.A, n = k.n;
@@ -1557,11 +1563,11 @@ function juegoNuevo(m, escF, esc, libre) {
   const tope = MEMORIA_CAPAS * cam.W * cam.H * esc * esc, lleno = BANCO.length >= 6 || pesoCapas() > tope * 0.75;
   if (lleno && !ajeno && est.t - v.t < libre && v.t <= est.t) return null;
   if (lleno && ajeno) for (let i = BANCO.length - 1; i >= 0; i--) if (BANCO[i] !== v && !mismoAspecto(BANCO[i], m, esc)) BANCO.splice(i, 1);
-  if (!lleno) { v = { m: null, capas: [], luzC: null, i: 0, listo: false, reposo: false, completo: 0, de: null, falta: new Float64Array(3), t: 0, esc: 0, escF: 0, F: 0, W: 0, H: 0, cal: 0, luz: 0 }; BANCO.push(v); }
+  if (!lleno) { v = { m: null, capas: [], luzC: null, i: 0, listo: false, reposo: false, alumbra: false, completo: 0, de: null, falta: new Float64Array(3), t: 0, esc: 0, escF: 0, F: 0, W: 0, H: 0, cal: 0, luz: 0 }; BANCO.push(v); }
   else for (let i = 0; i < BANCO.length; i++) { BANCO[i].completo = 0; if (BANCO[i].de === v) BANCO[i].de = null; } // se fue uno: revisar si hacía falta
   const T = tramosDe(m);
   v.m = m; v.esc = esc; v.escF = escF; v.de = null; v.F = F; v.W = cam.W; v.H = cam.H; v.cal = calidad * 4 + calidadFx(); v.luz = luzAmbiente.contraste;
-  v.i = 0; v.listo = v.reposo = false; v.completo = 0; v.t = est.t; v.capas.length = T.length;
+  v.i = 0; v.listo = v.reposo = v.alumbra = false; v.completo = 0; v.t = est.t; v.capas.length = T.length;
   for (let i = 0; i < T.length; i++) v.capas[i] = T[i].directo ? null : v.capas[i] || nuevaCapa();
   return v;
 }
@@ -1616,9 +1622,7 @@ function prepararCapas(ctx, m, lente, a) {
   while (j.i < T.length && T[j.i].directo) j.i++;
   if (j.i < T.length) { const t = T[j.i]; retratar(j.capas[j.i], m, t.desde, t.hasta, t.g, j.escF, lente && j.i === T.length - 1); calentar(ctx, j.capas[j.i]); j.i++; while (j.i < T.length && T[j.i].directo) j.i++; }
   else {
-    if (!j.luzC) j.luzC = nuevaCapa();
-    xf(GR[0], m.boca[0], m.boca[1], m.boca[2]); flX = pt[0]; flY = pt[1] + 0.01; flZ = pt[2];
-    soloLuz = true; retratar(j.luzC, m, 0, m.partes.length, G_BASE, esc * 0.5, false); soloLuz = false;
+    retratarLuz(j, m, esc);
     calentar(ctx, j.luzC);
     j.listo = j.reposo = true;
   }
@@ -1628,21 +1632,23 @@ function prepararCapas(ctx, m, lente, a) {
 function dibujarCapas(ctx, m, tol, tiro, lente) {
   const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0;
   if (estadoCapas.apagar || !(esc > 0) || !BANCO.length) return false;
-  let j = null, e = 1e8, conLuz = null;
+  let j = null, e = 1e8, conLuz = null, eLuz = 0;
   for (let i = 0; i < BANCO.length; i++) {
     const b = BANCO[i];
     if (!b.listo || !mismoAspecto(b, m, esc)) continue;
-    if (b.luzC && b.reposo && (!conLuz || b.t > conLuz.t)) conLuz = b;
+    if (b.alumbra) { const l = ajustar(b.luzC); if (!conLuz || l < eLuz) { conLuz = b; eLuz = l; } }
     const x = errorJuego(b, 1e8);
     if (x < e) { e = x; j = b; }
   }
   const luz = luzFlash, T = tramosDe(m);
   luzFlash = 0; // la pone la foto de luz
-  if (tiro && conLuz && e > TOL_NUEVA) { // lejos de las fotos que hay: una más en esta pose (cuesta lo que dibujarla directo)
-    const n = juegoNuevo(m, esc * 0.75, esc, 3);
-    if (n && n !== conLuz) {
+  if (tiro && conLuz && e > TOL_NUEVA && Math.abs(est.ads - est.adsPrev) <= 0.004) { // lejos de las fotos que hay: una más en esta pose (cuesta lo que dibujarla directo)
+    // si nada de lo guardado sirve (subió a la mira sin soltar el gatillo), se cambia sin esperar
+    const n = juegoNuevo(m, esc * 0.75, esc, e > TOL_TIRO ? 0.25 : 3);
+    if (n) {
       for (let i = 0; i < T.length; i++) if (n.capas[i]) { retratar(n.capas[i], m, T[i].desde, T[i].hasta, T[i].g, n.escF, lente && i === T.length - 1); }
-      n.listo = true; n.de = conLuz; j = n; e = 0;
+      if (n === conLuz || eLuz > TOL_TIRO) { retratarLuz(n, m, esc); conLuz = n; eLuz = 0; }
+      n.listo = true; n.de = conLuz === n ? null : conLuz; j = n; e = 0;
     }
   }
   if (!j || e > (tiro ? TOL_TIRO : tol) || (luz > 0.02 && !conLuz)) { luzFlash = luz; estadoCapas.directas++; estadoCapas.error = e; return false; }
