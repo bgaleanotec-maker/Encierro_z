@@ -60,6 +60,13 @@ for (const [id] of ARMAS) {
   for (let i = 0; i < 100; i++) { cuenta.trazos = 0; cuadro(falso, id, 0, 0, {}, i / 100); T.push(cuenta.trazos); }
   ok(medio(T) < 330, `${id.padEnd(19)} recargando: ${medio(T).toFixed(0)} trazos por cuadro`);
 }
+if (Gun.estadoCapas) { // celular sin memoria para más lienzos: el arma se sigue viendo
+  const bueno = document.createElement; document.createElement = () => ({ width: 1, height: 1, style: {}, getContext: () => null });
+  C.banco.length = 0; cuenta.trazos = 0;
+  for (let i = 0; i < 30; i++) cuadro(falso, 'pistola', 0, patada(i, 20));
+  ok(cuenta.trazos > 3000 && C.apagar, 'si el celular no da otro lienzo, el arma se dibuja como antes y no falla');
+  C.apagar = false; document.createElement = bueno;
+}
 document.createElement = crear; Gun.rehacerDibujos();
 
 // ---------------------------------------------------------------- parecido con el dibujo directo

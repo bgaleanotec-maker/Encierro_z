@@ -1292,13 +1292,13 @@ function dibujarArma0(ctx, e, espejo) {
   const rapido = vaRapido();
   const firme = quieta && !rapido, h0 = foto.hechas;
   const conCapas = !(firme && sirveFoto(m, ctx.canvas ? ctx.canvas.width / cam.W : 0, false))
-    && dibujarCapas(ctx, m, firme ? TOL_QUIETA : Math.abs(a - est.adsPrev) > 0.004 ? TOL_MIRA : TOL_CAPA, est.tiro < 0.5 && gk < 0 && e.cambio >= 1 && rec < 0, lente, rec >= 0, sinApoyo, rapido);
+    && conFotos(dibujarCapas, ctx, m, firme ? TOL_QUIETA : Math.abs(a - est.adsPrev) > 0.004 ? TOL_MIRA : TOL_CAPA, est.tiro < 0.5 && gk < 0 && e.cambio >= 1 && rec < 0, lente, rec >= 0, sinApoyo, rapido);
   if (!conCapas && !((quieta || lente) && dibujarFoto(ctx, m, rapido, sinApoyo, quieta, lente))) {
     dibujarPartes(ctx, m.partes, sinApoyo);
     if (lente) dibujarLente(ctx, m);
   }
   est.adsPrev = a;
-  if (firme && foto.hechas === h0 && !foto.tres) prepararCapas(ctx, m, lente, a); // una foto por cuadro (y ninguna si la foto es del arma 3D)
+  if (firme && foto.hechas === h0 && !foto.tres) conFotos(prepararCapas, ctx, m, lente, a); // una foto por cuadro (y ninguna si la foto es del arma 3D)
   if (gk >= 0 && golpe.tipo === 'puno') dibujarPuno(ctx, gk);
   else if (GR[G_MANOI].vis) {
     const P = piezasMano(id);
@@ -1457,7 +1457,9 @@ function tramosDe(m, rec) { // [{ desde, hasta, g, directo }] en orden de dibujo
 }
 function nuevaCapa() {
   const c = document.createElement('canvas'); c.id = 'lienzoArma';
-  return { c, x: c.getContext('2d'), g: 0, x0: 0, y0: 0, w: 0, h: 0, esc: 1, n: 0, P: new Float32Array(N_GUIA * 3), Q: new Float64Array(N_GUIA * 2), mx: 0, my: 0, i11: 0, i12: 0, i22: 0, A: new Float64Array(6), corte: 0 };
+  const x = c.getContext('2d');
+  if (!x) throw new Error('sin memoria para otro lienzo'); // conFotos() lo recibe y se sigue sin fotos
+  return { c, x, g: 0, x0: 0, y0: 0, w: 0, h: 0, esc: 1, n: 0, P: new Float32Array(N_GUIA * 3), Q: new Float64Array(N_GUIA * 2), mx: 0, my: 0, i11: 0, i12: 0, i22: 0, A: new Float64Array(6), corte: 0 };
 }
 function aVista(M0) { return pt[2] > 0.08 && bp[0] > -M0 && bp[0] < cam.W + M0 && bp[1] > -M0 && bp[1] < cam.H + M0; }
 /** Fotografía las piezas [desde, hasta) de m como están ahora. */
@@ -1624,7 +1626,7 @@ function poseQueFalta(j, m, a) {
 /** Con el arma quieta: hace una foto por cuadro hasta tener el juego de reposo con su foto de luz y los del retroceso. */
 function prepararCapas(ctx, m, lente, a) {
   const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0;
-  if (estadoCapas.apagar || !(esc > 0) || typeof document === 'undefined') return;
+  if (!(esc > 0) || typeof document === 'undefined') return;
   let j = null, r = null;
   for (let i = 0; i < BANCO.length; i++) {
     const b = BANCO[i];
@@ -1652,10 +1654,16 @@ function prepararCapas(ctx, m, lente, a) {
   }
   if (j.de) { if (j.i >= T.length) j.listo = true; ponerMatriz(0, 0, 0, 0); }
 }
+/** Corre f; si el celular no da más lienzos, apaga las fotos por tramos y se dibuja como antes. */
+function conFotos(f, ...a) {
+  if (estadoCapas.apagar) return false;
+  const luz = luzFlash;
+  try { return f(...a); } catch (e) { estadoCapas.apagar = true; BANCO.length = 0; luzFlash = luz; soloLuz = false; return false; }
+}
 /** Dibuja el arma con las fotos por tramos. tol: error permitido; tiro: retrocede por un disparo. false = no se pudo. */
 function dibujarCapas(ctx, m, tol, tiro, lente, rec, sinApoyo, rapido) {
   const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0;
-  if (estadoCapas.apagar || !(esc > 0) || typeof document === 'undefined') return false;
+  if (!(esc > 0) || typeof document === 'undefined') return false;
   let j = null, e = 1e8, conLuz = null, eLuz = 1e9;
   for (let i = 0; i < BANCO.length; i++) {
     const b = BANCO[i];
