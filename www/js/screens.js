@@ -920,7 +920,8 @@ export function iniciarPantallas() {
   alPerderCamara(() => {
     if (G.estado !== 'juego' && G.estado !== 'pausa') return;
     if (document.hidden) return; // se reintenta al volver (visibilitychange)
-    setTimeout(() => { if (!camara.activa && !document.hidden) Permisos.recuperar($('cam')); }, 1000);
+    // si en ese segundo volvió al menú, no se prende: ahí la cámara siempre está apagada
+    setTimeout(() => { if (!camara.activa && !document.hidden && actual !== 'pTitulo' && actual !== 'pPresenta') Permisos.recuperar($('cam')); }, 1000);
   });
 
   // El navegador puede devolver la página tal como estaba al salir, con la sala ya cerrada: se carga de nuevo y vuelve.
