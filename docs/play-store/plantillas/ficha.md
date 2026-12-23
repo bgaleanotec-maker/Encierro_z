@@ -8,7 +8,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 
 | Campo | Valor |
 |---|---|
-| Nombre de desarrollador | {{desarrollador}} (propuesta; ver abajo) |
+| Nombre de desarrollador | {{desarrollador}} (ya puesto en la cuenta) |
 | Tipo | Juego, gratis |
 | Categoría | Acción |
 | Etiquetas | Las más cercanas que ofrezca la lista de Google a: disparos, multijugador, zombis, supervivencia |
@@ -17,7 +17,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 | Política de privacidad | {{url_privacidad}} (dirección prevista; todavía no está publicada) |
 | Edad | {{edad}} |
 
-**Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. Propuesta: **{{desarrollador}}**, con el identificador `{{paquete}}`. **Los dos esperan la confirmación de Brian.** El nombre legal de su sociedad no aparece en el juego, por decisión suya. En las búsquedas del 23 de diciembre de 2026 no salió ningún desarrollador ni app con esos nombres exactos.
+**Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. **{{desarrollador}}** ya quedó en la cuenta de Play Console y se puede cambiar después. El identificador `{{paquete}}` **es una propuesta y espera la confirmación de Brian.** El nombre legal de su sociedad no aparece en el juego, por decisión suya. En las búsquedas del 23 de diciembre de 2026 no salió ningún desarrollador ni app con esos nombres exactos.
 
 **Título.** Hay dos propuestas y las dos caben:
 

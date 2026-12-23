@@ -23,7 +23,7 @@ Empieza por `checklist-publicacion.md`. Revisado con la ayuda oficial el 22 de d
 1. Qué puede hacer en el juego quien tiene 16 o 17 años (`clasificacion.md`, «Propuesta para el juego»). La edad mínima ya está decidida: 16.
 2. Nombre completo para la política.
 3. Aprobar la política.
-4. Confirmar el nombre de desarrollador, **Encierro Studio**, y el identificador, `com.encierroz.juego`. Son propuestas.
+4. Confirmar el identificador propuesto, `com.encierroz.juego`. El nombre de desarrollador ya quedó en la cuenta: Encierro Studio.
 5. Países de la primera ola.
 
 ## Volver a generar

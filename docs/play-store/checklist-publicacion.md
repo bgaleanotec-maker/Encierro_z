@@ -2,7 +2,7 @@
 
 Revisada en la ayuda oficial de Google el 22 de diciembre de 2026. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
 
-Lo que solo puedes hacer tú: abrir la cuenta, pagar, verificar tu identidad, aceptar términos, firmar las declaraciones, aprobar la política y publicar.
+Lo que solo puedes hacer tú: verificar tu identidad, aceptar términos, firmar las declaraciones, aprobar la política y publicar.
 
 ## Calendario
 
@@ -10,14 +10,14 @@ La prueba cerrada también pasa por revisión de Google, que puede tardar 7 día
 
 | Paso | Si Google responde rápido | Si usa los 7 días |
 |---|---|---|
-| Cuenta abierta y verificada | 25 dic | 27 dic |
+| Cuenta verificada (ya está abierta) | 25 dic | 27 dic |
 | Paquete y formularios enviados | 27 dic | 27 dic |
 | Prueba aprobada y 12 personas adentro | 29 dic | 3 ene |
 | Se cumplen los 14 días | 12 ene | 17 ene |
 | Google da acceso a producción | antes del 19 ene | 24 ene |
 | Revisión final y publicación | cerca del 19 ene | 31 ene |
 
-Supone que abres la cuenta el 23 de diciembre y que Google la verifica en 2 a 4 días. Cada día que se corra la cuenta corre todo lo demás. El 19 de enero es el mejor caso; hasta el 31 de enero entra en lo normal, y Google avisa que a veces tarda más.
+La cuenta ya está abierta. Supone que envías tu identidad el 23 de diciembre y que Google la aprueba en 2 a 4 días. Cada día que se corra esa verificación corre todo lo demás. El 19 de enero es el mejor caso; hasta el 31 de enero entra en lo normal, y Google avisa que a veces tarda más.
 
 ## Lo que no se puede cambiar después
 
@@ -33,22 +33,22 @@ Supone que abres la cuenta el 23 de diciembre y que Google la verifica en 2 a 4 
 
 ---
 
-## Paso 1. Abre la cuenta
+## Paso 1. Abre la cuenta: hecho
 
-1. Usa una cuenta de Google con verificación en dos pasos. Será la dueña del juego.
-2. Entra a https://play.google.com/console/signup y elige **personal**. Debes tener 18 años o más.
-3. Escribe el nombre de desarrollador. Propuesta: **Encierro Studio**, pendiente de tu confirmación. Se puede cambiar después. No escribas ahí el nombre de tu sociedad.
-4. Paga los 25 USD, una sola vez, con tarjeta de crédito o débito a tu nombre. No reciben prepago. Si tus datos resultan inválidos, no los devuelven.
-5. Declara si eres comerciante (*trader*) para Europa y Reino Unido. La cuenta nueva lo pregunta al crearse. Vender dentro del juego de forma habitual apunta a que sí; la decisión es tuya. Si dices que sí, también se muestra tu **teléfono**.
+La cuenta personal quedó abierta y pagada el 22 de diciembre de 2026 en la noche, con el nombre de desarrollador **Encierro Studio**. Ese nombre se puede cambiar después.
 
-**Qué verá la gente:** tu nombre legal, tu país y el correo de desarrollador. Como vas a cobrar, también tu **dirección completa**. Desde el 1 de marzo de 2027 Google mostrará los datos de contacto de los comerciantes en todos los países. Si no quieres que salga la de tu casa, resuélvelo antes de abrir la cuenta: la dirección sale de tu perfil de pagos de Google y debe coincidir con tus documentos.
+**Qué verá la gente:** tu nombre legal, tu país y el correo de desarrollador. Cuando el juego cobre, también tu **dirección completa**, la de tu perfil de pagos. Desde el 1 de marzo de 2027 Google mostrará los datos de contacto de los comerciantes en todos los países.
 
-## Paso 2. Verifica tu identidad y tu celular
+## Paso 2. Termina las cuatro verificaciones: aquí vas
 
-1. Sube tu documento de identidad. El nombre y la dirección deben coincidir con tu perfil de pagos.
-2. Confirma los correos con el código que te llega.
-3. En la consola web busca *Verify that you have access to an Android mobile device*. Escanea el código, instala la app Play Console, entra con la misma cuenta y toca *Verify*. Necesitas un celular físico, sin root y con Android 10 o más. Toma menos de un minuto.
-4. Confirma el teléfono. Google lo habilita después de los dos pasos anteriores.
+Hazlas en este orden. La primera es la que más tarda.
+
+1. **Identidad** (*Verify your identity*): sube tu documento y, si la pide, la constancia de domicilio. Fotos completas, nítidas y sin editar. El nombre y la dirección deben coincidir con tu perfil de pagos: revisa el número de la dirección antes de enviarla. Google no devuelve los 25 USD si no logra verificarte.
+2. **Celular Android** (*Verify that you have access to an Android mobile device*): escanea el código, instala la app Play Console, entra con la misma cuenta y toca *Verify*. Necesitas un celular físico, sin root y con Android 10 o más.
+3. **Comerciante** (*Trader status*): vale para Europa y Reino Unido. Vender dentro del juego de forma habitual apunta a que sí, pero es una declaración tuya. Si dices que sí, también se muestra tu **teléfono**.
+4. **Teléfono** (*Phone number*): se habilita cuando Google apruebe lo anterior.
+
+Mientras Google responde puedes avanzar el paso 3 y juntar los correos de los probadores.
 
 ## Paso 3. Aprueba la política de privacidad
 
