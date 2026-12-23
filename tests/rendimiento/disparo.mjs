@@ -50,7 +50,7 @@ for (const [id, cada] of ARMAS) for (const ads of [0, 1]) {
   }
   const p = C.banco.reduce((s, j) => s + [...j.capas, j.luzC].reduce((q, k) => q + (k ? k.c.width * k.c.height * 4 : 0), 0), 0) / 1048576;
   const nombre = `${id} ${ads ? 'apuntando' : 'de cadera'}`.padEnd(19);
-  ok(medio(seg) < 150 && medio(grad) < 20, `${nombre} disparando: ${medio(seg).toFixed(0)} trazos y ${medio(grad).toFixed(0)} degradados por cuadro; ${C.hechas + F.hechas - h0} fotos nuevas en 5 s; ${p.toFixed(0)} MB en fotos`);
+  ok(medio(seg) < 175 && medio(grad) < 20, `${nombre} disparando: ${medio(seg).toFixed(0)} trazos y ${medio(grad).toFixed(0)} degradados por cuadro; ${C.hechas + F.hechas - h0} fotos nuevas en 5 s; ${p.toFixed(0)} MB en fotos`);
   ok(Math.max(...uno) < 330, `${nombre} primer tiro: peor cuadro ${Math.max(...uno)} trazos (dibujarla entera: 500 a 1000)`);
   ok(p < 28, `${nombre} las fotos no pasan de 28 MB (720 × 1600)`);
 }

@@ -1287,7 +1287,7 @@ function dibujarArma0(ctx, e, espejo) {
   const sinApoyo = rec > 0.08 && rec < 0.92 && (id === 'rifle' || id === 'escopeta');
   const lente = m.mira === 'punto' || m.mira === 'holo';
   // quieta = no se mueve ninguna pieza respecto a las otras ni la alumbra el fogonazo: sirve la foto
-  const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 1 && !tamborGira();
+  const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 0.33 && !tamborGira();
   const rapido = vaRapido();
   const firme = quieta && !rapido, h0 = foto.hechas;
   const conCapas = rec < 0 && !(firme && sirveFoto(m, ctx.canvas ? ctx.canvas.width / cam.W : 0, false))
@@ -1560,7 +1560,7 @@ function juegoNuevo(m, escF, esc, libre) {
     const b = BANCO[i], otra = !mismoAspecto(b, m, esc);
     if (!v || (otra && !ajeno) || (otra === ajeno && b.t < v.t)) { v = b; ajeno = otra; }
   }
-  const tope = MEMORIA_CAPAS * cam.W * cam.H * esc * esc, lleno = BANCO.length >= 6 || pesoCapas() > tope * 0.75;
+  const tope = MEMORIA_CAPAS * cam.W * cam.H * esc * esc, lleno = BANCO.length >= 10 || pesoCapas() > tope * 0.75;
   if (lleno && !ajeno && est.t - v.t < libre && v.t <= est.t) return null;
   if (lleno && ajeno) for (let i = BANCO.length - 1; i >= 0; i--) if (BANCO[i] !== v && !mismoAspecto(BANCO[i], m, esc)) BANCO.splice(i, 1);
   if (!lleno) { v = { m: null, capas: [], luzC: null, i: 0, listo: false, reposo: false, alumbra: false, completo: 0, de: null, falta: new Float64Array(3), t: 0, esc: 0, escF: 0, F: 0, W: 0, H: 0, cal: 0, luz: 0 }; BANCO.push(v); }
@@ -1631,27 +1631,27 @@ function prepararCapas(ctx, m, lente, a) {
 /** Dibuja el arma con las fotos por tramos. tol: error permitido; tiro: retrocede por un disparo. false = no se pudo. */
 function dibujarCapas(ctx, m, tol, tiro, lente) {
   const esc = ctx.canvas ? ctx.canvas.width / cam.W : 0;
-  if (estadoCapas.apagar || !(esc > 0) || !BANCO.length) return false;
-  let j = null, e = 1e8, conLuz = null, eLuz = 0;
+  if (estadoCapas.apagar || !(esc > 0) || typeof document === 'undefined') return false;
+  let j = null, e = 1e8, conLuz = null, eLuz = 1e9;
   for (let i = 0; i < BANCO.length; i++) {
     const b = BANCO[i];
     if (!b.listo || !mismoAspecto(b, m, esc)) continue;
-    if (b.alumbra) { const l = ajustar(b.luzC); if (!conLuz || l < eLuz) { conLuz = b; eLuz = l; } }
+    if (b.alumbra) { const l = ajustar(b.luzC); if (l < eLuz || !conLuz) { conLuz = b; eLuz = l; } }
     const x = errorJuego(b, 1e8);
     if (x < e) { e = x; j = b; }
   }
   const luz = luzFlash, T = tramosDe(m);
   luzFlash = 0; // la pone la foto de luz
-  if (tiro && conLuz && e > TOL_NUEVA && Math.abs(est.ads - est.adsPrev) <= 0.004) { // lejos de las fotos que hay: una más en esta pose (cuesta lo que dibujarla directo)
+  if (tiro && e > TOL_NUEVA && Math.abs(est.ads - est.adsPrev) <= 0.004) { // lejos de las fotos que hay: una más en esta pose (cuesta lo que dibujarla directo)
     // si nada de lo guardado sirve (subió a la mira sin soltar el gatillo), se cambia sin esperar
     const n = juegoNuevo(m, esc * 0.75, esc, e > TOL_TIRO ? 0.25 : 3);
     if (n) {
       for (let i = 0; i < T.length; i++) if (n.capas[i]) { retratar(n.capas[i], m, T[i].desde, T[i].hasta, T[i].g, n.escF, lente && i === T.length - 1); }
-      if (n === conLuz || eLuz > TOL_TIRO) { retratarLuz(n, m, esc); conLuz = n; eLuz = 0; }
-      n.listo = true; n.de = conLuz === n ? null : conLuz; j = n; e = 0;
+      if (n === conLuz) conLuz = null;
+      n.listo = true; n.de = conLuz; j = n; e = 0;
     }
-  }
-  if (!j || e > (tiro ? TOL_TIRO : tol) || (luz > 0.02 && !conLuz)) { luzFlash = luz; estadoCapas.directas++; estadoCapas.error = e; return false; }
+  } else if (j && luz > 0.02 && eLuz > TOL_TIRO && e <= TOL_NUEVA) { retratarLuz(j, m, esc); conLuz = j; eLuz = 0; } // en el cuadro siguiente, para no cargar uno solo
+  if (!j || e > (tiro ? TOL_TIRO : tol)) { luzFlash = luz; estadoCapas.directas++; estadoCapas.error = e; return false; }
   errorJuego(j, 1e9);
   j.t = est.t; estadoCapas.usadas++; estadoCapas.error = e;
   if (lente) fueraDeLente(ctx, m);
@@ -1661,7 +1661,7 @@ function dibujarCapas(ctx, m, tol, tiro, lente) {
     else for (let q = T[i].desde; q < T[i].hasta; q++) dibujarPieza(ctx, m.partes[q]);
   }
   luzFlash = luz;
-  if (luz > 0.02) {
+  if (luz > 0.02 && eLuz <= TOL_TIRO * 2) {
     conLuz.t = est.t;
     ajustar(conLuz.luzC);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, luz);
