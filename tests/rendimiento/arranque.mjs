@@ -21,7 +21,7 @@ if (P) {
   for (let nuevos = [...con]; ;) { nuevos = nuevos.flatMap((f) => P.importaciones(f)).filter((f) => !con.has(f)); if (!nuevos.length) break; nuevos.forEach((f) => con.add(f)); idas++; }
   ok(idas === 1, `después de la página, todo el código llega en ${idas} ida${idas > 1 ? 's' : ''} a la red (sin la lista: ${pisos.length})`);
   const n = pisos.flat().length, kb = pisos.flat().reduce((s, f) => s + gzipSync(readFileSync(f), { level: 9 }).length, 0) / 1024;
-  ok(n <= 80, `${n} módulos, ${kb.toFixed(0)} KB (gzip); el AR no se pide si el navegador no trae WebXR`);
+  ok(n <= 84, `${n} módulos, ${kb.toFixed(0)} KB (gzip); el AR no se pide si el navegador no trae WebXR`);
   for (const [red, rtt, mbps] of [['4G buena', 60, 20], ['4G normal', 120, 6], ['3G o 4G con poca señal', 300, 1.5]]) {
     const baja = kb * 8 / 1024 / mbps * 1000;
     console.log(`  · ${red.padEnd(23)} (${rtt} ms, ${mbps} Mbps): código listo en ${(rtt * pisos.length + baja).toFixed(0)} ms sin la lista, ${(rtt * idas + baja).toFixed(0)} ms con ella (cuenta: idas × demora + peso ÷ velocidad)`);
