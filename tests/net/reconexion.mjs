@@ -233,9 +233,10 @@ await caso('canal atascado: las posiciones no se encolan, lo demás llega comple
   const dc = [...red.canales].filter((c) => c.peer && c.provider.id.startsWith('inv-')).pop();
   dc.dataChannel = { bufferedAmount: 50000 };
   for (const n of rango(1, 5)) { g.send({ t: 'ps', n: 100 + n }); g.send({ t: 'k', n }); }
-  await espera(40); assert.deepEqual(la.juego(), rango(1, 5));
-  dc.dataChannel.bufferedAmount = 0; g.send({ t: 'ps', n: 200 }); await espera(40); assert.deepEqual(la.juego(), [...rango(1, 5), 200]);
-  cortar(); g.send({ t: 'k', n: 6 }); await espera(700); assert.deepEqual(la.juego(), [...rango(1, 5), 200, 6], 'y la cuenta para reconectar sigue bien');
+  g.send({ c: 1, t: 'ps', n: 6 }); // cayó o reapareció: esa no se salta
+  await espera(40); assert.deepEqual(la.juego(), rango(1, 6));
+  dc.dataChannel.bufferedAmount = 0; g.send({ t: 'ps', n: 200 }); await espera(40); assert.deepEqual(la.juego(), [...rango(1, 6), 200]);
+  cortar(); g.send({ t: 'k', n: 7 }); await espera(700); assert.deepEqual(la.juego(), [...rango(1, 6), 200, 7], 'y la cuenta para reconectar sigue bien');
   A.close(); await espera(260);
 });
 

@@ -28,9 +28,24 @@ Código: `www/js/net.js`. Usa PeerJS (`www/vendor/peerjs.min.js`, licencia MIT),
 - Lo que se perdió en el corte se reenvía en orden y una sola vez. Lo que ya no sirve (posiciones, estados, impactos, avisos) no
   se reenvía: volver no cuesta la vida por disparos viejos. El juego y los modos no se enteran.
 - Si el canal se cerró sin despedida, el anfitrión guarda el puesto 9 s. En la sala de espera llena, ese puesto se cede a quien llega.
-- **Recargar la página** borra la partida de ese celular: en la sala de espera vuelve a entrar; con la partida empezada ve
-  "La partida ya empezó." y puede entrar cuando termine. Para readmitirlo habría que guardar la llave en `sessionStorage` y que
-  el anfitrión le mande el estado del modo (zona, vidas, marcador). No está hecho.
+- **Recargar la página** en Guerra a distancia (todos contra todos o equipos): vuelve sola a su puesto. Pasa cuando el celular
+  económico cierra la pestaña al cambiar a WhatsApp. El anfitrión guarda el puesto 25 s desde la última señal; la llave queda en
+  `sessionStorage` (solo esa pestaña) y el anfitrión le manda el reloj, las bajas, las caídas, las vidas y la vida que tenía.
+  Recargar no cura, no repone munición ni protege, y vale hasta 4 veces por partida. Al volver queda en pausa: hace falta un
+  toque en Seguir para el sonido y la cámara. En "mismo cuarto" y en Zombis sigue como antes ("La partida ya empezó.").
+- Con el canal atascado (señal floja) se saltan las posiciones viejas en vez de encolarlas. Caer, reaparecer y cambiar de vidas
+  nunca se saltan.
+
+## Guerra a distancia: qué se ve
+- Los tiros del rival suenan desde donde está, dejan una trazadora y, si pasan a menos de 1,4 m, silban y una marca ámbar en la
+  mira dice de dónde vienen (la roja es de daño). `www/js/modos/duelo.js`.
+- Quien recibe un impacto contesta la vida que le quedó (`hr`): la barra del rival muestra la de verdad.
+- Al caer: con qué, cuánto le quedaba y cuánto le quitaste. Racha, doble baja y venganza en el aviso.
+- La baja que decide deja 1,3 s antes del resultado. Si los dos se dieron a la vez, cuentan las dos: puede haber empate.
+- Revancha con un toque: empieza sola cuando la pidieron todos; el marcador de la serie lo lleva el anfitrión (`vfin.serie`).
+- Cada partida lleva un número (`pt`) en sus mensajes: lo que llega tarde de la anterior se ignora. Antes, una pose atrasada dejaba
+  eliminado al rival desde el primer segundo de la revancha y la partida no terminaba.
+- Todo es compatible con la versión anterior (`PROTOCOLO` sigue en 1): lo que el otro no conoce, no lo ve.
 
 ## Versiones distintas
 `PROTOCOLO` (en `net.js`, hoy 1) viaja en el saludo y la bienvenida; sin número cuenta como 1. Si no coinciden no se entra y cada

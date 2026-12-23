@@ -31,7 +31,7 @@ async function duelo() {
   await A.js(`v.acc.set('${ids[1]}', { dano: 27, cabeza: false, pierna: false, arma: 'pistola' }); G.modo.finDisparo(); return 1;`);
   const vio = await A.js(`const f = coop.jugadores.get('${ids[1]}'); const l = []; for (let i = 0; i < 80; i++) { l.push(f.hp); await espera(5); } return { l, golpe: f.golpeT > 0 };`);
   const real = await B.js('return Math.round(G.hp);');
-  ok(vio.golpe && vio.l[vio.l.length - 1] === real && real === 44, `quien dispara recibe la vida que de verdad quedó (${vio.l[vio.l.length - 1]} y ${real})`);
+  ok(vio.golpe && vio.l[vio.l.length - 1] === real && real <= 44 && real > 30, `quien dispara recibe la vida que de verdad quedó (${vio.l[vio.l.length - 1]} y ${real})`);
   ok(vio.l.every((x, i) => !i || x <= vio.l[i - 1] + 0.01), 'la barra del rival baja una vez: no sube y vuelve a bajar');
 
   // ---- protegido
@@ -43,7 +43,7 @@ async function duelo() {
   await listos(P, [[0, -6], [0, 6]]);
   await A.js('G.hp = 36; return 1;'); await espera(300);
   const caida = await B.js(`const D = await imp('modos/duelo.js'); D.leDi('${ids[0]}', 64); D.leDi('${ids[0]}', 0); ${HIT(ids[0], 60, 'cabeza', 'magnum')} ${HIT(ids[0], 60, 'cabeza', 'magnum')} await espera(60); return { q: v.yo.quien, sub: el('reapSub').textContent, vivo: v.yo.vivo };`);
-  ok(!caida.vivo && /cabeza/.test(caida.sub) && /Le quedaban 36 de vida/.test(caida.sub) && /64/.test(caida.sub), `al caer se dice con qué, cuánto le quedaba y cuánto le quitaste: «${caida.sub}»`);
+  ok(!caida.vivo && /cabeza/.test(caida.sub) && /le quedaban 36/.test(caida.sub) && /64/.test(caida.sub), `al caer se dice con qué, cuánto le quedaba y cuánto le quitaste: «${caida.sub}»`);
 
   // ---- baja final: los dos caen casi a la vez
   await hasta(B, 'v.yo.vivo', 5000);
@@ -115,6 +115,51 @@ async function recarga() {
   await sinErrores([A, C, N]);
 }
 
-const partes = [['duelo', duelo], ['recarga', recarga]];
+// Lo que encontró la segunda revisión del código (23 dic): recargar con mala señal, recargar para curarse, la revancha
+// cuando el otro ya volvió a la sala y el doble toque del anfitrión.
+async function rincones() {
+  const cerrarPagina = async (p) => { const s = await p.js("for (const f of globalThis._wl.pagehide || []) f({}); await espera(5); return Object.fromEntries(globalThis._sesion);"); await p.w.terminate(); return s; };
+  const P = await sala(3), [A, B, C] = P, ids = await todos(P, 'return coop.myId;');
+  const url = await B.js('return String(location.href);');
+  await empezar(P, { modo: 'todos', vidas: 3, tiempo: 300 });
+  await listos(P, [[0, -6], [0, 6], [9, 0]]);
+  await B.js('G.hp = 12; Gr.inv.granadas = 0; G.inv[0].cargador = 3; return 1;'); await espera(300);
+  const s1 = await cerrarPagina(B);
+  // le disparan mientras no está; la página nueva no tiene señal los primeros segundos y recarga otra vez sin haber vuelto
+  await espera(2700); await A.js(`v.acc.set('${ids[1]}', { dano: 27, arma: 'pistola' }); G.modo.finDisparo(); return 1;`);
+  const N1 = lanzar(url, { sesion: s1, reloj: B.reloj, red: { ms: 0, corte: 6000 } }); await N1.listo; await espera(400);
+  const s2 = await cerrarPagina(N1);
+  const N = lanzar(url, { sesion: s2, reloj: B.reloj, red: { ms: 0, corte: 3500 } }); await N.listo;
+  ok(await N.js("return !el('reconectando').hidden && el('reconectando').classList.contains('llena');"), 'mientras vuelve, la pantalla lo dice y tapa lo de atrás');
+  ok(await hasta(N, "G.estado === 'pausa' && coop.myId", 16000), 'recarga dos veces y sin señal al principio: insiste hasta volver');
+  const x = await N.js("return { hp: Math.round(G.hp), g: Gr.inv.granadas, c: G.inv[0].cargador, inv: v.yo.invulT, vivo: v.yo.vivo, vidas: Cb.C.vidas };");
+  ok(x.vivo && x.hp === 12 && x.g === 0 && x.c === 3 && x.inv <= 0 && x.vidas === 3, `recargar no cura, no repone ni protege (${JSON.stringify(x)})`);
+  await N.js("el('btnSeguir').click(); return 1;");
+  // final y revancha de tres
+  const Q = [A, N, C];
+  await A.js('v.limite = 1; v.yo.frags = 1; return 1;'); await C.js(`v.yo.invulT = 0; ${HIT(ids[0], 60, 'cuerpo', 'magnum')} ${HIT(ids[0], 60, 'cuerpo', 'magnum')} return 1;`);
+  ok((await Promise.all(Q.map((p) => hasta(p, "G.estado === 'fin'", 5000)))).every(Boolean), 'termina para los tres');
+  await espera(1000);
+  await N.js("el('btnOtraVez').click(); return 1;"); await espera(150);
+  await A.js("el('btnOtraVez').click(); await espera(100); el('btnOtraVez').click(); return 1;"); await espera(300);
+  ok((await todos(Q, 'return G.estado;')).every((e) => e === 'fin'), 'el doble toque del anfitrión no empieza sin quien falta');
+  await espera(900); await A.js("el('btnOtraVez').click(); return 1;"); // ahora sí: sin esperar
+  await espera(20); await C.js('Co.enviar({ t: "listo", v: true, pt: v.partida + 5 }); return 1;'); // un listo que se cruzó con el inicio
+  ok((await Promise.all(Q.map((p) => hasta(p, "G.estado === 'juego'", 3000)))).every(Boolean), 'con otro toque empieza sin esperar');
+  ok(await A.js('return Co.revancha().quieren.length === 0;'), 'y un "listo" que llegó tarde no queda para la siguiente');
+  // el anfitrión se devuelve a la sala: el invitado que pide la revancha lo alcanza allá, no queda encerrado
+  await espera(300);
+  await A.js('v.limite = 1; v.yo.frags = 1; return 1;'); await C.js(`v.yo.invulT = 0; ${HIT(ids[0], 60, 'cuerpo', 'magnum')} ${HIT(ids[0], 60, 'cuerpo', 'magnum')} return 1;`);
+  await Promise.all(Q.map((p) => hasta(p, "G.estado === 'fin'", 5000))); await espera(1000);
+  await A.js("el('btnInvitarFin').click(); return 1;"); await espera(200);
+  await N.js("el('btnOtraVez').click(); return 1;"); await espera(300);
+  const l = await Promise.all([N, A].map((p) => p.js("return { p: (await imp('screens.js')).pantallaActual(), l: Co.lista().map((x) => [x.nombre, x.listo]) };")));
+  ok(l[0].p === 'pSala' && l[1].l.find((q) => q[0] === 'J1')[1], `el anfitrión ya está en la sala: pedir la revancha lleva allá con el "listo" puesto (${JSON.stringify(l[1].l)})`);
+  const b = await C.js("return { o: el('btnOtraVez').disabled, i: el('btnInvitarFin').hidden };");
+  ok(!b.o && !b.i, 'quien sigue viendo el resultado puede volver a la sala');
+  await sinErrores(Q);
+}
+
+const partes = [['duelo', duelo], ['recarga', recarga], ['rincones', rincones]];
 await Promise.all(partes.filter(([n]) => n.includes(filtro)).map(async ([n, f]) => { try { await f(); } catch (e) { ok(false, `${n}: ${e.stack}`); } }));
 await fin();

@@ -142,4 +142,11 @@ export function anotar(sala, ids, gano) {
 }
 /** Partidas ganadas por id, o null si es la primera de la sala. */
 export function serieDe(sala) { return serie.sala === sala && serie.partidas > 1 ? serie.ganadas : null; }
+/** Para mandar en 'vfin': { p: partidas, g: { id: ganadas } }. */
+export function exportarSerie(sala) { return serie.sala === sala ? { p: serie.partidas, g: Object.fromEntries(serie.ganadas) } : undefined; }
+export function ponerSerie(sala, s) {
+  if (!s || typeof s !== 'object' || !s.g || typeof s.g !== 'object') return;
+  serie.sala = sala; serie.partidas = s.p | 0; serie.ganadas.clear();
+  for (const id of Object.keys(s.g).slice(0, 16)) serie.ganadas.set(id, Math.max(0, s.g[id] | 0));
+}
 export function _reiniciarSerie() { serie.sala = ''; serie.ganadas.clear(); serie.partidas = 0; }

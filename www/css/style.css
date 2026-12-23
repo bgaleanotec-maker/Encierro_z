@@ -312,6 +312,8 @@ body.zurdo .municion { right: auto; left: calc(100% + 14px); text-align: left; }
 /* ------------------------------------------------- B1: reconectando con el anfitrión */
 .reconectando { position: fixed; z-index: 26; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 16px; background: var(--panel-fuerte); border: 1px solid var(--borde); box-shadow: 0 10px 40px rgba(0,0,0,.55); }
 .reconectando p { margin: 0; font-weight: 800; }
+.reconectando.llena { inset: 0; transform: none; flex-direction: column; justify-content: center; border: 0; border-radius: 0; background: rgba(8,10,12,.94); }
+.reconectando.llena .btn { margin-top: 10px; }
 
 /* ------------------------------------------------- A3: aviso sin cámara con "Activar cámara" */
 .crec-cam-aviso { position: fixed; z-index: 24; left: 50%; bottom: calc(14px + var(--sa-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(560px, 94vw); padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--panel-fuerte); border: 1px solid var(--borde); font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
