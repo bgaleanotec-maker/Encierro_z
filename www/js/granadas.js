@@ -345,6 +345,9 @@ function luz() {
   return sprLuz;
 }
 
+/** Hace ya el dibujo de la luz (si no, en la primera explosión). */
+export function precalentar() { luz(); }
+
 /** Luz de las bengalas sobre el piso (antes que los zombis, para que se vean iluminados por delante). */
 export function dibujarLuces(ctx) {
   for (const o of objetos) {

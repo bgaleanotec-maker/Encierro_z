@@ -35,16 +35,29 @@ Armas en 3D (archivo GLB) con Three.js, que el proyecto ya trae para el modo AR.
 - El puño y la patada siguen en 2D.
 - **Diseño:** propio. El rifle tiene guardamanos de ocho lados y culata abierta; la escopeta, culata que cae; el revólver, cañón de seis caras. Ninguno copia un modelo real.
 
-## Zombi de muestra
+## Zombis y rival de Guerra en 3D
 
-![Antes y después](realismo/zombi-antes-despues.jpg)
+![Rival de Guerra, antes y después](realismo/guerra-antes-despues.jpg)
+![Zombis, antes y después](realismo/zombis-antes-despues.jpg)
 
-Es el caminante, para comparar antes de hacer los demás. **Solo se ve con `?zombi3d=si` en la dirección** (`www/js/armas3d/zombi.js`); en la app no aparece. Se puede combinar con `?armas3d=si`.
+**Interruptor:** `FIGURAS_3D` en `www/js/armas3d/encender-figuras.js`. En `'no'` no se dibujan ni se descargan; en `'auto'`, si el celular puede. En la web, `?figuras3d=si | no` (`si` se salta la prueba; con `?armas3d=si` para ver todo de una vez).
 
-- **Peso:** 794 KB, un archivo para todos los caminantes. 14.228 triángulos, 18 huesos, un dibujo por zombi.
-- **Movimiento:** los huesos siguen los datos que ya tenía `enemies.js`: paso, cojera, ataque, golpe en la cabeza o el cuerpo, y la caída con física. Al acercarse estira los brazos.
-- **Puntería:** no cambia. La cabeza del modelo queda dentro del círculo de impacto en la cabeza en todo el paso (a menos de medio radio del centro).
-- **Falta antes de usarlo en serio:** medirlo en celulares con 5 a 10 zombis; una versión con menos triángulos para los lejanos; variantes de ropa y cara (hoy todos son iguales); corredor y bruto; compartir el WebGL con las armas, porque hoy usa otro.
+| Archivo | Peso | Qué trae |
+|---|---|---|
+| `zombi/zombi.glb` | 1.183 KB | Un cuerpo, dos cabezas y cinco ropas: siete combinaciones entre caminante, corredor, bruto y bata |
+| `soldado/soldado.glb` | 793 KB | Combatiente de Guerra; casco, chaleco, hombreras y rodilleras toman el color del equipo |
+
+- **Cuándo se prenden:** después de las armas y solo si esas pasaron. Se mide la base, se baja lo que pide el modo (rival o zombis, no los dos) y se compara. Si va lento, prueba con la mitad de figuras; si sigue lento, queda el dibujo de siempre y se recuerda. Si baja la calidad durante la partida, se apagan primero las figuras y vuelven con menos; las armas solo se tocan si sigue lento sin ellas.
+- **Si va muy lento, no se espera:** tres segundos casi seguidos por encima de 24 ms y 35 % peor que la base bastan para pasar a la mitad de figuras o, si ni así alcanzaría, al dibujo de siempre. Antes un celular justo pasaba unos 20 segundos a tirones; ahora unos 7 (`tests/rendimiento/figuras3d.mjs`, con celulares simulados).
+- **Lo que pide en la peor escena** (M, con WebGL que solo cuenta): 14 zombis y ráfaga, 21 dibujos y 96 mil triángulos por cuadro; 7 rivales y 14 zombis, 34 y 163 mil. Con 4 GB o menos, 15 y 81 mil; 25 y 138 mil. Texturas con las cuatro armas, zombis y rival: 96 MB, o 56 con 4 GB o menos, más unos 36 del lienzo. Al apagarse se devuelven. Cuánto tarda en un celular no se sabe hasta medirlo.
+- **Descarga del invitado en Guerra:** 1,6 MB en 3D (1,4 con 4 GB o menos), ya empezada la partida.
+- **A distancia:** tres niveles de detalle en el mismo archivo, según el alto en pantalla. Zombi: 14.228, 4.858 y 1.704 triángulos. Rival: 15.640, 5.284 y 1.838. De lejos la postura se calcula cada dos cuadros.
+- **Tope:** 8 figuras a la vez, 5 en celulares con 4 GB o menos. Las más lejanas salen con el dibujo de siempre.
+- **Reglas intactas:** los tiros se calculan igual que antes; las figuras se acomodan a las zonas de cabeza y cuerpo que ya usa el juego.
+- **El bruto** es el mismo cuerpo, ensanchado al cargar: no suma peso.
+- **Estados del rival:** apunta, camina, dispara, recibe un tiro, cae y reaparece. «Guerra en el mismo cuarto» no dibuja rivales, así que no lo usa.
+- **Orden de dibujo (ya era así):** en Guerra con zombis, `game.js` pinta los rivales después de los zombis, así que uno lejano se ve por encima de un zombi que está cerca. En 3D se nota más.
+- **Falta:** medir en celulares reales la tarjeta gráfica, el calor y la batería. Si se apagan del todo, conviene sacar los dos archivos del APK (2 MB).
 
 ## Alternativas
 
@@ -86,7 +99,7 @@ Diseño y texturas propios, hechos por código; ver `LICENCIA.md` en cada carpet
 
 1. **Medir (primera actualización de la prueba):** pistola 3D en gama baja, media y alta. Pasa si mantiene la fluidez de hoy (meta 50 a 60 cuadros por segundo) y no calienta. Si no pasa, versión liviana; si tampoco, queda el 2D en ese celular.
 2. **Completar (actualización siguiente):** escopeta, rifle, magnum y mano de recarga ya están hechos. Faltan puño y patada en 3D, y los aspectos de la tienda como cambio de color y textura.
-3. **Después del lanzamiento:** KTX2, sombra sobre la mano y zombis con el mismo método, si gusta la muestra.
+3. **Después del lanzamiento:** KTX2, sombra sobre la mano.
 
 ## Cómo funciona en el juego
 
@@ -104,7 +117,7 @@ Diseño y texturas propios, hechos por código; ver `LICENCIA.md` en cada carpet
 - **Interruptor general:** `ARMAS_3D = 'no'` en `encender.js`. En la web, `?armas3d=no` o `?armas3d=si`.
 - **Para medir en la prueba cerrada:** Ajustes, "Mostrar FPS". La línea agrega "3D" cuando el arma se ve en 3D.
 
-Archivos de otros que cambian: `gun.js` (capa 3D y foto), `camera.js` (guarda la última muestra), `game.js` (marca "3D" en los FPS), `main.js` (una línea de arranque) `armas-niveles.js` (`cargador` en los aspectos) y `enemies.js` (capa del zombi de muestra).
+Archivos de otros que cambian: `gun.js` (capa 3D y foto), `camera.js` (guarda la última muestra), `game.js` (marca "3D" en los FPS), `main.js` (una línea de arranque) `armas-niveles.js` (`cargador` en los aspectos) y, para las figuras, `enemies.js`, `avatares.js` y `modos/versus.js`.
 
 ## Fluidez en simulación
 
@@ -115,13 +128,13 @@ Archivos de otros que cambian: `gun.js` (capa 3D y foto), `camera.js` (guarda la
 | En reposo | 0,07 ms; 7 órdenes | 0,08 ms; 7 órdenes; se repinta 0,4 veces por segundo |
 | Jugando: girar, apuntar, 2 tiros por segundo | 0,58 ms; 281 órdenes y 35 degradados | 0,22 ms; 13 órdenes, 3 degradados y 2,5 dibujos WebGL; se repinta 30 veces por segundo |
 
-Con las otras armas, jugando, sin contar el trabajo de la tarjeta gráfica: escopeta 0,51 ms en 2D y 0,19 en 3D; rifle 0,40 y 0,13; magnum 0,84 y 0,14. Con 8 zombis a la vez, dibujarlos toma cerca de 1,0 ms en 2D y entre 0,6 y 1,5 ms con la muestra 3D.
+Con las otras armas, jugando, sin contar el trabajo de la tarjeta gráfica: escopeta 0,51 ms en 2D y 0,19 en 3D; rifle 0,40 y 0,13; magnum 0,84 y 0,14. Con 8 zombis a la vez, el cuadro toma de 1,2 a 1,4 ms en 2D y cerca de 1,0 en 3D; con 8 rivales, de 0,6 a 0,8 en 2D y de 1,3 a 1,5 en 3D.
 
 El procesador trabaja menos con las armas y parecido con los zombis. **La carga de la tarjeta gráfica no se puede medir aquí** (con WebGL por software, jugando sube a 1,1 ms): por eso el juego se prueba solo en cada celular.
 
 ## Pruebas
 
-`tests/armas/arma3d.mjs` (119 comprobaciones): peso, piezas y licencia de las cuatro armas y del zombi, respaldo al 2D, foto y encendido automático. Todas las pruebas de Node pasan con estos cambios (`npm run probar`; dos necesitan navegador y se omiten). El camino completo (medir, descargar, probar, quedarse) también se corrió con el juego de `www/` y con el construido, con WebGL por software: el arma apareció a los 7 segundos y luego llegaron las otras tres. Las capturas salen del juego real con WebGL por software, con el doble de resolución.
+`tests/armas/arma3d.mjs` (165 comprobaciones): peso, piezas y licencia de las cuatro armas y de las figuras, respaldo al 2D, foto y encendido automático. Todas las pruebas de Node pasan con estos cambios (`npm run probar`; dos necesitan navegador y se omiten). El camino completo (medir, descargar, probar, quedarse) también se corrió con el juego de `www/` y con el construido, con WebGL por software: el arma apareció a los 7 segundos y luego llegaron las otras tres. Las capturas salen del juego real con WebGL por software, con el doble de resolución.
 
 ## Fuentes
 

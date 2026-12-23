@@ -22,6 +22,8 @@ import * as FJ from './fisica-juego.js';
 import * as Rend from './rendimiento.js';
 import * as Comodo from './comodo.js';
 import * as Guia from './guia.js';
+import { precalentar as precalentarArma } from './gun.js';
+import { precalentar as precalentarFx } from './fx.js';
 import { aspectoArma, onEntitlementChange } from './cuenta.js';
 
 const D2R = Math.PI / 180;
@@ -455,6 +457,17 @@ export function iniciarBucle(canvas) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) rehacerDibujos(); });
   ultimo = performance.now();
   requestAnimationFrame(cuadro);
+  precalentar();
+}
+
+// Lo que se arma una sola vez (modelos de las armas, dibujos del fogonazo, la sangre y las explosiones) se hace de a
+// poco en los ratos libres del menú, no de golpe en el primer cuadro de la partida, el primer tiro o el primer impacto.
+function precalentar() {
+  const pasos = [() => precalentarArma(), precalentarFx, Gr.precalentar,
+    ...WEAPONS.map((d) => () => precalentarArma(d.modelo, Niv.aspecto(d.id, skinTienda)))];
+  const libre = typeof requestIdleCallback === 'function' ? (f) => requestIdleCallback(f, { timeout: 2000 }) : (f) => setTimeout(f, 60);
+  const uno = () => { const p = pasos.shift(); if (!p) return; try { p(); } catch (e) { /* se hará al usarlo */ } libre(uno); };
+  libre(uno);
 }
 
 export function rehacerDibujos() { dibujosFx(); dibujosArma(); dibujosFondo(); Z.rehacerDibujos(); Gr.rehacerDibujos(); }

@@ -291,16 +291,20 @@ def alto(p, m, z):
     return h
 
 
+# otras pinturas de la misma forma: oficina, hospital, corredor y bruto
+VARIANTES = ('oficina', 'hospital', 'corredor', 'bruto')
 SANGRE_V = np.array([.115, .010, .008], F)
 
 
-def tono(p, m, conv, oc, z):
+def tono(p, m, conv, oc, z, var=''):
     n = len(p); X, y, zz = p[:, 0], p[:, 1], p[:, 2]; s = np.abs(X)
     col, rug, met = np.zeros((n, 3), F), np.zeros(n, F), np.zeros(n, F)
     g1, g2, g3 = fbm(p, 11, 3), fbm(p, 60, 4), fbm(p, 420, 3)
     mz = lambda a, b, t: a + (b - a) * np.clip(t, 0, 1)[:, None]
     i = m == PIEL
-    c = mz(v3(.250, .245, .165), v3(.150, .165, .112), (g1 - .38) * 3.2)
+    a, b = {'': ((.250, .245, .165), (.150, .165, .112)), 'oficina': ((.265, .270, .235), (.150, .175, .165)), 'hospital': ((.300, .275, .165), (.190, .180, .095)), 'corredor': ((.200, .185, .130), (.110, .115, .085)), 'bruto': ((.260, .185, .140), (.150, .125, .100))}[var]
+    c = mz(v3(*a), v3(*b), (g1 - .38) * 3.2)
+    if var == 'bruto': c = mz(c, v3(.200, .050, .038), (g2 - .50) * 3.0 * (g1 > .42))
     c = mz(c, v3(.165, .090, .095), (g2 - .55) * 3.4 * (g1 > .35))                                    # morados
     c = mz(c, v3(.085, .100, .100), np.clip(1 - np.abs(fbm(p, 48, 3) - .5) * 34, 0, 1) * .55)            # venas
     c = c * (.80 + .40 * g3)[:, None]
@@ -313,7 +317,7 @@ def tono(p, m, conv, oc, z):
     c = mz(c, SANGRE_V, paso_s(s, .50, .62) * np.clip((g2 - .44) * 6, 0, 1) * .85)                      # manos manchadas
     c = mz(c, v3(.055, .040, .030), paso_s(s, .46, .66) * .45 * (g1 > .3))
     col[i] = c[i]; rug[i] = (.62 - .22 * boca - .10 * ojera + .18 * (g3 - .5))[i]
-    i = m == PELO; col[i] = (v3(.016, .013, .011) * (.5 + 1.2 * g3)[:, None])[i]; rug[i] = .62
+    i = m == PELO; col[i] = (v3(*{'': (.016, .013, .011), 'oficina': (.120, .112, .100), 'hospital': (.040, .022, .012), 'corredor': (.085, .055, .026), 'bruto': (.105, .070, .055)}[var]) * (.5 + 1.2 * g3)[:, None])[i]; rug[i] = .62
     i = m == OJO
     q = np.stack([s - .0300, y - 1.6630, zz - .0700], -1); q = q / largo(q)[:, None]
     r = np.sqrt((q[:, 0] + .10 * np.sign(X)) ** 2 + (q[:, 1] + .02) ** 2)
@@ -332,12 +336,18 @@ def tono(p, m, conv, oc, z):
     A, B = fr(u, .074, .25), fr(v, .074, .25)
     c = v3(.200, .046, .034)[None] * (1 - .62 * (A + B) / 2)[:, None]
     c = mz(c, v3(.330, .270, .180), np.maximum(fr(u + .037, .074, .026), fr(v + .037, .074, .026)) * .75)
+    if var == 'oficina': c = mz(v3(.250, .290, .340), v3(.330, .350, .370), fr(v, .012, .22) * .9)
+    elif var == 'hospital': c = np.broadcast_to(v3(.170, .330, .290), c.shape)
+    elif var == 'corredor': c = mz(v3(.055, .060, .070), v3(.420, .330, .040), man * fr(v - .004, .345, .045) + (~man) * (np.abs(y - 1.265) < .022))
+    elif var == 'bruto': c = mz(v3(.330, .285, .205), v3(.190, .145, .090), (g1 - .40) * 3 + (g2 - .5))
     c = c * (.72 + .55 * g3)[:, None] * (.75 + .5 * g1)[:, None]
     c = mz(c, v3(.300, .250, .210), np.clip((conv - .25) * 1.2, 0, .5))
     col[i] = c[i]; rug[i] = .93
-    i = m == CAMISETA; c = v3(.300, .285, .235)[None] * (.72 + .5 * g2)[:, None] * (.85 + .3 * g3)[:, None]; col[i] = c[i]; rug[i] = .92
+    i = m == CAMISETA; c = v3(*{'': (.300, .285, .235), 'oficina': (.360, .360, .345), 'hospital': (.330, .340, .320), 'corredor': (.120, .036, .032), 'bruto': (.110, .105, .095)}[var])[None] * (.72 + .5 * g2)[:, None] * (.85 + .3 * g3)[:, None]; col[i] = c[i]; rug[i] = .92
     i = m == JEAN
-    c = mz(v3(.045, .062, .100), v3(.150, .175, .205), np.clip(paso_s(zz, .02, .10) * .55 + (g2 - .5) * 1.4 + conv * .8, 0, 1)) * (.75 + .5 * g3)[:, None]
+    a, b = {'': ((.045, .062, .100), (.150, .175, .205)), 'oficina': ((.040, .038, .038), (.085, .080, .076)), 'hospital': ((.120, .240, .210), (.200, .350, .310)), 'corredor': ((.022, .024, .030), (.055, .060, .070)), 'bruto': ((.052, .060, .040), (.115, .120, .085))}[var]
+    c = mz(v3(*a), v3(*b), np.clip(paso_s(zz, .02, .10) * .55 + (g2 - .5) * 1.4 + conv * .8, 0, 1)) * (.75 + .5 * g3)[:, None]
+    if var == 'corredor': c = mz(c, v3(.34, .33, .30), np.clip(1 - np.abs(zz + .004) / .013, 0, 1) * 3 * (s > .10))
     c = mz(c, v3(.080, .060, .038), paso_s(-y, -.42, -.10) * (.35 + .9 * g1)); col[i] = c[i]; rug[i] = .90
     i = m == BOTA; c = mz(v3(.060, .038, .024), v3(.120, .092, .062), (g2 - .42) * 3 + conv); col[i] = c[i]; rug[i] = .66 + .2 * g2[i]
     i = m == SUELA; col[i] = (v3(.028, .026, .024) * (.6 + g2)[:, None])[i]; rug[i] = .85
@@ -345,7 +355,7 @@ def tono(p, m, conv, oc, z):
     tela = (m == FRANELA) | (m == CAMISETA) | (m == JEAN)
     ba = np.exp(-((X + .012) / .052) ** 2) * paso_s(y, 1.02, 1.36) * (zz > 0)
     he = np.exp(-(((X - .055) / .055) ** 2 + ((y - 1.120) / .100) ** 2)) * (zz > 0) + .8 * np.exp(-(((X + .112) / .05) ** 2 + ((y - .490) / .07) ** 2)) * (zz > 0) + .7 * np.exp(-(((X + .150) / .05) ** 2 + ((y - 1.42) / .06) ** 2))
-    sa = np.clip((ba * 1.15 + he * 1.25 + (g1 - .5) * .9 + (g2 - .5) * .9 - .42) * 3.2, 0, 1) * tela
+    sa = np.clip((ba * 1.15 + he * 1.25 + (g1 - .5) * .9 + (g2 - .5) * .9 - {'': .42, 'oficina': .46, 'hospital': .40, 'corredor': .44, 'bruto': .24}[var]) * 3.2, 0, 1) * tela
     col = mz(col, SANGRE_V * (.55 + .6 * g3)[:, None], sa * .93); rug = rug - .28 * sa
     mu = np.clip((.55 - oc) * 1.4, 0, 1)
     return col * (1 - .35 * mu)[:, None] * (1 - .28 * np.clip((g1 - .55) * 5, 0, 1) * tela)[:, None], np.clip(rug, .06, 1), met
@@ -390,6 +400,7 @@ PARTES = [
     Pz('bota_i', _bota(-1), (-.220, -.004, -.110), (-.050, .220, .170), 520, atlas='zombi', paso=.0014),
 ]
 # cuánta textura recibe cada pieza (la cara se mira más)
+MALLA = {'cabeza': 'cabeza'}                              # aparte, para poder cambiarla por otra
 DETALLE = {'cabeza': 2.1, 'mano_d': 1.25, 'mano_i': 1.25, 'camisa': 1.0, 'pantalon': .75, 'bota_d': .7, 'bota_i': .7}
 T0 = [z.nombre for z in PARTES]
 VISTAS = [((0, 1.25, 3.2), (0, .92, 0), 38, 460, 900, T0), ((-2.2, 1.35, 2.2), (0, .92, 0), 38, 460, 900, T0), ((.18, 1.66, .62), (0, 1.63, .02), 34, 560, 560, ['cabeza', 'camisa']), ((0, 1.62, .70), (0, 1.62, .02), 30, 340, 340, ['cabeza', 'camisa']), ((.72, 1.20, .60), (.54, .98, .0), 34, 340, 340, ['mano_d', 'camisa'])]

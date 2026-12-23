@@ -1,4 +1,4 @@
-# Zombi de muestra de Encierro Z: origen y licencia
+# Zombis de Encierro Z: origen y licencia
 
 - **Autoría:** diseño propio de Encierro Z. La forma y las texturas se generan por código con `tools/armas3d/` (sin fotos, escaneos ni modelos de terceros).
 - **Personaje:** inventado; no copia a un personaje, película o juego, ni la cara de una persona. La ropa no lleva marcas.

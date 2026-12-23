@@ -7,7 +7,7 @@ import { ok, espera, hasta, todos, sala, empezar, aLaSala, sinErrores, fin } fro
 const filtro = process.argv[2] || '';
 const casos = [];
 const caso = (n, fn) => casos.push([n, fn]);
-const quieto = 'bot.on = false; V.mover(0); v.yo.invulT = 0; G.hp = 100; ';
+const quieto = 'bot.on = false; V.mover(0); v.yo.invulT = 0; Cb.curarTodo(); G.hp = 100; ';
 const poner = (x, z) => `v.yo.x = ${x}; v.yo.z = ${z}; `;
 /** Deja a todos sin protección, sanos y quietos en sus sitios [[x, z], …]. */
 async function listos(P, sitios) { for (let i = 0; i < P.length; i++) await P[i].js(quieto + poner(...sitios[i]) + 'return 1;'); await espera(400); }

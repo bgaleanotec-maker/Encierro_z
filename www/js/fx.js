@@ -131,6 +131,9 @@ function sprites() {
   x.fillStyle = rg; x.fillRect(0, 0, 256, 256);
 }
 
+/** Hace ya los dibujos de sangre, humo y fuego (si no, en el primer impacto). */
+export function precalentar() { if (!sprNiebla) sprites(); }
+
 export function dibujarFx(ctx) {
   if (!sprNiebla) sprites();
   for (let i = 0; i < MAXP; i++) {
@@ -362,6 +365,14 @@ export function danoDesde(yawMundo, fuerza) {
   d.yaw = yawMundo; d.t = 0; d.f = fuerza || 1;
   pulsoDano(0.8 * (fuerza || 1));
 }
+/** Un tiro que pasó cerca sin dar: arco ámbar en la misma rueda del daño, sin enrojecer la pantalla. */
+export function disparoDesde(yaw) {
+  for (let i = 0; i < MAXD; i++) if (DIR[i].t < 0.6 && Math.abs(wrap(DIR[i].yaw - yaw)) < 0.3) return; // ya hay una marca hacia allá
+  const d = DIR[dc]; dc = (dc + 1) % MAXD;
+  d.yaw = yaw; d.t = 0.4; d.f = 0;
+}
+/** Para pruebas: marcas de dirección a la vista (f = 0: pasó cerca). */
+export function _marcas() { return DIR.filter((d) => d.t < 1.3).map((d) => ({ yaw: d.yaw, f: d.f })); }
 export function pulsoDano(v) { pulso = Math.min(1, Math.max(pulso, v)); }
 
 // Textos flotantes "+150"
@@ -438,6 +449,13 @@ function dibujarDano(ctx, dt) {
     const ang = wrap(d.yaw - cam.yaw) - Math.PI / 2;
     ctx.globalAlpha = Math.min(1, k * 1.6) * 0.85;
     ctx.lineCap = 'butt';
+    if (d.f === 0) { // pasó cerca (disparoDesde)
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, R, ang - 0.17, ang + 0.17); ctx.stroke();
+      ctx.strokeStyle = '#ffc861'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, R, ang - 0.15, ang + 0.15); ctx.stroke();
+      continue;
+    }
     ctx.strokeStyle = 'rgba(120,0,0,0.6)'; ctx.lineWidth = 16;
     ctx.beginPath(); ctx.arc(W / 2, H / 2, R, ang - 0.28, ang + 0.28); ctx.stroke();
     ctx.strokeStyle = '#ff2a22'; ctx.lineWidth = 7;

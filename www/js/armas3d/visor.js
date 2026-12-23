@@ -52,11 +52,22 @@ export async function preparar(o = {}) {
     cam3 = new T.PerspectiveCamera(50, 1, 0.02, 3);
     luz = crearLuz(T, r, escena);
     lector = new gltf.GLTFLoader(); lector.setMeshoptDecoder(gltf.MeshoptDecoder);
+    dentro = { T, r, escena, cam3, luz, lector, lienzo, op, ligera };
     return true;
   } catch (e) { soltarTodo(); return false; }
 }
 export function prender() { if (!r) return false; Object.assign(capa3d, { dibujar, medir, lista: (d) => listos.has(d.id), mano: (d) => { const m = listos.get(d.id); return !!(m && m.mano); }, luz: () => luz.version }); return true; }
 export function apagar() { capa3d.dibujar = null; capa3d.activa = false; }
+
+// ---------------------------------------------------------------- lo que comparte con las figuras (figuras.js)
+let piso = 0, dentro = null;
+/** Las piezas del WebGL abierto, o null si no hay. Es el mismo objeto mientras no se suelte la memoria. */
+export function interno() { return dentro; }
+/** Lado mínimo del lienzo mientras haya figuras (0 = el que pida el arma). Devuelve el alto actual. */
+export function reservar(lado) { piso = lado; if (r && lado && (lienzo.width < lado || lienzo.height < lado)) r.setSize(Math.max(lado, lienzo.width), Math.max(lado, lienzo.height), false); return lienzo ? lienzo.height : 0; }
+/** Aparta el arma de la escena mientras se pintan las figuras. */
+export function entrar() { const m = actual; if (m) escena.remove(m.raiz); return m; }
+export function salir(m) { if (m) escena.add(m.raiz); }
 
 /** ¿Ya está cargada esta arma? */
 export function lista(id) { return listos.has(id); }
@@ -95,7 +106,7 @@ export function soltar() {
 export function soltarTodo() {
   apagar();
   try { soltar(); if (r) { r.dispose(); if (!op.contexto) r.forceContextLoss(); } } catch (e) { /* ya no estaba */ }
-  r = null; luz = null; escena = null; lector = null; lienzo = null; pidiendo.clear();
+  r = null; dentro = null; piso = 0; actual = null; luz = null; escena = null; lector = null; lienzo = null; pidiendo.clear();
 }
 
 function armar(raiz) {
@@ -169,10 +180,10 @@ export function dibujar(ctx, d, escala) {
   if (!(w > 0 && h > 0)) return true; // fuera de la pantalla: no hay nada que pintar
   const k = Math.min(escala || 1, Math.sqrt(tope / (w * h))), cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
   // el lienzo crece de a bloques y no se achica en cada cuadro: cambiar de tamaño vuelve a pedir memoria
-  const sobra = lienzo.width * lienzo.height > cw * ch * 3;
-  if (lienzo.width < cw || lienzo.height < ch || sobra) r.setSize(Math.max(sobra ? 0 : lienzo.width, Math.ceil(cw / 64) * 64), Math.max(sobra ? 0 : lienzo.height, Math.ceil(ch / 64) * 64), false);
+  const sobra = lienzo.width * lienzo.height > Math.max(cw * ch * 3, piso * piso * 1.5);
+  if (lienzo.width < cw || lienzo.height < ch || sobra) r.setSize(Math.max(sobra ? piso : lienzo.width, Math.ceil(cw / 64) * 64), Math.max(sobra ? piso : lienzo.height, Math.ceil(ch / 64) * 64), false);
   r.setViewport(0, 0, cw, ch); r.setScissor(0, 0, cw, ch); r.setScissorTest(true);
-  cam3.fov = 2 * Math.atan(d.H / 2 / d.F) * 180 / Math.PI; cam3.aspect = d.W / d.H;
+  cam3.near = 0.02; cam3.far = 3; cam3.fov = 2 * Math.atan(d.H / 2 / d.F) * 180 / Math.PI; cam3.aspect = d.W / d.H;
   cam3.setViewOffset(d.W, d.H, x0, y0, w, h);
   m.raiz.matrix.copy(A); m.raiz.matrixWorldNeedsUpdate = true;
   for (const n of m.nodos) {
