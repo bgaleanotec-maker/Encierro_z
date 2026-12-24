@@ -30,7 +30,7 @@ let F = Figuras, V = Visor, modo = FIGURAS_3D, medir = null, suma = 0, n = 0, sa
 function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) { return null; } }
 function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify({ v: CONFIG.versionCode, ...o })); } catch (e) { /* nada */ } }
 function ir(fase, motivo) { estado.fase = fase; estado.motivo = motivo || ''; suma = n = mal = 0; if (fase === 'lista') escLista = rend.escalon; }
-function no(motivo, recordar) { turno++; trae = ''; F.soltar(); ir('no', motivo); if (recordar) guardar({ no: motivo, hasta: Date.now() + OLVIDA }); }
+function no(motivo, recordar) { if (motivo !== 'apagadas') try { console.warn('[figuras 3D] dibujo plano:', motivo); } catch (e) { /* nada */ } turno++; trae = ''; F.soltar(); ir('no', motivo); if (recordar) guardar({ no: motivo, hasta: Date.now() + OLVIDA }); }
 /** Lo que pide Ajustes > Calidad ('' = automático). */
 function ajuste() { return settings.calidad === 'alta' ? 'si' : settings.calidad === 'ahorro' ? 'no' : ''; }
 /** El modo vale lo que diga la dirección (?figuras3d=), si no Ajustes, si no el interruptor. */

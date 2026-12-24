@@ -386,3 +386,6 @@ body:has(#inNombre:focus) .girar { display: none; }
   .titulo-marca { margin-top: max(7vh, 60px); }
   .titulo-acciones { margin-top: 14px; }
 }
+/* «Juegas sin cámara»: con left:50% se encogía a media pantalla y salía una palabra por línea encima de la guía. */
+.crec-cam-aviso { width: max-content; }
+@media (orientation: portrait) { body.jugando .crec-cam-aviso { top: calc(318px + var(--sa-t)); } }
