@@ -200,7 +200,8 @@ async function cerrarCapas() { // tarjetas de permiso, calibración y tutorial: 
 
 async function dobles() {
   let n = 0;
-  const luces = doc.querySelector('.aviso-luces'); if (luces) { tocar(luces.querySelectorAll('button')[1]); }
+  const edad = doc.querySelector('.edad-capa'); if (edad) { tocar(edad.querySelectorAll('button')[0]); await avanzar(100, 34); } // «Sí, tengo 18 o más»
+  const luces = doc.querySelector('.aviso-luces:not(.edad-capa)'); if (luces) { tocar(luces.querySelectorAll('button')[1]); }
   // Un toque rápido después de otro no puede perderse (disparar a toques y tocar Pausa, por ejemplo).
   const uno = async (b, donde) => {
     const oy = []; const q = () => oy.push(1);
