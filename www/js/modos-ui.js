@@ -155,7 +155,7 @@ function estilos() {
 .ms-bts .btn{flex-direction:column;gap:2px}
 .ms-lock-b{font-weight:600}
 .ms-bts{display:flex;flex-wrap:wrap;gap:8px}
-.ms-bts .btn{flex:1 1 40%;min-height:52px;margin:0;font-size:17px}
+.ms-bts .btn{flex:1 1 40%;min-height:52px;margin:0;font-size:16px;white-space:nowrap;padding-left:8px;padding-right:8px}
 .ms-modo[data-modo="guerra"] .ms-bts .btn[data-con="reto"]{flex-basis:100%;min-height:44px;font-size:15px}
 /* Polígono y lo que tenga un solo botón: una fila baja, para que Guerra y Zombis queden a la vista */
 .ms-modo.ms-mini{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px}

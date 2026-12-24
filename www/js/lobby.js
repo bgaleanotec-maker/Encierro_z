@@ -90,7 +90,7 @@ function estilosGuerra() {
 #mdOpciones,#mdSala{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
 #mdOpciones .md-op,#mdSala .md-op{min-width:0}
 #mdOpciones .md-op>span:first-child,#mdSala .md-op>span:first-child{flex:1 1 auto;min-width:0}
-#mdOpciones .md-op select,#mdSala .md-op select{flex:0 1 auto;min-width:0;max-width:62%;text-overflow:ellipsis;background:#1c2125;color:#f3f5f6;border:1px solid rgba(255,255,255,.22);min-height:38px}
+#mdOpciones .md-op select,#mdSala .md-op select{flex:0 0 54%;width:54%;min-width:0;max-width:54%;text-overflow:ellipsis;background:#1c2125;color:#f3f5f6;border:1px solid rgba(255,255,255,.22);min-height:38px}
 #mdOpciones .md-modo,#mdSala .md-modo{min-width:0}
 #mdOpciones .md-modo small,#mdSala .md-modo small{overflow-wrap:anywhere}
 #mdOpciones .md-pills,#mdSala .md-pills{flex:0 1 auto;min-width:0}
