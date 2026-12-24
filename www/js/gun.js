@@ -31,7 +31,6 @@ const M = {
   laton: mat(196, 146, 62, 0.9, 30, 0.2, { suave: true }),
   rojo: mat(150, 30, 26, 0.35, 20, 0.15, { suave: true }),
   negro: mat(22, 22, 24, 0.4, 24, 0.16),
-  bota: mat(92, 68, 46, 0.3, 14, 0.2, { suave: true }),
   veterano: mat(74, 60, 50, 0.85, 42, 0.3), // metal bronceado por el uso (nivel 5)
 };
 
