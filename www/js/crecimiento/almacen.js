@@ -44,3 +44,18 @@ export function hash(s) {
 }
 
 export function escHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+const KEY_ID = 'sv.crec.id.v1';
+let idMemoria = '';
+/** Id al azar que ven quienes juegan en la misma sala (para contar una sola vez a cada amigo). No sirve para nada más. */
+export function idParaAmigos() {
+  const g = leer(KEY_ID, null);
+  if (g && typeof g.id === 'string' && /^[0-9a-f]{32}$/.test(g.id)) return g.id;
+  if (!idMemoria) {
+    const b = new Uint8Array(16), c = globalThis.crypto;
+    if (c && c.getRandomValues) c.getRandomValues(b); else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+    idMemoria = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  escribir(KEY_ID, { id: idMemoria });
+  return idMemoria;
+}

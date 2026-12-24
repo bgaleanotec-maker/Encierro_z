@@ -1,14 +1,15 @@
 # Autenticación de Encierro Z
 
-Revisado el 21 dic 2026.
+Revisado el 24 dic 2026.
 
 ## Decisión
 
 1. **Anónimo por defecto, sin red y sin registro.** Al abrir el juego se crea un id aleatorio en el dispositivo y el jugador escoge un nombre (`www/js/cuenta.js`). Así entra el invitado de WhatsApp y así juega cualquiera, en la web o en la app.
 2. **El Pase no exige login.** Google Play ata la compra a la cuenta de Google del celular. `restore()` la recupera al reinstalar o cambiar de celular.
-3. **Login opcional «Guardar con Google» con Firebase Authentication.** Se ofrece para guardar el progreso entre dispositivos y unir el Pase a una cuenta.
-4. **Play Games Services: después, y solo para logros y tablas de puntaje.** Google indica que no se use como sistema principal de identidad del juego ([Android](https://developer.android.com/games/pgs/signin)).
-5. **Supabase: descartado.** Su plan gratis también da 50.000 usuarios activos al mes, pero **pausa el proyecto tras una semana sin actividad**, y el plan Pro cuesta desde USD 25 al mes ([Supabase](https://supabase.com/pricing.md)).
+3. **El progreso vuelve con la copia de seguridad de Android**, en la cuenta de Google del jugador y solo si el celular la cifra. No pasa por nosotros. «Borrar mis datos» está en Ajustes (`www/js/datos.js`).
+4. **Login opcional «Guardar con Google»: no al lanzar.** Se agrega cuando haya algo que lo necesite de verdad (tabla mundial, torneos, jugar en otra plataforma). Desde ese día Google Play exige poder borrar la cuenta en la app y en una página web ([regla](https://support.google.com/googleplay/android-developer/answer/13327111)).
+5. **Play Games Services: después, y solo para logros y tablas de puntaje.** Google indica que no se use como sistema principal de identidad del juego ([Android](https://developer.android.com/games/pgs/signin)).
+6. **Supabase: descartado.** Su plan gratis también da 50.000 usuarios activos al mes, pero **pausa el proyecto tras una semana sin actividad**, y el plan Pro cuesta desde USD 25 al mes ([Supabase](https://supabase.com/pricing.md)).
 
 ## Por qué es seguro
 

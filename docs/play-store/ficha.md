@@ -69,7 +69,7 @@ Despeja el espacio antes de empezar y no juegues cerca de escaleras, ventanas o 
 
 Esta es una versión de prueba y puede tener fallas. Cuéntanos qué mejorar desde la página de la prueba en Google Play.
 
-Contiene violencia y sangre. Recomendado desde los 16 años.
+Contiene violencia y sangre. Recomendado desde los 18 años.
 <!-- /campo -->
 
 Novedades de la versión
@@ -126,7 +126,7 @@ Clear some space before you start and don't play near stairs, windows or roads. 
 
 This is a test version and may have bugs. Tell us what to improve from the test page on Google Play.
 
-Contains violence and blood. Recommended for ages 16 and up.
+Contains violence and blood. Recommended for ages 18 and up.
 <!-- /campo -->
 
 Release notes
@@ -194,7 +194,7 @@ La imagen de la cámara y las medidas de tu cuarto se quedan en tu celular. El j
 JUEGA CON CUIDADO
 Despeja el espacio, no juegues cerca de escaleras, ventanas o vías y no corras. El juego tiene destellos y sonidos fuertes.
 
-Contiene violencia y sangre. Recomendado desde los 16 años.
+Contiene violencia y sangre. Recomendado desde los 18 años.
 <!-- /campo -->
 
 Novedades de la versión
@@ -251,7 +251,7 @@ The camera image and your room's measurements stay on your phone. The game doesn
 PLAY SAFELY
 Clear some space, don't play near stairs, windows or roads, and don't run. The game has flashes and loud sounds.
 
-Contains violence and blood. Recommended for ages 16 and up.
+Contains violence and blood. Recommended for ages 18 and up.
 <!-- /campo -->
 
 Release notes

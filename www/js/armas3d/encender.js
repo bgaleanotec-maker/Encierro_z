@@ -6,7 +6,8 @@
 //   prueba    se ve en 3D y se compara contra la base
 //   lista     pasó la prueba
 //   pausa     el gobernador de calidad bajó dos escalones: 2D hasta que el celular se recupere
-//   no        no pudo: queda en 2D. Si fue por lento, se recuerda hasta la próxima versión
+//   no        no pudo: queda en 2D. Si fue por lento, se recuerda 2 días (antes, hasta la próxima versión: en la web,
+//             que no cambia de versión, era para siempre y un celular que tuvo un mal día quedaba plano)
 //
 // Las demás armas llegan después, de a una: en la app, las que el jugador lleva; en la web, solo la que saque, para
 // no gastarle datos. Mientras una llega se ve su dibujo de siempre.
@@ -24,24 +25,27 @@ import { capaZombi } from '../enemies.js';
 import { capaAvatar } from '../avatares.js';
 
 // 'auto' = si el celular puede · 'no' = nunca (interruptor general). En la web, ?armas3d=no | si (si: sin prueba de fluidez).
+// Ajustes > Calidad: Alta = siempre en 3D, sin prueba; Ahorro de batería = como siempre (la prueba decide).
 export const ARMAS_3D = 'auto';
 const CLAVE = 'sv.armas3d.v1';
 export const MUESTRAS = 6;        // segundos de juego que se promedian, antes y después
 export const ASIENTO = 3;         // segundos que se dejan pasar al encender, antes de medir
-export const PEOR = 1.12;         // un cuadro 12 % más largo que con el 2D...
-export const LENTO = 18.5;        // ...y por debajo de 54 cuadros por segundo: no pasa
+export const PEOR = 1.3;          // un cuadro 30 % más largo que con el 2D...
+export const LENTO = 22;          // ...y por debajo de 45 cuadros por segundo: no pasa (antes 54: con la cámara, casi nadie pasaba)
+const OLVIDA = 2 * 864e5;         // un «no pudo» se recuerda 2 días
 const MENU_SUELTA = 30;           // segundos en el menú para soltar la memoria gráfica
 const ENTRE = 4;                  // segundos entre un arma y la siguiente
 const RECUPERA = 15, PAUSAS = 2, PERDIDAS = 2, GRACIA = 20; // GRACIA: segundos para recuperarse sin las figuras antes de tocar las armas
 let gracia = 0;
 
 export const estado = { fase: 'espera', motivo: '', base: 0, con: 0, pausas: 0, perdidas: 0 };
-let V = Visor, modo = ARMAS_3D, suma = 0, n = 0, salta = 0, menu = 0, bien = 0, opciones = {}, reloj = null, turno = 0;
+let V = Visor, modo = ARMAS_3D, suma = 0, n = 0, salta = 0, menu = 0, bien = 0, opciones = {}, reloj = null, turno = 0, deQuery = false, escLista = 0;
 
 function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) { return null; } }
 function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) { /* nada */ } }
-function ir(fase, motivo) { estado.fase = fase; estado.motivo = motivo || ''; suma = 0; n = 0; }
-function no(motivo, recordar) { turno++; ir('no', motivo); V.soltarTodo(); if (recordar) guardar({ v: CONFIG.versionCode, no: motivo, base: +estado.base.toFixed(1), con: +estado.con.toFixed(1) }); }
+function ir(fase, motivo) { estado.fase = fase; estado.motivo = motivo || ''; suma = 0; n = 0; if (fase === 'lista') escLista = rend.escalon; }
+function no(motivo, recordar) { if (motivo !== 'apagada') try { console.warn('[armas 3D] dibujo plano:', motivo); } catch (e) { /* nada */ } turno++; ir('no', motivo); V.soltarTodo(); if (recordar) guardar({ v: CONFIG.versionCode, no: motivo, base: +estado.base.toFixed(1), con: +estado.con.toFixed(1), hasta: Date.now() + OLVIDA }); }
+const forzada = () => modo === 'si' || (!deQuery && settings.calidad === 'alta');
 const modeloDe = (i) => { const m = i && i.def && (i.def.modelo || i.def.id); return m && V.MODELOS[m] ? m : ''; };
 /** Modelo 3D del arma que está en la mano, o '' si no tiene. */
 function enMano() { return modeloDe(G.inv && G.inv[G.cur]); }
@@ -71,7 +75,7 @@ async function cargar() {
   if (mio !== turno) { if (estado.fase !== 'cargando') V.soltarTodo(); return; } // se canceló mientras llegaba
   if (!ok) { no('no-carga'); return; }
   V.ponerLuz(verCamara() ? muestraColor : null);
-  V.prender(); salta = ASIENTO; ir(modo === 'si' ? 'lista' : 'prueba');
+  V.prender(); salta = ASIENTO; ir(forzada() ? 'lista' : 'prueba');
 }
 // Android se llevó la memoria gráfica (segundo plano): se vuelve a cargar, un par de veces como mucho.
 function perdida() { turno++; estado.perdidas++; if (estado.perdidas > PERDIDAS) no('memoria'); else ir('espera'); }
@@ -86,6 +90,8 @@ export function revisar() {
   capaZombi.n = capaAvatar.n = 0; // cada cuadro los vuelve a contar: al cambiar de modo no queda la cuenta vieja
 }
 function revisarArmas() {
+  // Calidad Alta a mitad de la sesión: lo que quedó plano por lento se vuelve a encender
+  if (estado.fase === 'no' && forzada() && /^(lento|calidad)$/.test(estado.motivo)) ir('espera');
   const f = estado.fase;
   if (f === 'no') return;
   if (G.estado === 'titulo') { if (++menu === MENU_SUELTA && f !== 'espera') { turno++; V.soltarTodo(); ir('espera'); } return; }
@@ -95,7 +101,10 @@ function revisarArmas() {
   if (encendida) V.ponerLuz(verCamara() ? muestraColor : null);
   if (G.estado !== 'juego') return;
   if (f === 'lista' && !calidadDa() && gracia > 0 && settings.calidad !== 'ahorro') return;
-  if (encendida && !calidadDa() && modo !== 'si') {
+  // Con la cámara la calidad baja sola en muchos celulares: en la prueba solo cuenta si además va lento de verdad,
+  // y ya en 3D solo si empeoró con el arma 3D a la vista (si ya estaba baja al pasar la prueba, no es culpa del 3D).
+  const empeoro = f === 'prueba' ? rend.media > LENTO : rend.escalon > escLista;
+  if (encendida && !calidadDa() && !forzada() && empeoro) {
     // lo de probarla fue lo que lo puso lento: no insistir. Si ya había pasado, puede ser otra cosa (calor, batería).
     if (f === 'prueba') { estado.con = rend.media; no('lento', settings.calidad !== 'ahorro'); return; }
     V.apagar(); bien = 0; ir('pausa');
@@ -108,6 +117,7 @@ function revisarArmas() {
   const id = enMano();
   if (!id) return;
   if (f === 'espera') {
+    if (forzada()) { estado.base = rend.media; cargar(); return; }
     if (!calidadDa()) { suma = n = 0; return; }
     const p = promedio(); // la base, y de paso deja que la partida arranque tranquila
     if (p !== null) { estado.base = p; cargar(); }
@@ -124,13 +134,15 @@ function revisarArmas() {
 /** Se llama una vez al arrancar. o: para las pruebas (modo, visor y opciones de preparar()). */
 export function iniciarArmas3d(o = {}) {
   opciones = o; V = o.visor || Visor; modo = ARMAS_3D;
-  try { const q = /[?&]armas3d=(no|si)\b/.exec(location.search || ''); if (q) modo = q[1]; } catch (e) { /* Node */ }
-  if (o.modo) modo = o.modo;
+  deQuery = false;
+  try { const q = /[?&]armas3d=(no|si)\b/.exec(location.search || ''); if (q) { modo = q[1]; deQuery = true; } } catch (e) { /* Node */ }
+  if (o.modo) { modo = o.modo; deQuery = true; }
   Fig.iniciar({ MUESTRAS, ASIENTO, PEOR, LENTO }, o);
   const g = leer();
   if (modo === 'no') { ir('no', 'apagada'); return false; }
   if (!o.contexto && !V.equipoApto()) { ir('no', 'equipo'); return false; }
-  if (modo === 'auto' && g && g.v === CONFIG.versionCode && g.no) { ir('no', g.no); return false; }
+  // un «no pudo» viejo (sin fecha) o de hace más de 2 días se vuelve a probar; con Calidad Alta, siempre
+  if (modo === 'auto' && !forzada() && g && g.v === CONFIG.versionCode && g.no && g.hasta && Date.now() < g.hasta) { ir('no', g.no); return false; }
   ir('espera'); estado.pausas = estado.perdidas = 0; menu = 0;
   if (reloj) clearInterval(reloj);
   reloj = setInterval(revisar, 1000);

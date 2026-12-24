@@ -106,6 +106,7 @@ export function instalar(opts) {
   els.set('view', view); els.set('tutDibujo', tut);
   const ajustes = [stub('aj1'), stub('aj2')];
   const store = new Map(Object.entries(opts.storage || {}));
+  if (opts.edad !== false && !store.has('sv.edad.v1')) store.set('sv.edad.v1', 'si'); // en las pruebas ya respondieron «¿Tienes 18 años o más?» (tests/juego/edad.mjs prueba la pregunta)
   const g = globalThis;
   g.window = g;
   g.innerWidth = W; g.innerHeight = H; g.devicePixelRatio = 1;

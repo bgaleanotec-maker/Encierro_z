@@ -398,7 +398,7 @@ export const intercalar = { lista: null, pintar: null, hecho: false };
 export function dibujar(ctx) {
   if (mundo.ocultar) return;
   capaZombi.n = enemigos.length;
-  if (capaZombi.cuadro) try { capaZombi.cuadro(enemigos, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaZombi.cuadro = capaZombi.pintar = null; }
+  if (capaZombi.cuadro) try { capaZombi.cuadro(enemigos, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaZombi.cuadro = capaZombi.pintar = null; try { console.warn('[figuras 3D] zombis apagados por un error:', err && err.message); } catch (e) { /* nada */ } }
   const k = luzAmbiente.contraste;
   const otras = intercalar.lista && intercalar.pintar ? intercalar.lista : null; // ordenadas de lejos a cerca
   let j = 0;

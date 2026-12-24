@@ -32,7 +32,8 @@
 
 /* ------------------------------------------------ botones de equipo */
 .btn-equipo { position: absolute; width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(255,255,255,.26); background: rgba(10,12,14,.5); display: grid; place-items: center; padding: 0; color: var(--texto, #fff); touch-action: none; }
-.btn-equipo > span { width: 28px; height: 28px; display: block; background: no-repeat center / contain; pointer-events: none; }
+/* Solo las propiedades sueltas: un «background:» aquí pesa más que .ico-* y borraba el dibujo (vendas, botiquín, granada y bengala salían vacíos). */
+.btn-equipo > span { width: 28px; height: 28px; display: block; background-repeat: no-repeat; background-position: center; background-size: contain; pointer-events: none; }
 .btn-equipo > b { position: absolute; right: -4px; top: -4px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 10px; background: #111; border: 1px solid rgba(255,255,255,.35); font: 800 12px/18px system-ui, sans-serif; text-align: center; pointer-events: none; }
 .btn-equipo.activo { background: rgba(226,59,46,.45); border-color: var(--primario, #e23b2e); }
 .btn-equipo.vacio { opacity: .4; }

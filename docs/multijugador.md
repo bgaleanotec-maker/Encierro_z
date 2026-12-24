@@ -64,7 +64,7 @@ Solo el anfitrión empieza, cambia la sala, abre zonas y termina la partida. Los
 
 ## Qué datos viajan
 - **Entre cada invitado y el anfitrión (directo, cifrado por WebRTC):** el nombre del jugador y el estado del juego (posiciones, disparos, zombis).
-- **Servidor de señalización (PeerJS):** solo presenta a cada invitado con el anfitrión. Ve la IP de cada uno y el id aleatorio de la sala (`com-encierroz-juego-K7QXM`). No ve la partida.
+- **Servidor de señalización (PeerJS):** solo presenta a cada invitado con el anfitrión. Ve la IP de cada uno y el id aleatorio de la sala (`com-encierroz-juego-K7QXM4TB`). No ve la partida.
 - **Servidores STUN/TURN:** STUN (Google) solo le dice a cada celular su IP pública. Si la red no permite conexión directa (algunas redes móviles), el tráfico pasa por un TURN; sigue cifrado.
 - **La cámara nunca sale del celular.** El video se usa solo en el propio teléfono; no se envía a nadie.
 
