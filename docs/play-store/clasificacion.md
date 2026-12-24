@@ -2,59 +2,28 @@
 
 Son declaraciones de Brian: las revisa y las envía él. Están escritas para la versión del 24 de diciembre de 2026 (`main` 1ce8377), con las figuras 3D y las cinco ideas nuevas. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
 
-## Edad mínima: 16 años
+## Edad mínima: 18 años
 
-La eligió Brian el 22 de diciembre de 2026. Ya está en la ficha, la política y los mensajes. Es una declaración aparte de la clasificación por país, que calcula el cuestionario.
+La decidió Brian el 24 de diciembre de 2026 y reemplaza los 16 de antes. Ya está en la ficha, la política y los mensajes. Es una declaración aparte de la clasificación por país, que calcula el cuestionario.
 
 ## Público objetivo (*Target audience and content*)
 
-- Marca **16 a 17** y **18 o más**. Ninguna menor.
-- No marques la opción que oculta el juego a menores: solo sirve cuando el público es únicamente 18 o más.
-- La ficha no usa dibujos infantiles ni personajes para niños.
+- Marca **solo 18 o más**. Ninguna otra.
+- Marca también la casilla que restringe el acceso a menores (*Restrict Minor Access*). Con ella, a quien Google identifica como menor no le aparece el juego ni lo puede descargar o comprar.
+- La ficha no usa dibujos infantiles ni personajes para niños. Que siga así: Google puede rechazarla si parece dirigida a ellos.
 
-Lo que Google advierte sobre el grupo de 16 a 17:
-
-| Qué dice | Qué significa para Encierro Z |
-|---|---|
-| Puede incluir niños según el país. Toda app cuyo público incluya niños debe cumplir la política de Familias. | En Colombia un menor de 18 sigue siendo menor. Lo prudente es cumplirla: aviso de seguridad al abrir el modo con cámara, recordatorio antes de jugar con otros y acción de un adulto antes de que un menor intercambie datos personales. |
-| Puede no ser apta para esa edad una app con violencia extrema, elementos adictivos o gastos altos. | Con las figuras 3D el juego quedó más cerca de ese límite: no subir más la sangre ni las heridas, y no agregar mutilaciones. Vigilar los avisos para volver a jugar y el precio de los paquetes. |
-
-## Qué exige salir con 16+ en cada país
-
-Lo que sigue trata de los datos que salen del celular al jugar con otros: nombre de jugador, identificador, IP, estado de la partida y el reto grabado. Jugar solo no los envía a otros jugadores.
-
-| País | Quién autoriza a los 16 y 17 años | Fuente |
-|---|---|---|
-| **Colombia** | **El representante legal**, después de escuchar al menor. El Tribunal Administrativo de Cundinamarca lo confirmó el 5 de noviembre de 2026 en el caso de Google contra la SIC: el adolescente no puede autorizar solo, su declaración no reemplaza la del padre y el responsable debe poder probar que la obtuvo. Es de primera instancia; no encontré si la apelaron. | [Decreto 1377, art. 12](https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=53646), [sentencia](https://www.dejusticia.org/wp-content/uploads/2026/11/Sentencia-Tribunal-Adtivo-Google-SIC.pdf) |
-| **Ecuador** | El adolescente, desde los 15, si los fines se le explican con claridad | [Ley de datos, art. 21](https://procuraduria.utpl.edu.ec/sitios/documentos/NormativasPublicas/Ley%20de%20Org%C3%A1nica%20de%20Protecci%C3%B3n%20de%20Datos.pdf) |
-| **Perú** | El adolescente, desde los 14, con lenguaje que entienda y un esfuerzo razonable por verificar quién consiente. No sirve para productos restringidos para su edad. | [Reglamento, arts. 22 y 25](https://www.congreso.gob.pe/Docs/DGP/DIDP/files/ds_016-2024-jus.pdf) |
-| **Chile** | El adolescente, desde los 14. La ley nueva fija su vigencia para el 1 de diciembre de 2026. | [Ley 21.719, art. 16 quáter](https://www.movilh.cl/wp-content/uploads/2026/01/Ley-21719-proteccion-datos.pdf) (copia; el sitio oficial no cargó) |
-| **México** | La ley federal de datos no trae regla para menores. Sin revisar la legislación civil, trátalo como Colombia. | [Ley federal](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf) |
-| **Unión Europea** | El adolescente, desde los 16; algunos países bajan hasta 13 | [RGPD, art. 8](https://legislation.gov.uk/eur/2016/679/article/8/adopted) |
-| **Brasil** | Leer la edad que informa la tienda, limitar de entrada la interacción entre usuarios hasta tener permiso de los padres y no vender cajas sorpresa. También pide representante en el país; hay excepciones que conviene revisar. | [Ley 15.211](https://www2.camara.leg.br/legin/fed/lei/2025/lei-15211-17-setembro-2025-797997-publicacaooriginal-176498-pl.html) |
-| **Texas** | Los padres, por cada descarga o compra de un menor de 18. Lo gestiona la tienda y el juego debe leer la señal. | [Resumen de MoFo](https://www.mofo.com/resources/insights/251111-texas-targets-app-stores-with-new-accountability-law) |
-
-Sin revisar todavía: India, Filipinas, Reino Unido, Canadá, Australia y el resto de Hispanoamérica. Hay que mirarlos antes de abrir cada uno.
-
-**Compras en Colombia:** el artículo 52 de la [Ley 1480](https://cancilleria.gov.co/sites/default/files/Normograma/docs/ley_1480_2011.htm) pide tomar medidas para verificar la edad y dejar constancia de la autorización expresa de los padres cuando compra un menor.
+**Lo que te ahorra:** la autorización del representante para los datos de los de 16 y 17, que en Colombia es obligatoria, y la política de Familias de Google. **Lo que cuesta:** esos jugadores quedan por fuera al comienzo. La edad se puede bajar después.
 
 ## Propuesta para el juego
 
-Sin aprobar por Brian y sin construir. El problema: hoy el juego no pregunta la edad, y una casilla de «mis padres me dejan» no prueba nada según la sentencia.
+Sin aprobar por Brian y sin construir. El bloqueo de Google solo cubre la app: **quien entra por un enlace en el navegador no pasa por ahí**, y hoy el juego no pregunta la edad.
 
-1. **Preguntar la edad la primera vez**, sin sugerir la respuesta: menos de 16, 16 o 17, 18 o más. Guardarla solo en el celular. También a quien entra por enlace.
-2. **Menos de 16:** no juega.
-3. **16 o 17:** Zombis y Polígono solo. Sin salas, sin retos grabados y sin compras: el enlace del reto también lleva su nombre y su partida.
-4. **18 o más:** todo.
-5. **Aviso al abrir la cámara:** mirar alrededor y, si eres menor, jugar con un adulto pendiente.
+1. **Preguntar la edad la primera vez**, en la app y al abrir un enlace de sala o de reto, antes de pedir el nombre y la cámara: «¿Tienes 18 años o más?», con Sí y No.
+2. **Sí:** entra. Se guarda solo en ese celular.
+3. **No:** no juega, y no se guarda ni se envía ningún dato suyo a otros jugadores.
+4. **Aviso corto al abrir la cámara:** mirar alrededor antes de moverse.
 
-Lo que cuesta: los de 16 y 17 no juegan Guerra al comienzo. Se les abre después, cuando exista una forma de que el padre autorice y quede la constancia.
-
-La otra salida es construir desde ya esa autorización del padre. Exige guardar la prueba en un servidor, y hoy el juego no tiene. Eso atrasa el lanzamiento.
-
-**Penitencias con video.** «Imita a un zombi en un video» y «baila 10 segundos en video» le piden a quien pierde grabarse y mandarlo. Si los de 16 y 17 llegan a jugar en salas, conviene quitarles esas dos.
-
-Queda un punto menor para que Brian lo valore como abogado: aun jugando solo, Render recibe la IP al abrir la versión web o al consultar si hay actualización. El juego no la guarda.
+Es una declaración de cada persona, no una comprobación. Para las compras, el artículo 52 de la [Ley 1480](https://cancilleria.gov.co/sites/default/files/Normograma/docs/ley_1480_2011.htm) pide las medidas posibles para verificar la edad: esta pregunta y el bloqueo de Google son las que hay.
 
 ## Cuestionario de clasificación (IARC)
 
@@ -94,9 +63,8 @@ Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
 | Estados Unidos y Canadá (ESRB) | *Mature 17+*, lo más probable | *Teen* solo admite sangre mínima; *Mature*, violencia intensa, sangre y heridas |
 | Brasil (ClassInd) | 16 | Violencia fuerte y frecuente. 14 solo por muertes |
 
-- Con 16 coincide con tu mínimo.
-- *Mature 17+* no bloquea la descarga, pero queda por encima de tus 16. Si sale así, se decide antes de abrir esos dos países.
-- Si sale **18** en Europa, Reino Unido, Suiza, Australia, Brasil, Indonesia o Singapur, Google no deja que los menores lo descarguen ahí.
+- Cualquiera de esas queda en tu mínimo de 18 o por debajo. No tienes que cambiar nada.
+- Si sale **18** en Europa, Reino Unido, Suiza, Australia, Brasil, Indonesia o Singapur, Google tampoco deja que los menores lo descarguen ahí, que es lo mismo que ya pediste.
 
 Ante la duda, responde lo más estricto. Google puede retirar una app por respuestas falsas, y una edad más alta cuesta mucho menos.
 

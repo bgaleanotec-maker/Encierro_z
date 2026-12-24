@@ -2,7 +2,7 @@
 
 Revisada en la ayuda oficial de Google el 22 de diciembre de 2026. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
 
-Lo que solo puedes hacer tú: verificar tu identidad, aceptar términos, firmar las declaraciones, aprobar la política y publicar.
+Lo que solo puedes hacer tú: aceptar términos, firmar las declaraciones, aprobar la política y publicar.
 
 ## Calendario
 
@@ -10,14 +10,14 @@ La prueba cerrada también pasa por revisión de Google, que puede tardar 7 día
 
 | Paso | Si Google responde rápido | Si usa los 7 días |
 |---|---|---|
-| Cuenta verificada (ya está abierta) | 25 dic | 27 dic |
+| Cuenta verificada | **hecho, 24 dic** | **hecho, 24 dic** |
 | Paquete y formularios enviados | 27 dic | 27 dic |
 | Prueba aprobada y 12 personas adentro | 29 dic | 3 ene |
 | Se cumplen los 14 días | 12 ene | 17 ene |
 | Google da acceso a producción | antes del 19 ene | 24 ene |
 | Revisión final y publicación | cerca del 19 ene | 31 ene |
 
-La cuenta ya está abierta. Tu identidad se envió el 23 de diciembre; el calendario supone que Google la aprueba en 2 a 4 días. Cada día que se corra esa verificación corre todo lo demás. El 19 de enero es el mejor caso; hasta el 31 de enero entra en lo normal, y Google avisa que a veces tarda más.
+La cuenta ya está verificada, así que ahora la fecha depende de tener el paquete y los formularios listos el 27 de diciembre. Cada día que se corra eso corre todo lo demás. El 19 de enero es el mejor caso; hasta el 31 de enero entra en lo normal, y Google avisa que a veces tarda más.
 
 ## Lo que no se puede cambiar después
 
@@ -39,25 +39,19 @@ La cuenta personal quedó abierta y pagada el 22 de diciembre de 2026 en la noch
 
 **Qué verá la gente:** tu nombre legal, tu país y el correo de desarrollador. Cuando el juego cobre, también tu **dirección completa**, la de tu perfil de pagos. Desde el 1 de marzo de 2027 Google mostrará los datos de contacto de los comerciantes en todos los países.
 
-## Paso 2. Termina las cuatro verificaciones: aquí vas
+## Paso 2. Verificaciones: hecho
 
-La primera es la que más tarda y ya está en manos de Google. **Sigue con la segunda, que puedes hacer hoy.**
+Google aprobó tu identidad el 24 de diciembre de 2026. También quedaron verificados el celular Android, los dos teléfonos y los dos correos, y te declaraste comerciante (*trader*). Por eso tu **teléfono** se mostrará en Europa y Reino Unido.
 
-1. **Identidad** (*Verify your identity*): **enviada el 23 de diciembre en la noche y en revisión.** No hay que hacer nada más hasta que Google escriba al correo de la cuenta. Lo que pidió: el documento de identidad y, aparte, una constancia de dirección con fecha de los últimos 60 días. La cédula no sirve como constancia; se subió un recibo. Si la rechazan, usa otro recibo o extracto reciente con tu nombre y la misma dirección del perfil.
-2. **Celular Android** (*Verify that you have access to an Android mobile device*): escanea el código, instala la app Play Console, entra con la misma cuenta y toca *Verify*. Necesitas un celular físico, sin root y con Android 10 o más.
-3. **Comerciante** (*Trader status*): vale para Europa y Reino Unido. Vender dentro del juego de forma habitual apunta a que sí, pero es una declaración tuya. Si dices que sí, también se muestra tu **teléfono**.
-4. **Teléfono** (*Phone number*): se habilita cuando Google apruebe lo anterior.
-
-Mientras Google responde puedes avanzar el paso 3 y juntar los correos de los probadores.
+**Lo que sigue es tuyo:** reunir los Gmail de unas 20 personas con Android, todas mayores de 18. No crees la app hasta que el juego tenga los arreglos pendientes.
 
 ## Paso 3. Aprueba la política de privacidad
 
 Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin ella no hay prueba.
 
 1. Lee `privacidad.html`. Al activar el cobro la reemplaza `privacidad-lanzamiento.html`.
-2. Define los cuatro datos públicos: nombre completo, dirección, teléfono y correo de soporte. La norma colombiana los pide. Usa un correo solo para el juego. La edad ya está: 16 años en adelante.
-3. Decide qué puede hacer en el juego quien tiene 16 o 17 años. Está en `clasificacion.md`, «Propuesta para el juego», y conviene resolverlo antes de publicar.
-4. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
+2. Define los cuatro datos públicos: nombre completo, dirección, teléfono y correo de soporte. La norma colombiana los pide. Usa un correo solo para el juego. La edad ya está: 18 años en adelante.
+3. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
 
 ## Antes de crear la app: el identificador cambió
 
@@ -148,13 +142,13 @@ Tu meta es el mundo entero. Casi todos se abren con un clic; estos piden algo an
 | País o zona | Qué piden | Sugerencia |
 |---|---|---|
 | Unión Europea y Reino Unido | Declarar si eres comerciante. Si lo eres, tu dirección y tu teléfono quedan públicos. | Abrir cuando lo aceptes |
-| Estados Unidos | En Texas la tienda pide permiso de los padres para cada descarga o compra de un menor de 18, y el juego debe leer esa señal. California empieza en enero de 2027. | Abrir cuando el juego lea la señal de edad |
-| Brasil | Ley de protección digital de menores: con 16+ te aplica. Leer la edad que informa la tienda, limitar de entrada el juego entre usuarios hasta tener permiso de los padres y, en principio, tener representante en Brasil. Para cobrar, comprobante de dirección. | Segunda ola |
+| Estados Unidos | En Texas la tienda pide permiso de los padres para cada descarga o compra de un menor de 18, y el juego debe leer esa señal. California empieza en enero de 2027. | Con 18+ y el acceso a menores restringido, revisar si aún hay que leer la señal y luego abrir |
+| Brasil | Ley de protección digital de menores: aplica si es probable que entren menores. Con 18+ y el acceso restringido el riesgo baja, pero hay que revisar si aún exige leer la edad de la tienda y tener representante en Brasil. Para cobrar, comprobante de dirección. | Segunda ola |
 | Japón | Nombre, teléfono y dirección visibles al vender, y una notificación ante la autoridad financiera local. | Segunda ola |
 | Corea del Sur | Certificado propio solo si la clasificación sale para mayores de 19. | Abrir si sale 15 o menos |
 | Vietnam | Licencia local para juegos en línea. | No abrir por ahora |
 
-La primera ola sugerida es Colombia, Ecuador, Perú y Chile. Son los que ya revisé para 16 y 17 años; México pide revisar antes su ley civil. Los demás se abren al confirmar qué exigen para esa edad (`clasificacion.md`).
+La primera ola sugerida es Latinoamérica sin Brasil, Canadá, Australia, Nueva Zelanda y el resto de países sin requisitos propios en la lista de Google. Con 18+ ya no hay que revisar en cada uno el permiso de los padres.
 
 ## Si algún día quieres pasarlo a una empresa
 

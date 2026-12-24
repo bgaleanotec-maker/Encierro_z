@@ -15,7 +15,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 | Correo público | [PENDIENTE: correo de soporte] |
 | Teléfono y sitio web de la ficha | Opcionales. Sitio sugerido: https://encierro-z.onrender.com |
 | Política de privacidad | https://encierro-z.onrender.com/privacidad.html (dirección prevista; todavía no está publicada) |
-| Edad | 16 |
+| Edad | 18 |
 
 **Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. **Encierro Studio** ya quedó en la cuenta de Play Console y se puede cambiar después. El identificador `com.encierroz.juego` **es una propuesta y espera la confirmación de Brian.** El nombre legal de su sociedad no aparece en el juego, por decisión suya. En las búsquedas del 23 de diciembre de 2026 no salió ningún desarrollador ni app con esos nombres exactos.
 
@@ -79,7 +79,7 @@ La imagen de la cámara se queda en tu celular: el juego no la graba ni la enví
 JUEGA CON CUIDADO
 Juega en un lugar cerrado, despejado y con luz. Quédate en tu puesto: gira, no corras. No juegues cerca de escaleras, ventanas o vías. Apunta solo a personas que aceptaron jugar. El juego tiene destellos y sonidos fuertes.
 
-Contiene violencia y sangre. Para personas de 16 años en adelante.
+Contiene violencia y sangre. Solo para mayores de 18 años.
 <!-- /campo -->
 
 Novedades de la versión
@@ -139,7 +139,7 @@ The camera image stays on your phone: the game doesn't record it or send it. Onl
 PLAY SAFELY
 Play indoors, in a clear and well-lit space. Hold your spot: turn, don't run. Don't play near stairs, windows or roads. Only aim at people who agreed to play. The game has flashes and loud sounds.
 
-Contains violence and blood. For ages 16 and up.
+Contains violence and blood. For ages 18 and up.
 <!-- /campo -->
 
 Release notes
@@ -219,7 +219,7 @@ Cómo tomarlas: escoge un cuarto sin fotos, documentos, pantallas ni personas; p
 |---|---|---|
 | titulo_es | 30 | 27 |
 | breve_es | 80 | 76 |
-| completa_es | 4000 | 1840 |
+| completa_es | 4000 | 1832 |
 | novedades_es | 500 | 272 |
 | titulo_en | 30 | 27 |
 | breve_en | 80 | 78 |

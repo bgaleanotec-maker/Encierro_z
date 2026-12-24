@@ -4,10 +4,10 @@ Para quien trabaja en `www/` y `android/`. Esta carpeta no cambia código.
 
 ## Antes de la prueba cerrada
 
-1. **Publicar la política.** Faltan el nombre completo de Brian y su aprobación. La edad ya está: 16. Después: quitar el bloque `BORRADOR`, poner `politicaPublicada: true` en `marca.json` y correr `npm run marca`. El script no la deja salir con datos pendientes.
+1. **Publicar la política.** Faltan el nombre completo de Brian y su aprobación. La edad ya está: 18. Después: quitar el bloque `BORRADOR`, poner `politicaPublicada: true` en `marca.json` y correr `npm run marca`. El script no la deja salir con datos pendientes.
 2. **Enlace a la política junto al aviso de cámara.** En Ajustes y en la presentación aparece solo al publicar la política; falta en la tarjeta que explica el permiso (`crecimiento/permisos.js`).
 3. **`marca.json`:** `correoSoporte` sigue con una dirección de ejemplo, y `desarrollador` y `appId` llevan el nombre de la sociedad de Brian, que no quiere verlo en el juego. El desarrollador es «Encierro Studio», ya puesto en la cuenta. El identificador propuesto es `com.encierroz.juego`, pendiente de su confirmación. El cambio va antes de compilar el paquete que se suba: si el identificador no coincide con el de la consola, Google lo rechaza. También están en `android/`, `capacitor.config.json`, `twa/` y `www/js/config.js`.
-4. **Edad, propuesta sin aprobar por Brian:** preguntar la edad la primera vez y, si tiene 16 o 17, dejarle solo los modos de una persona, sin salas, retos grabados ni compras. Aplica también a quien entra por enlace en el navegador. Detalle y razones en `clasificacion.md`, «Propuesta para el juego».
+4. **Edad, propuesta sin aprobar por Brian:** el juego sale con 18+. Preguntar una vez «¿Tienes 18 años o más?», en la app y al entrar por un enlace de sala o de reto, antes del nombre y de la cámara. Quien dice No, no juega. Detalle en `clasificacion.md`, «Propuesta para el juego».
 5. **`versionCode`:** debe subir en cada paquete. El primero que se cargue gasta el 1.
 6. **`playStoreUrl`:** sigue vacío. Sin él, la app nunca podrá pedir que la actualicen; hay que ponerlo antes del paquete de producción.
 
@@ -15,7 +15,7 @@ Para quien trabaja en `www/` y `android/`. Esta carpeta no cambia código.
 
 7. **Servidor propio para las salas.** Hoy dependen del servidor gratuito de PeerJS, sin garantía. Si cambia, hay que actualizar la sección 3 de la política.
 8. **Expulsar a alguien de la sala.** Los nombres los escribe la gente. Con salas por invitación el riesgo es bajo, pero quien crea la sala debería poder sacar a otro.
-9. **Señales de edad de Google** antes de abrir Brasil y Estados Unidos. Con 16+ aplican; Texas ya las exige y Brasil y California desde enero de 2027.
+9. **Señales de edad de Google** antes de abrir Brasil y Estados Unidos. Con 18+ y el acceso a menores restringido, revisar si aún aplican; Texas ya las exige y Brasil y California desde enero de 2027.
 10. **Memoria:** desde el 15 de febrero de 2027 Google limita el consumo. Medir en *Android vitals* durante la prueba.
 11. **Modo AR:** si se publica, mostrar que funciona con los Servicios de Google Play para RA y enlazar la política de Google.
 12. **Copia de seguridad:** `allowBackup` está activo. Si se guarda el estado de una compra en el celular, conviene excluirlo para que no se restaure en otro.
