@@ -1,16 +1,24 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8"><title>Visor de celular</title>
-<style>body{margin:0;background:#333;display:flex;gap:16px;padding:12px;align-items:flex-start}iframe{border:0;background:#000;flex:none}</style></head>
+<style>body{margin:0;background:#333;display:flex;gap:16px;padding:12px;align-items:flex-start;font:14px system-ui;color:#eee}iframe{border:0;background:#000;flex:none}form{display:grid;gap:6px;width:260px}input{font:inherit;padding:6px}</style></head>
 <body>
 <!-- Solo para revisar el juego a tamaño de celular desde un navegador de escritorio.
-     ?src=URL del juego, &w=ancho, &h=alto (por defecto 412×915, un Android grande de pie). -->
+     ?src=URL del juego, &w=ancho, &h=alto (por defecto 412×915, un Android grande de pie).
+     El formulario abre un segundo celular al lado (por ejemplo, el invitado con ?sala=CÓDIGO). -->
 <script>
 const q = new URLSearchParams(location.search);
-const f = document.createElement('iframe');
-f.width = q.get('w') || 412; f.height = q.get('h') || 915;
-f.allow = 'camera; gyroscope; accelerometer; fullscreen';
-f.src = q.get('src') || '../../www/index.html';
-f.id = 'juego';
-document.body.appendChild(f);
+function celular(src, id) {
+  const f = document.createElement('iframe');
+  f.width = q.get('w') || 412; f.height = q.get('h') || 915;
+  f.allow = 'camera; gyroscope; accelerometer; fullscreen';
+  f.src = src; f.id = id;
+  document.body.insertBefore(f, document.getElementById('otro'));
+}
 </script>
+<form id="otro" onsubmit="event.preventDefault(); const v = document.getElementById('src2').value; const base = (q.get('src') || '../../www/index.html').split('?')[0]; celular(v.startsWith('http') ? v : base + '?sala=' + encodeURIComponent(v), 'juego2');">
+  <label for="src2">Segundo celular: código de sala o dirección</label>
+  <input id="src2" autocomplete="off">
+  <button>Abrir</button>
+</form>
+<script>celular(q.get('src') || '../../www/index.html', 'juego');</script>
 </body></html>
