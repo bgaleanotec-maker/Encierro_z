@@ -8,7 +8,7 @@ import * as net from '../net.js';
 import * as Esc from '../escenarios.js';
 import * as H from '../hud.js';
 import { settings } from '../settings.js';
-import { getPlayer } from '../cuenta.js';
+import { idParaAmigos } from './almacen.js';
 import { t } from '../i18n.js';
 import { estilos } from './estilos.js';
 import * as Reto from './reto-diario.js';
@@ -25,7 +25,8 @@ let sesion = null;
 let porEnlace = false, primerDisparo = false, estadoPrevio = '';
 const partida = { activa: false, inicio: 0, esc: '', bajasPorArma: {}, ultBajas: 0, jugadores: 1, sala: false, peers: new Set(), nombres: new Map(), avisado: false, oleada: 0 };
 
-function miId() { try { return getPlayer().id; } catch (e) { return ''; } }
+// Uno propio, no el de cuenta.js: ese acompaña las compras y no tiene por qué llegar a los celulares de otros.
+const miId = idParaAmigos;
 
 // ---------------------------------------------------------------- saludo en la sala
 function alMensaje(m, from) {

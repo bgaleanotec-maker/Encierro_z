@@ -33,3 +33,7 @@ Thumbs.db
 
 # Detección de personas (opcional): se baja con scripts/deteccion.mjs; no va en git
 www/vendor/deteccion/
+
+# Python (servidor-compras/)
+__pycache__/
+*.pyc

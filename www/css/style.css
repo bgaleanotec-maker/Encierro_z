@@ -170,7 +170,7 @@ label { text-align: left; font-weight: 700; font-size: 14px; color: var(--suave)
 input[type=text], input:not([type]) { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--borde); background: rgba(255,255,255,0.08); color: var(--texto); user-select: text; -webkit-user-select: text; touch-action: manipulation; }
 .error { color: #ff8a80 !important; min-height: 1.2em; font-size: 14px; }
 .codigo-label { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
-.codigo { font-size: 44px; font-weight: 900; letter-spacing: .22em; color: var(--texto) !important; font-variant-numeric: tabular-nums; margin: -4px 0 4px !important; }
+.codigo { font-size: min(40px, 9vw); font-weight: 900; letter-spacing: .12em; color: var(--texto) !important; font-variant-numeric: tabular-nums; margin: -4px 0 4px !important; }
 .estado { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
 .estado.ok { color: #8ee6a4 !important; }
 .girando { width: 14px; height: 14px; border: 2px solid var(--suave); border-top-color: transparent; border-radius: 50%; animation: gira 0.9s linear infinite; }
@@ -181,7 +181,7 @@ input[type=text], input:not([type]) { font: inherit; font-size: 18px; padding: 1
   .tarjeta { padding: 14px 18px; gap: 7px; }
   .tarjeta h2 { font-size: 20px; }
   .btn.grande { padding: 11px 18px; font-size: 16px; }
-  .codigo { font-size: 34px; }
+  .codigo { font-size: min(32px, 9vw); }
   .titulo h1 { font-size: clamp(40px, 9vw, 80px); }
   .arma { height: 46px; }
   .arma svg { height: 18px; }

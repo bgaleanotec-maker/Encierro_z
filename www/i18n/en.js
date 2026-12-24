@@ -722,6 +722,11 @@ export default {
   'errores.copiar': 'Copy crash report',
   'errores.copiado': 'Report copied. Paste it in your message to us.',
   'errores.noCopio': 'The report could not be copied.',
+  'datos.borrar': 'Delete my data',
+  'datos.confirmar': 'Tap again to delete',
+  'datos.explica': 'This deletes your name, records, friends, settings and room measurements. Your purchases stay.',
+  'datos.enPartida': 'Leave the match or the room to delete your data.',
+  'datos.noPudo': 'We could not delete them. Use your phone settings: Apps, Encierro Z, Storage.',
   // War in the same room: time limit to sync during the fight
   'cu.topeQueda': 'You have {n} s without taking damage to finish.',
   'cu.topeFin': 'Time is up: you can be hit again.',

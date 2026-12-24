@@ -89,7 +89,7 @@ ok(r === true && r2 === false, 'ar.html: bloqueada para la web pública, abierta
 r = await ANF.js(`c.el('btnCoop').click(); c.el('inNombre').value = 'Brian'; c.el('formNombre').dispatch('submit');
   for (let i = 0; i < 50 && c.el('pSala').hidden; i++) await c.espera(100); return c.el('salaCodigo').textContent;`);
 const CODIGO = r;
-ok(/^[A-Z0-9]{5}$/.test(CODIGO), 'la app crea la sala ' + CODIGO);
+ok(/^[A-Z0-9]{8}$/.test(CODIGO), 'la app crea la sala ' + CODIGO);
 const INV = lanzar({ url: `${WEB}/?sala=${CODIGO}&net=local` });
 await INV.listo;
 r = await INV.js(`${PANT} return { P, volver: c.el('btnNombreVolver').hidden, titulo: c.el('nombreTitulo').textContent };`);
