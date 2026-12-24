@@ -28,11 +28,9 @@ const M = {
   guanteP: mat(50, 48, 46, 0.16, 10, 0.2, { amb: 0.1, kd: 0.65, suave: true }),
   cuero: mat(30, 29, 28, 0.32, 16, 0.28, { suave: true }),
   manga: mat(58, 64, 46, 0.03, 6, 0.22, { amb: 0.1, kd: 0.7, suave: true }),
-  mangaO: mat(48, 53, 40, 0.04, 6, 0.26),
   laton: mat(196, 146, 62, 0.9, 30, 0.2, { suave: true }),
   rojo: mat(150, 30, 26, 0.35, 20, 0.15, { suave: true }),
   negro: mat(22, 22, 24, 0.4, 24, 0.16),
-  bota: mat(92, 68, 46, 0.3, 14, 0.2, { suave: true }),
   veterano: mat(74, 60, 50, 0.85, 42, 0.3), // metal bronceado por el uso (nivel 5)
 };
 
@@ -1308,7 +1306,7 @@ function dibujarArma0(ctx, e, espejo) {
   }
   if (brilla) fogonazo(ctx, m, bocaPantalla.x, bocaPantalla.y, bocaDir.x, bocaDir.y, a, est.grande);
 
-  if (gk >= 0 && golpe.tipo === 'patada') dibujarPatada(ctx, gk);
+  if (gk >= 0 && golpe.tipo === 'patada') dibujarGolpe(ctx, 'patada', gk);
   // ---------------- piezas
   // la mano de apoyo suelta el arma mientras la izquierda recarga
   const sinApoyo = rec > 0.08 && rec < 0.92 && (id === 'rifle' || id === 'escopeta');
@@ -1328,7 +1326,7 @@ function dibujarArma0(ctx, e, espejo) {
   }
   est.adsPrev = a;
   if (firme && !capa3d.activa && foto.hechas === h0 && !foto.tres) conFotos(prepararCapas, ctx, m, lente, a); // una foto por cuadro (y ninguna si la foto es del arma 3D)
-  if (conPuno) dibujarPuno(ctx, gk);
+  if (conPuno) dibujarGolpe(ctx, 'puno', gk);
   else if (GR[G_MANOI].vis && !(capa3d.activa && capa3d.mano && capa3d.mano(datos3d))) {
     const P = piezasMano(id);
     for (let i = 0; i < P.length; i++) dibujarPieza(ctx, P[i]);
@@ -1772,63 +1770,16 @@ function poseGolpe(tipo, k) {
   } else if (tipo === 'puno') { // el arma se aparta y sale la izquierda
     pose.x += 0.03 * d; pose.y -= 0.02 * d; pose.z -= 0.03 * d; pose.yaw += 0.12 * d;
   } else { // patada: el cuerpo se echa atrás
-    pose.y += -0.03 * b + 0.025 * d; pose.z -= 0.03 * d; pose.pitch += 0.12 * d;
+    pose.y += -0.03 * b - 0.045 * d; pose.x += 0.045 * d; pose.z -= 0.03 * d; pose.pitch += 0.12 * d; pose.roll -= 0.15 * d;
   }
 }
-// Pierna y puño no van pegados al arma: se dibujan respecto a la cámara.
-const GMg = new Float64Array(9), GPg = new Float64Array(3), GOg = new Float64Array(3);
-function sinArma(f) {
-  GMg.set(GM); GPg.set(GP); GOg.set(GO);
-  GM.set([1, 0, 0, 0, 1, 0, 0, 0, 1]); GP.fill(0); GO.fill(0);
-  f();
-  GM.set(GMg); GP.set(GPg); GO.set(GOg);
-}
-let PIERNA = null, PUNO = null;
-function dibujarPatada(ctx, k) {
-  if (!PIERNA) {
-    const pie = (y, z, sx, sz) => ({ c: [0, y, z], u: [1, 0, 0], v: [0, 0.28, -0.96], sx, sy: sz });
-    PIERNA = [
-      // suela, que mira al zombi; empeine con la punta arriba; caña; pantalón
-      loft([pie(-0.13, 0.055, 0.03, 0.014), pie(-0.115, 0.05, 0.043, 0.02), pie(-0.02, 0.03, 0.04, 0.018), pie(0.08, 0.018, 0.053, 0.02), pie(0.15, 0.02, 0.046, 0.018), pie(0.18, 0.03, 0.02, 0.012)], elipse(1, 1, 14), M.negro),
-      loft([pie(-0.12, 0.0, 0.026, 0.03), pie(-0.09, -0.01, 0.042, 0.06), pie(-0.02, -0.01, 0.042, 0.055), pie(0.07, 0.0, 0.049, 0.036), pie(0.14, 0.006, 0.042, 0.026), pie(0.168, 0.014, 0.018, 0.014)], elipse(1, 1, 14), M.bota),
-      curva([[0, -0.07, 0.0], [0.004, -0.08, -0.06], [0.012, -0.105, -0.13]], [0.044, 0.046, 0.05], null, M.bota, { n: 12 }),
-      curva([[0.01, -0.1, -0.11], [0.05, -0.2, -0.24], [0.12, -0.42, -0.42]], [0.056, 0.062, 0.07], null, M.mangaO, { n: 12, suave: true }),
-    ];
-    for (const p of PIERNA) p.g = G_MANOI;
-  }
-  const [b, d] = curvaGolpe('patada', k);
+// La pierna y el puño no van pegados al arma: los dibuja armas/golpe-vista.js, que llega con el primer zombi.
+export const capaGolpe = { dibujar: null, modelo: '' };
+function dibujarGolpe(ctx, tipo, k) {
+  if (!capaGolpe.dibujar) return;
+  const [b, d] = curvaGolpe(tipo, k);
   if (b + d < 0.02) return;
-  sinArma(() => {
-    const g = GR[G_MANOI], t0 = [g.t[0], g.t[1], g.t[2]], v = g.vis, m0 = g.m.slice();
-    g.vis = true;
-    rotEje(g.m, 1, 0, 0, -0.55 * (1 - d));
-    g.t[0] = 0.12 - 0.045 * d; g.t[1] = -0.6 + 0.12 * b + 0.48 * d; g.t[2] = 0.5 + 0.28 * d;
-    for (const p of PIERNA) dibujarPieza(ctx, p);
-    g.vis = v; g.t[0] = t0[0]; g.t[1] = t0[1]; g.t[2] = t0[2]; g.m.set(m0);
-  });
-}
-function dibujarPuno(ctx, k) {
-  if (!PUNO) {
-    // puño visto por detrás: antebrazo que entra desde abajo a la izquierda, dorso y nudillos
-    PUNO = [
-      curva([[-0.16, -0.24, -0.36], [-0.07, -0.1, -0.16], [-0.015, -0.02, -0.05]], [[0.056, 0.056], [0.046, 0.046], [0.036, 0.036]], null, M.manga, { n: 12 }),
-      curva([[-0.02, -0.027, -0.065], [-0.012, -0.016, -0.04]], [0.04, 0.038], null, M.cuero, { n: 12 }),
-      elipsoide([0, 0, 0], [1, 0, 0], [0, 1, 0], 0.043, 0.034, 0.045, M.guante, { ns: 7, n: 14 }),
-    ];
-    for (let i = 0; i < 4; i++) PUNO.push(elipsoide([-0.03 + i * 0.02, 0.022 - Math.abs(i - 1.2) * 0.004, 0.022], [1, 0, 0], [0, 1, 0], 0.0115, 0.012, 0.014, M.guanteP, { ns: 5, n: 10 }));
-    PUNO.push(curva([[0.036, -0.006, -0.018], [0.045, -0.012, 0.012], [0.028, -0.02, 0.034]], [0.0125, 0.012, 0.0095], null, M.guante, { n: 10, punta: true }));
-    for (const p of PUNO) p.g = G_MANOI;
-  }
-  const [b, d] = curvaGolpe('puno', k);
-  if (b + d < 0.02) return;
-  sinArma(() => {
-    const g = GR[G_MANOI];
-    g.vis = true;
-    rotEje(g.m, 0, 0, 1, 0.5 * d);
-    g.t[0] = -0.2 + 0.16 * d; g.t[1] = -0.26 + 0.05 * b + 0.23 * d; g.t[2] = 0.34 + 0.2 * d;
-    for (const p of PUNO) dibujarPieza(ctx, p);
-    g.vis = false;
-  });
+  try { capaGolpe.dibujar(ctx, tipo, b, d, F, cam.W, cam.H); } catch (e) { apagar3d(); }
 }
 
 // Piezas de la mano izquierda durante la recarga (cargador, cartucho, cargador rápido).

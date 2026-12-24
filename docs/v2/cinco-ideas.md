@@ -14,6 +14,10 @@ Están en la rama `v2-cinco-ideas`, que sale de `v2-mira-propia`: subir esta sub
 
 En Infección, quien cae ve sus propias manos en 3D (`www/modelos/garras`, `www/js/modos/garras.js`): piel seca, heridas, uñas partidas, manga de la misma franela del caminante y una pulsera de cuarentena en una sola mano. Se descargan solo al jugar ese modo, después del arma. Un celular sin 3D ve una foto del mismo modelo (18 KB). No aparecen en ningún otro modo.
 
+## Puño y patada contra zombis
+
+También son 3D (`www/modelos/golpe`, `www/js/armas/golpe-vista.js`), con el guante, la manga y la pintura clara de las armas. Se descargan con el primer zombi de la partida (265 KB, o dos fotos de 20 KB sin 3D). El daño y los tiempos no cambian.
+
 ## Reglas que se cuidaron
 
 - Nada de esto da ventaja por pagar: el sello solo se ve.

@@ -8,7 +8,7 @@ import { crearLuz } from './luz.js';
 
 // Una por arma. Agregar un arma = generar su .glb (tools/armas3d) y sumarla aquí.
 const de = (n) => ({ url: `modelos/${n}/${n}.glb` });
-export const MODELOS = { pistola: de('pistola'), escopeta: de('escopeta'), rifle: de('rifle'), magnum: de('magnum'), garras: de('garras') }; // garras: las manos del zombi en Infección (modos/infeccion.js)
+export const MODELOS = { pistola: de('pistola'), escopeta: de('escopeta'), rifle: de('rifle'), magnum: de('magnum'), garras: de('garras'), golpe: de('golpe') }; // golpe: puño y patada (armas/golpe-vista.js) · garras: las manos del zombi en Infección (modos/infeccion.js)
 // índices de los grupos móviles de gun.js
 const GRUPO = { base: 0, corredera: 1, cargador: 2, manoi: 3, bomba: 4, tambor: 5, martillo: 6, gatillo: 7 };
 const PIXELES = 620000, PIXELES_LIGERA = 380000; // tope de píxeles por dibujo

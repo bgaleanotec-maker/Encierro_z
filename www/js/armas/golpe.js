@@ -26,6 +26,7 @@ export const GOLPES = {
 /** Golpe en curso (lo lee gun.js para animar). t < 0 = ninguno. */
 export const anim = { tipo: '', t: -1, dur: 1, dio: false };
 let espera = 0, permitido = true, turno = 0;
+let pedida = false; // golpe-vista.js, el dibujo del puño y la patada
 let ganchos = { impacto: null, puede: null, sacudir: null };
 const empujados = []; // { e, v } empuje repartido en el tiempo: el zombi retrocede, no salta
 
@@ -94,6 +95,7 @@ function conectar(g) {
 export function actualizarGolpe(dt, idArma, rec) {
   arma = idArma; recargando = !!rec;
   if (espera > 0) espera -= dt;
+  if (permitido && !pedida && Z.enemigos.length) { pedida = true; import('./golpe-vista.js').then((m) => m.preparar(), () => { pedida = false; }); }
   if (anim.t >= 0) {
     const g = GOLPES[anim.tipo], t0 = anim.t;
     anim.t += dt;

@@ -39,6 +39,11 @@ ok(leerGlb('zombi/zombi.glb').j.materials.filter((m) => /^(pintura|cabezaB)-/.te
   ok(j.meshes[por('derecha').mesh].primitives[0].targets.length === 1 && j.images.length === 3 && j.images.every((i) => i.mimeType === 'image/avif'), 'garras: dedos que se cierran y tres texturas AVIF');
   ok(fs.statSync(R + 'www/modelos/garras/garra.webp').size < 30000 && fs.existsSync(R + 'www/modelos/garras/LICENCIA.md'), 'garras: foto de respaldo y licencia');
 }
+{ // el puño y la patada contra zombis
+  const { b, j } = leerGlb('golpe/golpe.glb');
+  ok(b.length < 290000 && triangulos(j) < 8500, `golpe: pesa ${b.length}, ${triangulos(j)} triángulos`); ok(j.nodes.map((x) => x.name).join() === 'puno,pierna' && j.nodes[0].extras.mueve !== j.nodes[1].extras.mueve && j.images.length === 3, 'golpe: puño y pierna, cada uno por su lado');
+  ok(['puno', 'patada'].every((f) => fs.statSync(`${R}www/modelos/golpe/${f}.webp`).size < 32000) && fs.existsSync(R + 'www/modelos/golpe/LICENCIA.md'), 'golpe: fotos de respaldo y licencia');
+}
 const { instalar } = await import('../juego/dom.mjs');
 const { view } = instalar({ W: 412, H: 780, url: 'http://localhost:8080/', nativo: true, storage: {} });
 globalThis.__lienzoReal = true;
@@ -78,6 +83,12 @@ empezar(); J.estado = 'titulo'; await seg(10, 16.7); fase('espera', 'en el menú
 J.estado = 'juego'; await seg(E.MUESTRAS - 1, 16.7); fase('espera', 'primero mide el dibujo de siempre'); await seg(1, 16.7); fase('prueba', 'luego carga y se prueba'); ok(!!G.capa3d.dibujar, 'a prueba ya se ve');
 await seg(E.MUESTRAS + E.ASIENTO, 17); fase('lista', 'va fluido: se queda');
 ok(!hay.has('garras'), 'las manos del zombi no se descargan fuera de Infección'); J.modo = { modelo3d: () => 'garras' }; await seg(3, 17); ok(hay.has('garras'), 'en Infección llegan después del arma'); J.modo = null;
+{ // el puño y la patada llegan con el primer zombi, no antes
+  ok(!hay.has('golpe'), 'golpe: sin zombis no se descarga'); (await import('../../www/js/armas/golpe-vista.js')).preparar(); await seg(6, 17); ok(hay.has('golpe'), 'golpe: con zombis llega después del arma');
+  const c3 = { ...G.capa3d }; let d = null; Object.assign(G.capa3d, { lista: (q) => q.id === 'golpe', dibujar: (c, q) => { d = q; return true; } });
+  G.capaGolpe.dibujar(x, 'puno', 0, 1, 450, 412, 780); const pu = d.grupos[0], pa = d.grupos[3]; ok(d.id === 'golpe' && pu.vis && !pa.vis && Math.abs(pu.t[0]) < 0.1 && pu.t[2] > 0.5, 'golpe: el puño llega al centro');
+  G.capaGolpe.dibujar(x, 'patada', 0, 1, 450, 412, 780); ok(!pu.vis && pa.vis && pa.t[1] > -0.2, 'golpe: la bota sube al centro'); G.capaGolpe.dibujar(x, 'patada', 0, 0, 450, 412, 780); ok(pa.t[1] < -0.8, 'golpe: guardada queda fuera de la pantalla'); Object.assign(G.capa3d, c3);
+}
 { // se dibujan con el 3D y, si falla o no hay, con la foto
   const M = await import('../../www/js/modos/garras.js'), c3 = { ...G.capa3d }, e = { W: 412, H: 780, t: 1, dt: 1 / 60, fase: 0, k: -1, lado: 1, cerca: false }; let d = null;
   Object.assign(G.capa3d, { lista: (q) => q.id === 'garras', dibujar: (c, q) => { d = q; return true; } }); for (let i = 0; i < 60; i++) { e.t += 1 / 60; M.dibujar(x, e); }
