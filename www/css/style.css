@@ -391,3 +391,14 @@ body:has(#inNombre:focus) .girar { display: none; }
 @media (orientation: portrait) { body.jugando .crec-cam-aviso { top: calc(318px + var(--sa-t)); } }
 /* «¿Tienes 18 años o más?»: encima de todo, también de la sala o el reto que abre un enlace */
 .aviso-luces.edad-capa { z-index: 200; background: rgba(4,6,8,.96); }
+
+/* Aviso «Gira el celular» en el menú de lado: abajo a la derecha, donde no tapa las tarjetas de Guerra y Zombis
+   (en el centro quedaba encima del texto de Guerra). En partida sigue en el centro. */
+@media (orientation: landscape) {
+  body:has(#pTitulo:not([hidden])) .girar {
+    left: auto; top: auto; transform: none;
+    right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+    max-width: max(180px, calc(100vw - 430px)); padding: 8px 12px;
+  }
+  body:has(#pTitulo:not([hidden])) .girar p { white-space: normal; font-size: 14px; line-height: 1.25; }
+}
