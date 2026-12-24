@@ -12,7 +12,6 @@ import * as Lobby from './lobby.js';
 import { t, texto, setLang, getLang, availableLangs, applyDom, onLang } from './i18n.js';
 import { esVertical, cambiarOrientacion, cambiarMano, alRotar } from './orientacion.js';
 import * as EscUI from './escenarios-ui.js';
-import { boton as botonBorrarDatos } from './datos.js';
 import * as Esc from './escenarios.js';
 import * as TiendaUI from './tienda-ui.js';
 import * as ModosUI from './modos-ui.js';
@@ -165,7 +164,11 @@ function pintarAjustes() {
       const E = window.__errores;
       (E ? E.copiar() : Promise.resolve(false)).then((ok) => H.avisoGlobal(t(ok ? 'errores.copiado' : 'errores.noCopio'), 4000));
     });
-    fila.appendChild(como); fila.appendChild(fallos); fila.appendChild(botonBorrarDatos()); if (CONFIG.politicaPublicada) fila.appendChild(priv);
+    const datos = document.createElement('button'); // se carga al tocarlo: no pesa al abrir el juego
+    datos.type = 'button'; datos.className = 'btn texto peque';
+    datos.textContent = t('datos.borrar');
+    datos.addEventListener('click', () => import('./datos.js').then((m) => m.tocar(datos), () => H.avisoGlobal(t('datos.noPudo'), 4000)));
+    fila.appendChild(como); fila.appendChild(fallos); fila.appendChild(datos); if (CONFIG.politicaPublicada) fila.appendChild(priv);
     cont.appendChild(fila);
   });
 }

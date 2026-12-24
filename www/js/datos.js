@@ -30,24 +30,18 @@ export function borrar(local, sesion) {
   } catch (e) { return false; }
 }
 
-/** Botón para Ajustes. El primer toque explica qué se borra; el segundo borra y vuelve a abrir el juego limpio. */
-export function boton(recargar = () => globalThis.location.reload()) {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'btn texto peque';
-  b.textContent = t('datos.borrar');
-  let hasta = 0;
-  b.addEventListener('click', () => {
-    if (G.estado !== 'titulo' || Co.activo()) { avisoGlobal(t('datos.enPartida'), 4000); return; }
-    if (Date.now() > hasta) {
-      hasta = Date.now() + ESPERA_MS;
-      b.textContent = t('datos.confirmar');
-      avisoGlobal(t('datos.explica'), ESPERA_MS);
-      const x = setTimeout(() => { hasta = 0; b.textContent = t('datos.borrar'); }, ESPERA_MS);
-      if (x && x.unref) x.unref();
-      return;
-    }
-    hasta = 0;
-    if (borrar()) recargar(); else avisoGlobal(t('datos.noPudo'), 4000);
-  });
-  return b;
+let hasta = 0;
+/** Toque en el botón de Ajustes (lo pone screens.js). El primero explica qué se borra; el segundo borra y vuelve a abrir el juego limpio. */
+export function tocar(b, recargar = () => globalThis.location.reload()) {
+  if (G.estado !== 'titulo' || Co.activo()) { avisoGlobal(t('datos.enPartida'), 4000); return; }
+  if (Date.now() > hasta) {
+    hasta = Date.now() + ESPERA_MS;
+    b.textContent = t('datos.confirmar');
+    avisoGlobal(t('datos.explica'), ESPERA_MS);
+    const x = setTimeout(() => { hasta = 0; b.textContent = t('datos.borrar'); }, ESPERA_MS);
+    if (x && x.unref) x.unref();
+    return;
+  }
+  hasta = 0;
+  if (borrar()) recargar(); else avisoGlobal(t('datos.noPudo'), 4000);
 }

@@ -60,8 +60,9 @@ await T.crearVerificador({ verificarUrl: 'https://x.example/verificar' }, async 
 ok(Object.keys(JSON.parse(cuerpo)).sort().join() === 'itemId,paquete,purchaseToken,tipo', 'al comprobar una compra solo va el comprobante, nada del jugador');
 
 console.log('borrar mis datos');
-let recargas = 0; const bot = Datos.boton(() => { recargas++; });
-ok(document.querySelectorAll('button').some((b) => b.textContent === 'Borrar mis datos'), 'el botón está en Ajustes');
+let recargas = 0; const bot = document.querySelectorAll('button').find((b) => b.textContent === 'Borrar mis datos');
+ok(!!bot, 'el botón está en Ajustes');
+bot.click = () => Datos.tocar(bot, () => { recargas++; });
 const g0 = G.estado; G.estado = 'juego'; bot.click(); bot.click(); G.estado = g0;
 ok(recargas === 0 && localStorage.getItem('sv.record.v1') === '900', 'en plena partida no borra');
 bot.click();
