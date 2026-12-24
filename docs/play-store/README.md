@@ -20,7 +20,7 @@ Empieza por `checklist-publicacion.md`. Revisado con la ayuda oficial el 22 de d
 
 ## Pendiente de Brian
 
-1. La edad ya está decidida: 18 años en adelante. Falta que apruebe la pregunta de edad al entrar (`clasificacion.md`, «Propuesta para el juego»).
+1. La edad ya está decidida: 18 años en adelante. La pregunta de edad al entrar ya está pedida al juego (`clasificacion.md`).
 2. Nombre completo para la política.
 3. Aprobar la política.
 4. Confirmar el identificador propuesto, `com.encierroz.juego`. El nombre de desarrollador ya quedó en la cuenta: Encierro Studio.

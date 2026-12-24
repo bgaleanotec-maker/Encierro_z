@@ -14,13 +14,13 @@ La decidió Brian el 24 de diciembre de 2026 y reemplaza los 16 de antes. Ya est
 
 **Lo que te ahorra:** la autorización del representante para los datos de los de 16 y 17, que en Colombia es obligatoria, y la política de Familias de Google. **Lo que cuesta:** esos jugadores quedan por fuera al comienzo. La edad se puede bajar después.
 
-## Propuesta para el juego
+## Pregunta de edad en el juego
 
-Sin aprobar por Brian y sin construir. El bloqueo de Google solo cubre la app: **quien entra por un enlace en el navegador no pasa por ahí**, y hoy el juego no pregunta la edad.
+Pedida al equipo del juego el 24 de diciembre y todavía sin construir. La política ya la describe, así que **no se publica hasta que el juego la tenga**. El bloqueo de Google solo cubre la app: **quien entra por un enlace en el navegador no pasa por ahí**, y hoy el juego no pregunta la edad.
 
 1. **Preguntar la edad la primera vez**, en la app y al abrir un enlace de sala o de reto, antes de pedir el nombre y la cámara: «¿Tienes 18 años o más?», con Sí y No.
 2. **Sí:** entra. Se guarda solo en ese celular.
-3. **No:** no juega, y no se guarda ni se envía ningún dato suyo a otros jugadores.
+3. **No:** no juega y no se envía ningún dato suyo a otros jugadores. No se pide la fecha de nacimiento.
 4. **Aviso corto al abrir la cámara:** mirar alrededor antes de moverse.
 
 Es una declaración de cada persona, no una comprobación. Para las compras, el artículo 52 de la [Ley 1480](https://cancilleria.gov.co/sites/default/files/Normograma/docs/ley_1480_2011.htm) pide las medidas posibles para verificar la edad: esta pregunta y el bloqueo de Google son las que hay.

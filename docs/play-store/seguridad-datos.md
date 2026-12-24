@@ -46,6 +46,7 @@ No marques ubicación, fotos y videos, audio, contactos, archivos, información 
 | Reto grabado (`#reto=`): nombre, movimientos, disparos, momentos cubierto, escenario, penitencia y sello | **Sí**, en el enlace que la persona envía | `modos/reto-codigo.js`, `modos/reto-ui.js`. Se empaca sin cifrar: quien tenga el enlace puede leerlo. Va después de `#`, así que el navegador no lo manda a Render | **Sí**, en Nombre y Otras acciones. Lo comparte ella a propósito; declararlo es lo prudente |
 | Mensaje e imagen del resultado: nombres, marcador, penitencia | Solo si la persona los comparte | `modos/reto-ui.js`, `crecimiento/compartir.js` | No: los envía ella, a quien ella elige |
 | Nota para volver tras recargar: sala, llave al azar, nombre, munición | La llave y el nombre, al celular del anfitrión | `coop.js`, `net.js`. Queda en la pestaña y sirve unos 30 segundos | El nombre ya está declarado |
+| Respuesta «tengo 18 años o más», cuando el juego la pregunte | No | Pedida al juego el 24 de diciembre; comprobar al construirla que solo queda en el aparato | No |
 | Color y luz del cuarto para iluminar las armas | No | `armas3d/luz.js`, con la misma muestra de 32 × 18 puntos | No |
 | Nombre, estado de la partida | **Sí**, a los celulares de la sala | `net.js`, `coop.js`, `modos/` | **Sí** |
 | Posición dentro del cuarto (Guerra en el mismo cuarto) | **Sí**, a los celulares de la sala | `guerra-cuarto.js` | Sí, en Otras acciones. No es ubicación geográfica: se mide desde una marca en el piso |
