@@ -774,6 +774,7 @@ export default {
   'tienda.item.selloGarra.nombre': 'Claw seal',
   'tienda.item.selloGarra.da': 'When you win in War, three claw marks tear your rival’s screen. Looks only: no advantage.',
   'tienda.item.selloGarra.dura': 'Forever.',
+  'sel.cambiar': 'Change',
   'sel.reto': 'Leave a challenge',
   'reto.nombre': 'Duel that waits',
   'reto.practica': 'Practice',

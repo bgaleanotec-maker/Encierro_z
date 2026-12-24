@@ -378,3 +378,11 @@ body:has(#inNombre:focus) .girar { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ------------------------------------------------- 24 dic: título de pie en una línea
+   «ENCIERRO Z» se partía en dos («ENCIERRO» / «Z») en celulares de 360-420 px y empujaba Guerra y Zombis hacia abajo. */
+@media (orientation: portrait) {
+  .titulo h1 { white-space: nowrap; font-size: min(11vw, 96px); letter-spacing: .02em; }
+  .titulo-marca { margin-top: max(7vh, 60px); }
+  .titulo-acciones { margin-top: 14px; }
+}

@@ -776,6 +776,7 @@ export default {
   'tienda.item.selloGarra.nombre': 'Sello Garra',
   'tienda.item.selloGarra.da': 'Cuando ganas en Guerra, tres zarpazos rasgan la pantalla de tu rival. Solo se ve: no da ventaja.',
   'tienda.item.selloGarra.dura': 'Para siempre.',
+  'sel.cambiar': 'Cambiar',
   'sel.reto': 'Dejar un reto',
   'reto.nombre': 'Duelo que espera',
   'reto.practica': 'Práctica',
