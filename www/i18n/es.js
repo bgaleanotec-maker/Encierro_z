@@ -730,6 +730,11 @@ export default {
   'errores.copiar': 'Copiar informe de fallos',
   'errores.copiado': 'Informe copiado. Pégalo en el mensaje que nos escribas.',
   'errores.noCopio': 'No se pudo copiar el informe.',
+  'datos.borrar': 'Borrar mis datos',
+  'datos.confirmar': 'Toca otra vez para borrar',
+  'datos.explica': 'Se borran tu nombre, récords, amigos, ajustes y las medidas del cuarto. Tus compras se quedan.',
+  'datos.enPartida': 'Sal de la partida o de la sala para borrar tus datos.',
+  'datos.noPudo': 'No se pudieron borrar. Hazlo en los ajustes del celular: Apps, Encierro Z, Almacenamiento.',
   // Guerra en el mismo cuarto: tope para sincronizar en plena pelea
   'cu.topeQueda': 'Tienes {n} s sin recibir daño para terminar.',
   'cu.topeFin': 'Se acabó el tiempo: ya te pueden dar.',

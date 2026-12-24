@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9 a 11: solo copias cifradas en el celular. Android 8 o anterior no conoce requireFlags y no copia.
+     app_webview: ahí guarda el juego sus datos (localStorage e IndexedDB). -->
+<full-backup-content>
+    <include domain="root" path="app_webview" requireFlags="clientSideEncryption" />
+    <include domain="sharedpref" path="." requireFlags="clientSideEncryption" />
+</full-backup-content>

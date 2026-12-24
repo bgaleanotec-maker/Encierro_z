@@ -39,10 +39,10 @@ async function viaje(nombre, carpeta) {
   ok(await A.hasta("pantalla() === 'pTitulo'", 4000), 'Ana abre la app en el menú');
   await A.js("modo('guerra', 'remoto'); return 1;"); await A.hasta("pantalla() === 'pNombre'", 2000);
   await A.js("escribe('inNombre', 'Ana'); el('formNombre').dispatch('submit'); return 1;");
-  ok(await A.hasta("pantalla() === 'pSala' && /^[A-Z2-9]{5}$/.test(el('salaCodigo').textContent)", 5000), 'elige Guerra, a distancia, y se abre la sala');
+  ok(await A.hasta("pantalla() === 'pSala' && /^[A-Z2-9]{8}$/.test(el('salaCodigo').textContent)", 5000), 'elige Guerra, a distancia, y se abre la sala');
   await A.js("toca('btnWhatsapp'); return 1;");
   const texto = decodeURIComponent((await A.ve('enlace()')).split('text=')[1] || ''), url = (/https:\/\/\S+/.exec(texto) || [''])[0];
-  ok(/[?&]sala=[A-Z2-9]{5}/.test(url), `el mensaje de WhatsApp lleva el enlace (${url})`); if (!url) return;
+  ok(/[?&]sala=[A-Z2-9]{8}/.test(url), `el mensaje de WhatsApp lleva el enlace (${url})`); if (!url) return;
   // el invitado abre ese enlace en su navegador, por primera vez
   let B = await abrir({ carpeta, url: url + '&net=local' });
   ok(await B.hasta("pantalla() === 'pNombre'", 4000), 'Beto lo abre y solo ve dónde poner su nombre');

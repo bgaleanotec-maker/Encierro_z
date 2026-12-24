@@ -151,18 +151,20 @@ Recomendación: aceptarlo al lanzar y medirlo.
 
 ### Servidor de comprobación
 
-Opcional en la app actual, obligatorio en la TWA. **No está creado.** Opción sugerida: Cloudflare Workers, gratis hasta 100.000 solicitudes al día y luego desde 5 USD al mes. Render gratis no sirve aquí: se duerme y tarda cerca de un minuto en despertar, justo al pagar. Hace falta una cuenta de Cloudflare y una cuenta de servicio de Google con permiso para ver y administrar pedidos. Las claves viven solo en ese servidor.
+Opcional en la app actual, obligatorio en la TWA. **Escrito y probado con un Google de mentira en `servidor-compras/`; sin desplegar.** Está en Python, no guarda nada y no usa archivo de clave. Cómo publicarlo: `servidor-compras/README.md`.
 
 ```
 POST {verificarUrl}
-{ "paquete": "com.encierroz.juego", "itemId": "pase_encierro", "purchaseToken": "…",
-  "tipo": "suscripcion" | "consumible" | "permanente", "jugador": "id anónimo" }
+{ "paquete": "com.encierroz.juego", "itemId": "pase_encierro", "purchaseToken": "…", "tipo": "suscripcion" | "consumible" | "permanente" }
 
 200 { "ok": true, "expira": 1808222400000 }      // ms, o null si no vence
 200 { "ok": false, "razon": "pendiente" | "reembolsada" | "invalida" }
+otro código                                       // no se sabe: el juego vuelve a preguntar después
 ```
 
-El servidor consulta `purchases.subscriptionsv2.get` (Pase) o `purchases.products.get` (lo demás), confirma la compra y guarda el comprobante para que no se use dos veces.
+El servidor consulta `purchases.subscriptionsv2.get` (Pase) o `purchases.products.get` (lo demás) y confirma el Pase y los aspectos. Los paquetes los gasta la app después de guardarlos.
+
+Google recomienda además guardar cada comprobante para detectar el que se usa en muchos celulares. Este servidor no lo hace, para no guardar datos de nadie: agrégalo solo si se ve ese abuso.
 
 ## Qué cambia en las declaraciones de Play Store
 
@@ -200,6 +202,7 @@ node tests/tienda/prueba.test.mjs         # los 3 días y el reloj
 node tests/tienda/ui.mjs                  # la tienda dentro del juego
 node tests/tienda/ui-fin.mjs              # al terminar la prueba
 node tests/tienda/ui-app.mjs              # el juego como app, con el cobro encendido y una tienda imitada
+python3 servidor-compras/prueba_main.py   # el servidor de comprobación
 ```
 
 ## Fuentes
