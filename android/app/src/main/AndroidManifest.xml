@@ -3,8 +3,14 @@
 
     <!-- appCategory="game": con targetSdk 36, Android 16 ignora la orientación elegida en tabletas y
          plegables, salvo en los juegos declarados así. isGame es lo mismo para Android 7 y anteriores. -->
+    <!-- Copia de seguridad: va a la cuenta de Google del jugador, no a nosotros, y así recupera nombre y récords en un
+         celular nuevo sin crear una cuenta. Solo si el celular puede cifrarla (con bloqueo de pantalla, Android 9 o
+         posterior): lleva las medidas del cuarto y los comprobantes de compra. dataExtractionRules: Android 12 en
+         adelante; fullBackupContent: 9 a 11. -->
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/copia_reglas"
+        android:fullBackupContent="@xml/copia_reglas_11"
         android:appCategory="game"
         android:isGame="true"
         android:icon="@mipmap/ic_launcher"

@@ -93,14 +93,25 @@ export function whatsappUrl(code, playerName, text) {
 export function netMode() { return new URLSearchParams(location.search).get('net') === 'local' ? 'local' : 'peer'; }
 
 function normCode(c) { return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+// El código es la llave de la sala. 8 caracteres al azar (32^8, un billón): no se da con uno probando. Se entra por enlace
+// o QR, nadie lo escribe a mano. No pasar de 8: la app ya instalada no abre códigos más largos (SistemaPlugin.salaDe).
+export const LARGO_CODIGO = 8;
 function makeCode() {
-  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = '';
-  for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)];
-  return s;
+  const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32: cada byte cae parejo en las 32
+  return Array.from(alAzar(LARGO_CODIGO), (x) => a[x & 31]).join('');
+}
+/** n bytes al azar. Todo navegador donde corre el juego trae crypto; el respaldo es por no romper nada. */
+function alAzar(n) {
+  const b = new Uint8Array(n);
+  if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
+  else for (let i = 0; i < n; i++) b[i] = Math.floor(Math.random() * 256);
+  return b;
 }
 const PREFIJO = String(CONFIG.appId || 'survivor').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'survivor';
 const roomId = (code) => `${PREFIJO}-${code}`;
-const limpiarNombre = (n) => String(n || '').trim().slice(0, 24) || 'Compañero';
+// El nombre lo escribe otra persona y puede venir de una app modificada: sin caracteres invisibles, de control ni de los
+// que voltean el texto (servirían para hacerse pasar por otro), y corto.
+const limpiarNombre = (n) => (typeof n === 'string' ? Array.from(n.slice(0, 200).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\p{M}{3,}/gu, '').replace(/\s+/g, ' ').trim()).slice(0, 24).join('').trim() : '') || 'Compañero';
 function limiteJugadores(m) {
   const n = Math.floor(Number(m != null ? m : (CONFIG.maxJugadores || MAX_JUGADORES))) || MAX_JUGADORES;
   return Math.max(2, Math.min(MAX_JUGADORES, n));
@@ -238,10 +249,7 @@ function registro() {
 export const _registro = registro;
 /** Llave secreta para volver a la sala: solo la conocen este celular y el anfitrión. */
 function llave() {
-  const b = new Uint8Array(16);
-  if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(b);
-  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
-  return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return Array.from(alAzar(16), x => x.toString(16).padStart(2, '0')).join('');
 }
 const llaveValida = (k) => typeof k === 'string' && /^[0-9a-f]{32}$/.test(k);
 const versionDe = (m) => (m.v === undefined ? 1 : m.v | 0);
