@@ -129,11 +129,13 @@ function abrir(modo, alSi, alNo) {
   ui.si.onclick = () => { cerrar(); if (alSi) alSi(); };
   ui.no.onclick = () => { cerrar(); if (alNo) alNo(); };
   capa.hidden = false;
+  marcarBody(true);
   if (ui.si.focus) try { ui.si.focus({ preventScroll: true }); } catch (e) { /* nada */ }
   perm.ultimo = modo;
 }
 export function cerrar() {
   if (capa) capa.hidden = true;
+  marcarBody(false);
   if (pausada) { pausada = false; if (G.estado === 'pausa') seguir(); }
 }
 let pausada = false;
@@ -141,6 +143,9 @@ let pausada = false;
 export function vigilarJuego() {
   if (abierta() && G.estado === 'juego' && !G.coop && pausar()) pausada = true;
 }
+// Mientras la tarjeta está abierta, el cuerpo lleva .perm-abierta: el tutorial que queda listo debajo se oculta
+// para que no asome detrás de la tarjeta (style.css).
+function marcarBody(on) { const b = globalThis.document && document.body; if (b && b.classList) b.classList.toggle('perm-abierta', on); }
 export function abierta() { return !!capa && !capa.hidden; }
 /** Para pruebas: botones de la tarjeta abierta. */
 export function _ui() { return ui && { si: ui.si, no: ui.no, ajustes: ui.aj, titulo: ui.h, texto: ui.p, nota: ui.p2, capa }; }

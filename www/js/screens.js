@@ -58,6 +58,7 @@ export function mostrar(id) {
   const enJuego = id === null;
   H.mostrarHud(enJuego || id === 'pPausa' || id === 'pApp' || id === 'pFin');
   document.body.classList.toggle('jugando', enJuego);
+  document.body.classList.toggle('en-titulo', id === 'pTitulo');
   if (id === 'pTitulo') $('recordTexto').textContent = String(record());
   if (id) {
     const f = $(id).querySelector('.btn.primario:not([disabled]), input');
