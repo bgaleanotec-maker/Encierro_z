@@ -16,7 +16,7 @@ import { settings } from '../settings.js';
 import { CONFIG } from '../config.js';
 import { muestraColor } from '../camera.js';
 import { verCamara } from '../escenarios.js';
-import { capa3d } from '../gun.js';
+import { capa3d, capaGolpe } from '../gun.js';
 import { esNativa } from '../acceso.js';
 import * as Visor from './visor.js';
 import * as Fig from './encender-figuras.js';
@@ -53,6 +53,7 @@ function traerOtra() {
   const falta = (m) => m && !V.lista(m) && !fallidas.has(m);
   let id = falta(enMano()) ? enMano() : '';
   if (!id && G.modo && G.modo.modelo3d) { const m = G.modo.modelo3d(); if (falta(m)) id = m; } // las manos del zombi, en Infección
+  if (!id && !(G.modo && G.modo.modelo3d) && falta(capaGolpe.modelo)) id = capaGolpe.modelo; // puño y patada, con el primer zombi
   if (!id && esNativa() && estado.fase === 'lista' && --descanso <= 0) id = (G.inv || []).map(modeloDe).find(falta) || '';
   if (!id) return;
   llegando = true; descanso = ENTRE;

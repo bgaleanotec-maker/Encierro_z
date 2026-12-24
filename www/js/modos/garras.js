@@ -5,6 +5,7 @@
 import { capa3d } from '../gun.js';
 import { aim } from '../aim.js';
 import { cub } from '../cubrirse.js';
+import { id3, cero, mano, orienta, porFoto, traerFoto } from '../armas3d/vista.js';
 
 //              x      y     z    sube  gira  rueda  cierra    (metros, radianes y 0..1; x hacia afuera, y sobre el borde de abajo)
 const REPOSO = [0.122, 0.150, 0.52, 0.80, 0.20, 0.16, 0.10];
@@ -14,8 +15,6 @@ const GOLPE = [-0.030, 0.225, 0.56, 0.34, 0.62, 0.70, 1.00];
 // La foto se toma con esta postura y este F (px por metro a 1 m); la muñeca queda en (mx, my) de la imagen. La hace tools/armas3d/foto-garra.mjs
 export const FOTO = { lado: 400, alto: 980, mx: 195, my: 350, F: 860, z: 0.52, pose: [0, 0, 0.52, 1.12, 0.10, 0.10, 0.06] };
 
-const id3 = [1, 0, 0, 0, 1, 0, 0, 0, 1], cero = [0, 0, 0];
-const mano = () => ({ m: new Float64Array(9), p: cero, t: [0, 0, 0], vis: true, cierra: 0, giro: 0, alza: 1 });
 const der = mano(), izq = mano(), nada = { vis: false, m: id3, p: cero, t: cero };
 const datos = { id: 'garras', mejoras: null, grupos: [der, nada, nada, izq, nada, nada, nada, nada], GM: id3, GP: cero, GO: cero, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0, sinApoyo: false, sinMano: false };
 const P = new Float64Array(7);
@@ -23,19 +22,10 @@ let foto = null, sale = 0, alerta = 0, lx = 0, ly = 0;
 
 /** Trae la foto de respaldo. El modelo 3D lo pide armas3d/encender.js. */
 export function preparar() {
-  if (foto || typeof Image === 'undefined') return;
-  foto = new Image(); foto.decoding = 'async'; foto.src = 'modelos/garras/garra.webp';
+  foto = foto || traerFoto('modelos/garras/garra.webp');
 }
 /** Recién convertido: las manos entran desde abajo. */
 export function entrar() { sale = 0; }
-
-function orienta(o, s, a, b, c) {
-  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c), m = o.m;
-  // giro·subida·rueda; en espejo cambian de signo la primera fila y la primera columna, menos la esquina
-  m[0] = cb * cc + sb * sa * sc; m[1] = -s * (cb * sc - sb * sa * cc); m[2] = -s * sb * ca;
-  m[3] = s * ca * sc; m[4] = ca * cc; m[5] = sa;
-  m[6] = s * (sb * cc - cb * sa * sc); m[7] = -(sb * sc + cb * sa * cc); m[8] = cb * ca;
-}
 
 const suave = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const hacia = (B, k) => { for (let i = 0; i < 7; i++) P[i] += (B[i] - P[i]) * k; };
@@ -60,11 +50,6 @@ function pose(o, s, k, e) {
 }
 
 /** e: { W, H, t, dt, fase (del paso), k (avance del zarpazo o -1), lado, cerca } */
-function porFoto(ctx, o, s, e) {
-  const k = e.F / FOTO.F * FOTO.z / o.t[2];
-  ctx.save(); ctx.translate(e.W / 2 + o.t[0] / o.t[2] * e.F, e.H / 2 - o.t[1] / o.t[2] * e.F); ctx.rotate(o.giro); ctx.scale(s * k, k * o.alza);
-  ctx.drawImage(foto, -FOTO.mx, -FOTO.my, FOTO.lado, FOTO.alto); ctx.restore();
-}
 export function dibujar(ctx, e) {
   const vert = e.H > e.W;
   e.F = vert ? Math.min(e.W * 1.32, e.H * 0.80) : Math.min(e.H * 1.12, e.W * 0.70);
@@ -76,5 +61,5 @@ export function dibujar(ctx, e) {
   if (capa3d.dibujar) {
     try { if (capa3d.lista(datos) && capa3d.dibujar(ctx, datos, ctx.canvas ? ctx.canvas.width / e.W : 1) === true) return; } catch (x) { capa3d.dibujar = null; } // encender.js lo ve y no insiste
   }
-  if (foto && foto.complete && foto.naturalWidth) { porFoto(ctx, izq, -1, e); porFoto(ctx, der, 1, e); }
+  if (foto && foto.complete && foto.naturalWidth) { porFoto(ctx, foto, FOTO, izq, -1, e); porFoto(ctx, foto, FOTO, der, 1, e); }
 }

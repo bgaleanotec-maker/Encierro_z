@@ -4,7 +4,8 @@ from concurrent.futures import ProcessPoolExecutor
 from skimage.measure import marching_cubes
 from sdf import F, largo
 
-PZ = {z.nombre: z for z in importlib.import_module(sys.argv[1]).PARTES}
+MOD = importlib.import_module(sys.argv[1]); MOD.FINO = False   # el detalle que solo va en la textura
+PZ = {z.nombre: z for z in MOD.PARTES}
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 

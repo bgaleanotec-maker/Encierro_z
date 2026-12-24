@@ -38,9 +38,11 @@ node empacar-personaje.mjs ../../www/modelos/zombi/zombi.glb TRABAJO_ZOMBI cabez
 ```
 python mallas.py garra TRABAJO
 python hornear.py garra TRABAJO 1024 0 zombi
-python empacar_garra.py TRABAJO ../../www/modelos/garras/garras.glb      # GLB sin librerías
-GL=... xvfb-run -a node foto-garra.mjs garra.png                         # foto de respaldo; guardarla como www/modelos/garras/garra.webp
+python empacar_vista.py garra TRABAJO ../../www/modelos/garras/garras.glb      # GLB sin librerías
+GL=... xvfb-run -a node foto-vista.mjs garra garra.png                   # foto de respaldo; guardarla como www/modelos/garras/garra.webp
 ```
+
+El puño y la pierna del golpe se hacen igual con `golpe` en vez de `garra`; al hornear: `python hornear.py golpe TRABAJO 64 1024 mano`. Las costuras y surcos van solo en la textura (`FINO`).
 
 - `garra.py` tiene la forma, los huesos de cada dedo, las heridas y los colores. `cerrada()` hace la postura de dedos cerrados que el juego mezcla.
 - Los gestos (reposo, acecho, carga y zarpazo) son listas de números en `www/js/modos/garras.js`.
