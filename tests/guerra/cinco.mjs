@@ -64,7 +64,7 @@ await Promise.all([
     ok(llego, `infección: el zombi camina solo hacia donde mira (${d0.toFixed(0)} m)`);
     const hp0 = await P[0].js('return G.hp;');
     await P[1].js(`apuntar(coop.jugadores.get('${ids[0]}'), 1.1); G.gatillo = true; await espera(500); G.gatillo = false; return 1;`); await espera(300);
-    ok(await P[0].js('return G.hp;') === hp0 - 40, 'infección: el zarpazo quita 40');
+    const quito = hp0 - await P[0].js('return G.hp;'); ok(quito >= 40 && quito < 43, `infección: el zarpazo quita 40, más lo que alcance a sangrar (${quito.toFixed(1)})`);
     await P[0].js(`${cubrir} await espera(400); return Cub.cub.activo;`);
     await espera(700); await P[1].js(`apuntar(coop.jugadores.get('${ids[0]}'), 1.1); G.gatillo = true; await espera(500); G.gatillo = false; return 1;`); await espera(300);
     ok(await P[0].js('return G.hp;') <= hp0 - 80, 'infección: la barricada no para las garras');
