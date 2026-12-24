@@ -32,6 +32,13 @@ for (const [a, tope, mallas] of [['zombi', 740000, ['cabeza', 'cabezaB', 'cuerpo
   ok(fs.existsSync(`${R}www/modelos/${a}/LICENCIA.md`), a + ': licencia al lado del modelo');
 }
 ok(leerGlb('zombi/zombi.glb').j.materials.filter((m) => /^(pintura|cabezaB)-/.test(m.name)).length === 6, 'zombi: cuatro ropas más y dos tonos para la otra cabeza, en el mismo archivo');
+{ // las manos del zombi (Infección): una malla para las dos, con la postura de dedos cerrados y su foto de respaldo
+  const { b, j } = leerGlb('garras/garras.glb'), por = (n) => j.nodes.find((x) => x.name === n);
+  ok(b.length < 330000, `garras: pesa ${b.length}`); ok(triangulos(j) < 6500, `garras: ${triangulos(j)} triángulos`);
+  ok(por('derecha').mesh === por('izquierda').mesh && por('izquierda').scale[0] < 0 && por('izquierda').extras.mueve !== por('derecha').extras.mueve, 'garras: la izquierda es la derecha en espejo y se mueve aparte');
+  ok(j.meshes[por('derecha').mesh].primitives[0].targets.length === 1 && j.images.length === 3 && j.images.every((i) => i.mimeType === 'image/avif'), 'garras: dedos que se cierran y tres texturas AVIF');
+  ok(fs.statSync(R + 'www/modelos/garras/garra.webp').size < 30000 && fs.existsSync(R + 'www/modelos/garras/LICENCIA.md'), 'garras: foto de respaldo y licencia');
+}
 const { instalar } = await import('../juego/dom.mjs');
 const { view } = instalar({ W: 412, H: 780, url: 'http://localhost:8080/', nativo: true, storage: {} });
 globalThis.__lienzoReal = true;
@@ -70,6 +77,15 @@ localStorage.removeItem('sv.armas3d.v1');
 empezar(); J.estado = 'titulo'; await seg(10, 16.7); fase('espera', 'en el menú no descarga nada');
 J.estado = 'juego'; await seg(E.MUESTRAS - 1, 16.7); fase('espera', 'primero mide el dibujo de siempre'); await seg(1, 16.7); fase('prueba', 'luego carga y se prueba'); ok(!!G.capa3d.dibujar, 'a prueba ya se ve');
 await seg(E.MUESTRAS + E.ASIENTO, 17); fase('lista', 'va fluido: se queda');
+ok(!hay.has('garras'), 'las manos del zombi no se descargan fuera de Infección'); J.modo = { modelo3d: () => 'garras' }; await seg(3, 17); ok(hay.has('garras'), 'en Infección llegan después del arma'); J.modo = null;
+{ // se dibujan con el 3D y, si falla o no hay, con la foto
+  const M = await import('../../www/js/modos/garras.js'), c3 = { ...G.capa3d }, e = { W: 412, H: 780, t: 1, dt: 1 / 60, fase: 0, k: -1, lado: 1, cerca: false }; let d = null;
+  Object.assign(G.capa3d, { lista: (q) => q.id === 'garras', dibujar: (c, q) => { d = q; return true; } }); for (let i = 0; i < 60; i++) { e.t += 1 / 60; M.dibujar(x, e); }
+  const [der, , , izq] = d.grupos, det = (m) => m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
+  ok(d.id === 'garras' && der.t[0] > 0.05 && izq.t[0] < -0.05 && Math.abs(det(der.m) - 1) < 1e-6 && Math.abs(det(izq.m) - 1) < 1e-6, 'las dos manos llegan a cada lado, sin deformarse');
+  const z = izq.t[0]; e.lado = -1; e.k = 0.55; M.dibujar(x, e); ok(izq.cierra > 0.9 && izq.t[0] > z + 0.08 && der.cierra < 0.6, 'el zarpazo cruza y cierra los dedos de esa mano');
+  G.capa3d.dibujar = () => { throw new Error('x'); }; M.dibujar(x, e); ok(G.capa3d.dibujar === null, 'si el 3D falla, se apaga y el cuadro sigue'); Object.assign(G.capa3d, c3);
+}
 await seg(1, 17); rend.escalon = 2; await seg(1, 22); fase('pausa', 'si la calidad baja dos escalones, vuelve al 2D'); ok(!G.capa3d.dibujar, 'sin 3D en pausa');
 rend.escalon = 1; await seg(15, 17); fase('lista', 'al recuperarse, vuelve');
 J.estado = 'titulo'; await seg(30, 17); fase('espera', 'tras 30 s en el menú suelta la memoria'); ok(suelta > 0, 'soltó');

@@ -45,6 +45,7 @@ export function atras(ahora = Date.now()) {
       mostrar(G.estado === 'pausa' ? 'pPausa' : Co.activo() ? 'pSala' : 'pTitulo');
       return true;
     case 'pApp': return tocar($('btnAppCerrar'));
+    case 'pReto': { const b = document.querySelector('#pReto [data-r="menu"]'); return b ? tocar(b) : false; } // el invitado no tiene menú
     case 'pFin': return tocar($(Co.conectado() ? 'btnOtraVez' : 'btnMenuFin')); // con sala abierta vuelve a la sala
     case 'pNombre':
       if ($('btnNombreVolver').hidden) return false; // invitado de la web: no hay a dónde volver

@@ -113,7 +113,7 @@ await prueba('sin proveedor: no-configurado y sin red', async () => {
 });
 
 await prueba('catálogo: Pase de 3 meses, paquetes, kit y aspectos, sin precios en el código', () => {
-  assert.deepEqual(C.ORDEN_TIENDA.slice(), ['pase_encierro', 'municion_ilimitada', 'kit_supervivencia', 'aspecto_oxido', 'aspecto_camuflaje', 'aspecto_oro']);
+  assert.deepEqual(C.ORDEN_TIENDA.slice(), ['pase_encierro', 'municion_ilimitada', 'kit_supervivencia', 'aspecto_oxido', 'aspecto_camuflaje', 'aspecto_oro', 'sello_sirena', 'sello_cuarentena', 'sello_garra']);
   assert.equal(C.CATALOGO.pase_encierro.periodo, 'P3M');
   assert.equal(C.CATALOGO.pase_encierro.tipo, 'suscripcion');
   assert.equal(C.CATALOGO.municion_ilimitada.duracionMs, 24 * 3600e3);

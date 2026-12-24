@@ -102,7 +102,7 @@ export function tic() {
 function textoModo(st) {
   if (!partida.sala) return t('crec.modo.solo');
   const m = Co.coop.modoPartida || Co.coop.modo || 'zonas';
-  return t('crec.modo.' + (['zonas', 'todos', 'equipos'].includes(m) ? m : 'zonas'));
+  return t('crec.modo.' + (['zonas', 'todos', 'equipos', 'infeccion'].includes(m) ? m : 'zonas'));
 }
 
 export function alFin(st) {

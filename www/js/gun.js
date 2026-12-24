@@ -1092,7 +1092,7 @@ function dibujarArma0(ctx, e, espejo) {
   // si el celular fuera el arma. Apaisado: como antes. En la mira (ADS) ambas coinciden
   // con el centro de la pantalla.
   const vert = cam.H > cam.W;
-  F = vert ? Math.min(cam.W * 1.25, cam.H * 0.62) : Math.min(cam.W * 0.9, cam.H * 1.6);
+  F = vert ? Math.min(cam.W * 1.25, cam.H * 0.62) : Math.min(cam.W * 1.0, cam.H * 1.85);
   CXs = cam.W / 2; CYs = cam.H / 2;
   let dt = est.t < 0 ? 1 / 60 : e.t - est.t;
   if (!(dt >= 0)) dt = 0;
@@ -1260,6 +1260,9 @@ function dibujarArma0(ctx, e, espejo) {
   }
   if (expulsaEsc) expulsar('esc', false);
   while (est.expCaer > 0) { est.expCaer--; expulsar('m357', true); }
+
+  // mirando por el visor (mira.js) el arma no se ve: hasta aquí llegan el sonido, la vibración y el casquillo
+  if (e.oculta) { capa3d.activa = false; luzFlash = 0; est.adsPrev = a; luzEscena.k = Math.min(1.4, luzDisparo() * Math.max(1, m.flash)); return; }
 
   // humo que sigue saliendo del cañón caliente después de una ráfaga
   if (est.calor > 0.45 && est.tiro > 0.15 && calidadFx() > 0) {

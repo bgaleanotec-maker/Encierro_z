@@ -113,6 +113,10 @@ export const COBRO = congelar({
     { id: 'aspecto_oxido', tipo: 'permanente', activo: true, orden: 40, clave: 'skinOxido', da: { aspecto: { cuerpo: '#7a4a2a', detalle: '#c46a2e' } } },
     { id: 'aspecto_camuflaje', tipo: 'permanente', activo: true, orden: 41, clave: 'skinCamuflaje', da: { aspecto: { cuerpo: '#4b5a3a', detalle: '#8a8a5c' } } },
     { id: 'aspecto_oro', tipo: 'permanente', activo: true, orden: 42, clave: 'skinOro', da: { aspecto: { cuerpo: '#b8902c', detalle: '#f2d16b' } } },
+    // Sellos de victoria (modos/sello.js): la animación que ve tu rival cuando le ganas. Solo se ven: no dan ventaja.
+    { id: 'sello_sirena', tipo: 'permanente', activo: true, orden: 50, clave: 'selloSirena', da: { sello: 'sirena' } },
+    { id: 'sello_cuarentena', tipo: 'permanente', activo: true, orden: 51, clave: 'selloCuarentena', da: { sello: 'cuarentena' } },
+    { id: 'sello_garra', tipo: 'permanente', activo: true, orden: 52, clave: 'selloGarra', da: { sello: 'garra' } },
   ],
 });
 
@@ -145,17 +149,29 @@ export const FICHAS_PLAY = /* @__PURE__ */ congelar({
     es: { nombre: 'Aspecto Oro', descripcion: 'Acabado dorado para todas tus armas, para siempre. Solo se ve: no da ventaja.' },
     en: { nombre: 'Gold skin', descripcion: 'Gold finish for all your weapons, forever. Looks only: no advantage.' },
   },
+  sello_sirena: {
+    es: { nombre: 'Sello Sirena', descripcion: 'Cuando ganas en Guerra, tu rival ve la alarma del encierro con tu nombre. Para siempre. Solo se ve: no da ventaja.' },
+    en: { nombre: 'Siren seal', descripcion: 'When you win in War, your rival sees the lockdown alarm with your name. Forever. Looks only: no advantage.' },
+  },
+  sello_cuarentena: {
+    es: { nombre: 'Sello Cuarentena', descripcion: 'Cuando ganas en Guerra, la pantalla de tu rival queda clausurada con cintas y tu nombre. Para siempre. Solo se ve: no da ventaja.' },
+    en: { nombre: 'Quarantine seal', descripcion: 'When you win in War, your rival’s screen gets sealed with tape and your name. Forever. Looks only: no advantage.' },
+  },
+  sello_garra: {
+    es: { nombre: 'Sello Garra', descripcion: 'Cuando ganas en Guerra, tres zarpazos rasgan la pantalla de tu rival. Para siempre. Solo se ve: no da ventaja.' },
+    en: { nombre: 'Claw seal', descripcion: 'When you win in War, three claw marks tear your rival’s screen. Forever. Looks only: no advantage.' },
+  },
 });
 
 // ---------------------------------------------------------------------------------------- PRECIOS
 // inicio-precios-referencia
 // Demo web (proveedor simulado o web pública). Siempre se muestra con «Precio de referencia».
 export const PRECIOS_REFERENCIA = congelar({
-  COP: { pase_encierro: 9900, municion_ilimitada: 5000, kit_supervivencia: 5000, aspecto_oxido: 3900, aspecto_camuflaje: 3900, aspecto_oro: 3900 },
-  USD: { pase_encierro: 4.99, municion_ilimitada: 1.99, kit_supervivencia: 1.99, aspecto_oxido: 1.49, aspecto_camuflaje: 1.49, aspecto_oro: 1.49 },
+  COP: { pase_encierro: 9900, municion_ilimitada: 5000, kit_supervivencia: 5000, aspecto_oxido: 3900, aspecto_camuflaje: 3900, aspecto_oro: 3900, sello_sirena: 3900, sello_cuarentena: 3900, sello_garra: 3900 },
+  USD: { pase_encierro: 4.99, municion_ilimitada: 1.99, kit_supervivencia: 1.99, aspecto_oxido: 1.49, aspecto_camuflaje: 1.49, aspecto_oro: 1.49, sello_sirena: 1.49, sello_cuarentena: 1.49, sello_garra: 1.49 },
 });
 // Sugeridos para escribir en Play Console por país (la app no lee esta tabla). pase / paquete
-// (munición y kit) / aspecto. Colombia y el Pase en dólares: decisión de Brian; el resto, sugerencia.
+// (munición y kit) / aspecto (de arma o sello). Los sellos: precio por decidir por Brian; aquí van como los aspectos. Colombia y el Pase en dólares: decisión de Brian; el resto, sugerencia.
 // porConfirmar: no abrir ese país hasta revisarlo (impuesto o moneda).
 export const PRECIOS_PLAY_CONSOLE = /* @__PURE__ */ congelar([
   { pais: 'CO', nombre: 'Colombia', moneda: 'COP', pase: 9900, paquete: 5000, aspecto: 3900 },
@@ -223,7 +239,7 @@ export function revisar(cfg = COBRO, fichas = FICHAS_PLAY) {
       for (const o of p.ofertas || []) if (!ID_PLAN.test(o.id || '')) e.push(`${p.id}: oferta inválida ${o.id}`);
     }
     if (p.tipo === 'consumible' && !(p.horas > 0) && !(p.cargas > 0)) e.push(`${p.id}: consumible sin horas ni cargas`);
-    if (p.tipo === 'permanente' && !(p.da && p.da.aspecto)) e.push(`${p.id}: permanente sin aspecto`);
+    if (p.tipo === 'permanente' && !(p.da && (p.da.aspecto || p.da.sello))) e.push(`${p.id}: permanente sin aspecto ni sello`);
     const f = fichas[p.id];
     if (!f) { e.push(`${p.id}: falta su ficha de Play Console`); continue; }
     for (const l of ['es', 'en']) {

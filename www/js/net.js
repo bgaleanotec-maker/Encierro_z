@@ -69,6 +69,13 @@ export function roomFromUrl() {
   const s = normCode(new URLSearchParams(location.search).get('sala'));
   return s.length >= 4 ? s : null;
 }
+/** El duelo que espera (modos/reto-codigo.js): lo que trae #reto=… (o ?reto=…) en la dirección, o ''. */
+export function retoDeLaUrl(loc = globalThis.location) {
+  try {
+    const m = /[#&]reto=([A-Za-z0-9_-]+)/.exec(loc.hash || '') || /[?&]reto=([A-Za-z0-9_-]+)/.exec(loc.search || '');
+    return m ? m[1] : '';
+  } catch (e) { return ''; }
+}
 export function inviteLink(code) { return `${CONFIG.webUrl.replace(/\/+$/, '')}/?sala=${code}`; }
 /** text opcional (p. ej. traducido). Acepta {link}, {nombre} y {juego}; si no trae {link}, el enlace se agrega al final. */
 export function whatsappUrl(code, playerName, text) {

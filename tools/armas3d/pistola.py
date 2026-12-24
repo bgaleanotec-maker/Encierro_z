@@ -10,6 +10,9 @@ A, LEN = AG.A, AG.LEN
 local, g = AG.local, AG.g
 
 
+_EZ = rotulo('EZ·09', 0.0085)
+
+
 # ------------------------------------------------------------------ corredera
 def corredera(p):
     n = len(p)
@@ -34,6 +37,10 @@ def corredera(p):
     # cañón, guía del resorte y chaflán de la boca
     P.menos(cilindro(p, (0, -0.0150, 0.150), (0, -0.0150, 0.20), 0.0073), 0.0005)
     P.menos(cilindro(p, (0, -0.0268, 0.150), (0, -0.0268, 0.20), 0.0033), 0.0004)
+    # costados claros entre las estrías, con línea roja y rótulo de plantilla
+    lat = (ax > F(0.0088)) & (z > F(0.0385)) & (z < F(0.1262))
+    pinta(P, lat, HUESO, (ACERO,)); pinta(P, lat & (np.abs(y + F(0.0290)) < F(0.0009)), ROJO, (HUESO,))
+    pinta(P, (ax > F(0.0110)) & _EZ(np.where(p[:, 0] < 0, F(0.1180) - z, z - F(0.0500)), y + F(0.0270)), NEGRO, (HUESO,))
     # alza y punto de mira
     s = caja(p, (0, -0.0008, 0.0125), (0.0106, 0.0040, 0.0058), 0.0008)
     s = cruza(s, plano(p, (0, 0.75, -0.66), -0.0042), 0.0004)
@@ -93,6 +100,7 @@ def armazon(p):
     # el hueco para la corredera y el del cargador
     P.menos(caja(p, (0, -0.0140, 0.0900), (0.0129, 0.0184, 0.130), 0.0004))
     P.menos(caja(np.stack([q[:, 0], q[:, 1], q[:, 2]], -1), (0, 0, LEN), (0.0108, 0.0180, 0.0160), 0.002), 0.0008)
+    pinta(P, (y > F(-0.0560)) & (z > F(0.0100)), HUESO, (POLIMERO,)); pinta(P, (z > F(0.1500)) & (((z + y * F(0.9)) / F(0.0095)) % 1 < F(0.5)), NEGRO, (HUESO,))
     # palanca, retén del cargador y pasadores
     P.mas(caja(p, (-0.0126, -0.0365, 0.0760), (0.0012, 0.0024, 0.0165), 0.0009), ACERO)
     P.mas(caja(p, (-0.0137, -0.0350, 0.0640), (0.0012, 0.0016, 0.0050), 0.0008), ACERO, 0.0006)

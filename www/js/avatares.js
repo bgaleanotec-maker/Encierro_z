@@ -3,6 +3,7 @@
 // maquetar(av, a, d): a = ángulo relativo a la cámara (mismo marco que los zombis), d = distancia en metros.
 // Deja en av las formas de impacto en pantalla: cabeza (hx, hy, hr) y cuerpo (bx0, by0, bx1, by1).
 import { sombraPiso } from './enemies.js';
+import { placas } from './cubrirse.js';
 import { cam, proyectar, direccionPantalla, OJO } from './world.js';
 
 export const ALTO = 1.8;
@@ -28,9 +29,11 @@ export function maquetar(av, a, d) {
   return true;
 }
 
-/** ¿El punto de pantalla (px, py) da en el avatar? Devuelve 'cabeza', 'cuerpo' o ''. */
+const PARAPETO = 1.12, ANCHO_PARAPETO = 0.62; // m: la barricada de quien se cubre (alto y media anchura)
+/** ¿El punto de pantalla (px, py) da en el avatar? Devuelve 'cabeza', 'cuerpo', 'cubierta' (dio en su barricada) o ''. */
 export function impacto(av, px, py) {
   if (!av.vis) return '';
+  if (av.cub) return Math.abs(px - av.sx) <= ANCHO_PARAPETO * av.u && py <= av.sy && py >= av.sy - PARAPETO * av.u ? 'cubierta' : '';
   const dx = px - av.hx, dy = py - av.hy;
   if (dx * dx + dy * dy <= av.hr * av.hr) return 'cabeza';
   if (px >= av.bx0 && px <= av.bx1 && py >= av.by0 && py <= av.by1) return 'cuerpo';
@@ -70,10 +73,22 @@ function rr(ctx, x, y, w, h, r) {
 /**
  * o: { color, nombre, hp (0-100), frente (true: me mira), lado (-1/1: hacia dónde apunta el arma),
  *      golpe (acaba de confirmar un impacto), senal (texto: '' o "sin señal"),
+ *      cub (0-1: agachado detrás de su barricada),
  *      rel (rumbo respecto a mirarme), vx, vz (m/s, a su derecha y hacia su frente), flash, muerto, tm (0-1 caída), inv (invulnerable), t (tiempo), enemigo, paso (0-1 animación) }
  */
 export function dibujar(ctx, av, o) {
   if (!av.vis) return;
+  if (!(o.cub > 0.02) || o.muerto) { figura(ctx, av, o); if (!o.muerto && o.nombre) etiqueta(ctx, av, o); return; }
+  const u = av.u, w = ANCHO_PARAPETO * 2 * u, h = PARAPETO * u * o.cub;
+  ctx.save(); // se agacha: baja y el piso lo tapa
+  ctx.beginPath(); ctx.rect(av.sx - 3 * u, av.sy - 4 * u, 6 * u, 4 * u); ctx.clip();
+  ctx.translate(0, 0.72 * u * o.cub);
+  figura(ctx, av, o);
+  ctx.restore();
+  placas(ctx, av.sx - w / 2, av.sy - h, w, h, u / 260, 1, 1);
+  if (o.nombre) etiqueta(ctx, av, o);
+}
+function figura(ctx, av, o) {
   const u = av.u, x = av.sx, y = av.sy;
   const color = o.color || '#3b82f6';
   ctx.save();
@@ -86,7 +101,6 @@ export function dibujar(ctx, av, o) {
   if (capaAvatar.pintar && capaAvatar.pintar(ctx, av)) { // la figura 3D trae su propia sombra
     const b = o.flash && !o.muerto && capaAvatar.boca ? capaAvatar.boca(av) : null; if (b) fogonazo(ctx, b, Math.round((o.t || 0) * 30) + 1);
     ctx.restore();
-    if (!o.muerto && o.nombre) etiqueta(ctx, av, o);
     return;
   }
   // sombra
@@ -170,10 +184,9 @@ export function dibujar(ctx, av, o) {
   ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, 0.02 * u);
   rr(ctx, -0.27 * u, -1.49 * u, 0.54 * u, 0.64 * u, 0.1 * u); ctx.stroke();
   ctx.restore();
-  if (!o.muerto && o.nombre) etiqueta(ctx, av, o);
 }
 
-function etiqueta(ctx, av, o) {
+export function etiqueta(ctx, av, o) {
   const x = av.sx, y = av.sy - 1.95 * av.u - 6;
   const fs = Math.round(Math.max(11, Math.min(16, 9 + av.u * 0.035)));
   ctx.save();

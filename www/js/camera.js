@@ -347,6 +347,48 @@ export function revisarSalud(video, dt, sinBrillo) {
 }
 
 // Con poca luz: pedir a la cámara exposición automática, más compensación y más brillo, si los ofrece.
+// Cada applyConstraints reemplaza lo pedido antes: si el zoom, la linterna y la exposición van por separado, una borra a
+// la otra. Aquí se suman y se piden juntas.
+let pedido = { pista: null, todo: {} };
+/** Suma ajustes (torch, zoom, exposición...) a los que ya tiene la pista y los pide. Devuelve la promesa de applyConstraints. */
+export function ajustarPista(pista, algo) {
+  if (pedido.pista !== pista) pedido = { pista, todo: {} };
+  const junto = Object.assign({}, pedido.todo, algo), mio = pedido;
+  return Promise.resolve().then(() => pista.applyConstraints({ advanced: [junto] })).then((r) => { Object.assign(mio.todo, algo); return r; });
+}
+
+// Zoom de la cámara para la mira (mira.js). max: aumentos que ofrece esta cámara (1 = no tiene). puesto: el que ya se ve.
+export const zoomCamara = { max: 1, puesto: 1, quiere: 1, ms: 0, fallos: 0, cambios: 0 };
+let zc = { pista: null, base: 1, tope: 1, ocupado: false };
+function pistaZoom() {
+  const p = camara.stream && camara.stream.getVideoTracks ? camara.stream.getVideoTracks()[0] : null;
+  if (p !== zc.pista) { zc = { pista: p, base: 1, tope: 1, ocupado: false }; Object.assign(zoomCamara, { max: 1, puesto: 1, quiere: 1, fallos: 0 }); }
+  if (p && zc.tope === 1 && zoomCamara.fallos < 2 && typeof p.getCapabilities === 'function') { // las capacidades llegan un momento después
+    try { const c = p.getCapabilities().zoom, s = p.getSettings ? p.getSettings().zoom : 0; if (c && c.max > c.min) { zc.base = s > 0 ? s : Math.max(1, c.min); zc.tope = c.max; zoomCamara.max = c.max / zc.base; } } catch (e) { /* sin zoom */ }
+  }
+  return p;
+}
+/** Pide k aumentos sobre la imagen normal. La imagen cambia cuando la cámara responde: zoomCamara.puesto lo dice. */
+export async function pedirZoom(k) {
+  const p = pistaZoom(); zoomCamara.quiere = p && zoomCamara.max > 1 ? Math.min(zoomCamara.max, Math.max(1, k)) : 1;
+  if (!p || zc.ocupado || zoomCamara.max <= 1) return;
+  const mio = zc; mio.ocupado = true;
+  while (mio === zc && Math.abs(zoomCamara.quiere - zoomCamara.puesto) > 0.01) {
+    const q = zoomCamara.quiere, t0 = performance.now();
+    try { await ajustarPista(p, { zoom: q * mio.base }); await cuadroNuevo(); } catch (e) { if (mio === zc) { zoomCamara.max = 1; zoomCamara.quiere = 1; zoomCamara.fallos = 9; if (q > 1) zoomCamara.puesto = 1; } break; }
+    if (mio !== zc) break;
+    zoomCamara.puesto = q; zoomCamara.cambios++; zoomCamara.ms += (performance.now() - t0 - zoomCamara.ms) * (zoomCamara.cambios > 1 ? 0.4 : 1);
+  }
+  mio.ocupado = false;
+}
+/** ¿Tiene zoom esta cámara? Lo mira sin pedir nada. */
+export function revisarZoom() { pistaZoom(); return zoomCamara.max; }
+// La cámara ya aceptó, pero en pantalla sigue un cuadro viejo: se espera al siguiente.
+function cuadroNuevo() {
+  const v = typeof document !== 'undefined' && document.getElementById('cam');
+  return new Promise((res) => { const r = setTimeout(res, 120); if (v && v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => { clearTimeout(r); res(); }); });
+}
+
 // Se intenta dos veces como mucho por cámara abierta (cada intento puede reiniciar el enfoque).
 const expo = { intentos: 0, pendiente: false, subida: false };
 const EV_MAX = 2;            // más compensación solo agrega ruido
@@ -360,7 +402,7 @@ function normalizarExposicion(video) {
   if (c.exposureCompensation) pedir.exposureCompensation = 0;
   if (c.brightness && c.brightness.max > c.brightness.min) pedir.brightness = (c.brightness.min + c.brightness.max) / 2;
   expo.subida = false; expo.intentos = 0; expo.pendiente = true;
-  Promise.resolve().then(() => pista.applyConstraints({ advanced: [pedir] })).catch(() => {}).then(() => { expo.pendiente = false; salud.exposicion = 0; });
+  ajustarPista(pista, pedir).catch(() => {}).then(() => { expo.pendiente = false; salud.exposicion = 0; });
 }
 function mejorarExposicion(video) {
   if (expo.intentos >= 2 || expo.pendiente) return;
@@ -377,7 +419,7 @@ function mejorarExposicion(video) {
   expo.intentos++;
   if (!Object.keys(pedir).length) return;
   expo.pendiente = true;
-  Promise.resolve().then(() => pista.applyConstraints({ advanced: [pedir] }))
+  ajustarPista(pista, pedir)
     .then(() => { salud.exposicion = expo.intentos; expo.subida = true; })
     .catch(() => { /* el celular no lo acepta: queda el brillo en pantalla de luz.js */ })
     .then(() => { expo.pendiente = false; });

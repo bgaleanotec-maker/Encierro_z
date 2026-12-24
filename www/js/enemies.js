@@ -81,13 +81,20 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.vis = false;
   e.ropa = (Math.random() * 3) | 0;
   e.tilt = (Math.random() - 0.5) * 0.35;
-  e.pacifico = false;
+  e.pacifico = false; e.titere = false;
   e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false;
   e.pierna = false; e.brazo = false; // heridas por zona (combate v2): cojea / pega más suave
   e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
   e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
   e.rag = null;          // muñeco de 3 puntos mientras cae (fisica-juego.js); false = sin cupo
   enemigos.push(e);
+  return e;
+}
+
+/** Zombi que lleva otro jugador (Infección): infeccion.js le pone a, d y fase; aquí solo se anima, se dibuja y cae. */
+export function titere() {
+  const e = generar('walker', 0, 0, 10, 10);
+  if (e) { e.titere = true; e.entra = 0; }
   return e;
 }
 
@@ -105,6 +112,13 @@ export function actualizar(dt, t, cb, pacificos) {
       }
       e.tm += dt;
       if (e.tm > 1.7) { enemigos.splice(i, 1); if (e.rag) FJ.soltarCaida(e.rag); e.rag = null; pool.push(e); }
+      continue;
+    }
+    if (e.titere) {
+      if (e.golpe > 0) e.golpe -= dt;
+      if (e.lunge > 0) e.lunge -= dt;
+      e.gem -= dt;
+      if (e.gem <= 0) { e.gem = 3 + Math.random() * 4; if (e.d < 24) cb.gemido(e, Math.sin(wrap(e.a - cam.yaw)), 0.5 * (1 - e.d / 26)); }
       continue;
     }
     if (e.kvx || e.kvz) empujar(e, dt);
@@ -151,10 +165,10 @@ export function actualizar(dt, t, cb, pacificos) {
   // separación simple para que no se encimen
   for (let i = 0; i < enemigos.length; i++) {
     const a = enemigos[i];
-    if (a.muerto) continue;
+    if (a.muerto || a.titere) continue;
     for (let j = i + 1; j < enemigos.length; j++) {
       const b = enemigos[j];
-      if (b.muerto) continue;
+      if (b.muerto || b.titere) continue;
       if (Math.abs(a.d - b.d) > 0.9) continue;
       const da = wrap(a.a - b.a);
       const sep = (a.T.ancho + b.T.ancho) * 0.6 / Math.max(1.5, (a.d + b.d) * 0.5);
@@ -206,7 +220,7 @@ function caer(e) {
 
 // Nunca más lejos que la pared del cuarto (modo cámara).
 function limitar(e) {
-  if (!mundo.sala || !mundo.limite) return;
+  if (!mundo.sala || !mundo.limite || e.titere) return;
   const lim = mundo.limite(e.a);
   if (e.d > lim) e.d = lim;
 }
@@ -253,7 +267,7 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
   let hits = 0;
   for (let i = enemigos.length - 1; i >= 0 && hits < perfora; i--) { // cerca -> lejos
     const e = enemigos[i];
-    if (e.muerto || !e.vis || e.pacifico) continue;
+    if (e.muerto || !e.vis || e.pacifico || e.titere) continue;
     const dx = px - e.hx, dy = py - e.hy;
     const cabeza = dx * dx + dy * dy <= e.hr * e.hr;
     const cuerpo = !cabeza && px >= e.bx0 && px <= e.bx1 && py >= e.by0 && py <= e.by1;

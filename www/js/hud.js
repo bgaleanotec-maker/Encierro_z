@@ -16,6 +16,7 @@ export function iniciarHud() {
     alerta: $('alerta'), caido: $('caido'), dolor: $('dolor'),
     comp: $('companero'), compNombre: $('compNombre'), compVida: $('compVida'), compBajas: $('compBajas'),
     compEstado: $('compEstado'), compPunto: $('compPunto'), equipo: $('equipoPuntos'),
+    disparar: $('btnDisparar'), aumento: $('btnAumento'),
     ayuda: $('btnAyuda'), global: $('avisoGlobal'),
     vidasIco: $('vidasIco'), heridasIco: $('heridasIco'), feed: $('killFeed'),
     reap: $('reaparicion'), reapT: $('reapTitulo'), reapS: $('reapSub'), reapV: $('reapVidas'), observar: $('btnObservar'),
@@ -47,6 +48,7 @@ export function hudVida(hp, max) {
   ult.vida = v;
   el.vidaTexto.textContent = String(v);
   el.vidaRelleno.style.transform = `scaleX(${Math.max(0, v / max)})`;
+  el.vidaRelleno.classList.toggle('poca', v < max * 0.3);
 }
 
 export function hudPuntos(p, mult) {
@@ -59,9 +61,12 @@ export function hudOleada(n, quedan) {
   set('quedan', el.quedan, quedan === 1 ? t('hud.queda1') : t('hud.quedan', { n: quedan }));
 }
 
-export function hudArmas(inv, cur, oleada, app, libre) {
+/** armas: ids que deja usar el modo (las demás no se muestran), o nada si se pueden todas. */
+export function hudArmas(inv, cur, oleada, app, libre, armas) {
   for (let i = 0; i < inv.length; i++) {
-    const w = inv[i], s = el.slots[i];
+    const w = inv[i], s = el.slots[i], fuera = !!armas && !armas.includes(w.def.id);
+    if (!!s.b.hidden !== fuera) s.b.hidden = fuera;
+    if (fuera) continue;
     const disp = disponibilidad(w.def, oleada, app);
     let txt;
     if (disp === 'app') txt = t('hud.soloApp');
@@ -90,8 +95,28 @@ export function hudMunicion(w, libre) {
   set('cargador', el.cargador, libre ? '∞' : String(w.cargador));
   set('reserva', el.reserva, libre ? '' : `/ ${w.reserva === Infinity ? '∞' : w.reserva}`);
   const bajo = !libre && w.cargador <= Math.ceil(w.def.cargador * 0.25);
-  if (ult.bajo !== bajo) { ult.bajo = bajo; el.cargador.classList.toggle('bajo', bajo); }
+  if (ult.bajo !== bajo) { ult.bajo = bajo; el.cargador.classList.toggle('bajo', bajo); el.disparar.classList.toggle('poca', bajo); }
+  // las balas van alrededor de DISPARAR: un trazo por bala
+  const tot = libre ? 1 : w.def.cargador, k = `${tot}|${libre ? 1 : w.cargador}`;
+  if (ult.anillo !== k) { ult.anillo = k; el.disparar.style.setProperty('--tot', String(tot)); el.disparar.style.setProperty('--bal', String(libre ? 1 : w.cargador / tot)); }
 }
+
+/** Mirando por el visor (mira.js) la pantalla queda limpia. aum: aumentos puestos (0 = no está mirando). */
+export function hudMira(aum) {
+  if (!el || ult.mira === aum) return;
+  if (!ult.mira !== !aum && document.body) document.body.classList.toggle('en-mira', !!aum);
+  ult.mira = aum; if (aum) el.aumento.textContent = aum + '×';
+}
+
+function clase(c, on) { if (typeof document !== 'undefined' && document.body && document.body.classList) document.body.classList.toggle(c, on); }
+/** Infección: soy zombi. Se quitan armas, granadas y vendas, y DISPARAR pasa a ATACAR. */
+export function hudZombi(on) {
+  if (!el || !!ult.zombi === !!on) return;
+  ult.zombi = !!on; clase('soy-zombi', !!on);
+  const s = el.disparar.querySelector('small'); if (s) s.textContent = t(on ? 'inf.atacar' : 'hud.disparar');
+}
+/** Modos sin granadas ni bengalas (el duelo que espera). */
+export function hudSinGranadas(on) { clase('sin-granadas', !!on); }
 
 let tAviso = 0, tBanner = 0, tAlerta = 0, tGlobal = 0;
 export function hudAviso(txt, ms) {
@@ -149,7 +174,7 @@ export function hudCompanero(p, equipo) {
 }
 
 export function mostrarHud(on) { el.hud.hidden = !on; }
-export function resetHud() { for (const k in ult) delete ult[k]; for (const s of el.slots) s.k = ''; }
+export function resetHud() { const z = ult.zombi; for (const k in ult) delete ult[k]; ult.zombi = z; for (const s of el.slots) s.k = ''; }
 
 // ------------------------------------------------------------ vidas, heridas y equipo
 function corazones(n, max) {

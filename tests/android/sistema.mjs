@@ -1,9 +1,9 @@
 // Segundo plano, pantalla encendida, permiso real y salida a WhatsApp. Uso: node tests/android/sistema.mjs
 import { montar, ok, mod, el, espera } from './comun.mjs';
-let camaraOk = true, sala = '';
+let camaraOk = true, sala = '', reto = '';
 const M = montar({
   nativo: true, storage: { 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true, avisoLuz: true }), 'sv.record.v1': '100', 'sv.recordPendiente.v1': '900' },
-  responder: (p, m) => (m === 'enlace' ? { sala } : m === 'estado' ? { camara: camaraOk, cierres: [], cierreWeb: 0 } : {}),
+  responder: (p, m) => (m === 'enlace' ? { sala, reto } : m === 'estado' ? { camara: camaraOk, cierres: [], cierreWeb: 0 } : {}),
 });
 let abiertas = 0, paradas = 0;
 navigator.mediaDevices = { getUserMedia: async () => { abiertas++; const p = { stop() { paradas++; }, addEventListener() {}, getSettings: () => ({}), label: 'camera2 0, facing back' }; return { getTracks: () => [p], getVideoTracks: () => [p] }; } };
@@ -36,6 +36,14 @@ ok(P.decidir({ usaCamara: true, hayApi: true, estado: 'prompt', explicadoSesion:
 sala = 'K7QXM'; G.estado = 'titulo'; S.mostrar('pTitulo'); M.ocultar(true); M.ocultar(false); await espera(20);
 ok(S.pantallaActual() === 'pNombre', 'un enlace de invitación tocado en WhatsApp lleva a la sala');
 ok(/^intent:\/\/encierro-z\.onrender\.com\/\?sala=K7QXM#Intent;scheme=https;package=com\.encierroz\.juego;.*;end$/.test(Sis.urlEnApp('K7QXM')), 'dirección para abrir la app desde Chrome');
+
+sala = ''; { // un duelo que espera (modos/reto.js)
+  const Cod = await mod('js/modos/reto-codigo.js');
+  reto = Cod.codificar({ id: 1, nombre: 'Leo', esc: 0, pen: 0, sello: 0, pos: Array.from({ length: 40 }, (_, i) => [i / 20, -6, 0]), tiros: [[1, 0, 0, 1.2]] });
+  G.estado = 'titulo'; S.mostrar('pTitulo'); M.ocultar(true); M.ocultar(false);
+  for (let i = 0; i < 40 && S.pantallaActual() !== 'pReto'; i++) await espera(25);
+  ok(S.pantallaActual() === 'pReto', 'y el enlace de un reto abre ese reto'); reto = '';
+}
 
 // salida a otras apps
 let ventanas = 0; globalThis.open = () => { ventanas++; return null; };

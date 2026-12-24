@@ -26,7 +26,7 @@ import java.util.Locale;
  * Lo usa www/js/puente.js con Capacitor.nativePromise('Sistema', método, datos):
  *   pantalla({ encendida })  no deja apagar la pantalla (solo mientras se juega o hay sala)
  *   estado()                 permiso real de la cámara y por qué se cerró la app la última vez
- *   enlace()                 código de sala del enlace que abrió la app; se entrega una sola vez
+ *   enlace()                 código de sala, o reto, del enlace que abrió la app; se entrega una sola vez
  *   ajustesApp()             abre los ajustes de la app (cuando la cámara quedó bloqueada)
  */
 @CapacitorPlugin(name = "Sistema")
@@ -36,6 +36,7 @@ public class SistemaPlugin extends Plugin {
     static final String CLAVE_CIERRE_WEB = "cierre_web";
 
     private static String salaPendiente = "";
+    private static String retoPendiente = "";
 
     /** Código de sala de un enlace https://sitio/?sala=XXXXX, o "" si no es una invitación válida. */
     static String salaDe(Intent intent) {
@@ -50,9 +51,24 @@ public class SistemaPlugin extends Plugin {
         return sala.length() >= 4 && sala.length() <= 8 ? sala : "";
     }
 
+    /** Reto de un enlace https://sitio/#reto=XXXX (o ?reto=XXXX), o "". El juego lo valida al leerlo (reto-codigo.js). */
+    static String retoDe(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) return "";
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return "";
+        Uri u = intent.getData();
+        if (u == null || !u.isHierarchical() || !"https".equals(u.getScheme())) return "";
+        String reto = u.getQueryParameter("reto");
+        String f = u.getFragment();
+        if (reto == null && f != null && f.startsWith("reto=")) reto = f.substring(5);
+        if (reto == null) return "";
+        return reto.length() <= 1800 && reto.matches("[A-Za-z0-9_-]+") ? reto : "";
+    }
+
     static void recibirEnlace(Intent intent) {
         String sala = salaDe(intent);
         if (!sala.isEmpty()) salaPendiente = sala;
+        String reto = retoDe(intent);
+        if (!reto.isEmpty()) retoPendiente = reto;
     }
 
     /** El proceso que dibuja el juego murió (casi siempre por falta de memoria). Queda anotado en el celular. */
@@ -79,7 +95,9 @@ public class SistemaPlugin extends Plugin {
     public void enlace(PluginCall call) {
         JSObject r = new JSObject();
         r.put("sala", salaPendiente);
+        r.put("reto", retoPendiente);
         salaPendiente = "";
+        retoPendiente = "";
         call.resolve(r);
     }
 

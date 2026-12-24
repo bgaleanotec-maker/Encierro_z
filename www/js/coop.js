@@ -1,6 +1,7 @@
 // Salas de 2 a 8 jugadores: sesión de red, sala de espera y reparto de mensajes a los modos.
 // Modos: 'zonas' (cooperativo: liberar zonas, www/js/modos/zonas.js),
 //        'todos' (todos contra todos) y 'equipos' (www/js/modos/versus.js). 'mixto' = zombis también en versus.
+//        'infeccion' (de 3 en adelante: quien cae vuelve como zombi; versus.js + modos/infeccion.js),
 //        'cuarto' (guerra en el mismo cuarto, personas reales: versus.js + modos/guerra-cuarto.js), con reglas
 //        'todos' | 'equipos'.
 // Cada jugador está en su propio lugar y ve su propia cámara; el mundo compartido es virtual.
@@ -14,8 +15,11 @@ import * as Zonas from './modos/zonas.js';
 import * as Versus from './modos/versus.js';
 import * as Esc from './escenarios.js';
 import * as Cuarto from './modos/guerra-cuarto.js';
+import { MINIMO as MINIMO_INFECCION } from './modos/infeccion.js';
+import * as Pen from './modos/penitencias.js';
 
-export const MODOS = ['zonas', 'todos', 'equipos', 'cuarto'];
+export const MODOS = ['zonas', 'todos', 'equipos', 'cuarto', 'infeccion'];
+const aDistancia = (m) => m === 'todos' || m === 'equipos' || m === 'infeccion'; // Guerra a distancia: se puede volver tras recargar
 export const TIEMPOS = [180, 300, 600]; // s (guerra)
 export const RADIOS = [1.5, 2, 3];      // m (guerra en el cuarto: radio del área alrededor de la marca)
 const tiempoValido = (s) => (TIEMPOS.includes(s | 0) ? s | 0 : Versus.TIEMPO);
@@ -38,6 +42,7 @@ export const coop = {
   s: null, host: false, nombre: 'Jugador', codigo: '', myId: '',
   modo: 'zonas', mixto: false, max: MAX_JUGADORES, // opciones de la sala (las decide el anfitrión)
   vidas: 3, // versus: vidas por jugador (0 = sin límite, gana por bajas)
+  pen: 'ninguna', // Guerra: «el que pierde…» (modos/penitencias.js)
   reglas: 'todos', tiempo: 300, radio: 2, det: false, // guerra: reglas del cuarto, duración (s), área (m), detección
   modoPartida: '', enPartida: false, listo: false, anfitrionSalio: false,
   jugadores: new Map(), // los demás (sin mí), en orden de llegada
@@ -72,7 +77,7 @@ export function vueltaPendiente() {
 
 // Al cerrar o recargar, la nota queda al día (con la pestaña atrás, el reloj del juego casi no corre).
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', () => {
-  if (coop.s && !coop.anfitrionSalio && coop.enPartida && (coop.modoPartida === 'todos' || coop.modoPartida === 'equipos')) anotarVuelta();
+  if (coop.s && !coop.anfitrionSalio && coop.enPartida && aDistancia(coop.modoPartida)) anotarVuelta();
 });
 
 let intervalo = 0;
@@ -141,6 +146,7 @@ function ponerGuerra(o) {
   if ('tiempo' in o) coop.tiempo = tiempoValido(o.tiempo);
   if ('radio' in o) coop.radio = radioValido(o.radio);
   if ('det' in o) coop.det = !!o.det;
+  if ('pen' in o) coop.pen = Pen.valida(o.pen);
 }
 
 export function enlace() { return coop.codigo ? net.inviteLink(coop.codigo) : ''; }
@@ -166,7 +172,7 @@ function mensajeSala() {
   for (const p of coop.jugadores.values()) listos[p.id] = !!p.listo;
   return {
     t: 'sala', modo: coop.modo, mixto: coop.mixto, max: coop.max, vidas: coop.vidas, esc: Esc.idActual(), listos,
-    reglas: coop.reglas, tiempo: coop.tiempo, radio: coop.radio, det: coop.det,
+    reglas: coop.reglas, tiempo: coop.tiempo, radio: coop.radio, det: coop.det, pen: coop.pen,
   };
 }
 /** Anfitrión: cambia modo / mixto de la sala y avisa a todos. */
@@ -294,7 +300,7 @@ function latido() {
   for (const f of coop.jugadores.values()) f.lento = f.conectado && ahora - f.visto > 2500;
   pasoLatido++;
   // también en la pantalla final: quien recarga ahí vuelve a la sala
-  if (coop.enPartida && pasoLatido % 16 === 0 && (coop.modoPartida === 'todos' || coop.modoPartida === 'equipos') && G.estado !== 'titulo') anotarVuelta();
+  if (coop.enPartida && pasoLatido % 16 === 0 && aDistancia(coop.modoPartida) && G.estado !== 'titulo') anotarVuelta();
   if (!coop.enPartida || (G.estado !== 'juego' && G.estado !== 'pausa')) return;
   if (coop.modoPartida === 'zonas') { if (pasoLatido % 2 === 0) Zonas.latido(); }
   else Versus.latido();
@@ -393,10 +399,13 @@ function empezarLocal(m) {
 }
 
 let inicio = null; // lo que se mandó al empezar esta partida (para quien recarga)
-/** Anfitrión pulsa "Empezar". Devuelve false si aún no hay nadie más en la sala. */
+/** Cuántos jugadores pide el modo de la sala. */
+export function minimo() { return coop.modo === 'infeccion' ? MINIMO_INFECCION : 2; }
+export function alcanzan() { return conectado() && total() >= minimo(); }
+/** Anfitrión pulsa "Empezar". Devuelve false si aún faltan jugadores en la sala. */
 export function empezar() {
   if (!coop.host || !coop.s) return false;
-  if (!conectado()) return false;
+  if (!alcanzan()) return false;
   coop.s.setLocked(true);
   const m = { t: 'start', modo: coop.modo, mixto: coop.mixto, wave: 1, esc: Esc.idActual() };
   if (coop.modo === 'zonas') m.q = Zonas.cuota(1, total());
@@ -405,9 +414,10 @@ export function empezar() {
     Object.assign(m, Versus.preparar(coop.reglas, eq), { vidas: coop.vidas, tiempo: coop.tiempo, reglas: coop.reglas, det: coop.det, mixto: false },
       Cuarto.preparar(Object.keys(eq), coop.radio, coop.reglas === 'equipos' ? eq : null));
   } else Object.assign(m, Versus.preparar(coop.modo, repartoEquipos()), { vidas: coop.vidas, tiempo: coop.tiempo });
+  if (coop.modo !== 'zonas') m.pen = coop.pen;
   inicio = m;
   // en el cuarto hay que volver a sincronizar la posición y en Zombis el estado de la zona: ahí, como siempre
-  coop.s.guardarPuesto(coop.modo === 'todos' || coop.modo === 'equipos' ? PUESTO_MS : 0);
+  coop.s.guardarPuesto(aDistancia(coop.modo) ? PUESTO_MS : 0);
   enviar(m);
   empezarLocal(m);
   return true;

@@ -58,6 +58,7 @@
 <link rel="modulepreload" href="js/crecimiento/permisos.js">
 <link rel="modulepreload" href="js/crecimiento/post-partida.js">
 <link rel="modulepreload" href="js/crecimiento/reto-diario.js">
+<link rel="modulepreload" href="js/cubrirse.js">
 <link rel="modulepreload" href="js/cuenta.js">
 <link rel="modulepreload" href="js/deteccion/personas.js">
 <link rel="modulepreload" href="js/enemies.js">
@@ -82,6 +83,8 @@
 <link rel="modulepreload" href="js/modos/duelo.js">
 <link rel="modulepreload" href="js/modos/guerra-cuarto-calculo.js">
 <link rel="modulepreload" href="js/modos/guerra-cuarto.js">
+<link rel="modulepreload" href="js/modos/infeccion.js">
+<link rel="modulepreload" href="js/modos/penitencias.js">
 <link rel="modulepreload" href="js/modos/qr.js">
 <link rel="modulepreload" href="js/modos/registro.js">
 <link rel="modulepreload" href="js/modos/tarjeta.js">
@@ -157,6 +160,7 @@
     <button id="btnRecargar" class="btn-control recargar" aria-label="Recargar" data-i18n-aria="hud.recargar"><span class="recarga-ico"></span></button>
     <button id="btnGranada" class="btn-equipo granada" aria-label="Granada (mantén y suelta para lanzar)" data-i18n-aria="equipo.granadaAria"><span class="ico-granada"></span><b id="granadasN">2</b></button>
     <button id="btnBengala" class="btn-equipo bengala" aria-label="Bengala" data-i18n-aria="equipo.bengalaAria"><span class="ico-bengala"></span><b id="bengalasN">1</b></button>
+    <button id="btnAumento" class="btn-control aumento" aria-label="Cambiar aumento de la mira" data-i18n-aria="mira.aumento">4×</button>
     <button id="btnDisparar" class="btn-control disparar" aria-label="Disparar" data-i18n-aria="hud.dispararAria"><span class="gatillo-ico"></span><small data-i18n="hud.disparar">DISPARAR</small></button>
   </div>
 </div>
@@ -251,6 +255,11 @@
     <a id="btnDescargar" class="btn primario grande" target="_blank" rel="noopener" data-i18n="app.descargar">Descargar la app</a>
     <button id="btnAppCerrar" class="btn texto" data-i18n="app.ahoraNo">Ahora no</button>
   </div>
+</section>
+
+<!-- El duelo que espera: el contenido lo pone www/js/modos/reto-ui.js -->
+<section id="pReto" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="retoTitulo" hidden>
+  <div class="tarjeta" id="retoCaja"><h2 id="retoTitulo">…</h2></div>
 </section>
 
 <!-- Sin la app (web pública): presentación sin enlace de sala y descarga al terminar (www/js/invitado.js) -->

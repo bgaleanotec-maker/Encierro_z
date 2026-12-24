@@ -33,7 +33,26 @@ node empacar-personaje.mjs ../../www/modelos/zombi/zombi.glb TRABAJO_ZOMBI cabez
 - **Otra ropa:** un nombre más en `VARIANTES` y sus colores en `tono()`. **Otra cara:** un archivo como `zombi_b.py`, con solo la cabeza.
 - El empacador deja tres niveles de detalle en el mismo archivo.
 
+## Manos del zombi (Infección)
+
+```
+python mallas.py garra TRABAJO
+python hornear.py garra TRABAJO 1024 0 zombi
+python empacar_garra.py TRABAJO ../../www/modelos/garras/garras.glb      # GLB sin librerías
+GL=... xvfb-run -a node foto-garra.mjs garra.png                         # foto de respaldo; guardarla como www/modelos/garras/garra.webp
+```
+
+- `garra.py` tiene la forma, los huesos de cada dedo, las heridas y los colores. `cerrada()` hace la postura de dedos cerrados que el juego mezcla.
+- Los gestos (reposo, acecho, carga y zarpazo) son listas de números en `www/js/modos/garras.js`.
+- El archivo actual se hizo con versiones propias y mínimas de `marching_cubes`, `xatlas` y el simplificador, porque esas librerías no estaban en el equipo. Con las de la lista de arriba debería salir igual, con otro acomodo de la textura; falta comprobarlo.
+
 ## Capturas y medidas
 
 - `capturas.mjs` (armas) y `capturas-figuras.mjs` (zombis y rival) sacan antes y después sin navegador; necesitan el paquete `gl` y `xvfb-run`.
 - `medir.mjs` compara la fluidez en simulación con el dibujo de siempre y con el 3D (`ARMA=rifle`).
+- `capturas-juego.mjs` saca el juego como se ve en la mano, de lado o de pie, con cámara, rivales y mira. Con `VIDEO=1` hace un guion fijo de 9 segundos, cuadro por cuadro. `R=/otra/copia` captura otra versión con la misma escena.
+
+## Pintura y rótulos
+
+- La pintura clara es el material `HUESO` de `comun.py`; `pinta()` marca dónde va y `rotulo()` escribe el código de cada arma (EZ·17, EZ·09, EZ·12). Son códigos inventados: nada de nombres ni siluetas de marcas reales.
+- El vidrio de la mira es `VIDRIO`, con reflejo de verde a ámbar. Los colores de cada material están en `tono()` (`hornear.py`).

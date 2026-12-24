@@ -73,3 +73,18 @@ body.zurdo .bengala { right: auto; left: calc(8% + 144px); }
   .kill-feed { top: calc(158px + var(--sa-t)); left: calc(10px + var(--sa-l)); font-size: 12px; }
   .reaparicion { top: 36%; width: min(86vw, 360px); }
 }
+
+/* Infección: siendo zombi no hay armas, granadas ni vendas; DISPARAR pasa a ATACAR */
+body.soy-zombi #barraArmas, body.soy-zombi .municion, body.soy-zombi #btnRecargar, body.soy-zombi #btnApuntar, body.soy-zombi #btnAumento,
+body.soy-zombi .hud-cura, body.soy-zombi #btnGranada, body.soy-zombi #btnBengala,
+body.sin-granadas #btnGranada, body.sin-granadas #btnBengala { display: none; }
+body.soy-zombi #btnDisparar { border-color: #9be36b; }
+#barraArmas .arma[hidden] { display: none; }
+/* Penitencia y marcador del duelo que espera */
+.tarjeta p.md-paga { margin: 4px 0; color: #ffcf7a; font-weight: 800; }
+.tarjeta p.nota { font-size: 13px; opacity: .85; }
+.reto-marca { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.reto-marca span { display: grid; min-width: 84px; }
+.reto-marca b { font-size: 52px; line-height: 1; font-weight: 900; color: var(--texto); }
+.reto-marca i { font-size: 30px; font-style: normal; }
+#retoCaja input { font: inherit; }

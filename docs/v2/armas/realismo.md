@@ -24,15 +24,16 @@ Armas en 3D (archivo GLB) con Three.js, que el proyecto ya trae para el modo AR.
 
 | | Archivo | Antes (normal + 4 GB o menos) | Triángulos con todas sus piezas |
 |---|---|---|---|
-| Pistola | 404 KB | 684 KB + 432 KB | 17.280 |
-| Escopeta | 494 KB | 810 KB + 510 KB | 22.146 |
-| Rifle | 521 KB | 853 KB + 530 KB | 23.292 |
-| Magnum | 445 KB | 751 KB + 475 KB | 17.872 |
+| Pistola | 373 KB | 684 KB + 432 KB | 17.280 |
+| Escopeta | 466 KB | 810 KB + 510 KB | 22.146 |
+| Rifle | 507 KB | 853 KB + 530 KB | 24.092 |
+| Magnum | 407 KB | 751 KB + 475 KB | 17.872 |
 
 - Cada archivo trae arma, mano derecha, mano de apoyo, mano que recarga (con su cargador, cartucho o balas) y las piezas de los cinco niveles.
 - **En la app** se cargan primero la que está en la mano y luego, de a una, las que el jugador lleva. **En la web** solo la que saque, para no gastar datos. Mientras una llega, se ve su dibujo de siempre.
 - Memoria de video de las texturas (cálculo): unos 16 MB por arma, 64 MB las cuatro; con 4 GB o menos, 4 y 16 MB.
 - El puño y la patada siguen en 2D.
+- **Pintura:** hueso con franjas de peligro, línea roja y código de encierro (EZ·17, EZ·12, EZ·09). El rifle lleva la mira con aumento: [mira.md](mira.md). Los aspectos de la tienda también tiñen el arma 3D; antes solo cambiaban el dibujo 2D.
 - **Diseño:** propio. El rifle tiene guardamanos de ocho lados y culata abierta; la escopeta, culata que cae; el revólver, cañón de seis caras. Ninguno copia un modelo real.
 
 ## Zombis y rival de Guerra en 3D

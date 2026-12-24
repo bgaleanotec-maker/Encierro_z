@@ -125,7 +125,8 @@ function botonCompra(id) {
   if (p.cosmetico) {
     const a = Cuenta.aspectos();
     if (a.comprados.includes(id)) {
-      return a.puesto === id
+      if (p.sello && Cuenta.selloComprado() === id) return `<button class="btn secundario" data-acc="quitar-sello">${esc(t('tienda.selloQuitar'))}</button>`;
+      return !p.sello && a.puesto === id
         ? `<button class="btn secundario" disabled>${esc(t('tienda.aspectoPuesto'))}</button>`
         : `<button class="btn secundario" data-acc="poner" data-id="${id}">${esc(t('tienda.aspectoPoner'))}</button>`;
     }
@@ -146,9 +147,10 @@ function htmlItem(id) {
   const pr = precioDe(id);
   const ref = pr.fuente === 'referencia' ? `<small class="tnd-ref">${esc(t('tienda.referencia'))}</small>` : '';
   const pg = pr.pruebaGratis ? `<small>${esc(t('tienda.pruebaPlay'))}</small>` : '';
+  const ver = Cuenta.CATALOGO[id].sello ? `<button class="btn texto" data-acc="ver-sello" data-id="${id}">${esc(t('tienda.selloVer'))}</button>` : '';
   return `<li class="tnd-item${enfoque === id ? ' enfoque' : ''}" data-item="${id}">` +
     `<div class="tnd-fila"><b>${esc(nombreProd(id))}</b><span class="tnd-precio">${esc(pr.texto)}</span></div>${ref}` +
-    `<p>${esc(textoDa(id))}</p><small>${esc(textoDura(id))}</small>${pg}${botonCompra(id)}</li>`;
+    `<p>${esc(textoDa(id))}</p><small>${esc(textoDura(id))}</small>${pg}${ver}${botonCompra(id)}</li>`;
 }
 
 function htmlAviso() {
@@ -257,7 +259,9 @@ function alClic(e) {
   const acc = b.dataset.acc, id = b.dataset.id;
   if (acc === 'cerrar') cerrar();
   else if (acc === 'comprar' && Cuenta.CATALOGO[id]) comprar(id);
-  else if (acc === 'poner' && Cuenta.CATALOGO[id]) { Cuenta.ponerAspecto(id); pintar(); }
+  else if (acc === 'poner' && Cuenta.CATALOGO[id]) { if (Cuenta.CATALOGO[id].sello) Cuenta.ponerSello(id); else Cuenta.ponerAspecto(id); pintar(); }
+  else if (acc === 'quitar-sello') { Cuenta.ponerSello(null); pintar(); }
+  else if (acc === 'ver-sello' && Cuenta.CATALOGO[id]) import('./modos/sello.js').then((m) => m.mostrar({ id: Cuenta.CATALOGO[id].sello, nombre: Cuenta.getPlayer().nombre || t('nombre.defecto') })).catch(() => {});
   else if (acc === 'restaurar') restaurar();
   else if (acc === 'dlg-si') cerrarDialogo(true);
   else if (acc === 'dlg-no') cerrarDialogo(false);

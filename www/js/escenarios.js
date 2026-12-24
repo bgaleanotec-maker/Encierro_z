@@ -155,13 +155,14 @@ export function mezclar(gen, n) {
 // Al apuntar (zoom) y con las sacudidas, el mundo dibujado cambia de escala y se mueve; el
 // video de la cámara hace lo mismo para que los pies sigan en el mismo punto del piso real.
 let videoEl = null, ultTrans = '';
-export function alinearVideo(fov, fovBase, sx, sy) {
+/** real: aumentos que ya pone la cámara (zoom de la lente o del sensor); solo se estira lo que falte. */
+export function alinearVideo(fov, fovBase, sx, sy, real) {
   if (typeof document === 'undefined') return;
   if (!videoEl) videoEl = document.getElementById('cam');
   if (!videoEl || !videoEl.style) return;
   let tr = '';
   if (verCamara()) {
-    const k = Math.tan(fovBase / 2) / Math.tan(fov / 2);
+    const k = Math.max(1, Math.tan(fovBase / 2) / Math.tan(fov / 2) / (real || 1)); // nunca menos de 1: dejaría bordes negros
     const x = Math.round((sx || 0) * 2) / 2, y = Math.round((sy || 0) * 2) / 2;
     if (Math.abs(k - 1) > 0.003 || x || y) tr = `translate(${x}px,${y}px) scale(${k.toFixed(3)})`;
   }

@@ -52,6 +52,7 @@ function traerOtra() {
   if (llegando) return;
   const falta = (m) => m && !V.lista(m) && !fallidas.has(m);
   let id = falta(enMano()) ? enMano() : '';
+  if (!id && G.modo && G.modo.modelo3d) { const m = G.modo.modelo3d(); if (falta(m)) id = m; } // las manos del zombi, en Infección
   if (!id && esNativa() && estado.fase === 'lista' && --descanso <= 0) id = (G.inv || []).map(modeloDe).find(falta) || '';
   if (!id) return;
   llegando = true; descanso = ENTRE;

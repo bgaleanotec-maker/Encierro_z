@@ -1,4 +1,4 @@
-"""Revólver de diseño propio: no copia un modelo ni una marca real. Cañón de seis caras con canales, tambor con cuñas y cachas de madera."""
+"""Revólver de diseño propio: no copia un modelo ni una marca real. Cañón de seis caras con canales, tambor con cuñas, cachas y costados claros."""
 from comun import *
 
 AG = Agarre((0, -0.046, 0.012), (0, -0.132, -0.0216), gw=0.0158, gf=0.0215, gatillo=(0, -0.0525, 0.0585), pulgar=((-0.0195, -0.012, 0.014), (-0.0208, -0.018, 0.029), (-0.0192, -0.023, 0.041)), dedos=(0.30, 0.52, 0.74))
@@ -45,6 +45,8 @@ def canon(p):
     for yy, r, z0, z1 in ((-0.0140, 0.0022, 0.150, 0.290), (-0.0240, 0.0022, 0.150, 0.270)):
         P.menos(capsula(np.stack([ax, y, z], -1), (0.0130, yy, z0), (0.0130, yy, z1), r), 0.0006)
     P.menos(cilindro(p, (0, YC, 0.28), (0, YC, 0.33), 0.0056), 0.0009)
+    # costados claros entre los canales, con la cinta de peligro en la boca
+    lat = (ax > F(0.0098)) & (y < F(-0.0060)) & (z > F(0.1340)); pinta(P, lat & (z < F(0.2850)), HUESO, (INOX,)); pinta(P, lat & (z > F(0.2560)) & (((z - y * F(0.8)) / F(0.0110)) % 1 < F(0.5)), NEGRO, (HUESO,)); pinta(P, lat & (np.abs(z - F(0.1355)) < F(0.0012)), ROJO, (HUESO,))
     # costilla superior con rayas finas, y punto de mira rojo
     P.mas(caja(p, (0, -0.0030, 0.2130), (0.0042, 0.0022, 0.0930), 0.0008), INOX, 0.0008)
     k = np.clip(np.round((z - F(0.1240)) / F(0.0024)), 0, 65)
@@ -99,7 +101,7 @@ def cachas(p):
     s = np.sqrt((q[:, 0] / a) ** 2 + (q[:, 1] / b) ** 2 + 1e-9)
     e = (s - 1) * F(0.0140)
     e = cruza(e, np.abs(q[:, 2] - F(L * 0.47)) - F(L * 0.53), 0.0070)
-    P.mas(e, MADERA)
+    P.mas(e, HUESO); pinta(P, np.abs(q[:, 2] - F(L * 0.90)) < F(0.0012), ROJO, (HUESO,))
     # lomo de acero entre las dos cachas, y tornillo
     P.mas(np.maximum(np.abs(q[:, 0]) - F(0.0044), np.maximum(e - F(0.0005), q[:, 1] - F(0.004))), INOX)
     P.menos(np.maximum(np.maximum(np.abs(np.abs(q[:, 0]) - F(0.0047)) - F(0.0003), F(-0.0010) - e), q[:, 1] - F(0.004)), 0.0003)

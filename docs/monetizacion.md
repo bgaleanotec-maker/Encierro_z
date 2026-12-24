@@ -101,6 +101,9 @@ Google no deja cambiar ni reutilizar un identificador. Por eso no llevan precio 
 | `aspecto_oxido` | Aspecto Óxido | Rust skin | Acabado oxidado para todas tus armas, para siempre. Solo se ve: no da ventaja. | Rusty finish for all your weapons, forever. Looks only: no advantage. |
 | `aspecto_camuflaje` | Aspecto Camuflaje | Camo skin | Camuflaje verde para todas tus armas, para siempre. Solo se ve: no da ventaja. | Green camo for all your weapons, forever. Looks only: no advantage. |
 | `aspecto_oro` | Aspecto Oro | Gold skin | Acabado dorado para todas tus armas, para siempre. Solo se ve: no da ventaja. | Gold finish for all your weapons, forever. Looks only: no advantage. |
+| `sello_sirena` | Sello Sirena | Siren seal | Cuando ganas en Guerra, tu rival ve la alarma del encierro con tu nombre. Para siempre. Solo se ve: no da ventaja. | When you win in War, your rival sees the lockdown alarm with your name. Forever. Looks only: no advantage. |
+| `sello_cuarentena` | Sello Cuarentena | Quarantine seal | Cuando ganas en Guerra, la pantalla de tu rival queda clausurada con cintas y tu nombre. Para siempre. Solo se ve: no da ventaja. | When you win in War, your rival’s screen gets sealed with tape and your name. Forever. Looks only: no advantage. |
+| `sello_garra` | Sello Garra | Claw seal | Cuando ganas en Guerra, tres zarpazos rasgan la pantalla de tu rival. Para siempre. Solo se ve: no da ventaja. | When you win in War, three claw marks tear your rival’s screen. Forever. Looks only: no advantage. |
 
 | País | Moneda | Pase | Munición y kit (cada uno) | Cada aspecto |
 |---|---|---:|---:|---:|

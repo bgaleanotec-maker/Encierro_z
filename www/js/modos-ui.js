@@ -25,8 +25,9 @@ registrarModo({
 registrarModo({
   id: 'guerra', nombreKey: 'modo.guerra.nombre', descKey: 'modo.guerra.desc', orden: 10,
   multijugador: true, gratisSiempre: false, // igual que cuenta.js (modosGratis): tras la prueba, con Pase
-  botones: [{ id: 'cuarto', key: 'sel.cuarto' }, { id: 'remoto', key: 'sel.remoto' }],
+  botones: [{ id: 'cuarto', key: 'sel.cuarto' }, { id: 'remoto', key: 'sel.remoto' }, { id: 'reto', key: 'sel.reto' }],
   iniciar(ctx) {
+    if (ctx.con === 'reto') { ctx.ui.retar(); return; } // el duelo que espera (reto.js)
     ctx.ui.crearSala(ctx.con === 'cuarto' ? { modo: 'cuarto' } : { modo: 'guerra', lugar: 'remoto' });
   },
 });
@@ -131,8 +132,8 @@ function estilos() {
 .ms-lock{font-style:normal;font-size:12px;color:#ffcf4a}
 .ms-bts .btn{flex-direction:column;gap:2px}
 .ms-lock-b{font-weight:600}
-.ms-bts{display:flex;gap:8px}
-.ms-bts .btn{flex:1;min-height:46px;margin:0}
+.ms-bts{display:flex;flex-wrap:wrap;gap:8px}
+.ms-bts .btn{flex:1 1 40%;min-height:46px;margin:0}
 @media (orientation:landscape) and (max-height:500px){.ms-lista{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-width:none}.ms-modo{padding:8px}.ms-txt b{font-size:17px}}
 `;
   (document.head || document.body).appendChild(st);

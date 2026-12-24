@@ -162,6 +162,15 @@ def tono(p, m, conv, oc, z):
     w = gasta(i, .24, .70) * .7
     col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .5) + v3(.09, .075, .055) * w[:, None]; rug[i] += .18 * (r1[i] - .5) - .10 * w
     pon(NEGRO, (.012, .012, .013), .75)
+    i = pon(HUESO, (.56, .515, .425), .34)                                                       # la pintura clara de Encierro Z: filos pelados, golpes y grasa
+    if i.any():
+        w = gasta(i, .26, .40, .55); w = np.maximum(w, np.clip((fbm(p[i], 420, 3) - .665) * 30, 0, 1) * np.clip((r1[i] - .42) * 5, 0, 1)); ry = np.clip((ray[i] - .72) * 9, 0, 1) * .45
+        gr = np.clip((fbm(p[i] * v3(1, 1, .5), 48, 4) - .47) * 3.2, 0, 1)
+        col[i] = col[i] * (1 + (r1[i] - .5) * .22 - .34 * gr - .25 * ry)[:, None] * (1 - v3(0, .03, .10) * gr[:, None])
+        col[i] = col[i] * (1 - w[:, None]) + v3(.115, .112, .108) * w[:, None]
+        rug[i] = .30 + .30 * gr + .10 * (r2[i] - .5) + .14 * w; met[i] = .55 * w
+    i = pon(VIDRIO, (.02, .02, .02), .07, .85)                                                    # capa antirreflejo: de verde azulado a ámbar
+    k = np.clip((p[i][:, 0] * .8 + p[i][:, 1] - .004) / .030 + .5, 0, 1)[:, None]; col[i] = v3(.030, .165, .180) * (1 - k) + v3(.360, .150, .020) * k
     pon(PINTURA, (.78, .80, .72), .50); pon(NARANJA, (.85, .20, .02), .45)
     # mugre donde casi no entra luz
     s = np.clip((.62 - oc) * 1.5, 0, 1) * (.55 + .45 * r1)
@@ -199,6 +208,7 @@ def bloque(a):
             ab = np.minimum(ab, np.clip(dm / (s * .62) + .08, 0, 1))
         oc += ab * F(peso)
     oc /= 1 + 5 * .75
+    oc = np.where(m == VIDRIO, np.maximum(oc, F(.9)), oc) if z.atlas == 'arma' else oc              # el vidrio refleja aunque esté metido en el tubo
     col, rug, met = getattr(MOD, 'tono', tono)(p, m, c, oc, z)
     return n, np.concatenate([col] + [MOD.tono(p, m, c, oc, z, v)[0] for v in VARIAN], 1), oc, rug, met
 
@@ -216,7 +226,7 @@ def main():
         po.padding = max(2, lado // 340); po.bilinear = True; po.rotate_charts = True; po.bruteForce = True
         # con el tamaño fijo se busca la mayor nitidez que cabe en una sola textura
         po.resolution = lado; po.bruteForce = atlas != 'zombi'; mejor = None
-        a, b = (lado * .04, lado * 1.0) if atlas == 'zombi' else (lado * .5, lado * 4.0)
+        a, b = (lado * .04, lado * getattr(MOD, 'DENSIDAD', 1.0)) if atlas == 'zombi' else (lado * .5, lado * 4.0)
         for _ in range(9 if atlas == 'zombi' else 7):
             po.texels_per_unit = (a + b) / 2
             X = xatlas.Atlas()
