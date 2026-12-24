@@ -10,6 +10,10 @@ Están en la rama `v2-cinco-ideas`, que sale de `v2-mira-propia`: subir esta sub
 | Cúbrete de verdad | `www/js/cubrirse.js` | Bajar el celular 54° pone una barricada y recarga. Aguanta 3 s y se repone al descubrirse. Para balas; no para granadas ni garras. En Zombis solo recarga. Se apaga en Ajustes. |
 | Infección | `www/js/modos/infeccion.js`, regla en `versus.js` | Guerra a distancia de 3 a 8. Una vida; quien cae vuelve como zombi, camina hacia donde mira y ataca de cerca. Gana el último en pie. |
 
+## Manos del zombi
+
+En Infección, quien cae ve sus propias manos en 3D (`www/modelos/garras`, `www/js/modos/garras.js`): piel seca, heridas, uñas partidas, manga de la misma franela del caminante y una pulsera de cuarentena en una sola mano. Se descargan solo al jugar ese modo, después del arma. Un celular sin 3D ve una foto del mismo modelo (18 KB). No aparecen en ningún otro modo.
+
 ## Reglas que se cuidaron
 
 - Nada de esto da ventaja por pagar: el sello solo se ve.

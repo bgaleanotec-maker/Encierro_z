@@ -24,7 +24,7 @@ if (QUE === 'sellos' || QUE === 'tarjeta') {
 const { lienzoGL } = await import(R + '/tools/armas3d/webgl-node.mjs'), g3 = await lienzoGL(env.GL, NAPI);
 await imp('main.js');
 const V3 = await imp('armas3d/visor.js'), Fi = await imp('armas3d/figuras.js'), { G, aim, paso } = globalThis.__juego; globalThis.__lienzoReal = true;
-await V3.preparar({ ...g3, leer: g3.leer(R + '/www'), pixeles: 1.2e6 }); for (const a of ['pistola', 'escopeta']) await V3.pedir(a); for (const f of ['zombi', 'soldado']) await Fi.pedir(f);
+await V3.preparar({ ...g3, leer: g3.leer(R + '/www'), pixeles: 1.2e6 }); for (const a of ['pistola', 'escopeta', 'garras']) await V3.pedir(a); for (const f of ['zombi', 'soldado']) await Fi.pedir(f);
 V3.prender(); Fi.prender();
 let seed = 5; Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const V = await imp('modos/versus.js'), Co = await imp('coop.js'), ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));

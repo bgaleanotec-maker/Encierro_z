@@ -104,6 +104,7 @@ const modo = {
   sinArma() { return v.yo.zombi; },
   atacar() { if (v.yo.vivo && !v.terminado) Inf.atacar(gInf); },
   dibujarManos(ctx, W, H) { Inf.dibujarManos(ctx, W, H); },
+  modelo3d() { return v.infeccion ? 'garras' : ''; }, // lo pide armas3d/encender.js después del arma
   invulnerable() { return v.yo.invulT > 0 || (v.cuarto && !Cuarto.puedeRecibir()); },
   actualizar, dibujar, antesDeZombis, indicadores,
   disparo, finDisparo,
@@ -185,7 +186,7 @@ export function empezar(m) {
   v.ultimoAtacante = ''; v.ultimoArma = ''; v.ultimoT = 0; v.observando = '';
   for (const k in ultimos) delete ultimos[k];
   const yo = v.yo;
-  yo.frags = 0; yo.muertes = 0; yo.vivo = true; yo.respawnT = 0; proteger(); yo.eliminado = false; yo.zombi = false; yo.turnoZ = 0; Inf.salir();
+  yo.frags = 0; yo.muertes = 0; yo.vivo = true; yo.respawnT = 0; proteger(); yo.eliminado = false; yo.zombi = false; yo.turnoZ = 0; Inf.salir(); if (v.infeccion) Inf.preparar();
   yo.equipo = v.equipos[coop.myId] | 0;
   v.todos.clear(); v.marcador = null; v.base = [0, 0]; poseAntes = '';
   for (const f of coop.jugadores.values()) {

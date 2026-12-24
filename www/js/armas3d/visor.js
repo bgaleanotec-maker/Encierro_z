@@ -8,7 +8,7 @@ import { crearLuz } from './luz.js';
 
 // Una por arma. Agregar un arma = generar su .glb (tools/armas3d) y sumarla aquí.
 const de = (n) => ({ url: `modelos/${n}/${n}.glb` });
-export const MODELOS = { pistola: de('pistola'), escopeta: de('escopeta'), rifle: de('rifle'), magnum: de('magnum') };
+export const MODELOS = { pistola: de('pistola'), escopeta: de('escopeta'), rifle: de('rifle'), magnum: de('magnum'), garras: de('garras') }; // garras: las manos del zombi en Infección (modos/infeccion.js)
 // índices de los grupos móviles de gun.js
 const GRUPO = { base: 0, corredera: 1, cargador: 2, manoi: 3, bomba: 4, tambor: 5, martillo: 6, gatillo: 7 };
 const PIXELES = 620000, PIXELES_LIGERA = 380000; // tope de píxeles por dibujo
@@ -132,7 +132,7 @@ function armar(raiz) {
     nodos.push({ o, propia, caja: [c.min.x, c.min.y, c.min.z, c.max.x, c.max.y, c.max.z], grupo: GRUPO[o.userData.mueve] || 0, mejora: o.userData.mejora || '', sin: o.userData.sin || '', apoyo: !!o.userData.apoyo, tela: o.material.name === 'mano' });
     o.matrixAutoUpdate = false; o.frustumCulled = false;
     const mt = o.material;
-    if (!mt.vestido) { mt.vestido = true; Mat.vestir(T, mt, mt.name === 'mano' ? { trama: 15, fuerza: 0.42, tono: 0.13 } : { trama: 36, fuerza: 0.16, tono: 0.05 }, luz); }
+    if (!mt.vestido) { mt.vestido = true; Mat.vestir(T, mt, mt.name === 'mano' ? { trama: 15, fuerza: 0.42, tono: 0.13 } : mt.name === 'garra' ? { trama: 15, fuerza: 0.30, tono: 0.10 } : { trama: 36, fuerza: 0.16, tono: 0.05 }, luz); }
     if (mt.map) mt.map.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
     for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (mt[k]) texturas.add(mt[k]);
   });
@@ -202,6 +202,7 @@ export function dibujar(ctx, d, escala) {
   for (const n of m.nodos) {
     const g = d.grupos[n.grupo];
     n.o.visible = g.vis && visible(n, d);
+    if (n.o.visible && n.o.morphTargetInfluences) n.o.morphTargetInfluences[0] = g.cierra || 0; // dedos: 0 abiertos, 1 cerrados
     if (n.o.visible) n.o.matrix.copy(pasar(B, g.m, g.p[0], g.p[1], g.p[2], g.t[0], g.t[1], g.t[2])).multiply(n.propia);
   }
   // nivel 5: acero bronceado. Aspecto comprado en la tienda: su color sobre la pintura clara del arma

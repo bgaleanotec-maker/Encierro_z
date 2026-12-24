@@ -33,6 +33,19 @@ node empacar-personaje.mjs ../../www/modelos/zombi/zombi.glb TRABAJO_ZOMBI cabez
 - **Otra ropa:** un nombre más en `VARIANTES` y sus colores en `tono()`. **Otra cara:** un archivo como `zombi_b.py`, con solo la cabeza.
 - El empacador deja tres niveles de detalle en el mismo archivo.
 
+## Manos del zombi (Infección)
+
+```
+python mallas.py garra TRABAJO
+python hornear.py garra TRABAJO 1024 0 zombi
+python empacar_garra.py TRABAJO ../../www/modelos/garras/garras.glb      # GLB sin librerías
+GL=... xvfb-run -a node foto-garra.mjs garra.png                         # foto de respaldo; guardarla como www/modelos/garras/garra.webp
+```
+
+- `garra.py` tiene la forma, los huesos de cada dedo, las heridas y los colores. `cerrada()` hace la postura de dedos cerrados que el juego mezcla.
+- Los gestos (reposo, acecho, carga y zarpazo) son listas de números en `www/js/modos/garras.js`.
+- El archivo actual se hizo con versiones propias y mínimas de `marching_cubes`, `xatlas` y el simplificador, porque esas librerías no estaban en el equipo. Con las de la lista de arriba debería salir igual, con otro acomodo de la textura; falta comprobarlo.
+
 ## Capturas y medidas
 
 - `capturas.mjs` (armas) y `capturas-figuras.mjs` (zombis y rival) sacan antes y después sin navegador; necesitan el paquete `gl` y `xvfb-run`.

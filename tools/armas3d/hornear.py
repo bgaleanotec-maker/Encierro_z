@@ -226,7 +226,7 @@ def main():
         po.padding = max(2, lado // 340); po.bilinear = True; po.rotate_charts = True; po.bruteForce = True
         # con el tamaño fijo se busca la mayor nitidez que cabe en una sola textura
         po.resolution = lado; po.bruteForce = atlas != 'zombi'; mejor = None
-        a, b = (lado * .04, lado * 1.0) if atlas == 'zombi' else (lado * .5, lado * 4.0)
+        a, b = (lado * .04, lado * getattr(MOD, 'DENSIDAD', 1.0)) if atlas == 'zombi' else (lado * .5, lado * 4.0)
         for _ in range(9 if atlas == 'zombi' else 7):
             po.texels_per_unit = (a + b) / 2
             X = xatlas.Atlas()
