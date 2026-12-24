@@ -4,12 +4,12 @@ Son declaraciones de Brian: las revisa y las envía él. Responde siempre según
 
 ## Decisión de Brian: una sola edad
 
-**Propuesta: 16 años en adelante.** Está puesta igual en la ficha, la política y el mensaje a los probadores. Falta que la confirmes.
+**Decidido: 18 años en adelante** (Brian, 24 dic). Está puesta igual en la ficha, la política y el mensaje a los probadores. El juego pregunta «¿Tienes 18 años o más?» la primera vez, antes del nombre y la cámara, y no deja jugar a quien dice que no (sin pedir ni guardar la fecha de nacimiento).
 
 | Opción | A favor | En contra |
 |---|---|---|
-| **16+** (recomendada) | Encaja con zombis heridos, sangre y jugadores que se eliminan entre sí. Llega a más gente que 18+. | Parte del público es menor de edad. En Brasil, Texas y California hay reglas para tratar esa edad. |
-| 18+ | Menos obligaciones con menores. Se puede pedir a Google que no la muestre a quienes identifica como menores. | Pierdes adolescentes, que juegan mucho este género. |
+| 16+ | Encaja con zombis heridos, sangre y jugadores que se eliminan entre sí. Llega a más gente que 18+. | Parte del público es menor de edad. En Brasil, Texas y California hay reglas para tratar esa edad. |
+| **18+** (elegida) | Menos obligaciones con menores. Se puede pedir a Google que no la muestre a quienes identifica como menores. | Pierdes adolescentes, que juegan mucho este género. |
 | 13+ | El público más amplio. | Google no considera apto para 13 a 15 lo que hace atractiva la violencia. No la recomiendo. |
 
 Si eliges otra, cambia `edad` en `datos.json`, corre `render.py` y ajusta esta página y `prueba-cerrada.md`.
@@ -18,8 +18,8 @@ La edad que declaras y la clasificación por país son cosas distintas. La segun
 
 ## Público objetivo (*Target audience and content*)
 
-- Edades: marca **16 a 17** y **18 o más**. Ninguna menor.
-- Restringir a menores: no aplica, solo existe si marcas únicamente 18 o más.
+- Edades: marca solo **18 o más**.
+- Restringir a menores: actívalo, para que Google no la muestre a quienes identifica como menores.
 - La ficha no usa dibujos infantiles ni personajes para niños.
 
 ## Cuestionario de clasificación (IARC)

@@ -16,7 +16,7 @@ Hola, te pido un favor. Hice un juego de zombis para Android que usa la cámara:
 2. Que lo instales y juegues unos minutos varios días.
 3. Que no lo desinstales ni te salgas de la prueba en esas dos semanas.
 
-Tiene violencia y sangre, es para mayores de 16. No cuesta nada.
+Tiene violencia y sangre, es para mayores de 18. No cuesta nada.
 ```
 
 **2. Cuando Google publique el enlace** (reemplaza la línea ENLACE)
@@ -93,7 +93,7 @@ Google pregunta por tres temas. Llena los corchetes con datos reales; no invente
 - Los comentarios llegaron por WhatsApp y por correo. Lo que más se repitió fue […].
 
 **Sobre el juego**
-- Es para personas de 16 años o más a quienes les gustan los juegos de disparos y de terror.
+- Es para personas de 18 años o más a quienes les gustan los juegos de disparos y de terror.
 - Lo distinto: los zombis aparecen sobre la cámara, se apunta moviendo el celular y se invita con un enlace, sin que el invitado instale nada.
 - Instalaciones esperadas el primer año: [rango que elijas].
 

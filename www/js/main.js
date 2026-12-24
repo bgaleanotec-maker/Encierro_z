@@ -9,6 +9,7 @@ import { pedirAyuda } from './coop.js';
 import * as Z from './enemies.js';
 import { iniciarCrecimiento } from './crecimiento/index.js';
 import { avisoLuces } from './armas/aviso.js';
+import { pedirEdad } from './edad.js';
 import { iniciarLuz } from './luz.js';
 import { exponerParaPruebas } from './entorno.js';
 import { iniciarSistema } from './sistema.js';
@@ -30,7 +31,7 @@ iniciarPantallas();
 iniciarCrecimiento(); // invitar, reto diario, amigos, compartir, permisos explicados
 prepararGolpe();
 iniciarLuz(); // brillo de la cámara, aviso de poca luz y contraste sobre fondos oscuros
-avisoLuces(() => {}); // una sola vez; no frena nada: mientras no se responde, no hay flash
+pedirEdad(() => avisoLuces(() => {})); // primero «¿Tienes 18 años o más?» (una vez); después el aviso de luces, que no frena nada
 iniciarBucle(document.getElementById('view'));
 iniciarSistema(); // pantalla encendida, segundo plano, permiso real de la cámara, enlaces de sala
 iniciarAtras(); // botón Atrás

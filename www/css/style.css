@@ -389,3 +389,5 @@ body:has(#inNombre:focus) .girar { display: none; }
 /* «Juegas sin cámara»: con left:50% se encogía a media pantalla y salía una palabra por línea encima de la guía. */
 .crec-cam-aviso { width: max-content; }
 @media (orientation: portrait) { body.jugando .crec-cam-aviso { top: calc(318px + var(--sa-t)); } }
+/* «¿Tienes 18 años o más?»: encima de todo, también de la sala o el reto que abre un enlace */
+.aviso-luces.edad-capa { z-index: 200; background: rgba(4,6,8,.96); }

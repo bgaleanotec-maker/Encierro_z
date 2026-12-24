@@ -18,7 +18,7 @@ Empieza por `checklist-publicacion.md`. Revisado con la ayuda oficial el 22 de d
 
 ## Decide Brian
 
-1. Edad: 16+ propuesta.
+1. Edad: 18+ (Brian, 24 dic). El juego pregunta «¿Tienes 18 años o más?» la primera vez.
 2. Nombre de desarrollador: Encierro Studio propuesto.
 3. Correo, dirección y teléfono públicos.
 4. Aprobar la política.
