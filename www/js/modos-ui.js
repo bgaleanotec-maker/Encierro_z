@@ -7,6 +7,7 @@
 // sin aprobar aún por Brian. "Mismo cuarto" sigue a un toque.
 import { registrarModo, listarModos, botonesDe, alCambiar } from './modos/registro.js';
 import { t, onLang } from './i18n.js';
+import * as Esc from './escenarios.js';
 
 const CLAVE = 'sv.modo.v1';
 let ctxBase = null;     // lo da screens.js: { jugarSolo, crearSala, prepararSensores, conTutorial, antesDeJugar, mostrar, ... }
@@ -66,7 +67,8 @@ export function html() {
   let h = '';
   for (const def of listarModos()) {
     const lock = candado ? candado(def, null) : null;
-    h += `<div class="ms-modo${def.id === u.id ? ' ult' : ''}" data-modo="${esc(def.id)}">` +
+    const bts = botonesDe(def), mini = bts.length === 1;
+    h += `<div class="ms-modo${def.id === u.id ? ' ult' : ''}${mini ? ' ms-mini' : ''}" data-modo="${esc(def.id)}">` +
       `<div class="ms-txt"><b>${esc(t(def.nombreKey))}</b><small>${esc(t(def.descKey))}</small>` +
       (lock && lock.texto ? `<em class="ms-lock">${esc(lock.texto)}</em>` : '') + '</div><div class="ms-bts">';
     for (const b of botonesDe(def)) {
@@ -74,14 +76,30 @@ export function html() {
       const lb = !lock && candado ? candado(def, b.id) : null; // solo este botón pide el Pase (crear sala)
       h += `<button type="button" class="btn ${prim ? 'primario' : 'secundario'}" data-modo="${esc(def.id)}" data-con="${esc(b.id)}">${esc(t(b.key))}${lb && lb.texto ? `<em class="ms-lock ms-lock-b">${esc(lb.texto)}</em>` : ''}</button>`;
     }
-    h += '</div></div>';
+    h += '</div>';
+    if (def.id === 'zombis') h += htmlEscenario();
+    h += '</div>';
   }
   return h;
 }
 
+// Zombis: el escenario va dentro de su tarjeta, en una línea que se abre (antes eran cinco tarjetas sueltas debajo
+// de todo, y en un celular de pie empujaban Zombis y Guerra fuera de la pantalla).
+let escAbierto = false;
+function htmlEscenario() {
+  let id = 'casa', color = '#9ad', nombre = '';
+  try { id = Esc.idActual(); color = (Esc.ESCENARIOS[id] || {}).color || color; nombre = t('esc.' + id); } catch (e) { /* pruebas sin escenarios */ }
+  return `<button type="button" class="ms-esc" data-escabre aria-expanded="${escAbierto}" aria-controls="escenarios">` +
+    `<span>${esc(t('esc.titulo'))}</span><b><i style="background:${esc(color)}"></i>${esc(nombre)}</b><em>${esc(t('sel.cambiar'))}</em></button><div class="ms-escaja"></div>`;
+}
+
 function pintar() {
   if (!caja) return;
+  const lista = typeof document !== 'undefined' && document.getElementById ? document.getElementById('escenarios') : null;
+  if (lista && lista.parentNode && lista.remove && caja.contains && caja.contains(lista)) lista.remove(); // se guarda: escenarios-ui la sigue usando
   caja.innerHTML = html();
+  const hueco = caja.querySelector ? caja.querySelector('.ms-escaja') : null;
+  if (lista && hueco && hueco.appendChild) { hueco.appendChild(lista); lista.hidden = !escAbierto; }
 }
 
 /**
@@ -103,6 +121,9 @@ export function iniciar(ui) {
     if (ref && ref.before) ref.before(caja);
     else if (acciones) acciones.appendChild(caja);
     caja.addEventListener('click', (e) => {
+      const ab = e.target && e.target.closest ? e.target.closest('[data-escabre]') : null;
+      if (ab) { escAbierto = !escAbierto; pintar(); return; }
+      if (e.target && e.target.closest && e.target.closest('[data-esc]')) { escAbierto = false; setTimeout(pintar, 0); return; } // eligió: se cierra
       const b = e.target && e.target.closest ? e.target.closest('button[data-modo]') : null;
       if (b) jugar(b.getAttribute('data-modo'), b.getAttribute('data-con'));
     });
@@ -114,6 +135,7 @@ export function iniciar(ui) {
 }
 
 alCambiar(() => pintar());
+try { Esc.alCambiar(() => pintar()); } catch (e) { /* pruebas */ }
 onLang(() => { if (caja) { caja.setAttribute('aria-label', t('sel.titulo')); pintar(); } });
 
 let estilosPuestos = false;
@@ -123,18 +145,32 @@ function estilos() {
   const st = document.createElement('style');
   st.id = 'msEstilos';
   st.textContent = `
-.ms-lista{display:grid;gap:8px;width:100%;max-width:440px}
-.ms-modo{display:grid;grid-template-columns:1fr;gap:8px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,14,.55);text-align:left}
-.ms-modo.ult{border-color:var(--primario,#c8102e)}
-.ms-txt{display:grid;gap:2px}
-.ms-txt b{font:800 20px/1.1 system-ui,sans-serif;letter-spacing:.02em}
-.ms-txt small{font-size:13px;opacity:.8}
+.ms-lista{display:grid;gap:10px;width:100%;max-width:440px}
+.ms-modo{display:grid;grid-template-columns:1fr;gap:10px;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,14,.62);text-align:left;min-width:0}
+.ms-modo.ult{border-color:var(--primario,#c8102e);box-shadow:0 0 0 1px var(--primario,#c8102e) inset}
+.ms-txt{display:grid;gap:3px;min-width:0}
+.ms-txt b{font:900 24px/1.05 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase}
+.ms-txt small{font-size:14px;line-height:1.3;opacity:.82}
 .ms-lock{font-style:normal;font-size:12px;color:#ffcf4a}
 .ms-bts .btn{flex-direction:column;gap:2px}
 .ms-lock-b{font-weight:600}
 .ms-bts{display:flex;flex-wrap:wrap;gap:8px}
-.ms-bts .btn{flex:1 1 40%;min-height:46px;margin:0}
-@media (orientation:landscape) and (max-height:500px){.ms-lista{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-width:none}.ms-modo{padding:8px}.ms-txt b{font-size:17px}}
+.ms-bts .btn{flex:1 1 40%;min-height:52px;margin:0;font-size:16px;white-space:nowrap;padding-left:8px;padding-right:8px}
+.ms-modo[data-modo="guerra"] .ms-bts .btn[data-con="reto"]{flex-basis:100%;min-height:44px;font-size:15px}
+/* Polígono y lo que tenga un solo botón: una fila baja, para que Guerra y Zombis queden a la vista */
+.ms-modo.ms-mini{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px}
+.ms-mini .ms-txt b{font-size:17px;text-transform:none;letter-spacing:.01em}
+.ms-mini .ms-txt small{font-size:13px}
+.ms-mini .ms-bts .btn{min-height:44px;flex:none;padding:0 18px;font-size:15px}
+.ms-esc{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:pan-y}
+.ms-esc span{font-size:13px;opacity:.75}
+.ms-esc b{flex:1;display:flex;align-items:center;gap:7px;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-esc b i{width:9px;height:9px;border-radius:50%;flex:none}
+.ms-esc em{font-style:normal;font-size:13px;font-weight:700;color:#ffcf4a}
+.ms-esc[aria-expanded="true"] em{opacity:.6}
+.ms-escaja:empty{display:none}
+.ms-escaja .esc-lista{margin:8px 0 0}
+@media (orientation:landscape) and (max-height:500px){.ms-lista{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-width:none}.ms-modo{padding:8px}.ms-txt b{font-size:18px}.ms-bts .btn{min-height:44px;font-size:15px}}
 `;
   (document.head || document.body).appendChild(st);
 }

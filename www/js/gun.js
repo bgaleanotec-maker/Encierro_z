@@ -1159,8 +1159,12 @@ function dibujarArma0(ctx, e, espejo) {
   pose.z = hip[2] + (ads[2] - hip[2]) * a;
   if (vert) {
     const k = 1 - a;
-    pose.x -= hip[0] * 0.6 * k;   // más al centro
-    pose.y -= 0.075 * k;          // más abajo
+    // Las largas (escopeta, rifle) se quedan más a la derecha y más abajo: centradas, de pie, el brazo de apoyo
+    // cruzaba media pantalla y tapaba el blanco justo debajo de la mira (lo vio Brian en su celular, 24 dic).
+    const larga = id === 'escopeta' || id === 'rifle';
+    pose.x -= hip[0] * (larga ? 0.15 : 0.6) * k;   // más al centro
+    pose.y -= (larga ? 0.1 : 0.075) * k;           // más abajo
+    if (larga) pose.z += 0.04 * k;                  // y algo más lejos: se ve entera sin llenar la pantalla
   }
   pose.pitch = 0; pose.yaw = 0; pose.roll = 0;
   const t = e.t;
