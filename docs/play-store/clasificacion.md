@@ -1,6 +1,6 @@
 # Edad, clasificación y anuncios: respuestas propuestas
 
-Son declaraciones de Brian: las revisa y las envía él. Están escritas para la versión publicada el 22 de diciembre de 2026 (`main` e5d3982). Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
+Son declaraciones de Brian: las revisa y las envía él. Están escritas para la versión del 24 de diciembre de 2026 (`main` 1ce8377), con las figuras 3D y las cinco ideas nuevas. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
 
 ## Edad mínima: 16 años
 
@@ -17,11 +17,11 @@ Lo que Google advierte sobre el grupo de 16 a 17:
 | Qué dice | Qué significa para Encierro Z |
 |---|---|
 | Puede incluir niños según el país. Toda app cuyo público incluya niños debe cumplir la política de Familias. | En Colombia un menor de 18 sigue siendo menor. Lo prudente es cumplirla: aviso de seguridad al abrir el modo con cámara, recordatorio antes de jugar con otros y acción de un adulto antes de que un menor intercambie datos personales. |
-| Puede no ser apta para esa edad una app con violencia extrema, elementos adictivos o gastos altos. | No subir la sangre ni agregar mutilaciones. Vigilar los avisos para volver a jugar y el precio de los paquetes. |
+| Puede no ser apta para esa edad una app con violencia extrema, elementos adictivos o gastos altos. | Con las figuras 3D el juego quedó más cerca de ese límite: no subir más la sangre ni las heridas, y no agregar mutilaciones. Vigilar los avisos para volver a jugar y el precio de los paquetes. |
 
 ## Qué exige salir con 16+ en cada país
 
-Lo que sigue trata de los datos que salen del celular al jugar con otros: nombre de jugador, identificador, IP y estado de la partida. Jugar solo no los envía a otros jugadores.
+Lo que sigue trata de los datos que salen del celular al jugar con otros: nombre de jugador, identificador, IP, estado de la partida y el reto grabado. Jugar solo no los envía a otros jugadores.
 
 | País | Quién autoriza a los 16 y 17 años | Fuente |
 |---|---|---|
@@ -44,13 +44,15 @@ Sin aprobar por Brian y sin construir. El problema: hoy el juego no pregunta la 
 
 1. **Preguntar la edad la primera vez**, sin sugerir la respuesta: menos de 16, 16 o 17, 18 o más. Guardarla solo en el celular. También a quien entra por enlace.
 2. **Menos de 16:** no juega.
-3. **16 o 17:** Zombis y Polígono solo. Sin salas ni compras.
+3. **16 o 17:** Zombis y Polígono solo. Sin salas, sin retos grabados y sin compras: el enlace del reto también lleva su nombre y su partida.
 4. **18 o más:** todo.
 5. **Aviso al abrir la cámara:** mirar alrededor y, si eres menor, jugar con un adulto pendiente.
 
 Lo que cuesta: los de 16 y 17 no juegan Guerra al comienzo. Se les abre después, cuando exista una forma de que el padre autorice y quede la constancia.
 
 La otra salida es construir desde ya esa autorización del padre. Exige guardar la prueba en un servidor, y hoy el juego no tiene. Eso atrasa el lanzamiento.
+
+**Penitencias con video.** «Imita a un zombi en un video» y «baila 10 segundos en video» le piden a quien pierde grabarse y mandarlo. Si los de 16 y 17 llegan a jugar en salas, conviene quitarles esas dos.
 
 Queda un punto menor para que Brian lo valore como abogado: aun jugando solo, Render recibe la IP al abrir la versión web o al consultar si hay actualización. El juego no la guarda.
 
@@ -60,36 +62,39 @@ Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
 
 | Tema | Respuesta | Qué se ve en el juego |
 |---|---|---|
-| Violencia | **Sí** | Se dispara a otros jugadores y a zombis. |
+| Violencia | **Sí** | Se dispara a otros jugadores y a zombis. En Infección, quien cae vuelve como zombi y ataca a los demás con las garras. |
 | Contra seres con apariencia humana | **Sí** | En Guerra a distancia los rivales se ven como soldados y **se eliminan entre sí**. Los zombis tienen forma humana. En el Polígono hay siluetas y rehenes dibujados. |
 | Apuntar a personas reales | **Sí** | En Guerra en el mismo cuarto la cámara muestra a quien juega contigo y le «disparas». Solo cuenta quien aceptó y se sincronizó. |
-| Estilo | Dibujado, no parece real | Figuras planas con sombras. Si pide escoger, no es realista. |
-| Sangre | **Sí** | Partículas al acertar, manchas en los zombis y gotas en el borde de la pantalla al sangrar. |
-| Desmembramiento o mutilación | No | Ningún cuerpo se parte. |
+| Estilo | **Realista, animado por computador** | Soldados, zombis y armas en 3D con textura, luz y sombra. Ya no son figuras planas: no respondas «caricatura» ni «fantasía sin parecido humano». |
+| Sangre | **Sí** | Salpica al acertar, también al rival humano. Ropa y piel manchadas, gotas en el borde de la pantalla y sangre que escurre en el sello Garra. |
+| Desmembramiento | No | Ningún cuerpo se parte y nadie pierde un miembro al recibir un golpe o una granada. |
+| Heridas abiertas o vísceras (*gore*) | **Sí**, heridas abiertas | Los zombis muestran costillas, carne y hueso; las manos del zombi en Infección, también. No hay vísceras. Si solo existe la casilla de *gore*, márcala. |
 | Heridas del jugador | **Sí** | Brazo, pierna y sangrado, con vendas y botiquín. |
-| Violencia cuerpo a cuerpo | **Sí** | Cachazo, puño, culatazo o patada contra los zombis. En Guerra está apagado. |
+| Violencia cuerpo a cuerpo | **Sí** | Cachazo, puño, culatazo o patada contra los zombis. **En Infección un jugador hiere con las garras a rivales humanos.** En las otras reglas de Guerra está apagado. |
 | Premia matar o apuntar a la cabeza | **Sí** | Da puntos por eliminar y más por acertar en la cabeza. |
-| Miedo o terror | **Sí** | Zombis que se acercan, oscuridad, sustos y sirenas. |
+| Miedo o terror | **Sí** | Zombis realistas que se acercan, oscuridad, sustos y sirenas. |
 | Armas de fuego y explosivos | **Sí** | Pistola, escopeta, rifle, magnum y granadas. No enseña a usar armas reales. |
 | Violencia sexual o tortura | No | |
-| Sexo, desnudez, groserías, drogas, alcohol | No | Los nombres de jugador los escribe cada persona. |
-| Apuestas o azar pagado | No | No hay cajas sorpresa ni monedas. |
-| Las personas interactúan | **Sí** | Salas de 2 a 8 por enlace. Ven los nombres de los demás. |
-| Chat, voz, fotos o video entre personas | No | |
+| Sexo, desnudez, groserías, drogas, alcohol | No | Los nombres de jugador los escribe cada persona. Las penitencias son una lista cerrada, sin texto libre, dinero, alcohol ni retos peligrosos. |
+| Apuestas o azar pagado | No | No hay cajas sorpresa ni monedas. «El que pierde» no apuesta nada de valor. |
+| Las personas interactúan | **Sí** | Salas de 2 a 8 por enlace y retos grabados que se mandan por mensaje. Ven los nombres de los demás. |
+| Chat, voz, fotos o video entre personas | No, dentro del juego | Las penitencias invitan a mandar una nota de voz o un video corto, pero eso pasa en WhatsApp y el juego no lo recibe ni lo muestra. |
 | Comparte la ubicación con otros | No | No la usa. |
 | Compartir imágenes hacia afuera | **Sí**, si la persona quiere | La tarjeta de resultado puede llevar una foto del cuarto. No se publica dentro del juego. |
 | Compras digitales | **No** por ahora | Hoy no vende nada. Cambia a **Sí** antes de subir la versión que cobre. |
 
-**Lo que puede salir por Guerra**, como estimación mía y no como promesa:
+**Qué cambió con la versión nueva.** Lo que más pesa son las figuras 3D realistas y las heridas abiertas de los zombis. Infección suma un ataque con garras contra rivales humanos. Las penitencias, los sellos, cubrirse y el reto grabado no mueven la clasificación por sí solos.
+
+**Lo que puede salir**, como estimación mía y no como promesa:
 
 | Sistema | Estimación | Por qué |
 |---|---|---|
-| General (IARC) | 12 o 16 | 12 admite violencia no gráfica contra figuras humanas; 16, violencia realista |
-| Europa (PEGI) y Alemania (USK) | 16 | Violencia que se parece a la real |
-| Estados Unidos y Canadá (ESRB) | *Teen* o *Mature 17+* | *Teen* admite sangre mínima; *Mature*, violencia intensa y sangre |
-| Brasil (ClassInd) | 14 o 16 | 14 por muertes; 16 si la violencia es fuerte y frecuente |
+| General (IARC) | **16** (antes 12 o 16) | 12 solo admite violencia no gráfica contra figuras humanas; 16, violencia realista |
+| Europa (PEGI) y Alemania (USK) | 16, con riesgo de **18** | 16 por violencia que se parece a la real; 18 si la consideran brutal o muy explícita |
+| Estados Unidos y Canadá (ESRB) | *Mature 17+*, lo más probable | *Teen* solo admite sangre mínima; *Mature*, violencia intensa, sangre y heridas |
+| Brasil (ClassInd) | 16 | Violencia fuerte y frecuente. 14 solo por muertes |
 
-- Un 12 o un 14 no cambia nada: tu mínimo sigue siendo 16.
+- Con 16 coincide con tu mínimo.
 - *Mature 17+* no bloquea la descarga, pero queda por encima de tus 16. Si sale así, se decide antes de abrir esos dos países.
 - Si sale **18** en Europa, Reino Unido, Suiza, Australia, Brasil, Indonesia o Singapur, Google no deja que los menores lo descarguen ahí.
 
@@ -110,8 +115,8 @@ Ante la duda, responde lo más estricto. Google puede retirar una app por respue
 
 **Nota para el revisor**, con los nombres de los botones de la versión publicada:
 
-> No sign-in needed. To play alone: Zombies > Solo, or Shooting range > Enter. To see War: War > Remote > type a name > Create room > Copy link, open that link in the browser of a second phone, type a name and join, then tap Start on the first phone. The camera is optional: choose the Foggy night scenario to play without it.
+> No sign-in needed. To play alone: Zombies > Solo, Shooting range > Enter, or War > Leave a challenge (you fight a practice soldier). To see War: War > Remote > type a name > Create room > Copy link, open that link in the browser of a second phone, type a name and join, then tap Start on the first phone. The camera is optional: choose the Foggy night scenario to play without it.
 
-> En español: Sin inicio de sesión. Para jugar solo: Zombis > Solo, o Polígono > Entrar. Para ver Guerra: Guerra > A distancia > escribe un nombre > Crear sala > Copiar enlace; abre ese enlace en el navegador de otro celular, escribe un nombre y entra; luego toca Empezar en el primero. La cámara es opcional: con el escenario Noche de niebla se juega sin ella.
+> En español: Sin inicio de sesión. Para jugar solo: Zombis > Solo, Polígono > Entrar, o Guerra > Dejar un reto (peleas contra un soldado de práctica). Para ver Guerra: Guerra > A distancia > escribe un nombre > Crear sala > Copiar enlace; abre ese enlace en el navegador de otro celular, escribe un nombre y entra; luego toca Empezar en el primero. La cámara es opcional: con el escenario Noche de niebla se juega sin ella.
 
 Fuentes, leídas el 22 y 23 de diciembre de 2026: [política de Familias](https://support.google.com/googleplay/android-developer/answer/9893335), [protecciones por país](https://developer.android.com/distribute/age-appropriate-experiences/regional-protections), [clasificación](https://support.google.com/googleplay/android-developer/answer/9859655), [definiciones por edad](https://globalratings.com/ratings-definitions/), [público objetivo](https://support.google.com/googleplay/android-developer/answer/9867159).

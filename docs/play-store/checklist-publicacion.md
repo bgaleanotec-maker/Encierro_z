@@ -17,7 +17,7 @@ La prueba cerrada también pasa por revisión de Google, que puede tardar 7 día
 | Google da acceso a producción | antes del 19 ene | 24 ene |
 | Revisión final y publicación | cerca del 19 ene | 31 ene |
 
-La cuenta ya está abierta. Supone que envías tu identidad el 23 de diciembre y que Google la aprueba en 2 a 4 días. Cada día que se corra esa verificación corre todo lo demás. El 19 de enero es el mejor caso; hasta el 31 de enero entra en lo normal, y Google avisa que a veces tarda más.
+La cuenta ya está abierta. Tu identidad se envió el 23 de diciembre; el calendario supone que Google la aprueba en 2 a 4 días. Cada día que se corra esa verificación corre todo lo demás. El 19 de enero es el mejor caso; hasta el 31 de enero entra en lo normal, y Google avisa que a veces tarda más.
 
 ## Lo que no se puede cambiar después
 
@@ -41,9 +41,9 @@ La cuenta personal quedó abierta y pagada el 22 de diciembre de 2026 en la noch
 
 ## Paso 2. Termina las cuatro verificaciones: aquí vas
 
-Hazlas en este orden. La primera es la que más tarda.
+La primera es la que más tarda y ya está en manos de Google. **Sigue con la segunda, que puedes hacer hoy.**
 
-1. **Identidad** (*Verify your identity*): sube tu documento y, si la pide, la constancia de domicilio. Fotos completas, nítidas y sin editar. El nombre y la dirección deben coincidir con tu perfil de pagos: revisa el número de la dirección antes de enviarla. Google no devuelve los 25 USD si no logra verificarte.
+1. **Identidad** (*Verify your identity*): **enviada el 23 de diciembre en la noche y en revisión.** No hay que hacer nada más hasta que Google escriba al correo de la cuenta. Lo que pidió: el documento de identidad y, aparte, una constancia de dirección con fecha de los últimos 60 días. La cédula no sirve como constancia; se subió un recibo. Si la rechazan, usa otro recibo o extracto reciente con tu nombre y la misma dirección del perfil.
 2. **Celular Android** (*Verify that you have access to an Android mobile device*): escanea el código, instala la app Play Console, entra con la misma cuenta y toca *Verify*. Necesitas un celular físico, sin root y con Android 10 o más.
 3. **Comerciante** (*Trader status*): vale para Europa y Reino Unido. Vender dentro del juego de forma habitual apunta a que sí, pero es una declaración tuya. Si dices que sí, también se muestra tu **teléfono**.
 4. **Teléfono** (*Phone number*): se habilita cuando Google apruebe lo anterior.

@@ -2,7 +2,7 @@
 
 *Policy and programs > App content > Data safety*. Google pide este formulario desde la prueba cerrada. Es una declaración de Brian: la revisa y la envía él.
 
-Revisado contra la versión publicada el 22 de diciembre de 2026 (`main` e5d3982). Si el juego cambia lo que envía, hay que revisarlo otra vez.
+Revisado contra la versión del 24 de diciembre de 2026 (`main` 1ce8377), con las cinco ideas nuevas. Si el juego cambia lo que envía, hay que revisarlo otra vez.
 
 ## Lo que marcas
 
@@ -13,7 +13,7 @@ Revisado contra la versión publicada el 22 de diciembre de 2026 (`main` e5d3982
 | ¿Se pueden crear cuentas? | **No** |
 | ¿Se puede pedir que borren los datos? | **Sí**, por el correo de soporte. Marca Sí solo si alguien lo va a responder. |
 
-Tipos de datos, tres y ninguno más:
+Tipos de datos, tres y ninguno más. **Las ideas nuevas no agregan ninguno**: el enlace del reto lleva dos que ya estaban, el nombre y las acciones de juego.
 
 | Tipo en el formulario | Qué es en el juego |
 |---|---|
@@ -43,10 +43,16 @@ No marques ubicación, fotos y videos, audio, contactos, archivos, información 
 | Ajustes, récord, reto, niveles, contadores | No | Almacenamiento del celular | No |
 | Informe de fallos | No sale solo. La persona lo copia y lo manda si quiere | `errores.js` | No |
 | Foto en la tarjeta de resultado | Solo si la persona marca la casilla y la comparte | `crecimiento/compartir.js` | No: la envía ella, a quien ella elige |
+| Reto grabado (`#reto=`): nombre, movimientos, disparos, momentos cubierto, escenario, penitencia y sello | **Sí**, en el enlace que la persona envía | `modos/reto-codigo.js`, `modos/reto-ui.js`. Se empaca sin cifrar: quien tenga el enlace puede leerlo. Va después de `#`, así que el navegador no lo manda a Render | **Sí**, en Nombre y Otras acciones. Lo comparte ella a propósito; declararlo es lo prudente |
+| Mensaje e imagen del resultado: nombres, marcador, penitencia | Solo si la persona los comparte | `modos/reto-ui.js`, `crecimiento/compartir.js` | No: los envía ella, a quien ella elige |
+| Nota para volver tras recargar: sala, llave al azar, nombre, munición | La llave y el nombre, al celular del anfitrión | `coop.js`, `net.js`. Queda en la pestaña y sirve unos 30 segundos | El nombre ya está declarado |
+| Color y luz del cuarto para iluminar las armas | No | `armas3d/luz.js`, con la misma muestra de 32 × 18 puntos | No |
 | Nombre, estado de la partida | **Sí**, a los celulares de la sala | `net.js`, `coop.js`, `modos/` | **Sí** |
 | Posición dentro del cuarto (Guerra en el mismo cuarto) | **Sí**, a los celulares de la sala | `guerra-cuarto.js` | Sí, en Otras acciones. No es ubicación geográfica: se mide desde una marca en el piso |
 | Identificador al azar de la instalación | **Sí**, a los celulares de la sala | `crecimiento/index.js` | **Sí** |
 | Dirección IP | **Sí.** La ven PeerJS, Google (STUN) y Render, que la app consulta al abrirse para saber si hay que actualizar. Otro jugador también puede verla | `net.js`, `version.js` | Google no tiene casilla para la IP. Solo pide declararla si se usa para ubicar a la persona, y no se usa. Va explicada en la política |
+
+**Borrado.** Lo que ya salió en un enlace no se puede retirar, porque el juego no guarda copia. Si alguien pide borrarlo, respóndele eso y dile que borre el mensaje del chat.
 
 **Por qué declarar lo que viaja entre celulares.** Va cifrado, pero pasa por el celular de quien creó la sala y a veces por un servidor de retransmisión ajeno. No se puede asegurar que nadie intermedio pueda leerlo, que es lo que exige la excepción de Google. Declararlo es lo prudente.
 
