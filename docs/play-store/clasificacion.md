@@ -1,6 +1,6 @@
 # Edad, clasificación y anuncios: respuestas propuestas
 
-Son declaraciones de Brian: las revisa y las envía él. Están escritas para la versión del 24 de diciembre de 2026 (`main` 1ce8377), con las figuras 3D y las cinco ideas nuevas. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
+Son declaraciones de Brian: las revisa y las envía él. Están escritas para la versión del 25 de diciembre de 2026 (`main` e63a802), con las figuras 3D, las cinco ideas y la pregunta de 18 años. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
 
 ## Edad mínima: 18 años
 
@@ -16,12 +16,12 @@ La decidió Brian el 24 de diciembre de 2026 y reemplaza los 16 de antes. Ya est
 
 ## Pregunta de edad en el juego
 
-Pedida al equipo del juego el 24 de diciembre y todavía sin construir. La política ya la describe, así que **no se publica hasta que el juego la tenga**. El bloqueo de Google solo cubre la app: **quien entra por un enlace en el navegador no pasa por ahí**, y hoy el juego no pregunta la edad.
+Ya está en el juego y en el sitio desde el 24 de diciembre (`www/js/armas/aviso.js`). Hace falta porque el bloqueo de Google solo cubre la app: quien entra por un enlace en el navegador no pasa por ahí.
 
-1. **Preguntar la edad la primera vez**, en la app y al abrir un enlace de sala o de reto, antes de pedir el nombre y la cámara: «¿Tienes 18 años o más?», con Sí y No.
-2. **Sí:** entra. Se guarda solo en ese celular.
-3. **No:** no juega y no se envía ningún dato suyo a otros jugadores. No se pide la fecha de nacimiento.
-4. **Aviso corto al abrir la cámara:** mirar alrededor antes de moverse.
+- **Cuándo sale:** la primera vez, en la app y al abrir un enlace de sala o de reto, antes del nombre y de la cámara: «¿Tienes 18 años o más?».
+- **Sí:** entra. Solo se guarda en ese celular que ya respondió.
+- **No:** no juega. No se pide la fecha de nacimiento.
+- «Borrar mis datos» también borra la respuesta, y el juego vuelve a preguntar.
 
 Es una declaración de cada persona, no una comprobación. Para las compras, el artículo 52 de la [Ley 1480](https://cancilleria.gov.co/sites/default/files/Normograma/docs/ley_1480_2011.htm) pide las medidas posibles para verificar la edad: esta pregunta y el bloqueo de Google son las que hay.
 
@@ -83,8 +83,8 @@ Ante la duda, responde lo más estricto. Google puede retirar una app por respue
 
 **Nota para el revisor**, con los nombres de los botones de la versión publicada:
 
-> No sign-in needed. To play alone: Zombies > Solo, Shooting range > Enter, or War > Leave a challenge (you fight a practice soldier). To see War: War > Remote > type a name > Create room > Copy link, open that link in the browser of a second phone, type a name and join, then tap Start on the first phone. The camera is optional: choose the Foggy night scenario to play without it.
+> No sign-in needed. On first launch the game asks if you are 18 or older; choose Yes to continue. To play alone: Zombies > Solo, Shooting range > Enter, or War > Leave a challenge (you fight a practice soldier). To see War: War > Remote > type a name > Create room > Copy link, open that link in the browser of a second phone, type a name and join, then tap Start on the first phone. The camera is optional: choose the Foggy night scenario to play without it.
 
-> En español: Sin inicio de sesión. Para jugar solo: Zombis > Solo, Polígono > Entrar, o Guerra > Dejar un reto (peleas contra un soldado de práctica). Para ver Guerra: Guerra > A distancia > escribe un nombre > Crear sala > Copiar enlace; abre ese enlace en el navegador de otro celular, escribe un nombre y entra; luego toca Empezar en el primero. La cámara es opcional: con el escenario Noche de niebla se juega sin ella.
+> En español: Sin inicio de sesión. Al abrirlo por primera vez pregunta si tienes 18 años o más; elige Sí para seguir. Para jugar solo: Zombis > Solo, Polígono > Entrar, o Guerra > Dejar un reto (peleas contra un soldado de práctica). Para ver Guerra: Guerra > A distancia > escribe un nombre > Crear sala > Copiar enlace; abre ese enlace en el navegador de otro celular, escribe un nombre y entra; luego toca Empezar en el primero. La cámara es opcional: con el escenario Noche de niebla se juega sin ella.
 
 Fuentes, leídas el 22 y 23 de diciembre de 2026: [política de Familias](https://support.google.com/googleplay/android-developer/answer/9893335), [protecciones por país](https://developer.android.com/distribute/age-appropriate-experiences/regional-protections), [clasificación](https://support.google.com/googleplay/android-developer/answer/9859655), [definiciones por edad](https://globalratings.com/ratings-definitions/), [público objetivo](https://support.google.com/googleplay/android-developer/answer/9867159).

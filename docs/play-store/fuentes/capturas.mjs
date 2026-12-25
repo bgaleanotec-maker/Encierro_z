@@ -1,7 +1,8 @@
 // Capturas de Zombis para la ficha de Google Play (las de Guerra: guerra.mjs), hechas con el motor de dibujo del juego (sin botones encima).
 // El fondo es un cuarto inventado (cuarto.py), puesto debajo del lienzo igual que el video de la cámara.
 //
-// Uso:  node docs/play-store/fuentes/capturas.mjs
+// Armas y zombis en 3D (tresd.mjs). Pantalla de 360 x 640 a triple nitidez: 1080 x 1920.
+// Uso:  GL=/carpeta/x.js xvfb-run -a node docs/play-store/fuentes/capturas.mjs
 //   WWW=carpeta www del juego    CUARTOS=carpeta con sala.png y pasillo.png    OUT=carpeta de salida
 import { instalar, el, errores } from '../../../tests/juego/dom.mjs';
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
@@ -10,11 +11,12 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createCanvas, Image } = require('/opt/node-tools/node_modules/@napi-rs/canvas');
 
-const W = 1080, H = 1920, PITCH = -0.16;
+const W = 360, H = 640, N = 3, PITCH = -0.16;
 const OUT = process.env.OUT; const CUARTOS = process.env.CUARTOS;
 if (!OUT || !CUARTOS) { console.error('Faltan OUT y CUARTOS'); process.exit(1); }
 mkdirSync(OUT, { recursive: true });
 const { view } = instalar({ W, H, url: 'http://localhost:8080/', nativo: true, storage: { 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true, avisoLuz: true }) } });
+globalThis.devicePixelRatio = N;
 const base = process.env.WWW || new URL('../../../www', import.meta.url).pathname;
 const imp = (p) => import(pathToFileURL(base + p).href);
 await imp('/js/main.js');
@@ -32,10 +34,10 @@ for (const n of ['sala', 'pasillo']) { const im = new Image(); im.src = readFile
 await espera(200);
 
 function guardar(nombre, cuarto) {
-  const c = createCanvas(W, H), x = c.getContext('2d');
-  x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-  if (cuarto) x.drawImage(fotos[cuarto], 0, 0, W, H);
-  x.drawImage(view, 0, 0);
+  const c = createCanvas(W * N, H * N), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+  x.fillStyle = '#000'; x.fillRect(0, 0, W * N, H * N);
+  if (cuarto) x.drawImage(fotos[cuarto], 0, 0, W * N, H * N);
+  x.drawImage(view, 0, 0, view.width, view.height, 0, 0, W * N, H * N);
   // Play pide PNG de 24 bits sin transparencia: el JPEG de calidad alta cumple y pesa menos.
   writeFileSync(`${OUT}/${nombre}.jpg`, c.toBuffer('image/jpeg', 92));
   console.log('  ·', nombre);
@@ -51,8 +53,10 @@ pasos(30);
 for (let i = 0; i < G.inv.length; i++) { G.cur = i; G.cambioK = 1; G.inv[i].cargador = 5; G.fuegoCd = 0; G.latch = false; G.gatillo = true; paso(1 / 60); G.gatillo = false; pasos(20); }
 await espera(400);
 
+const tres = await (await import('./tresd.mjs')).encender3d(base.replace(/\/www\/?$/, ''));
+
 function escena({ cuarto, esc, arma, zombis, disparo, pitch = PITCH, extra }) {
-  camara.activa = !!cuarto;
+  camara.activa = !!cuarto; tres.luz(cuarto ? fotos[cuarto] : null);
   if (Esc) Esc.elegir(esc || (cuarto ? 'cuarentena' : 'niebla'));
   Z.limpiar(); G.estado = 'juego'; G.hp = G.max; G.dolor = 0;
   G.cur = Math.max(0, G.inv.findIndex((w) => w.def.id === arma)); G.cambioK = 1; G.recargaT = -1;
@@ -70,9 +74,11 @@ function escena({ cuarto, esc, arma, zombis, disparo, pitch = PITCH, extra }) {
   if (disparo) { G.fuegoCd = 0; G.latch = false; G.gatillo = true; fijar(); paso(1 / 60); G.gatillo = false; fijar(); paso(1 / 60); }
 }
 
-escena({ cuarto: 'sala', esc: 'casa', arma: 'pistola', disparo: true, zombis: [['walker', 0.25, 4.3, 0.42], ['walker', -0.1, 3.0, 0.77]] });
+// Google pide que la ficha sirva para todo público, sin violencia gráfica en primer plano: los zombis van lejos, con la
+// ropa oscura del corredor, sin impactos ni sangre saltando. Lo demás queda igual que en el juego.
+escena({ cuarto: 'sala', esc: 'casa', arma: 'pistola', zombis: [['runner', 0.27, 5.0, 0.31], ['runner', -0.09, 3.9, 0.62]] });
 guardar('05-zombis-en-casa', 'sala');
-escena({ cuarto: 'pasillo', esc: 'cuarentena', arma: 'escopeta', zombis: [['runner', 0.0, 5.4, 0.31], ['runner', 0.13, 4.1, 0.66], ['walker', -0.16, 3.0, 0.15]] });
+escena({ cuarto: 'pasillo', esc: 'cuarentena', arma: 'escopeta', zombis: [['runner', -0.01, 7.4, 0.31], ['runner', 0.12, 4.9, 0.66], ['runner', -0.13, 5.6, 0.15]] });
 guardar('06-cuarentena', 'pasillo');
 if (errores.length) { console.error(errores.slice(0, 3)); process.exit(1); }
 process.exit(0);

@@ -1,6 +1,6 @@
 # Ficha de Google Play de Encierro Z
 
-Escrita para la versión publicada el 22 de diciembre de 2026 (`main` e5d3982). **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
+Escrita para la versión publicada el 25 de diciembre de 2026 (`main` e63a802). **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
 
 Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Estados Unidos), `en-US`. En Play Console: *Grow users > Store presence > Store listings*.
 
@@ -194,9 +194,11 @@ Todas están en `graficos/`. No llevan precios, «gratis», «nuevo» ni medalla
 
 Google pide mínimo 2 capturas para publicar y, en juegos, 3 de 1080 × 1920 para poder recomendarlos. Las de tableta son otro grupo (mínimo 4) y no son obligatorias para celular.
 
-**De dónde salen.** Son el dibujo real del juego en la versión publicada, con jugadores simulados y sin los botones encima. La 04 es la pantalla «Jugar con amigos» del sitio. El cuarto del fondo es inventado y hecho por computador: no hay fotos de la casa de nadie. Cuando pruebes en tu celular conviene cambiar la 01 y la 05 por capturas con los botones a la vista, porque Google pide mostrar la app tal como se ve.
+**De dónde salen.** Son el dibujo real del juego en la versión publicada, con jugadores simulados y sin los botones encima. Muestran las armas y las figuras 3D, como las ve un celular que puede con ellas; en uno más modesto el juego usa dibujos planos. El cuarto del fondo es inventado y hecho por computador: no hay fotos de la casa de nadie. Cuando pruebes en tu celular conviene cambiar la 01 y la 05 por capturas con los botones a la vista, porque Google pide mostrar la app tal como se ve.
 
 Cómo tomarlas: escoge un cuarto sin fotos, documentos, pantallas ni personas; pon el celular en No molestar; juega en vertical y oprime Encendido + Bajar volumen.
+
+**Sin violencia gráfica.** Google pide que la ficha sirva para todo público aunque el juego sea para mayores. Por eso los zombis de la 05 y la 06 van lejos, con ropa oscura y sin sangre saltando. Si cambias una captura por otra tuya, evita heridas en primer plano.
 
 **Las piezas de mercadeo no van aquí.** Son ilustraciones para redes y Google pide imágenes del juego.
 
@@ -208,8 +210,8 @@ Cómo tomarlas: escoge un cuarto sin fotos, documentos, pantallas ni personas; p
 | 01 | Guerra: dos rivales aparecen como soldados en una sala y uno dispara | War: two rivals show up as soldiers in a living room and one fires |
 | 02 | Guerra por equipos: un compañero azul y dos rivales rojos entre la niebla | Team War: a blue teammate and two red rivals in the fog |
 | 03 | Guerra: una granada estalla entre dos rivales en un pasillo | War: a grenade goes off between two rivals in a hallway |
-| 04 | Pantalla para crear una sala de Guerra a distancia y enviar el enlace | Screen to create a remote War room and send the link |
-| 05 | Zombis: la pistola dispara a dos zombis que entran a una sala | Zombies: the pistol fires at two zombies entering a living room |
+| 04 | Duelo a distancia: la mira del rifle acerca a un rival que dispara al fondo de un pasillo | Remote duel: the rifle scope zooms in on a rival firing at the end of a hallway |
+| 05 | Zombis: dos zombis entran a una sala y la pistola los espera | Zombies: two zombies come into a living room as the pistol waits |
 | 06 | Escenario Cuarentena: tres zombis bajo una luz roja de emergencia | Quarantine scenario: three zombies under a red emergency light |
 | 07 | Polígono: siluetas de tiro y un rehén que no se debe tocar | Shooting range: target silhouettes and a hostage you must not hit |
 

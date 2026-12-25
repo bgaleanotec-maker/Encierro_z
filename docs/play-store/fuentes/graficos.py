@@ -2,9 +2,8 @@
 """Arma lo que se sube a la ficha: ícono, gráfico destacado y 7 capturas con título, en español e inglés.
 
 Uso: python3 docs/play-store/fuentes/graficos.py CARPETA
-CARPETA trae: escena-guerra.jpg, 01, 03 y 02-guerra-*.jpg (guerra.mjs), 05 y 06-*.jpg (capturas.mjs),
-sala-es.png y sala-en.png (pantalla «Jugar con amigos» tomada del sitio publicado) y
-poligono-es.png, poligono-en.png (tests/juego/v2-poligono.mjs en cada idioma).
+CARPETA trae: escena-guerra.jpg y 01 a 04-*.jpg (guerra.mjs), 05 y 06-*.jpg (capturas.mjs) y
+poligono-es.png, poligono-en.png (poligono.mjs en cada idioma). Todas con el motor del juego y las figuras 3D.
 El título ocupa menos del 20 % de la imagen, como recomienda Google.
 """
 import json
@@ -25,7 +24,7 @@ CAPTURAS = [
     ("01-guerra-en-tu-sala", "Guerra entre amigos,\nen tu sala", "War with friends,\nin your living room"),
     ("02-guerra-equipos", "Todos contra todos\no por equipos", "Free for all\nor in teams"),
     ("03-guerra-granada", "Vidas, heridas\ny granadas", "Lives, wounds\nand grenades"),
-    ("04-sala", "Manda el enlace\ny entran a jugar", "Send the link\nand they're in"),
+    ("04-duelo-por-enlace", "Manda un enlace\ny reta a tu amigo", "Send a link and\nchallenge a friend"),
     ("05-zombis-en-casa", "¿Sin rival?\nLlegan los zombis", "No rival?\nHere come the zombies"),
     ("06-cuarentena", "Cinco escenarios\npara elegir", "Five scenarios\nto choose from"),
     ("07-poligono", "Mejora tu puntería", "Sharpen your aim"),
@@ -51,13 +50,13 @@ Image.open(os.path.join(RAIZ, "resources", "play-icon-512.png")).convert("RGBA")
 for idioma in ("es", "en"):
     os.makedirs(os.path.join(OUT, idioma), exist_ok=True)
     for nombre, es, en in CAPTURAS:
-        origen = {"04-sala": f"sala-{idioma}.png", "07-poligono": f"poligono-{idioma}.png"}.get(nombre, nombre + ".jpg")
+        origen = f"poligono-{idioma}.png" if nombre == "07-poligono" else nombre + ".jpg"
         im = Image.open(os.path.join(carpeta, origen)).convert("RGB")
         im = im.resize((1080, 1920), Image.LANCZOS)
-        if nombre == "04-sala":  # se baja y se achica un poco para dejar lugar al título
-            chica = im.resize((972, 1728), Image.LANCZOS)
-            im = Image.new("RGB", (1080, 1920), (6, 8, 10))
-            im.paste(chica, (54, 192))
+        if nombre == "07-poligono":  # se baja un poco: el reloj del juego quedaba pegado al título
+            baja = Image.new("RGB", im.size, im.getpixel((540, 4)))
+            baja.paste(im, (0, 80))
+            im = baja
         im = velo_arriba(im, 240 if nombre == "07-poligono" else 470)  # el Polígono trae su propio aviso debajo
         d = ImageDraw.Draw(im)
         d.rectangle([72, 92, 168, 100], fill=ROJO)

@@ -1,6 +1,6 @@
 # De cero a publicado: guía de Play Console para Encierro Z
 
-Revisada en la ayuda oficial de Google el 22 de diciembre de 2026. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
+Revisada en la ayuda oficial de Google el 22 de diciembre de 2026 y puesta al día con el juego del 25 de diciembre. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
 
 Lo que solo puedes hacer tú: aceptar términos, firmar las declaraciones, aprobar la política y publicar.
 
@@ -8,16 +8,19 @@ Lo que solo puedes hacer tú: aceptar términos, firmar las declaraciones, aprob
 
 La prueba cerrada también pasa por revisión de Google, que puede tardar 7 días o más. Los 14 días empiezan cuando 12 personas ya aceptaron, no cuando subes el paquete.
 
+La cuenta ya está verificada, así que la fecha depende del día en que envíes el paquete y los formularios. Cuenta desde ese día:
+
 | Paso | Si Google responde rápido | Si usa los 7 días |
 |---|---|---|
-| Cuenta verificada | **hecho, 24 dic** | **hecho, 24 dic** |
-| Paquete y formularios enviados | 27 dic | 27 dic |
-| Prueba aprobada y 12 personas adentro | 29 dic | 3 ene |
-| Se cumplen los 14 días | 12 ene | 17 ene |
-| Google da acceso a producción | antes del 19 ene | 24 ene |
-| Revisión final y publicación | cerca del 19 ene | 31 ene |
+| Paquete y formularios enviados | día 0 | día 0 |
+| Prueba aprobada y 12 personas adentro | día 2 | día 7 |
+| Se cumplen los 14 días | día 16 | día 21 |
+| Google da acceso a producción | día 23 | día 28 |
+| Revisión final y publicación | día 23 en adelante | día 35 |
 
-La cuenta ya está verificada, así que ahora la fecha depende de tener el paquete y los formularios listos el 27 de diciembre. Cada día que se corra eso corre todo lo demás. El 19 de enero es el mejor caso; hasta el 31 de enero entra en lo normal, y Google avisa que a veces tarda más.
+**Ejemplo:** para que la prueba arranque el 12 de enero, envía todo a más tardar el 5. Con esa fecha el juego sale entre el 28 de enero y el 9 de febrero. Google avisa que a veces tarda más.
+
+Antes del día 0 faltan, en este orden: la llave de firma nueva, la política aprobada con tu nombre, el identificador confirmado y los Gmail de los probadores.
 
 ## Lo que no se puede cambiar después
 
@@ -27,7 +30,7 @@ La cuenta ya está verificada, así que ahora la fecha depende de tener el paque
 | Gratis o de pago | Gratis | Una vez ofrecida gratis, no puede pasar a ser de pago. Los cobros dentro de la app sí se agregan después. |
 | Tipo de cuenta | Personal | No se convierte en cuenta de empresa. Se abre otra y se transfiere el juego. |
 | Número de versión | Empieza en 1 | Cada paquete nuevo debe llevar un número mayor. Uno usado no se repite. |
-| Llave de subida | La que creaste en tu PC | Se puede pedir otra a Google si se pierde, pero toma tiempo. Guarda copia en dos lugares. |
+| Llave de subida | **Una nueva**, porque la actual lleva el nombre de tu sociedad | Al subir el primer paquete. Después se le puede pedir otra a Google, pero es un trámite. Guarda copia en dos lugares. |
 
 **Sí se pueden cambiar:** nombre del juego, textos, imágenes, categoría, países, precios de las compras y nombre de desarrollador.
 
@@ -43,7 +46,7 @@ La cuenta personal quedó abierta y pagada el 22 de diciembre de 2026 en la noch
 
 Google aprobó tu identidad el 24 de diciembre de 2026. También quedaron verificados el celular Android, los dos teléfonos y los dos correos, y te declaraste comerciante (*trader*). Por eso tu **teléfono** se mostrará en Europa y Reino Unido.
 
-**Lo que sigue es tuyo:** reunir los Gmail de unas 20 personas con Android, todas mayores de 18. No crees la app hasta que el juego tenga los arreglos pendientes.
+**Lo que sigue es tuyo:** reunir los Gmail de unas 20 personas con Android, todas mayores de 18. No crees la app hasta tener la llave nueva y un paquete firmado con ella.
 
 ## Paso 3. Aprueba la política de privacidad
 
@@ -53,12 +56,59 @@ Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin e
 2. Define los cuatro datos públicos: nombre completo, dirección, teléfono y correo de soporte. La norma colombiana los pide. Usa un correo solo para el juego. La edad ya está: 18 años en adelante.
 3. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
 
+## Antes de crear la app: crea la llave de firma nueva
+
+La llave es el archivo que firma cada paquete que subes. La que hiciste antes lleva escrito el nombre de tu sociedad, y se ve al revisar el paquete. Como todavía no has subido nada a Google, cambiarla ahora no cuesta nada.
+
+Todo esto lo haces tú, en tu computador. **No mandes la contraseña ni el archivo por ningún chat, tampoco aquí.**
+
+1. **Crea la llave.** Abre Git Bash y pega esto. Te pide una contraseña nueva: escríbela dos veces. No se ve mientras la escribes.
+
+   ```bash
+   mkdir -p ~/llaves-android
+   keytool -genkeypair -v -keystore ~/llaves-android/encierro-z.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Encierro Studio, O=Encierro Studio, C=CO"
+   ```
+
+   Si dice que no encuentra `keytool`, abre PowerShell y pega esto:
+
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$HOME\llaves-android\encierro-z.jks" -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Encierro Studio, O=Encierro Studio, C=CO"
+   ```
+
+2. **Compruébala.** Debe decir *Owner* o *Propietario*: `CN=Encierro Studio, O=Encierro Studio, C=CO`. Si aparece tu sociedad, abriste la vieja.
+
+   ```bash
+   keytool -list -v -keystore ~/llaves-android/encierro-z.jks
+   ```
+
+3. **Guárdala en dos lugares:** el archivo `encierro-z.jks` y su contraseña en tu gestor de contraseñas, y otra copia en una memoria USB o disco aparte. Nunca en el repositorio.
+4. **Copia el archivo como texto.** Este comando lo deja en el portapapeles:
+
+   ```bash
+   base64 -w0 ~/llaves-android/encierro-z.jks | clip
+   ```
+
+5. **Cámbiala en GitHub.** En el repositorio Encierro_z: *Settings > Secrets and variables > Actions*. Edita estos cuatro con el lápiz:
+
+   | Secreto | Qué pones |
+   |---|---|
+   | `ANDROID_KEYSTORE_BASE64` | lo que quedó en el portapapeles |
+   | `ANDROID_KEYSTORE_PASSWORD` | la contraseña nueva |
+   | `ANDROID_KEY_ALIAS` | `upload` |
+   | `ANDROID_KEY_PASSWORD` | la misma contraseña |
+
+6. **Compila de nuevo:** *Actions > Android (AAB + APK) > Run workflow*. Los paquetes anteriores siguen con la firma vieja: no subas ninguno.
+7. **Confirma la firma.** En esa compilación abre el paso «Comprobar la firma del APK release». Debe decir `CN=Encierro Studio`.
+8. **En tu celular,** desinstala el juego antes de instalar el nuevo: Android no deja poner uno con otra firma encima. Se borran los récords guardados.
+
+No borres la llave vieja hasta que la nueva haya compilado bien. Al crear la app, deja que Google genere la llave final de la app, que es lo que viene elegido.
+
 ## Antes de crear la app: el identificador cambió
 
 El identificador **ya no es el anterior**, el que llevaba el nombre de tu sociedad. El propuesto es `com.encierroz.juego`. No sigas al paso 4 hasta que:
 
 1. Confirmes ese identificador.
-2. El juego esté compilado con él. Un paquete con el anterior no entra en la app nueva.
+2. El juego esté compilado con él. El código ya lo trae desde el 23 de diciembre; un paquete más viejo no entra en la app nueva.
 
 Si la consola dice que ya está en uso, para y avísame: se elige otro y se cambia también en el juego.
 
@@ -84,7 +134,7 @@ En *Dashboard* aparece la lista. Las respuestas propuestas están en `seguridad-
 - [ ] Seguridad de los datos.
 - [ ] Identificador de publicidad: no lo usa.
 - [ ] Apps de gobierno, financieras, de salud y de noticias: no.
-- [ ] Ficha: textos de `ficha.md` en español e inglés, ícono, gráfico destacado, 7 capturas por idioma y sus textos alternativos.
+- [ ] Ficha: textos de `ficha.md` en español e inglés, ícono, gráfico destacado, 7 capturas por idioma y sus textos alternativos. Las imágenes ya muestran las figuras 3D.
 - [ ] Google Play Games en PC: desactívalo. Los juegos gratis entran por defecto y este necesita cámara y movimiento.
 
 ## Paso 6. Prueba tú primero (opcional, el mismo día)
@@ -93,7 +143,7 @@ En *Dashboard* aparece la lista. Las respuestas propuestas están en `seguridad-
 
 No metas aquí a los 12: quien acepta la prueba interna deja de ser elegible para la cerrada. Cuando termines, sal de la prueba interna desde el mismo enlace.
 
-**Usa un paquete compilado después de cambiar el identificador a `com.encierroz.juego`. Los anteriores no sirven, y menos el primer APK.** Aquel tenía fallos en el enlace, el invitado y la cámara. Antes de invitar a nadie, juega una Guerra a distancia entre dos celulares con redes distintas: es lo primero que promete la ficha y solo se ha probado con jugadores simulados.
+**Usa un paquete compilado después de cambiar la llave de firma. Los anteriores no sirven.** Antes de invitar a nadie, juega una Guerra a distancia entre dos celulares con redes distintas: es lo primero que promete la ficha y solo se ha probado con jugadores simulados.
 
 De dónde sale el paquete: en GitHub, repositorio Encierro_z, *Actions > Android (AAB + APK) > Run workflow*. Descarga el archivo que termina en `release-aab` y descomprímelo. Los detalles están en `docs/compilar.md`.
 
