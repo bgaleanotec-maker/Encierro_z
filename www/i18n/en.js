@@ -509,6 +509,7 @@ export default {
   'tienda.comprarAria': 'Buy {producto} for {precio}',
   'tienda.referencia': 'Reference price. Google Play shows the real price in your currency.',
   'tienda.demo': 'Demo mode: these are test purchases and nothing is charged.',
+  'tienda.sinCobro': 'For now the whole game is open and nothing is charged. Purchases are coming soon.',
   'tienda.pronto': 'The store opens soon in the app. Nothing can be bought or charged today.',
   'tienda.prontoBoton': 'Coming soon',
   'tienda.enApp': 'Purchases are made in the Google Play app.',

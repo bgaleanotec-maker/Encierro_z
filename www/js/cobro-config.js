@@ -37,6 +37,11 @@ export const COBRO = congelar({
   //               - app abierta con Chrome (TWA): exige verificarUrl. Sin servidor no abre el cobro,
   //                 porque Google devuelve a los 3 días lo que nadie confirma.
   proveedor: 'simulado',
+  // Mientras el proveedor sea 'simulado' (todavía no se puede comprar el Pase): true = todo abierto, sin
+  // candados del Pase (Zombis, Guerra, escenarios, armas y crear salas) y sin cuenta de prueba de 3 días
+  // que termine. La tienda se ve, pero dice que las compras llegan pronto. Con 'play' no hace nada.
+  // ÚNICO valor que hay que cambiar. La regla del invitado sin la app (solo juega en su sala) no cambia.
+  abiertoSinCobro: true,
   // https://… del servidor que comprueba cada compra con Google. Vacío = no existe todavía.
   // Opcional en la app de Android, obligatorio en la TWA. Contrato en docs/monetizacion.md.
   verificarUrl: '',

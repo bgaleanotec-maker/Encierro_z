@@ -1,11 +1,11 @@
 {
   "_nota": "Datos de la publicación que mandan sobre marca.json. Lo que empieza por PENDIENTE lo pone Brian. No subas aquí cédula, dirección ni teléfono: el repositorio es público; pásalos solo al generar la versión que se publica.",
-  "desarrollador": "Cumpliasoft Games",
+  "desarrollador": "Encierro Studio",
+  "paquete": "com.encierroz.juego",
   "responsable": "",
   "direccion": "",
   "telefono": "",
   "email_soporte": "",
-  "verificador_compras": "",
   "domicilio": "Bogotá D.C., Colombia",
   "url_privacidad": "https://encierro-z.onrender.com/privacidad.html",
   "edad": "16",

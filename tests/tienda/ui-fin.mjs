@@ -18,9 +18,10 @@ const base = process.env.WWW || new URL('../../www', import.meta.url).pathname;
 const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) process.exitCode = 1; };
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
+const C = await import(pathToFileURL(base + '/js/cuenta.js').href);
+C._sinCobroParaPruebas(false); // pruebas del Pase y de la prueba de 3 días: como si ya se cobrara (abiertoSinCobro aparte)
 await import(pathToFileURL(base + '/js/main.js').href);
 const TU = await import(pathToFileURL(base + '/js/tienda-ui.js').href);
-const C = await import(pathToFileURL(base + '/js/cuenta.js').href);
 const W = await import(pathToFileURL(base + '/js/weapons.js').href);
 const Esc = await import(pathToFileURL(base + '/js/escenarios.js').href);
 const { G, paso } = globalThis.__juego;

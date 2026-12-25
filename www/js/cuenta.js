@@ -161,8 +161,13 @@ export function isPremium(ahora = hora()) {
 
 /** Todo desbloqueado: Pase vigente, o la prueba de 3 días no ha terminado (aún sin empezar o en curso). */
 export function todoDesbloqueado(ahora = hora()) {
-  return isPremium(ahora) || Prueba.estado(ahora) !== 'terminada';
+  return sinCobro() || isPremium(ahora) || Prueba.estado(ahora) !== 'terminada';
 }
+/** true mientras el cobro sea simulado y cobro-config pida todo abierto (abiertoSinCobro): sin Pase ni prueba. */
+let sinCobroPrueba = null;
+export function sinCobro() { return sinCobroPrueba !== null ? sinCobroPrueba : COBRO.proveedor === 'simulado' && COBRO.abiertoSinCobro === true; }
+/** Solo pruebas: fuerza sinCobro() (null = lo que diga cobro-config). Las pruebas del Pase lo apagan. */
+export function _sinCobroParaPruebas(v) { sinCobroPrueba = v === null || v === undefined ? null : !!v; }
 
 // Detalle del Pase en caché: { activo, plan, expira, fuente } o null.
 export function getPase() {
