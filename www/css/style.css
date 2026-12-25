@@ -391,3 +391,21 @@ body:has(#inNombre:focus) .girar { display: none; }
 @media (orientation: portrait) { body.jugando .crec-cam-aviso { top: calc(318px + var(--sa-t)); } }
 /* «¿Tienes 18 años o más?»: encima de todo, también de la sala o el reto que abre un enlace */
 .aviso-luces.edad-capa { z-index: 200; background: rgba(4,6,8,.96); }
+
+/* Aviso «Gira el celular» en el menú de lado: abajo a la derecha, donde no tapa las tarjetas de Guerra y Zombis
+   (en el centro quedaba encima del texto de Guerra). En partida sigue en el centro. */
+@media (orientation: landscape) {
+  body.en-titulo .girar {
+    left: auto; top: auto; transform: none;
+    right: max(16px, env(safe-area-inset-right)); bottom: max(34px, calc(env(safe-area-inset-bottom) + 24px));
+    max-width: max(180px, calc(100vw - 430px)); padding: 8px 12px;
+  }
+  body.en-titulo .girar p { white-space: normal; font-size: 14px; line-height: 1.25; }
+}
+
+/* La tarjeta de la cámara sale encima del tutorial la primera vez: el tutorial queda listo debajo, pero oculto,
+   para que sus botones no asomen detrás de la tarjeta. */
+body.perm-abierta #pTutorial { visibility: hidden; }
+/* Ajustes del menú: fondo sólido y encima del resto, para que no se lean las tarjetas ni la versión a través. */
+.ajustes { z-index: 3; }
+.ajustes[open] .ajustes-cuerpo { background: #0c0e11; box-shadow: 0 12px 36px rgba(0,0,0,.55); }

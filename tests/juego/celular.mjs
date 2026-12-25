@@ -14,6 +14,9 @@ ok(!/base = t\('cal\.masAbajo'\)/.test(cal), 'marcar paredes: «Apunta más abaj
 const estilo = leer('css/style.css');
 ok(/@media \(orientation: portrait\) \{\s*\.titulo h1 \{ white-space: nowrap/.test(estilo), 'título de pie en una línea');
 ok(/\.crec-cam-aviso \{ width: max-content; \}/.test(estilo), 'aviso sin cámara a lo ancho, no encogido');
+ok(/body\.perm-abierta #pTutorial \{ visibility: hidden; \}/.test(estilo) && /classList\.toggle\('perm-abierta'/.test(leer('js/crecimiento/permisos.js')), 'tarjeta de la cámara: el tutorial de debajo no asoma');
+ok(/body\.en-titulo \.girar \{[^}]*right:/.test(estilo) && /toggle\('en-titulo'/.test(leer('js/screens.js')), 'menú de lado: «Gira el celular» en la esquina, no sobre Guerra');
+ok(/\.ajustes\[open\] \.ajustes-cuerpo \{ background: #/.test(estilo), 'Ajustes con fondo sólido: no se lee el menú a través');
 const pol = leer('css/poligono.css');
 ok(/\.arma \.nv \{[^}]*right:/.test(pol), 'nivel del arma en la esquina, no encima del dibujo');
 console.log(process.exitCode ? '\nFALLÓ' : '\nTODO BIEN');
