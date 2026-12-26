@@ -21,9 +21,9 @@ const CLAVE = 'sv.figuras3d.v1', RECUPERA = 15, PAUSAS = 2, RESPIRO = 12; // RES
 const MUY = 28, VECES = 1.5, SEGUIDOS = 3; // tan lento durante 3 segundos (menos de 36 cuadros): no se espera al final de la prueba
 // Las figuras se ven mucho mejor en 3D: pasan si el juego sigue fluido (45 cuadros o más), aunque cueste algo más que el 2D.
 // Antes pedían casi lo mismo que las armas (54 cuadros) y en celulares de 60 Hz con la cámara quedaban planas.
-const LENTO_F = 22, PEOR_F = 1.3;
-const OLVIDA = 2 * 864e5; // un «no pudo» se recuerda 2 días: el celular puede ir mejor otro día (sin otras apps, sin calor)
-const SIN_CALIDAD = 30; // s jugando con la calidad baja: se prueba igual, con pocas figuras
+const LENTO_F = 22, PEOR_F = 1.3; // 45 cuadros o más: pasan
+const OLVIDA = 864e5; // un «no pudo» se recuerda un día: el celular puede ir mejor otro día (sin otras apps, sin calor)
+const SIN_CALIDAD = 8; // s jugando con la calidad baja: se prueba igual, con pocas figuras (antes 30)
 export const estado = { fase: 'no', motivo: 'apagadas', base: 0, con: 0, tope: 0, pausas: 0 };
 let F = Figuras, V = Visor, modo = FIGURAS_3D, medir = null, suma = 0, n = 0, salta = 0, bien = 0, turno = 0, mio = null, trae = '', fallidas = new Set(), mal = 0, bajaT = 0, deQuery = false, deAjuste = '', escLista = 0;
 
@@ -62,10 +62,10 @@ export function revisar(o) {
   if (activa && !capaZombi.cuadro) { no('error'); return; } // falló al dibujar y se apagó sola
   if (activa && !o.calidad && !forzada) {
     // ya en 3D: se pausan si la calidad empeoró con ellas a la vista (si ya estaba baja al pasar la prueba, no cuenta)
-    if (f === 'lista') { if (rend.escalon <= escLista) return; F.apagar(); bien = 0; ir('pausa'); if (++estado.pausas > PAUSAS) no('calidad'); return; }
+    if (f === 'lista') { if (rend.escalon <= escLista || rend.media <= LENTO_F) return; F.apagar(); bien = 0; ir('pausa'); if (++estado.pausas > PAUSAS) no('calidad'); return; }
     if (estado.tope === F.maximo() && rend.media > LENTO_F) { bajar(); return; } // con la mitad se espera al final de la prueba
   }
-  if (f === 'pausa') { bien = o.calidad ? bien + 1 : 0; if (bien >= RECUPERA) { estado.tope = Math.max(3, Math.round(estado.tope * 0.6)); F.limitar(estado.tope); F.prender(); ir('lista'); } return; }
+  if (f === 'pausa') { bien = o.calidad || rend.media <= LENTO_F ? bien + 1 : 0; if (bien >= RECUPERA) { estado.tope = Math.max(3, Math.round(estado.tope * 0.6)); F.limitar(estado.tope); F.prender(); ir('lista'); } return; }
   if (f === 'espera') {
     const q = falta(); if (!q) return;
     const g = leer(); if (forzada || (g && g.v === CONFIG.versionCode && g.si)) { estado.tope = (g && g.si) || 0; cargar(q, 'lista'); return; }

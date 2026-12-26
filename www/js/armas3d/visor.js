@@ -19,10 +19,12 @@ const listos = new Map(), pidiendo = new Map();
 export const medidas = { dibujos: 0, triangulos: 0, ms: 0, pintadas: 0, pixeles: 0 };
 
 /** ¿Vale la pena en este equipo? El que no pueda sigue con el dibujo de siempre. */
+function nativa(g) { try { return !!(g.Capacitor && g.Capacitor.isNativePlatform && g.Capacitor.isNativePlatform()); } catch (e) { return false; } }
 export function equipoApto(g = globalThis) {
   const n = g.navigator || {}, c = n.connection || {};
-  if (n.deviceMemory && n.deviceMemory < 3) return false;
-  if (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || '')) return false;
+  if (n.deviceMemory && n.deviceMemory < 2) return false; // deviceMemory redondea hacia abajo: un celular de 3 GB dice 2
+  // Ahorro de datos o red lenta: solo cuenta en la web, donde hay que descargar los modelos. La app los trae adentro.
+  if (!nativa(g) && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || ''))) return false;
   return typeof g.WebGL2RenderingContext !== 'undefined';
 }
 /** Celular de gama media-baja: mismas descargas, pero en memoria las texturas van a la mitad y se pintan menos píxeles. */

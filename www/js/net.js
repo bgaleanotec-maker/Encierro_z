@@ -1,15 +1,18 @@
 // Red para salas de hasta 8 jugadores (anfitrión + 7), topología en estrella: cada invitado se conecta
 // solo al anfitrión y el anfitrión reenvía. Interfaz estable (el juego depende de ella):
 //   roomFromUrl(), inviteLink(code), whatsappUrl(code, playerName, text?),
-//   createRoom({name, max}) -> Promise<Session>, joinRoom(code, {name}) -> Promise<Session>
+//   createRoom({name, max, code?}) -> Promise<Session>, joinRoom(code, {name}) -> Promise<Session>
 //   Session { code, isHost, myId, max, send(obj), sendTo(id, obj), players(), on(evento, fn), off(evento, fn),
 //             setLocked(bool), guardarPuesto(ms) (solo anfitrión), llave, volvio (solo invitados), close() }
+//   joinRoom(code, {insistir: ms, alEstado(estado), sigue()}): sigue buscando la sala ese tiempo (el anfitrión puede estar
+//   en WhatsApp mandando el enlace) y va contando en qué va: 'buscando' | 'ausente' | 'uniendo' | 'sin-servidor' | 'sin-ruta'
 //   joinRoom(code, {name, vuelta: llave}): vuelve a su puesto después de recargar la página (ver guardarPuesto)
 //   Eventos: 'peer-back' {id,name} (solo anfitrión: volvió después de recargar; hay que contarle cómo va la partida)
 //   'peer-join' {id,name} | 'peer-leave' {id,name} | 'message' (obj, fromId) | 'error' Error{code}
 //            'host-left' {id,name} (solo invitados: el anfitrión se fue, la partida termina)
 //            'host-silent' {ms} (solo invitados: el anfitrión lleva AVISO_MS sin dar señales; p. ej. su celular
 //                               se congeló con una llamada, o se cortó el canal y se está reconectando)
+//            'red' {ok} (solo anfitrión: ¿pueden encontrar esta sala los que lleguen ahora?)
 //            'host-back' {} (volvió o se reconectó antes de SILENCIO_MS)
 // Si el canal se corta (p. ej. el celular pasa de wifi a datos) el invitado vuelve solo a la misma sala, con su
 // mismo id, y se reenvía lo que se perdió: el juego no se entera. Ver "Reconexión" más abajo.
@@ -19,6 +22,9 @@
 import { CONFIG } from './config.js';
 
 const ESPERA_MS = 10000;   // máximo para abrir/encontrar una sala
+const UNIR_MS = 15000;     // el anfitrión ya contestó: cuánto se le da a los dos celulares para encontrarse (Chrome se rinde a los ~15 s)
+/** Cuánto sigue buscando un invitado que abrió un enlace: el anfitrión suele estar en WhatsApp y vuelve en un momento. */
+export const INSISTIR_MS = 120000;
 const LATIDO_MS = 3000;    // cada cuánto se avisa "sigo aquí" (solo si no se envió nada más)
 // Sin noticias en este tiempo = el otro se fue. 20 s: Android congela la app unos segundos con una llamada
 // o mientras el anfitrión manda el enlace por WhatsApp; con 8 s se acababa la partida de todos.
@@ -38,6 +44,10 @@ const T = {
   gracia: 9000,    // canal cortado sin despedida: cuánto se espera a que vuelva (y nunca más de 'silencio' en total)
   intento: 7000,   // máximo por intento de reconexión
   pausa: 700,      // entre intentos
+  buscar: 1500,    // entre intentos de quien busca la sala por primera vez
+  volver: 200,     // anfitrión: primer intento de volver al servidor de salas; si falla, va subiendo hasta 'volverMax'
+  volverMax: 5000,
+  ausencia: 8000,  // anfitrión que estuvo este tiempo fuera del juego: su línea con el servidor pudo morir sin avisar
 };
 export const _tiempos = T;
 const MAX_JUGADORES = 8;
@@ -45,6 +55,9 @@ const ID_ANFITRION = 'host';
 
 export const MENSAJES = {
   'sala-no-existe': 'No encontramos esa sala. Pide un enlace nuevo.',
+  'anfitrion-ausente': 'Quien te invitó no está en el juego. Pídele que lo abra y vuelve a intentar.',
+  'sin-ruta': 'La sala existe, pero sus dos redes no se dejan unir. Prueben los dos en el mismo wifi.',
+  'amigo-sin-ruta': 'Un amigo intentó entrar, pero sus dos redes no se dejan unir. Prueben los dos en el mismo wifi.',
   'sala-llena': 'La sala está llena (máximo {n}).',
   'partida-empezada': 'La partida ya empezó.',
   'sin-servidor': 'No hay conexión con el servidor de salas. Revisa tu internet.',
@@ -63,6 +76,17 @@ function fallo(code, vars) {
   if (vars) t = t.replace(/\{(\w+)\}/g, (x, k) => (k in vars ? vars[k] : x));
   const e = new Error(t); e.code = code; return e;
 }
+
+// ---------- Bitácora de la conexión ----------
+// Los últimos pasos, para que el jugador los copie o les tome una foto si algo falla (red-prueba.js). Queda en el celular y no
+// lleva códigos de sala, direcciones IP ni nombres.
+const MAX_BITACORA = 60;
+const pasos = [];
+function anotar(que, dato) {
+  pasos.push({ t: Date.now(), que, dato: dato == null ? '' : String(dato).slice(0, 80) });
+  if (pasos.length > MAX_BITACORA) pasos.shift();
+}
+export function bitacora() { return pasos.slice(); }
 
 // ---------- Enlaces ----------
 export function roomFromUrl() {
@@ -185,6 +209,7 @@ function enlace(conn, onMsg, onFin, op) {
   function cerrar(causa) { if (soltar()) onFin(causa); }
   return {
     putRaw, put: (m) => putRaw(JSON.stringify(m)), fin: () => cerrar('orden'),
+    puente: !!conn.puente, // la partida pasa por el servidor propio
     soltar, // cierra sin avisar (lo reemplaza otro canal)
     ultimo: () => ultimo,
     /** ¿Quedan datos sin salir del celular? (señal floja): lo que caduca es mejor no encolarlo. */
@@ -319,17 +344,64 @@ function cargarPeerJS() {
   });
   return cargaPeer;
 }
-function opcionesPeer() {
+// STUN: le dice a cada celular su dirección pública. Dos proveedores, los dos gratis: si uno no responde queda el otro.
+const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+// Relevo (TURN), opcional: el que traía PeerJS ya no existe (sus nombres eu-0/us-0.turn.peerjs.com no están en internet). Si el
+// servidor propio (CONFIG.servidor) tiene uno, entrega claves temporales: la de verdad nunca va en el juego, que es público.
+// Lo que sí une a todos es el puente, más abajo.
+const RELEVO_MS = 4000;
+let relevo = { lista: null, vence: 0 }, pidiendoRelevo = null, relevoDesde = 0; // relevoDesde: si falló, no se vuelve a pedir antes
+const servidorPropio = () => { const u = String(CONFIG.servidor || '').trim().replace(/\/+$/, ''); return /^https?:\/\//.test(u) ? u : ''; };
+const urlRelevo = () => (servidorPropio() ? servidorPropio() + '/relevo' : '');
+export const hayRelevo = () => !!(relevo.lista && relevo.vence > Date.now()) || tieneTurn((CONFIG.peer || {}).iceServers);
+const tieneTurn = (l) => !!(l && l.some((s) => [].concat(s.urls).some((u) => /^turns?:/.test(u))));
+/** Servidores para unir los celulares. Nunca falla: sin relevo quedan los STUN. */
+export async function servidoresHielo() {
+  const fijos = (CONFIG.peer || {}).iceServers || [];
+  if (!urlRelevo() || typeof fetch !== 'function') return [...STUN, ...fijos];
+  if ((!relevo.lista || relevo.vence <= Date.now()) && Date.now() >= relevoDesde) {
+    if (!pidiendoRelevo) pidiendoRelevo = pedirRelevo().finally(() => { pidiendoRelevo = null; });
+    await pidiendoRelevo;
+  }
+  return [...STUN, ...(relevo.lista && relevo.vence > Date.now() ? relevo.lista : []), ...fijos];
+}
+async function pedirRelevo() {
+  const c = typeof AbortController === 'function' ? new AbortController() : null;
+  const x = setTimeout(() => { if (c) c.abort(); }, RELEVO_MS);
+  try {
+    const r = await fetch(urlRelevo(), { cache: 'no-store', credentials: 'omit', signal: c ? c.signal : undefined });
+    const m = r.ok ? await r.json() : null;
+    // Los puertos 53 los bloquea el navegador y solo demoran.
+    const lista = ((m && Array.isArray(m.iceServers) && m.iceServers) || []).filter((s) => s && s.urls)
+      .map((s) => Object.assign({}, s, { urls: [].concat(s.urls).filter((u) => /^(stun|turns?):/.test(u) && !/:53(\?|$)/.test(u)) }))
+      .filter((s) => s.urls.length);
+    if (m && !lista.length) { relevoDesde = Date.now() + 3600000; return; } // el servidor no tiene relevo: no se pregunta en cada intento
+    if (!tieneTurn(lista)) { relevoDesde = Date.now() + 15000; anotar('relevo', 'sin claves (' + r.status + ')'); return; }
+    // Se renueva a la mitad de su vida: la clave no puede vencerse con la partida andando.
+    relevo = { lista, vence: Date.now() + Math.max(60, Math.min(86400, Number(m.ttl) || 3600)) * 500 };
+    anotar('relevo', 'listo');
+  } catch (e) { relevoDesde = Date.now() + 15000; anotar('relevo', 'no respondió'); } finally { clearTimeout(x); }
+}
+async function opcionesPeer() {
   const c = CONFIG.peer || {};
-  // STUN de Google siempre. TURN: el de CONFIG.peer.iceServers; si no hay, el TURN gratuito de PeerJS.
-  const porDefecto = (globalThis.peerjs && globalThis.peerjs.util && globalThis.peerjs.util.defaultConfig || {}).iceServers || [];
-  const extra = c.iceServers || porDefecto.filter(s => String(s.urls).includes('turn:'));
-  const o = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...extra] } };
+  const o = { debug: 0, config: { iceServers: await servidoresHielo() } };
   if (c.host) {
     const secure = c.secure !== false;
     Object.assign(o, { host: c.host, port: c.port || (secure ? 443 : 80), path: c.path || '/', secure, key: c.key || 'peerjs' });
   }
   return o;
+}
+/** ¿Responde el servidor de salas? { ok, ms } (para red-prueba.js) */
+export async function probarServidor(ms = ESPERA_MS) {
+  const t0 = Date.now();
+  try {
+    const Peer = await cargarPeerJS(), op = await opcionesPeer();
+    return await new Promise((res) => {
+      const p = new Peer(op), fin = (ok) => { clearTimeout(x); try { p.destroy(); } catch (e) { /* nada */ } res({ ok, ms: Date.now() - t0 }); };
+      const x = setTimeout(() => fin(false), ms);
+      p.on('open', () => fin(true)); p.on('error', () => fin(false));
+    });
+  } catch (e) { return { ok: false, ms: Date.now() - t0 }; }
 }
 function tipoError(t) {
   if (t === 'peer-unavailable') return 'sala-no-existe';
@@ -348,34 +420,129 @@ function connPeer(dc, alCerrar) {
     close() { try { dc.close(); } catch (e) { /* ya cerrada */ } if (alCerrar) alCerrar(); }
   };
 }
+/** Qué clase de caminos encontró cada celular y cuál quedó, sin direcciones: «míos host,srflx · suyos host · quedó host/host». */
+export async function resumenHielo(pc) {
+  if (!pc || !pc.getStats) return '';
+  try {
+    const mios = new Set(), suyos = new Set(), porId = new Map(); let par = null, via = null;
+    (await pc.getStats()).forEach((x) => {
+      porId.set(x.id, x);
+      if (x.type === 'local-candidate') mios.add(x.candidateType + (x.relayProtocol ? ':' + x.relayProtocol : ''));
+      else if (x.type === 'remote-candidate') suyos.add(x.candidateType);
+      else if (x.type === 'transport' && x.selectedCandidatePairId) via = x.selectedCandidatePairId;
+      else if (x.type === 'candidate-pair' && x.nominated && x.state === 'succeeded') par = x;
+    });
+    if (via && porId.get(via)) par = porId.get(via);
+    const clase = (id) => (porId.get(id) || {}).candidateType || '?';
+    return `míos ${[...mios].join(',') || 'ninguno'} · suyos ${[...suyos].join(',') || 'ninguno'}` + (par ? ` · quedó ${clase(par.localCandidateId)}/${clase(par.remoteCandidateId)}` : '');
+  } catch (e) { return ''; }
+}
+const oculto = () => typeof document !== 'undefined' && document.hidden === true;
 function peerNet(Peer) {
   return {
-    listen(code, onConn, onError) {
+    /** onEstado(ok): ¿está la sala a la vista de quien llegue? */
+    async listen(code, onConn, onError, onEstado) {
+      const op = await opcionesPeer();
       return new Promise((resolve, reject) => {
-        const peer = new Peer(roomId(code), opcionesPeer());
+        const peer = new Peer(roomId(code), op);
         let abierto = false, avisar = true; // un aviso por caída del servidor, no uno por reintento
-        const t = setTimeout(() => { if (!abierto) { peer.destroy(); reject(fallo('sin-servidor')); } }, ESPERA_MS);
-        peer.on('open', () => { abierto = true; avisar = true; clearTimeout(t); resolve({ close: () => peer.destroy() }); });
-        peer.on('error', e => {
-          if (!abierto) { clearTimeout(t); peer.destroy(); reject(fallo(tipoError(e.type))); }
-          else if (e.type !== 'peer-unavailable' && avisar) { avisar = false; onError(fallo(tipoError(e.type))); }
+        let reloj = 0, fallas = 0, desde = 0, visto = true, llegadas = 0, avisoRuta = 0, cerrada = false;
+        const estado = (ok) => { if (ok !== visto) { visto = ok; if (onEstado) onEstado(ok); } };
+        const t = setTimeout(() => { if (!abierto) { anotar('crear sala', 'el servidor no respondió'); peer.destroy(); reject(fallo('sin-servidor')); } }, ESPERA_MS);
+        peer.on('open', () => {
+          abierto = true; avisar = true; fallas = 0; clearTimeout(t); anotar('sala a la vista'); estado(true);
+          resolve({ close: () => { cerrada = true; soltar(); clearTimeout(reloj); peer.destroy(); } });
         });
-        // Si se cae el servidor de salas, la partida sigue (es P2P); reintentamos para nuevos ingresos.
-        peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 2000));
-        peer.on('connection', dc => dc.on('open', () => onConn(connPeer(dc))));
+        peer.on('error', e => {
+          if (!abierto) { clearTimeout(t); anotar('crear sala', e.type); peer.destroy(); reject(fallo(tipoError(e.type))); return; }
+          if (e.type === 'peer-unavailable') return;
+          anotar('servidor de salas', e.type);
+          // Con el juego atrás, Android corta la línea: es lo normal y al volver se recupera. No se alarma a nadie.
+          if (avisar && !oculto()) { avisar = false; onError(fallo(tipoError(e.type))); }
+        });
+        // Si se cae el servidor de salas, la partida sigue (es P2P); se vuelve a él para que puedan entrar más.
+        function volver(ms) {
+          clearTimeout(reloj);
+          reloj = setTimeout(() => { if (!cerrada && !peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (e) { /* ya está en eso */ } } }, ms);
+        }
+        peer.on('disconnected', () => {
+          if (cerrada || peer.destroyed) return;
+          estado(false);
+          volver(Math.min(T.volverMax, T.volver * Math.pow(2, Math.min(6, fallas++))));
+        });
+        // De vuelta de WhatsApp, o al cambiar de red: el sistema pudo matar la línea sin que la página se entere y los amigos no
+        // encontrarían la sala. Si alguien llega en ese momento es que está viva; si no, se abre otra (los que ya están dentro
+        // no lo notan: su canal es directo).
+        function revisar(forzar) {
+          if (cerrada || peer.destroyed || oculto()) return;
+          if (peer.disconnected) { fallas = 0; volver(0); return; }
+          if (!forzar || !peer.open) return;
+          const n = llegadas;
+          clearTimeout(reloj);
+          reloj = setTimeout(() => { if (!cerrada && !peer.destroyed && !peer.disconnected && llegadas === n) { anotar('sala', 'se renueva la línea'); fallas = 0; peer.disconnect(); } }, T.volver * 4);
+        }
+        const alVer = () => { if (oculto()) { desde = Date.now(); return; } const fuera = desde ? Date.now() - desde : 0; desde = 0; revisar(fuera >= T.ausencia); };
+        const alRed = () => revisar(true);
+        const con = typeof navigator !== 'undefined' ? navigator.connection : null;
+        const oir = (o, e, f, si) => { const m = si ? 'addEventListener' : 'removeEventListener'; if (o && typeof o[m] === 'function') o[m](e, f); };
+        const todo = (si) => { oir(typeof document !== 'undefined' ? document : null, 'visibilitychange', alVer, si); oir(typeof window !== 'undefined' ? window : null, 'online', alRed, si); oir(con, 'change', alRed, si); };
+        const soltar = () => todo(false);
+        todo(true);
+        peer.on('connection', dc => {
+          llegadas++;
+          let unido = false;
+          const sinRuta = () => {
+            if (unido || cerrada) return;
+            unido = true; clearTimeout(x);
+            resumenHielo(dc.peerConnection).then((h) => anotar('un amigo no pudo unirse', h));
+            if (Date.now() - avisoRuta > 15000) { avisoRuta = Date.now(); onError(fallo('amigo-sin-ruta')); }
+          };
+          // Si el amigo cerró o se cansó, no es culpa de la red: solo cuenta cuando el camino falló de verdad.
+          const x = setTimeout(() => { const pc = dc.peerConnection; if (pc && /^(checking|failed|disconnected)$/.test(pc.iceConnectionState)) sinRuta(); }, UNIR_MS + 5000);
+          dc.on('error', (e) => { if (e && e.type === 'negotiation-failed') sinRuta(); });
+          dc.on('open', () => {
+            unido = true; clearTimeout(x);
+            resumenHielo(dc.peerConnection).then((h) => anotar('un amigo se unió', h));
+            onConn(connPeer(dc));
+          });
+        });
       });
     },
-    connect(code, espera) {
+    /** alEstado('buscando' | 'uniendo'): en qué va. Los errores dicen la causa: ver MENSAJES. */
+    async connect(code, espera, alEstado) {
+      const op = await opcionesPeer();
       return new Promise((resolve, reject) => {
-        const peer = new Peer(opcionesPeer());
-        let listo = false;
-        const falla = (c) => { if (listo) return; listo = true; clearTimeout(t); peer.destroy(); reject(fallo(c)); };
-        const t = setTimeout(() => falla(peer.open ? 'sala-no-existe' : 'sin-servidor'), espera);
+        const peer = new Peer(op);
+        let listo = false, dc = null, uniendo = false, mira = 0;
+        const limpiar = () => { listo = true; clearTimeout(t); clearInterval(mira); };
+        const falla = (c) => {
+          if (listo) return;
+          limpiar();
+          const fin = () => { peer.destroy(); reject(fallo(c)); };
+          if (uniendo) resumenHielo(dc && dc.peerConnection).then((h) => { anotar('no se unió: ' + c, h); fin(); }); else { anotar('no se unió', c); fin(); }
+        };
+        const vence = () => falla(!peer.open ? 'sin-servidor' : uniendo ? 'sin-ruta' : 'anfitrion-ausente');
+        let t = setTimeout(vence, espera);
         peer.on('error', e => falla(tipoError(e.type)));
         peer.on('open', () => {
+          if (listo || dc) return;
           // 'raw': enviamos texto JSON ya armado (una sola serialización por mensaje, sin capa binaria de PeerJS).
-          const dc = peer.connect(roomId(code), { reliable: true, serialization: 'raw' });
-          dc.on('open', () => { if (listo) return; listo = true; clearTimeout(t); resolve(connPeer(dc, () => peer.destroy())); });
+          dc = peer.connect(roomId(code), { reliable: true, serialization: 'raw' });
+          dc.on('open', () => {
+            if (listo) return;
+            limpiar();
+            resumenHielo(dc.peerConnection).then((h) => anotar('unido', h));
+            resolve(connPeer(dc, () => peer.destroy()));
+          });
+          dc.on('error', (e) => { if (e && e.type === 'negotiation-failed') falla('sin-ruta'); });
+          // ¿Ya contestó el celular del anfitrión? Desde ahí el servidor hizo lo suyo y lo que falte es el camino entre los dos.
+          mira = setInterval(() => {
+            const pc = dc.peerConnection;
+            if (uniendo || !pc || !pc.remoteDescription) return;
+            uniendo = true; clearInterval(mira);
+            if (alEstado) alEstado('uniendo');
+            if (espera >= ESPERA_MS) { clearTimeout(t); t = setTimeout(vence, UNIR_MS); }
+          }, 100);
         });
         // Si se cae el servidor de salas, el canal con el anfitrión sigue (es P2P); se reconecta al servidor
         // para que, si el canal se recupera, la sesión siga igual.
@@ -384,7 +551,162 @@ function peerNet(Peer) {
     }
   };
 }
-async function transporte() { return netMode() === 'local' ? local : peerNet(await cargarPeerJS()); }
+
+// ---------- El puente (servidor propio) ----------
+// Cuando las redes no dejan unir los celulares, la partida pasa por el servidor propio con un WebSocket al puerto 443: el mismo
+// camino por el que abre cualquier página, así que si hay internet, hay partida. Es más lento que ir directo (cada mensaje da la
+// vuelta por el servidor), por eso primero se intenta directo.
+const urlPuente = (code, resto) => servidorPropio().replace(/^http/, 'ws') + '/puente?sala=' + encodeURIComponent(roomId(code)) + resto;
+// Los mensajes se juntan: sale uno de una vez y lo que venga en los siguientes JUNTAR_MS va en el mismo envío, uno por línea (el
+// JSON no trae saltos de línea). Cloudflare cobra por envío recibido; en una sala de 8 esto lo baja unas seis veces.
+const JUNTAR_MS = 45;
+function buzon(ws) {
+  let l = [], x = 0, ultimo = 0;
+  const salir = () => { x = 0; if (!l.length) return; const s = l.join('\n'); l = []; ultimo = Date.now(); if (ws.readyState === 1) ws.send(s); };
+  return { poner(m) { l.push(m); if (x) return; const falta = JUNTAR_MS - (Date.now() - ultimo); if (falta <= 0) salir(); else x = setTimeout(salir, falta); }, salir() { clearTimeout(x); salir(); } };
+}
+const PULSO_MS = 20000; // «sigo aquí»: el servidor da por ida a una línea callada
+function connPuente(id, enviar, cortar, pendiente) {
+  const datos = [], cierres = []; let abierta = true;
+  const c = {
+    id, puente: true,
+    send(m) { if (abierta) enviar(m); },
+    pendiente,
+    onData(f) { datos.push(f); }, onClose(f) { cierres.push(f); },
+    llega(m) { if (abierta) for (let i = 0; i < datos.length; i++) datos[i](m); },
+    soltar() { if (!abierta) return; abierta = false; cierres.forEach((f) => f()); },
+    close() { if (!abierta) return; cortar(); c.soltar(); },
+  };
+  return c;
+}
+/** Línea del anfitrión con el puente. Se mantiene sola; { lista: Promise<bool>, viva(), revisar(forzar), close() } */
+function puenteAnfitrion(code, onConn, onEstado) {
+  const llaveSala = llave(); const conns = new Map();
+  let w = null, pulso = 0, reloj = 0, fallas = 0, cerrado = false, lista = null, ok = false;
+  const primera = new Promise((r) => { lista = r; });
+  const soltarTodos = () => { for (const c of [...conns.values()]) c.soltar(); conns.clear(); };
+  function abrir() {
+    clearTimeout(reloj); if (cerrado) return;
+    let s; try { s = w = new WebSocket(urlPuente(code, '&rol=a&llave=' + llaveSala)); } catch (e) { lista(false); return; }
+    const tope = setTimeout(() => { try { s.close(); } catch (e) { /* nada */ } caida(); }, ESPERA_MS);
+    let ida = false; const sale = buzon(s);
+    const caida = (e) => {
+      if (ida || w !== s) return; ida = true;
+      clearTimeout(tope); clearInterval(pulso); if (ok) anotar('puente', 'se cortó'); ok = false; soltarTodos(); lista(false);
+      if (cerrado) return;
+      onEstado();
+      reloj = setTimeout(abrir, Math.min(T.volverMax * 2, T.volver * Math.pow(2, Math.min(7, fallas++))));
+    };
+    s.onclose = caida; s.onerror = () => caida();
+    s.onmessage = ({ data }) => { if (w === s && typeof data === 'string' && data !== 'p') for (const x of data.split('\n')) linea(x); };
+    const linea = (x) => {
+      if (x === 'ok') { clearTimeout(tope); ok = true; fallas = 0; anotar('puente', 'listo'); clearInterval(pulso); pulso = setInterval(() => { if (s.readyState === 1) s.send('p'); }, PULSO_MS); lista(true); onEstado(); return; }
+      const n = x.indexOf('|'), id = x[0] === 'm' ? x.slice(1, n) : x.slice(1);
+      if (x[0] === 'o') {
+        const c = connPuente(id, (m) => sale.poner('m' + id + '|' + m), () => { conns.delete(id); sale.poner('c' + id); sale.salir(); }, () => s.bufferedAmount || 0);
+        conns.set(id, c); anotar('un amigo se unió', 'por el puente'); onConn(c);
+      } else if (x[0] === 'm') { const c = conns.get(id); if (c) c.llega(x.slice(n + 1)); } else if (x[0] === 'c') { const c = conns.get(id); if (c) { conns.delete(id); c.soltar(); } }
+    };
+  }
+  abrir();
+  return {
+    lista: primera, viva: () => ok,
+    /** Al volver al juego: si estuvo fuera un rato, la línea pudo morir sin avisar. Solo si nadie juega por ella. */
+    revisar(forzar) {
+      if (cerrado) return;
+      if (!ok) { fallas = 0; if (!w || w.readyState > 1) abrir(); return; }
+      if (forzar && !conns.size) { const v = w; w = null; ok = false; clearInterval(pulso); try { v.close(); } catch (e) { /* nada */ } abrir(); }
+    },
+    close() { cerrado = true; clearTimeout(reloj); clearInterval(pulso); soltarTodos(); if (w) try { w.close(1000); } catch (e) { /* nada */ } },
+  };
+}
+/** Un invitado por el puente. Falla con la causa. */
+function puenteInvitado(code, espera) {
+  return new Promise((res, rej) => {
+    const id = Array.from(alAzar(12), (x) => (x % 36).toString(36)).join('');
+    let c = null, pulso = 0, listo = false;
+    const no = (cod) => { if (listo) return; listo = true; clearTimeout(t); try { s.close(); } catch (e) { /* nada */ } rej(fallo(cod)); };
+    let s; const t = setTimeout(() => no('sin-servidor'), espera);
+    try { s = new WebSocket(urlPuente(code, '&rol=i&id=' + id)); } catch (e) { no('sin-servidor'); return; }
+    const sale = buzon(s);
+    s.onmessage = ({ data: x }) => {
+      if (typeof x !== 'string' || x === 'p') return;
+      if (x === 'ok' && !listo) {
+        listo = true; clearTimeout(t); pulso = setInterval(() => { if (s.readyState === 1) s.send('p'); }, PULSO_MS);
+        c = connPuente('host', (m) => sale.poner('m' + m), () => { clearInterval(pulso); sale.salir(); try { s.close(1000); } catch (e) { /* nada */ } }, () => s.bufferedAmount || 0);
+        res(c);
+      } else if (c) for (const y of x.split('\n')) if (y[0] === 'm') c.llega(y.slice(1));
+    };
+    s.onclose = (e) => { clearInterval(pulso); if (c) c.soltar(); else no(e.code === 4404 || e.code === 4410 ? 'sala-no-existe' : e.code === 4429 ? 'sala-llena' : 'sin-servidor'); };
+    s.onerror = () => { if (!c) no('sin-servidor'); };
+  });
+}
+const DIRECTO_MS = 3500; // ventaja del camino directo; después se prueban los dos a la vez y gana el primero
+const porPuente = new Set(); // salas a las que ya se entró por el puente: al reconectar no se espera al directo
+/** Directo si se puede; si no, por el puente. Con los dos, basta que uno de los servidores de salas responda. */
+function conPuente(directo) {
+  return {
+    async listen(code, onConn, onError, onEstado) {
+      let d = null, dOk = true, antes = true, cerrada = false;
+      const estado = () => { const x = dOk || p.viva(); if (x !== antes) { antes = x; if (onEstado) onEstado(x); } };
+      // Si el puente está vivo, que PeerJS no responda o no haya ruta directa no es un problema del jugador.
+      const p = puenteAnfitrion(code, onConn, estado);
+      const alError = (e) => { if (!p.viva()) onError(e); };
+      let desde = 0;
+      const alVer = () => { if (oculto()) { desde = Date.now(); return; } const f = desde ? Date.now() - desde : 0; desde = 0; p.revisar(f >= T.ausencia); };
+      const alRed = () => { if (!oculto()) p.revisar(true); };
+      if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', alVer);
+      if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('online', alRed);
+      const cerrar = () => {
+        cerrada = true; p.close(); if (d) d.close();
+        if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', alVer);
+        if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('online', alRed);
+      };
+      const abrirDirecto = () => directo.listen(code, onConn, alError, (x) => { dOk = x; estado(); }).then((x) => { if (cerrada) x.close(); else { d = x; dOk = true; estado(); } });
+      try { await abrirDirecto(); } catch (e) {
+        if (e.code === 'ocupado' || !(await p.lista)) { cerrar(); throw e; }
+        dOk = false; anotar('sala', 'solo por el puente');
+      }
+      return { close: cerrar };
+    },
+    connect(code, espera, alEstado) {
+      return new Promise((resolve, reject) => {
+        let gano = false, faltan = 2; const errores = {};
+        const bien = (via) => (c) => { if (gano) { c.close(); return; } gano = true; clearTimeout(t); if (via === 'puente') { porPuente.add(code); anotar('unido', 'por el puente'); } resolve(c); };
+        const mal = (via) => (e) => {
+          errores[via] = e;
+          if (gano) return;
+          if (via === 'directo') { clearTimeout(t); empezar(); }
+          if (--faltan) return;
+          gano = true;
+          const p = errores.puente.code, d = errores.directo.code; // el puente dice con certeza si hay anfitrión
+          reject(p === 'sala-llena' || (p === 'sala-no-existe' && d !== 'sin-ruta') ? errores.puente : errores.directo);
+        };
+        let ya = false;
+        const empezar = () => { if (ya || gano) return; ya = true; puenteInvitado(code, Math.min(espera, ESPERA_MS)).then(bien('puente'), mal('puente')); };
+        const t = setTimeout(empezar, porPuente.has(code) ? 0 : DIRECTO_MS);
+        directo.connect(code, espera, alEstado).then(bien('directo'), mal('directo'));
+      });
+    }
+  };
+}
+async function transporte() {
+  if (netMode() === 'local') return local;
+  const directo = peerNet(await cargarPeerJS());
+  return servidorPropio() && typeof WebSocket === 'function' ? conPuente(directo) : directo;
+}
+/** ¿Da paso el puente? { hay, ok } (red-prueba.js): abre una sala de prueba y entra a ella. */
+export async function probarPuente(ms = ESPERA_MS) {
+  if (!servidorPropio()) return { hay: false, ok: false };
+  const code = 'P' + makeCode().slice(1) + 'PRUEBA'; let a = null;
+  try {
+    const oido = new Promise((r) => { a = puenteAnfitrion(code, (c) => c.onData((m) => r(m === 'hola')), () => {}); });
+    if (!(await Promise.race([a.lista, new Promise((r) => setTimeout(r, ms, false))]))) return { hay: true, ok: false };
+    const c = await puenteInvitado(code, ms); c.send('hola');
+    const ok = await Promise.race([oido, new Promise((r) => setTimeout(r, ms, false))]); c.close();
+    return { hay: true, ok };
+  } catch (e) { return { hay: true, ok: false }; } finally { if (a) a.close(); }
+}
 
 // ---------- Sesiones ----------
 const abiertas = new Set();
@@ -539,10 +861,14 @@ export async function createRoom(opts = {}) {
     }
   }
 
+  // opts.code: la misma sala de hace un momento (Android cerró el juego mientras se mandaba el enlace): el que ya se envió sirve.
+  // El servidor puede tardar unos segundos en soltar el código viejo; si no lo suelta, sala nueva.
+  const mismo = normCode(opts.code).length === LARGO_CODIGO ? normCode(opts.code) : '';
   let sala = null, code = null;
   for (let i = 0; !sala; i++) {
-    code = makeCode();
-    try { sala = await net.listen(code, alConectar, e => ev.emit('error', e)); }
+    if (mismo && i && i < REINTENTOS_CODIGO - 1) await new Promise((r) => setTimeout(r, T.buscar));
+    code = mismo && i < REINTENTOS_CODIGO - 1 ? mismo : makeCode();
+    try { sala = await net.listen(code, alConectar, e => ev.emit('error', e), ok => ev.emit('red', { ok })); }
     catch (e) { if (e.code !== 'ocupado' || i >= REINTENTOS_CODIGO - 1) throw e; }
   }
   return sesion({
@@ -554,6 +880,8 @@ export async function createRoom(opts = {}) {
       if (g) mandar(g, JSON.stringify({ t: 'd', f: yo.id, d: obj }));
     },
     players() { return Array.from(jugadores.values(), ficha); },
+    /** ¿Cómo está unido ese jugador conmigo? 'directo' | 'puente' | '' (yo, o se está reconectando) */
+    via(id) { const g = conexiones.get(id); return g && g.enlace ? (g.enlace.puente ? 'puente' : 'directo') : ''; },
     /** true: rechaza nuevos ingresos ('La partida ya empezó.'); false: vuelve a aceptar. */
     setLocked(v) { bloqueada = !!v; return bloqueada; },
     /** Cuánto se espera a quien cierra o recarga la página, o se le corta el canal. 0: sale de una vez (recarga) o a los 9 s (corte). */
@@ -570,13 +898,33 @@ export async function createRoom(opts = {}) {
   });
 }
 
+// Busca la sala. Con opts.insistir no se rinde a la primera: quien invitó suele estar todavía en WhatsApp, y ahí Android le
+// congela el juego a los pocos segundos. Apenas vuelve, el amigo entra solo.
+const INSISTE = ['sala-no-existe', 'anfitrion-ausente', 'sin-servidor', 'conexion', 'sin-ruta'];
+const MAX_SIN_RUTA = 2; // las redes no cambian por insistir
+async function buscarSala(net, code, espera, opts) {
+  const hasta = Date.now() + (opts.insistir || 0);
+  const estado = (x) => { if (opts.alEstado) { try { opts.alEstado(x); } catch (e) { console.error(e); } } };
+  let rutas = 0;
+  estado('buscando');
+  for (;;) {
+    try { return await net.connect(code, espera, estado); } catch (e) {
+      if (opts.sigue && !opts.sigue()) throw fallo('cancelado');
+      if (!INSISTE.includes(e.code) || Date.now() >= hasta || (e.code === 'sin-ruta' && ++rutas >= MAX_SIN_RUTA)) throw e;
+      estado(e.code === 'sala-no-existe' || e.code === 'anfitrion-ausente' ? 'ausente' : e.code === 'conexion' ? 'buscando' : e.code);
+      await new Promise((r) => setTimeout(r, T.buscar));
+      if (opts.sigue && !opts.sigue()) throw fallo('cancelado');
+    }
+  }
+}
+
 export async function joinRoom(rawCode, opts = {}) {
   const code = normCode(rawCode);
   if (code.length < 4) throw fallo('sala-no-existe');
   const nombre = limpiarNombre(opts.name || 'Jugador 2');
   const espera = opts.timeoutMs || ESPERA_MS;
   const net = await transporte();
-  const conn = await net.connect(code, espera);
+  const conn = await buscarSala(net, code, espera, opts);
   const ev = emisor();
   const vuelta = llaveValida(opts.vuelta), tk = vuelta ? opts.vuelta : llave(), reg = registro();
 
@@ -725,6 +1073,7 @@ export async function joinRoom(rawCode, opts = {}) {
             send(obj) { if (anfitrion) mandar(JSON.stringify({ t: 'd', d: obj })); },
             sendTo(id, obj) { if (anfitrion && id !== yo.id) mandar(JSON.stringify({ t: 'd', to: id, d: obj })); },
             players() { return Array.from(jugadores.values(), ficha); },
+            via(id) { return id === ID_ANFITRION && l ? (l.puente ? 'puente' : 'directo') : ''; },
             setLocked() { return false; }, // solo el anfitrión decide
             llave: m.r ? tk : '', volvio: !!m.vu
           }, ev, (recarga) => {

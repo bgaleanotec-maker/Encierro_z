@@ -1,5 +1,7 @@
 // Pantallas: título, tutorial, pausa, fin, sala con compañero y aviso de la app.
 import { CONFIG } from './config.js';
+import { resumen as resumen3d } from './armas3d/encender.js';
+import { versionSitio } from './version.js';
 import * as net from './net.js';
 import { G, nuevaPartida, iniciarOleada, pausar, seguir, salir, actualizarHud } from './game.js';
 import { aim, pedirPermisoSensores, iniciarPunteria } from './aim.js';
@@ -171,7 +173,26 @@ function pintarAjustes() {
     datos.addEventListener('click', () => import('./datos.js').then((m) => m.tocar(datos), () => H.avisoGlobal(t('datos.noPudo'), 4000)));
     fila.appendChild(como); fila.appendChild(fallos); fila.appendChild(datos); if (CONFIG.politicaPublicada) fila.appendChild(priv);
     cont.appendChild(fila);
+    // Versión y estado del 3D, para leer o fotografiar si algo se ve raro
+    const info = document.createElement('p');
+    info.className = 'ajustes-info'; info.setAttribute('data-info3d', '');
+    cont.appendChild(info);
+    pintarInfo3d();
   });
+}
+
+let infoReloj = null;
+/** Pinta «Versión 1.0.1 (2) · Armas en 3D: … · Zombis en 3D: …» y lo repite cada 2 s mientras haya un Ajustes abierto. */
+function pintarInfo3d() {
+  const nueva = versionSitio > (CONFIG.versionCode || 0) ? ' · ' + t('info3d.nueva', { c: versionSitio }) : '';
+  const txt = t('info3d.version', { v: CONFIG.version || '', c: CONFIG.versionCode || '' }) + nueva + ' · ' + resumen3d();
+  for (const p of document.querySelectorAll('[data-info3d]')) p.textContent = txt;
+  if (!infoReloj) {
+    // al abrir Ajustes se pinta enseguida: el texto de cuando se armó el panel puede ser de antes de arrancar el 3D
+    for (const d of document.querySelectorAll('details.ajustes')) d.addEventListener('toggle', () => { if (d.open) pintarInfo3d(); });
+    infoReloj = setInterval(() => { const abierto = [...document.querySelectorAll('details.ajustes')].some((d) => d.open) || ($('pPausa') && !$('pPausa').hidden); if (abierto) pintarInfo3d(); }, 2000);
+    if (infoReloj.unref) infoReloj.unref();
+  }
 }
 
 /** ES | EN en la esquina de la pantalla de título (y de la presentación del invitado): cambia al instante. */
@@ -476,6 +497,7 @@ function pedirConfirmarSalida(on) {
   if (on && confirmaSalir && confirmaSalir._no.focus) try { confirmaSalir._no.focus({ preventScroll: true }); } catch (e) { /* nada */ }
 }
 function pintarPausa() {
+  pintarInfo3d();
   pedirConfirmarSalida(false);
   if (btnMareo) { const ya = settings.giro === '90' && settings.temblor === false && settings.comodo !== false; texto(btnMareo, ya ? 'pausa.mareoListo' : 'pausa.meMareo'); btnMareo.disabled = ya; }
   if (!btnCamPausa) return;
@@ -672,6 +694,7 @@ function pedirNombre(modo, codigo) {
   texto($('btnNombreOk'), modo === 'unirse' ? 'nombre.entrar' : 'nombre.crear');
   $('btnNombreOk').disabled = false;
   texto($('nombreError'), () => '');
+  $('btnNombreRed').hidden = true; estadoBuscar('');
   $('inNombre').value = settings.nombre || '';
   Lobby.formulario(modo); // al crear: modo de juego, mixto y máximo de jugadores
   mostrar('pNombre');
@@ -699,6 +722,16 @@ function pedirOtroEnlace() {
   abrirFuera(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
+// En qué va quien busca la sala (net.js: joinRoom, alEstado). «ausente»: quien invitó sigue en WhatsApp; entra solo al volver.
+const ESTADO_BUSCAR = { ausente: 'nombre.ausente', uniendo: 'nombre.uniendo', 'sin-servidor': 'nombre.sinServidor', 'sin-ruta': 'nombre.sinRuta' };
+function estadoBuscar(x) {
+  const p = $('nombreEstado');
+  p.hidden = !ESTADO_BUSCAR[x];
+  if (ESTADO_BUSCAR[x]) texto(p, ESTADO_BUSCAR[x]);
+}
+/** «¿Por qué no conecta?»: se carga al tocarlo. */
+function probarRed() { import('./red-prueba.js').then((m) => m.abrir(), () => H.avisoGlobal(t('datos.noPudo'), 4000)); }
+
 let intento = 0; // cada "Entrar" / "Crear sala": si se toca Volver, lo que llegue tarde de ese intento se descarta
 async function enviarNombre(ev) {
   ev.preventDefault();
@@ -711,6 +744,7 @@ async function enviarNombre(ev) {
   const boton = $('btnNombreOk');
   boton.disabled = true;
   texto($('nombreError'), () => '');
+  $('btnNombreRed').hidden = true; estadoBuscar('');
   // Invitado y anfitrión resuelven la cámara aquí, mientras se conecta la sala: al empezar ya no hay
   // tarjeta de permiso tapando una partida que corre para todos.
   prepararSensores();
@@ -720,11 +754,11 @@ async function enviarNombre(ev) {
   try {
     if (modoNombre === 'unirse') {
       const nota = Co.vueltaPendiente(); // estaba en esa partida hace un momento: a su puesto
-      retomando = await Co.unirse(codigoInvitacion, nombre, nota && nota.codigo === codigoInvitacion ? nota : null);
+      retomando = await Co.unirse(codigoInvitacion, nombre, nota && nota.codigo === codigoInvitacion ? nota : null, (x) => { if (mio === intento) estadoBuscar(x); });
       if (mio !== intento) { Co.cerrar(); return; }
       salaInvitado();
     } else {
-      const code = await Co.crear(nombre, Lobby.opciones());
+      const code = await Co.crear(nombre, Object.assign({ codigo: codigoMio }, Lobby.opciones()));
       if (mio !== intento) { Co.cerrar(); return; } // tocó Volver mientras se creaba
       salaAnfitrion(code);
     }
@@ -743,10 +777,12 @@ async function enviarNombre(ev) {
     }
     texto($('nombreError'), () => mensajeError(e));
     boton.disabled = false;
+    $('btnNombreRed').hidden = !!(e && /^(version|sala-llena|partida)/.test(e.code || ''));
     pedirEnlaceModo = vencida;
     texto(boton, vencida ? 'nombre.pedirEnlace' : 'nombre.reintentar');
-  } finally { clearTimeout(lento); }
+  } finally { clearTimeout(lento); if (mio === intento) { estadoBuscar(''); codigoMio = ''; } }
 }
+let codigoMio = ''; // la sala que se vuelve a abrir (Co.salaPendiente)
 
 // txt: clave de i18n o función que arma el texto (se repinta si cambia el idioma).
 let ultimoEstado = null;
@@ -754,7 +790,7 @@ function estadoSala(txt, clase, params) {
   ultimoEstado = [txt, clase, params];
   if (typeof txt !== 'function') { const k = txt; txt = t(k, params); } else txt = txt();
   const p = $('salaEstado');
-  p.className = 'estado' + (clase ? ' ' + clase : '');
+  p.className = 'estado sala-falta' + (clase ? ' ' + clase : '');
   p.innerHTML = '<span class="girando"></span>';
   p.appendChild(document.createTextNode(txt));
 }
@@ -763,6 +799,7 @@ function salaAnfitrion(code) {
   confirmarInicio = false;
   texto($('btnEmpezar'), 'sala.empezar');
   $('salaCodigo').textContent = code;
+  $('btnSalaRed').hidden = false;
   $('btnWhatsapp').hidden = false; $('btnCopiar').hidden = false; $('btnEmpezar').hidden = false;
   texto($('btnSalaCancelar'), 'sala.cancelar');
   if (Co.conectado()) {
@@ -779,7 +816,7 @@ function salaAnfitrion(code) {
 function salaInvitado() {
   invitadoEntro = true;
   $('salaCodigo').textContent = Co.coop.codigo;
-  $('btnWhatsapp').hidden = true; $('btnCopiar').hidden = true; $('btnEmpezar').hidden = true;
+  $('btnSalaRed').hidden = true; $('btnWhatsapp').hidden = true; $('btnCopiar').hidden = true; $('btnEmpezar').hidden = true;
   texto($('btnSalaCancelar'), 'sala.salir');
   estadoSala(() => t('sala.conectado', { jugador: Co.coop.comp.nombre || t('sala.tuCompanero') }), 'ok');
   Lobby.pintarSala();
@@ -850,6 +887,9 @@ export function iniciarPantallas() {
   alRotar(() => { if (repintarTut) repintarTut(); });
 
   G.ui = { fin: alFin, app: mostrarApp };
+  // Los zombis de adorno del menú no salen detrás de una sala de Guerra ni al entrar a la de un amigo: parecía que la partida
+  // ya había empezado y con otro modo.
+  G.sinAdorno = () => (actual === 'pNombre' && (modoNombre === 'unirse' || Lobby.opciones().modo !== 'zonas')) || (actual === 'pSala' && Co.coop.modo !== 'zonas');
   // Tienda, prueba de 3 días y bloqueos del Pase: solo con la app. El invitado de la web no ve la tienda
   // ni empieza la prueba (juega la sala con lo básico; las armas de la app le ofrecen descargarla).
   if (!INVITADO) TiendaUI.iniciar().catch((e) => console.error(e));
@@ -878,6 +918,7 @@ export function iniciarPantallas() {
   });
   $('formNombre').addEventListener('submit', enviarNombre);
   $('btnNombreVolver').addEventListener('click', () => { intento++; Co.cerrar(); limpiarUrl(); mostrar('pTitulo'); });
+  $('btnNombreRed').addEventListener('click', probarRed); $('btnSalaRed').addEventListener('click', probarRed);
   $('btnWhatsapp').addEventListener('click', abrirWhatsapp);
   $('btnCopiar').addEventListener('click', copiarEnlace);
   $('btnEmpezar').addEventListener('click', () => {
@@ -934,6 +975,11 @@ export function iniciarPantallas() {
       H.avisoGlobal(t('sala.seUnio', { jugador: n }), 2000);
     } else if (actual === 'pSala') salaInvitado();
   };
+  // El anfitrión sin nadie todavía: si su sala se perdió de vista (volvió de WhatsApp, cambió de red) se le dice mientras vuelve.
+  Co.coop.alRed = (ok) => {
+    if (actual !== 'pSala' || !Co.coop.host || Co.conectado()) return;
+    estadoSala(ok ? 'sala.esperando' : 'sala.volviendo');
+  };
   Co.coop.alSalir = (n) => {
     if (actual === 'pSala') {
       estadoSala(() => t('sala.salio', { jugador: n || t('sala.tuCompaneroMay') }));
@@ -967,7 +1013,7 @@ export function iniciarPantallas() {
       if (G.estado === 'pausa' && actual === null) { seguir(); reanudar(); }
     }
   };
-  Co.coop.alError = (e) => { H.avisoGlobal(mensajeError(e), 3600); };
+  Co.coop.alError = (e) => { H.avisoGlobal(mensajeError(e), e && e.code === 'amigo-sin-ruta' ? 9000 : 3600); };
   Co.coop.alEmpezar = () => {
     mostrar(null); avisarPunteria();
     if (retomando) { retomando = false; setTimeout(() => { if (G.estado === 'juego' && pausar()) { sinSensores = true; mostrar('pPausa'); } }, 0); }
@@ -1009,7 +1055,16 @@ export function iniciarPantallas() {
     if (sala) pedirNombre('unirse', sala);
     else mostrar('pTitulo'); // presentación con el botón de descarga
   } else if (sala) pedirNombre('unirse', sala);
-  else mostrar('pTitulo');
+  else {
+    mostrar('pTitulo');
+    // Android cerró el juego mientras el anfitrión mandaba el enlace: se abre la misma sala, con el mismo código.
+    const mia = Co.salaPendiente();
+    if (mia) {
+      pedirNombre('crear');
+      if (actual === 'pNombre') { codigoMio = mia.codigo; $('inNombre').value = mia.nombre || $('inNombre').value; enviarNombre({ preventDefault() {} }); }
+    }
+  }
+  if (/[?&]red=1\b/.test(location.search)) probarRed();
 }
 
 // Al cambiar de idioma: ajustes, HUD y textos que no se repintan solos.

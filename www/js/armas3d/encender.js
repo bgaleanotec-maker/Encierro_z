@@ -23,27 +23,30 @@ import * as Visor from './visor.js';
 import * as Fig from './encender-figuras.js';
 import { capaZombi } from '../enemies.js';
 import { capaAvatar } from '../avatares.js';
+import { t } from '../i18n.js';
 
 // 'auto' = si el celular puede · 'no' = nunca (interruptor general). En la web, ?armas3d=no | si (si: sin prueba de fluidez).
 // Ajustes > Calidad: Alta = siempre en 3D, sin prueba; Ahorro de batería = como siempre (la prueba decide).
 export const ARMAS_3D = 'auto';
 const CLAVE = 'sv.armas3d.v1';
 export const MUESTRAS = 6;        // segundos de juego que se promedian, antes y después
-export const ASIENTO = 3;         // segundos que se dejan pasar al encender, antes de medir
+export const ASIENTO = 4;         // segundos que se dejan pasar al encender, antes de medir (Three compila al empezar)
 export const PEOR = 1.3;          // un cuadro 30 % más largo que con el 2D...
-export const LENTO = 22;          // ...y por debajo de 45 cuadros por segundo: no pasa (antes 54: con la cámara, casi nadie pasaba)
-const OLVIDA = 2 * 864e5;         // un «no pudo» se recuerda 2 días
+export const LENTO = 22;          // ...y por debajo de 45 cuadros por segundo: no pasa (el juego de apuntar tiene que ir fluido)
+                                  // (antes 45, y antes 54: celulares que juegan bien quedaban planos)
+export const SEGUIDOS = 4;        // segundos casi seguidos así de lento para cortar la prueba antes de tiempo (un tirón suelto no cuenta)
+const OLVIDA = 864e5;             // un «no pudo» se recuerda un día
 const MENU_SUELTA = 30;           // segundos en el menú para soltar la memoria gráfica
 const ENTRE = 4;                  // segundos entre un arma y la siguiente
 const RECUPERA = 15, PAUSAS = 2, PERDIDAS = 2, GRACIA = 20; // GRACIA: segundos para recuperarse sin las figuras antes de tocar las armas
 let gracia = 0;
 
 export const estado = { fase: 'espera', motivo: '', base: 0, con: 0, pausas: 0, perdidas: 0 };
-let V = Visor, modo = ARMAS_3D, suma = 0, n = 0, salta = 0, menu = 0, bien = 0, opciones = {}, reloj = null, turno = 0, deQuery = false, escLista = 0;
+let V = Visor, modo = ARMAS_3D, suma = 0, n = 0, salta = 0, mal = 0, menu = 0, bien = 0, opciones = {}, reloj = null, turno = 0, deQuery = false, escLista = 0;
 
 function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) { return null; } }
 function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) { /* nada */ } }
-function ir(fase, motivo) { estado.fase = fase; estado.motivo = motivo || ''; suma = 0; n = 0; if (fase === 'lista') escLista = rend.escalon; }
+function ir(fase, motivo) { estado.fase = fase; estado.motivo = motivo || ''; suma = 0; n = 0; mal = 0; if (fase === 'lista') escLista = rend.escalon; }
 function no(motivo, recordar) { if (motivo !== 'apagada') try { console.warn('[armas 3D] dibujo plano:', motivo); } catch (e) { /* nada */ } turno++; ir('no', motivo); V.soltarTodo(); if (recordar) guardar({ v: CONFIG.versionCode, no: motivo, base: +estado.base.toFixed(1), con: +estado.con.toFixed(1), hasta: Date.now() + OLVIDA }); }
 const forzada = () => modo === 'si' || (!deQuery && settings.calidad === 'alta');
 const modeloDe = (i) => { const m = i && i.def && (i.def.modelo || i.def.id); return m && V.MODELOS[m] ? m : ''; };
@@ -101,24 +104,30 @@ function revisarArmas() {
   if (encendida) V.ponerLuz(verCamara() ? muestraColor : null);
   if (G.estado !== 'juego') return;
   if (f === 'lista' && !calidadDa() && gracia > 0 && settings.calidad !== 'ahorro') return;
-  // Con la cámara la calidad baja sola en muchos celulares: en la prueba solo cuenta si además va lento de verdad,
-  // y ya en 3D solo si empeoró con el arma 3D a la vista (si ya estaba baja al pasar la prueba, no es culpa del 3D).
-  const empeoro = f === 'prueba' ? rend.media > LENTO : rend.escalon > escLista;
-  if (encendida && !calidadDa() && !forzada() && empeoro) {
-    // lo de probarla fue lo que lo puso lento: no insistir. Si ya había pasado, puede ser otra cosa (calor, batería).
-    if (f === 'prueba') { estado.con = rend.media; no('lento', settings.calidad !== 'ahorro'); return; }
-    V.apagar(); bien = 0; ir('pausa');
-    if (++estado.pausas > PAUSAS) no('calidad');
-    return;
+  // Con la cámara la calidad baja sola en muchos celulares: eso solo no apaga nada. En la prueba cuenta si va lento de
+  // verdad varios segundos seguidos, y no en los primeros (Three compila y sube texturas al encender: es un tirón, no
+  // la velocidad del celular). Ya en 3D, se pausa si empeoró con el arma a la vista y además va lento de verdad.
+  if (encendida && !forzada()) {
+    if (f === 'prueba' && salta <= 0 && V.lista(enMano())) {
+      mal = rend.media > LENTO && rend.media > estado.base * PEOR ? mal + 1 : Math.max(0, mal - 0.5);
+      if (mal >= SEGUIDOS) { estado.con = rend.media; no('lento', settings.calidad !== 'ahorro'); return; }
+    } else if (f === 'lista' && !calidadDa() && rend.escalon > escLista && rend.media > LENTO) {
+      // puede ser otra cosa (calor, batería): 2D un rato y se vuelve a intentar
+      V.apagar(); bien = 0; ir('pausa');
+      if (++estado.pausas > PAUSAS) no('calidad');
+      return;
+    }
   }
-  if (f === 'pausa') { bien = calidadDa() ? bien + 1 : 0; if (bien >= RECUPERA) { V.prender(); ir('lista'); } return; }
+  if (f === 'pausa') { bien = calidadDa() || rend.media <= LENTO ? bien + 1 : 0; if (bien >= RECUPERA) { V.prender(); ir('lista'); } return; }
   if (f === 'cargando') return;
   if (encendida) traerOtra();
   const id = enMano();
   if (!id) return;
   if (f === 'espera') {
     if (forzada()) { estado.base = rend.media; cargar(); return; }
-    if (!calidadDa()) { suma = n = 0; return; }
+    if (settings.calidad === 'ahorro') { suma = n = 0; return; } // Ahorro de batería: el dibujo de siempre
+    // Antes, con la calidad baja (escalón 2 o más) se esperaba sin fin: un bajón al empezar la partida dejaba el
+    // juego plano para siempre, y las figuras, que esperan a las armas, también. Ahora se mide igual.
     const p = promedio(); // la base, y de paso deja que la partida arranque tranquila
     if (p !== null) { estado.base = p; cargar(); }
   } else if (f === 'prueba') {
@@ -131,8 +140,10 @@ function revisarArmas() {
   }
 }
 
+let iniciado = false; // resumen(): antes de arrancar, nada que contar todavía
 /** Se llama una vez al arrancar. o: para las pruebas (modo, visor y opciones de preparar()). */
 export function iniciarArmas3d(o = {}) {
+  iniciado = true;
   opciones = o; V = o.visor || Visor; modo = ARMAS_3D;
   deQuery = false;
   try { const q = /[?&]armas3d=(no|si)\b/.exec(location.search || ''); if (q) { modo = q[1]; deQuery = true; } } catch (e) { /* Node */ }
@@ -149,4 +160,18 @@ export function iniciarArmas3d(o = {}) {
   if (reloj && reloj.unref) reloj.unref();
   if (globalThis.addEventListener) globalThis.addEventListener('pagehide', () => { if (estado.fase !== 'no') { turno++; Fig.cerrar(); V.soltarTodo(); ir('espera'); } }); // ar.html abre su propio WebGL
   return true;
+}
+
+/**
+ * Lo que Ajustes muestra del 3D, en palabras: «Armas en 3D: encendido · Zombis en 3D: apagado, el celular iba lento…».
+ * Sirve para que el jugador (o quien le ayuda) vea de una vez si el 3D está y, si no, por qué.
+ */
+export function resumen() {
+  const de = (f, m) => {
+    if (f !== 'no') return t('info3d.' + f);
+    const k = 'info3d.no.' + (m || 'error'), x = t(k);
+    return x === k ? t('info3d.no.error') : x;
+  };
+  if (!iniciado) return t('info3d.armas', { e: t('info3d.espera') }) + ' · ' + t('info3d.figuras', { e: t('info3d.espera') }); // aún no arranca
+  return t('info3d.armas', { e: de(estado.fase, estado.motivo) }) + ' · ' + t('info3d.figuras', { e: de(Fig.estado.fase, Fig.estado.motivo) });
 }

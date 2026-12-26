@@ -175,6 +175,12 @@ input[type=text], input:not([type]) { font: inherit; font-size: 18px; padding: 1
 .estado.ok { color: #8ee6a4 !important; }
 .girando { width: 14px; height: 14px; border: 2px solid var(--suave); border-top-color: transparent; border-radius: 50%; animation: gira 0.9s linear infinite; }
 .estado.ok .girando, .estado.error .girando { display: none; }
+/* Sala: lo primero que se lee. Ámbar mientras falta alguien, verde cuando ya entró. */
+.sala-falta { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid #b98324; background: rgba(185,131,36,.16); color: #ffe2ad !important; font-size: 16px; line-height: 1.35; text-align: left; }
+.sala-falta.ok { border-color: #1f9d55; background: rgba(31,157,85,.18); font-weight: 700; }
+.sala-falta .girando { flex: none; }
+#pSala #btnEmpezar:disabled { display: none; }
+#pSala .codigo { font-size: clamp(22px, 7vw, 30px); }
 @keyframes gira { to { transform: rotate(360deg); } }
 
 @media (max-height: 420px) {
@@ -409,3 +415,6 @@ body.perm-abierta #pTutorial { visibility: hidden; }
 /* Ajustes del menú: fondo sólido y encima del resto, para que no se lean las tarjetas ni la versión a través. */
 .ajustes { z-index: 3; }
 .ajustes[open] .ajustes-cuerpo { background: #0c0e11; box-shadow: 0 12px 36px rgba(0,0,0,.55); }
+
+/* Versión y estado del 3D al final de Ajustes (para leerlo o fotografiarlo si algo se ve raro) */
+.ajustes-info { margin: 8px 0 4px; font-size: 12px; line-height: 1.4; color: var(--suave); text-align: left; user-select: text; -webkit-user-select: text; }

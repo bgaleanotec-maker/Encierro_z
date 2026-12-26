@@ -10,9 +10,11 @@ export const CONFIG = {
   desarrollador: "Encierro Studio",
   correoSoporte: "soporte@encierroz.example",
   playStoreUrl: "",
-  version: "1.0.0",
-  versionCode: 1,
+  version: "1.0.1",
+  versionCode: 2,
   politicaPublicada: false,
   // Servidor de señalización PeerJS. null = servidor público gratuito de PeerJS.
-  peer: null
+  peer: null,
+  // Servidor propio (servidor-salas/): el puente para cuando los celulares no se unen directo. Vacío = sin puente.
+  servidor: ""
 };

@@ -16,7 +16,7 @@ Código: `www/js/net.js`. Usa PeerJS (`www/vendor/peerjs.min.js`, licencia MIT),
 - Carga del anfitrión: con 8 jugadores a ~10 mensajes/s cada uno, recibe ~70 msg/s y reenvía ~490 entregas/s
   (cada mensaje a 6 invitados). Los mensajes viajan como texto JSON y se serializan una sola vez por difusión.
   Mantén los mensajes pequeños (estado resumido, no el mundo completo).
-- Si la sala no existe o el anfitrión se fue: "No encontramos esa sala. Pide un enlace nuevo." (en ~5–10 s).
+- Si la sala no existe o el anfitrión se fue: "No encontramos esa sala. Pide un enlace nuevo.", tras buscarla 2 minutos (ver "Qué falla").
 - Cada 3 s los celulares se avisan que siguen ahí. A los 4 s sin noticias del anfitrión el invitado ve "Reconectando con el
   anfitrión…"; a los 20 s sin noticias, ese jugador salió (`peer-leave`; si es el anfitrión, `host-left`).
   Quien sale con el botón o cierra la página se despide y sale al instante.
@@ -65,23 +65,30 @@ Solo el anfitrión empieza, cambia la sala, abre zonas y termina la partida. Los
 ## Qué datos viajan
 - **Entre cada invitado y el anfitrión (directo, cifrado por WebRTC):** el nombre del jugador y el estado del juego (posiciones, disparos, zombis).
 - **Servidor de señalización (PeerJS):** solo presenta a cada invitado con el anfitrión. Ve la IP de cada uno y el id aleatorio de la sala (`com-encierroz-juego-K7QXM4TB`). No ve la partida.
-- **Servidores STUN/TURN:** STUN (Google) solo le dice a cada celular su IP pública. Si la red no permite conexión directa (algunas redes móviles), el tráfico pasa por un TURN; sigue cifrado.
+- **Servidores STUN/TURN:** STUN (Google) solo le dice a cada celular su IP pública. Si la red no permite conexión directa (algunas redes móviles) y hay servidor propio (`CONFIG.servidor`), la partida pasa por él: cifrada en el camino, pero el servidor la retransmite. No la guarda.
 - **La cámara nunca sale del celular.** El video se usa solo en el propio teléfono; no se envía a nadie.
 
-## Límites del servidor gratuito de PeerJS
-Hoy `CONFIG.peer` es `null`: se usa el servidor público de PeerJS (0.peerjs.com) y su TURN gratuito.
-Sirve para probar y para los 12 probadores, pero **no tiene garantía de servicio (sin SLA)**: puede caerse, saturarse o cambiar.
-Con salas de 8 el anfitrión mantiene 7 conexiones; en redes móviles varias pasarán por TURN, y el TURN gratuito de PeerJS es lento y limitado.
-**Para el lanzamiento con salas de 8, recomendado:** monta un servidor propio (carpeta `server/`, no desplegada) y un TURN propio, y cambia:
+## Qué falla y cómo se dice
+Quien entra por un enlace **no se rinde a la primera**: busca la sala 2 minutos (`INSISTIR_MS`) y lee en qué va.
 
-```js
-peer: {
-  host: 'senal.tu-dominio.com', port: 443, path: '/', secure: true, key: 'tu-clave',
-  iceServers: [{ urls: 'turn:turn.tu-dominio.com:3478', username: 'usuario', credential: 'clave' }] // opcional
-}
-```
-Si `iceServers` está definido, reemplaza al TURN gratuito de PeerJS (el STUN de Google se mantiene siempre).
-TURN barato: coturn en una VM pequeña, o un servicio TURN con capa gratuita. Usa credenciales temporales si el servicio lo permite.
+| Qué pasa | Qué ve | Código |
+|---|---|---|
+| El anfitrión está en WhatsApp: Android le congela el juego y le corta la línea | «Quien te invitó no está en el juego ahora…»; entra solo cuando vuelve | `sala-no-existe`, `anfitrion-ausente` |
+| Las dos redes no se dejan unir y no hay relevo | «La sala existe, pero sus dos redes no se dejan unir…»; el anfitrión también se entera | `sin-ruta`, `amigo-sin-ruta` |
+| No responde el servidor de salas | «No hay respuesta del servidor de salas…» | `sin-servidor` |
+
+El anfitrión, al volver al juego o cambiar de red, vuelve a quedar a la vista: de una vez si la línea se cerró, y abriendo otra si estuvo
+más de 8 s fuera (la línea pudo morir sin avisar; antes la sala quedaba perdida y la pantalla seguía diciendo «esperando»). Si Android
+cerró el juego, al abrirlo antes de 10 minutos vuelve la misma sala con el mismo código (`Co.salaPendiente`).
+
+**«¿Por qué no conecta?»** (`red-prueba.js`, o `?red=1` en la dirección) prueba el servidor de salas, la red y el relevo, y da un texto para
+copiar o fotografiar, sin direcciones IP ni códigos.
+
+## Servidores
+- **Salas:** `CONFIG.peer: null` usa el público de PeerJS (0.peerjs.com). Funciona, pero sin garantía de servicio.
+- **STUN** (cada celular aprende su dirección pública): Google y Cloudflare, gratis. Los dos ven la IP del jugador, igual que el de salas.
+- **Puente:** `CONFIG.servidor` (vacío = no hay). A los 3,5 s sin unión directa se prueba también por el servidor propio, y gana el primero que abra.
+  Al reconectar no se espera. En la lista de la sala cada quien ve «unión directa» o «unión por el servidor». `servidor-salas/README.md`.
 
 ## Cómo probar
 - **Varias pestañas, sin internet:** abre `.../?net=local` en varias pestañas del mismo navegador. Usa BroadcastChannel en vez de PeerJS.
@@ -92,6 +99,7 @@ TURN barato: coturn en una VM pequeña, o un servicio TURN con capa gratuita. Us
   node test-node.mjs --local  # solo el transporte local
   ```
 - **En navegador (Chromium de Playwright):** `node tests/net/test-local.mjs` (requiere `npx playwright install chromium`).
+- **Dos navegadores de verdad** (congela al anfitrión como Android, corta su línea y quita el camino): `tests/net/salas-navegador.mjs`.
 - **Real, con dos celulares:** publica `www/` en HTTPS, crea la sala en un celular con datos móviles y únete desde otro en WiFi.
   Prueba también con la app Android (origen `https://localhost`) como anfitrión.
 

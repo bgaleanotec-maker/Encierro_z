@@ -51,6 +51,8 @@ export const coop = {
   alUnirse: null, alSalir: null, alError: null, alEmpezar: null, alSala: null, alAnfitrionSalio: null,
   anfitrionCallado: false, // invitado: el anfitrión lleva unos segundos sin dar señales (net.js 'host-silent')
   alAnfitrionCallado: null, // fn(true|false)
+  alRed: null,              // fn(ok): anfitrión, ¿pueden encontrar la sala los que lleguen?
+  salaALaVista: true,
   anfitrionEnSala: false,   // invitado en la pantalla final: el anfitrión ya volvió a la sala
 };
 
@@ -79,6 +81,25 @@ export function vueltaPendiente() {
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', () => {
   if (coop.s && !coop.anfitrionSalio && coop.enPartida && aDistancia(coop.modoPartida)) anotarVuelta();
 });
+
+// ------------------------------------------------------------ la misma sala si Android cerró el juego
+// Con poca memoria, Android cierra el juego mientras el anfitrión manda el enlace por WhatsApp. Con esta nota la sala se
+// vuelve a abrir con el mismo código y el enlace enviado sigue sirviendo. Solo en la sala de espera; se borra al salir o empezar.
+export const SALA_MS = 10 * 60000;
+const NOTA_SALA = 'sv.salaAbierta.v1';
+function anotarSala() {
+  try { if (coop.s && coop.host && !coop.enPartida) localStorage.setItem(NOTA_SALA, JSON.stringify({ c: coop.codigo, n: coop.nombre, t: Date.now() })); } catch (e) { /* sin almacenamiento */ }
+}
+function olvidarSala() { try { localStorage.removeItem(NOTA_SALA); } catch (e) { /* nada */ } }
+/** { codigo, nombre } si hace un momento había una sala esperando amigos y el juego se cerró sin que nadie la cancelara. */
+export function salaPendiente() {
+  try {
+    const x = JSON.parse(localStorage.getItem(NOTA_SALA) || 'null');
+    if (x && /^[A-Z0-9]{8}$/.test(x.c) && Date.now() - x.t >= 0 && Date.now() - x.t < SALA_MS) return { codigo: x.c, nombre: String(x.n || '') };
+  } catch (e) { /* nota dañada */ }
+  return null;
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.hidden) anotarSala(); });
 
 let intervalo = 0;
 let intento = 0; // cada entrada, creación o cierre de sala; lo que responda tarde ya no cuenta
@@ -116,20 +137,27 @@ export async function crear(nombre, opts) {
   ponerGuerra(o);
   coop.max = Math.max(2, Math.min(MAX_JUGADORES, (o.max | 0) || MAX_JUGADORES));
   const n = intento;
-  coop.s = vigente(n, await net.createRoom({ name: nombre, max: coop.max }));
+  coop.s = vigente(n, await net.createRoom({ name: nombre, max: coop.max, code: o.codigo }));
   coop.host = true;
   coop.codigo = coop.s.code;
   coop.myId = coop.s.myId;
   cablear();
+  anotarSala();
   return coop.s.code;
 }
 
-/** vuelta: la de vueltaPendiente(), para volver al mismo puesto. Devuelve true si volvió a su puesto. */
-export async function unirse(codigo, nombre, vuelta) {
+/**
+ * vuelta: la de vueltaPendiente(), para volver al mismo puesto. Devuelve true si volvió a su puesto.
+ * alEstado: con esto no se rinde a la primera y va contando en qué va (net.js: joinRoom, insistir).
+ */
+export async function unirse(codigo, nombre, vuelta, alEstado) {
   cerrar(!!vuelta); // la nota se conserva hasta volver de verdad: puede recargar otra vez mientras reconecta
   coop.nombre = nombre;
   const n = intento;
-  coop.s = vigente(n, await net.joinRoom(codigo, { name: nombre, vuelta: vuelta && vuelta.llave }));
+  coop.s = vigente(n, await net.joinRoom(codigo, {
+    name: nombre, vuelta: vuelta && vuelta.llave, insistir: alEstado ? net.INSISTIR_MS : 0,
+    alEstado: alEstado ? (x) => { if (n === intento) alEstado(x); } : null, sigue: () => n === intento,
+  }));
   volver = coop.s.volvio && vuelta ? vuelta.equipaje || {} : null;
   coop.host = false;
   coop.codigo = coop.s.code || codigo;
@@ -209,7 +237,7 @@ export function lista() {
     const yo = p.id === coop.myId;
     return {
       id: p.id, nombre: yo ? coop.nombre : (f ? f.nombre : p.name), host: !!p.isHost, yo,
-      listo: !!p.isHost || (yo ? coop.listo : !!(f && f.listo)), equipo: eq[p.id] || 0,
+      listo: !!p.isHost || (yo ? coop.listo : !!(f && f.listo)), equipo: eq[p.id] || 0, via: coop.s.via ? coop.s.via(p.id) : '',
     };
   });
 }
@@ -275,6 +303,8 @@ function cablear() {
     }
   });
   s.on('error', (e) => { if (coop.alError) coop.alError(e); });
+  coop.salaALaVista = true;
+  s.on('red', (x) => { if (coop.s !== s) return; coop.salaALaVista = !!x.ok; if (coop.alRed) coop.alRed(coop.salaALaVista); });
   clearInterval(intervalo);
   intervalo = setInterval(latido, 125);
 }
@@ -388,6 +418,7 @@ function empezarLocal(m) {
   coop.modoPartida = modo;
   coop.mixto = !!m.mixto;
   coop.enPartida = true;
+  olvidarSala();
   reiniciarFichas();
   if (coop.alEmpezar) coop.alEmpezar(modo);
   coop.anfitrionEnSala = false;
@@ -461,7 +492,7 @@ export function pedirAyuda() {
 
 /** conNota: sin borrar la nota para volver (se está intentando volver). */
 export function cerrar(conNota) {
-  intento++; if (conNota !== true) olvidarVuelta(); inicio = null; volver = null; coop.anfitrionEnSala = false;
+  intento++; if (coop.s) olvidarSala(); if (conNota !== true) olvidarVuelta(); inicio = null; volver = null; coop.anfitrionEnSala = false;
   clearInterval(intervalo);
   if (coop.enPartida) {
     if (coop.modoPartida === 'zonas') Zonas.limpiar(); else Versus.limpiar();
