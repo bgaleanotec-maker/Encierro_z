@@ -21,7 +21,10 @@ let seed = 5; Math.random = () => ((seed = (seed * 16807) % 2147483647) / 214748
 // el reloj de la partida va con los cuadros, no con lo que tarde este computador
 let reloj = 1e6; performance.now = () => reloj;
 const V = await imp('modos/versus.js'), Co = await imp('coop.js'), ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-if (env.PLANO) (await imp('guerra/teatro.js')).traerFotos(async (u) => { const { loadImage } = createRequire(import.meta.url)(NAPI); return loadImage(R + '/www/' + u); });
+if (env.PLANO) { // sin 3D: las armas en foto y la luz del lugar, como lo deja encender.js
+  const { loadImage } = createRequire(import.meta.url)(NAPI), Fo = await imp('armas3d/fotos.js'); V3.apagar(); await Fo.cargar({ leer, imagen: (u) => loadImage(R + '/www/' + u) }); Fo.poner(); if (!env.SINLUZ) Fo.tenir(Mundo.tinte());
+}
+if (env.PLANO) (await imp('guerra/teatro.js')).traerFotos(async (u) => { const { loadImage } = createRequire(import.meta.url)(NAPI); return loadImage(R + '/www/' + u); }, async (u) => (await import('node:fs')).readFileSync(R + '/www/' + u, 'utf8'));
 const c = createCanvas(Math.round(W * Q), Math.round(H * Q)), x = c.getContext('2d'); let n = 0;
 export const E = { g3, gm,
   R, W, H, Q, G, aim, paso, V, Co, imp, env, c, x, ang, n: () => n,
