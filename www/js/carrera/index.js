@@ -82,7 +82,7 @@ export function htmlFin(x = ultimo) {
   if (!r || !r.total) return h;
   const { r: rg, html } = lineaRango(r.estado);
   h += `<div class="carr-fin${r.subio ? ' subio' : ''}">${D.rango(rg.i, 46)}<div><b>${esc(r.subio ? t('carr.subiste', { rango: nombreRango(rg) }) : nombreRango(rg))}<i>${esc(t('carr.meritos', { n: num(r.total) }))}</i></b>${html}` +
-    `<small class="carr-cuenta">${esc(r.renglones.map((l) => t('carr.por.' + l.k, { n: l.n, x: l.x || 0 })).join(' · '))}</small></div></div>`;
+    `<small class="carr-cuenta">${esc(r.renglones.map((l) => t('carr.por.' + l.k + (l.k === 'mision' && l.x > 1 ? 'es' : ''), { n: l.n, x: l.x || 0 })).join(' · '))}</small></div></div>`;
   if (r.medalla) h += `<div class="carr-fin subio">${D.medalla(r.estado.mes, r.medalla, 46)}<div><b>${esc(t('carr.medallaGanada', { metal: t('carr.metal.' + r.medalla), mes: nombreMes(r.estado.mes) }))}</b><small>${esc(t('carr.medallaSala'))}</small></div></div>`;
   for (const a of r.avances.slice(0, MIN_VISTAS)) h += filaMision(a.mision, a.valor);
   return h;
@@ -208,7 +208,7 @@ function estilos() {
 .carr h3{margin:8px 0 0;font-size:16px;font-weight:800}
 .carr p{font-size:14px}
 .carr .carr-nota{font-size:13px}
-.carr details{display:grid;gap:8px}.carr details .carr-mision{margin-top:8px}
+.carr details{margin:-5px 0}.carr details .carr-mision{margin-top:8px}
 .carr summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#ffcf4a;cursor:pointer}
 .carr summary::after{content:"";width:8px;height:8px;margin:-4px 0 0 9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .carr details[open] summary::after{margin-top:4px;transform:rotate(225deg)}

@@ -133,7 +133,7 @@ export function aplicar(estado, d, hoy) {
   // Volver después de unos días se premia; no volver no quita nada.
   const vuelve = renglones.length > 0 && !!e.ultima && diasEntre(e.ultima, hoy) >= DIAS_VUELTA;
   if (vuelve) renglones.push({ k: 'vuelta', n: renglones.reduce((s, x) => s + x.n, 0) });
-  const avances = [];
+  const avances = []; let premios = 0;
   for (const m of abiertas(hoy)) {
     const v = e.prog[m.id] | 0;
     if (v >= m.n) continue;
@@ -142,8 +142,9 @@ export function aplicar(estado, d, hoy) {
     e.prog[m.id] = Math.min(m.n, v + a);
     const lista = e.prog[m.id] >= m.n;
     avances.push({ mision: m, valor: e.prog[m.id], lista });
-    if (lista) { e.cumplidas++; renglones.push({ k: 'mision', n: PREMIO_MISION }); }
+    if (lista) { e.cumplidas++; premios++; }
   }
+  if (premios) renglones.push({ k: 'mision', n: premios * PREMIO_MISION, x: premios });
   if (d.retoDelDia) renglones.push({ k: 'reto', n: PREMIO_RETO });
   const total = renglones.reduce((s, x) => s + x.n, 0);
   e.m += total;

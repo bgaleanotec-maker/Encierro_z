@@ -910,6 +910,7 @@ export default {
   'carr.por.victoria': 'Victoria {n}',
   'carr.por.oleadas': 'Oleadas {n}',
   'carr.por.mision': 'Misión {n}',
+  'carr.por.misiones': 'Misiones {n}',
   'carr.por.reto': 'Reto de hoy {n}',
   'carr.por.vuelta': 'Qué bueno verte de vuelta {n}',
   'carr.temporada': 'Temporada de {mes}',

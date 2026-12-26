@@ -108,7 +108,7 @@ const es = (await imp('/i18n/es.js')).default, en = (await imp('/i18n/en.js')).d
 const claves = new Set([...src.matchAll(/'(carr\.[\w.]*\w)'/g)].map((m) => m[1]));
 for (let i = 0; i < C.RANGOS.length; i++) claves.add('carr.rango.' + i);
 for (const i of [1, 2, 3]) claves.add('carr.metal.' + i);
-for (const k of ['partida', 'bajas', 'victoria', 'oleadas', 'mision', 'reto', 'vuelta']) claves.add('carr.por.' + k);
+for (const k of ['partida', 'bajas', 'victoria', 'oleadas', 'mision', 'misiones', 'reto', 'vuelta']) claves.add('carr.por.' + k);
 for (const m of C.misionesDe('2026-12')) claves.add(m.n === 1 ? `carr.mision.${m.k}1` : 'carr.mision.' + m.k);
 for (const k of ['bajasG', 'armaG']) claves.add('carr.mision.' + k);
 const falta = [...claves].filter((k) => !(k in es) || !(k in en));

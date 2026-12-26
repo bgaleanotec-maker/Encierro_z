@@ -908,6 +908,7 @@ export default {
   'carr.por.victoria': 'Win {n}',
   'carr.por.oleadas': 'Waves {n}',
   'carr.por.mision': 'Mission {n}',
+  'carr.por.misiones': 'Missions {n}',
   'carr.por.reto': 'Today’s challenge {n}',
   'carr.por.vuelta': 'Good to see you back {n}',
   'carr.temporada': '{mes} season',
