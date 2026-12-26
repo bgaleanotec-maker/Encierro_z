@@ -1,0 +1,24 @@
+# Servidor de salas y relevo de Encierro Z (Cloudflare Workers, plan gratuito). Pasos: README.md
+name = "encierro-z-salas"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+# Desde dónde se puede usar: el sitio y la app instalada.
+ORIGENES = "https://encierro-z.onrender.com,https://localhost"
+
+[[durable_objects.bindings]]
+name = "SALAS"
+class_name = "Salas"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Salas"]
+
+# Claves del relevo por celular: 20 por minuto.
+[[ratelimits]]
+name = "LIMITE"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
+
+# TURN_ID y TURN_CLAVE NO van aquí ni en ningún archivo: son secretos del Worker (Settings > Variables and Secrets).

@@ -694,6 +694,7 @@ function pedirNombre(modo, codigo) {
   texto($('btnNombreOk'), modo === 'unirse' ? 'nombre.entrar' : 'nombre.crear');
   $('btnNombreOk').disabled = false;
   texto($('nombreError'), () => '');
+  $('btnNombreRed').hidden = true; estadoBuscar('');
   $('inNombre').value = settings.nombre || '';
   Lobby.formulario(modo); // al crear: modo de juego, mixto y máximo de jugadores
   mostrar('pNombre');
@@ -721,6 +722,16 @@ function pedirOtroEnlace() {
   abrirFuera(`https://wa.me/?text=${encodeURIComponent(msg)}`);
 }
 
+// En qué va quien busca la sala (net.js: joinRoom, alEstado). «ausente»: quien invitó sigue en WhatsApp; entra solo al volver.
+const ESTADO_BUSCAR = { ausente: 'nombre.ausente', uniendo: 'nombre.uniendo', 'sin-servidor': 'nombre.sinServidor', 'sin-ruta': 'nombre.sinRuta' };
+function estadoBuscar(x) {
+  const p = $('nombreEstado');
+  p.hidden = !ESTADO_BUSCAR[x];
+  if (ESTADO_BUSCAR[x]) texto(p, ESTADO_BUSCAR[x]);
+}
+/** «¿Por qué no conecta?»: se carga al tocarlo. */
+function probarRed() { import('./red-prueba.js').then((m) => m.abrir(), () => H.avisoGlobal(t('datos.noPudo'), 4000)); }
+
 let intento = 0; // cada "Entrar" / "Crear sala": si se toca Volver, lo que llegue tarde de ese intento se descarta
 async function enviarNombre(ev) {
   ev.preventDefault();
@@ -733,6 +744,7 @@ async function enviarNombre(ev) {
   const boton = $('btnNombreOk');
   boton.disabled = true;
   texto($('nombreError'), () => '');
+  $('btnNombreRed').hidden = true; estadoBuscar('');
   // Invitado y anfitrión resuelven la cámara aquí, mientras se conecta la sala: al empezar ya no hay
   // tarjeta de permiso tapando una partida que corre para todos.
   prepararSensores();
@@ -742,11 +754,11 @@ async function enviarNombre(ev) {
   try {
     if (modoNombre === 'unirse') {
       const nota = Co.vueltaPendiente(); // estaba en esa partida hace un momento: a su puesto
-      retomando = await Co.unirse(codigoInvitacion, nombre, nota && nota.codigo === codigoInvitacion ? nota : null);
+      retomando = await Co.unirse(codigoInvitacion, nombre, nota && nota.codigo === codigoInvitacion ? nota : null, (x) => { if (mio === intento) estadoBuscar(x); });
       if (mio !== intento) { Co.cerrar(); return; }
       salaInvitado();
     } else {
-      const code = await Co.crear(nombre, Lobby.opciones());
+      const code = await Co.crear(nombre, Object.assign({ codigo: codigoMio }, Lobby.opciones()));
       if (mio !== intento) { Co.cerrar(); return; } // tocó Volver mientras se creaba
       salaAnfitrion(code);
     }
@@ -765,10 +777,12 @@ async function enviarNombre(ev) {
     }
     texto($('nombreError'), () => mensajeError(e));
     boton.disabled = false;
+    $('btnNombreRed').hidden = !!(e && /^(version|sala-llena|partida)/.test(e.code || ''));
     pedirEnlaceModo = vencida;
     texto(boton, vencida ? 'nombre.pedirEnlace' : 'nombre.reintentar');
-  } finally { clearTimeout(lento); }
+  } finally { clearTimeout(lento); if (mio === intento) { estadoBuscar(''); codigoMio = ''; } }
 }
+let codigoMio = ''; // la sala que se vuelve a abrir (Co.salaPendiente)
 
 // txt: clave de i18n o función que arma el texto (se repinta si cambia el idioma).
 let ultimoEstado = null;
@@ -785,6 +799,7 @@ function salaAnfitrion(code) {
   confirmarInicio = false;
   texto($('btnEmpezar'), 'sala.empezar');
   $('salaCodigo').textContent = code;
+  $('btnSalaRed').hidden = false;
   $('btnWhatsapp').hidden = false; $('btnCopiar').hidden = false; $('btnEmpezar').hidden = false;
   texto($('btnSalaCancelar'), 'sala.cancelar');
   if (Co.conectado()) {
@@ -801,7 +816,7 @@ function salaAnfitrion(code) {
 function salaInvitado() {
   invitadoEntro = true;
   $('salaCodigo').textContent = Co.coop.codigo;
-  $('btnWhatsapp').hidden = true; $('btnCopiar').hidden = true; $('btnEmpezar').hidden = true;
+  $('btnSalaRed').hidden = true; $('btnWhatsapp').hidden = true; $('btnCopiar').hidden = true; $('btnEmpezar').hidden = true;
   texto($('btnSalaCancelar'), 'sala.salir');
   estadoSala(() => t('sala.conectado', { jugador: Co.coop.comp.nombre || t('sala.tuCompanero') }), 'ok');
   Lobby.pintarSala();
@@ -900,6 +915,7 @@ export function iniciarPantallas() {
   });
   $('formNombre').addEventListener('submit', enviarNombre);
   $('btnNombreVolver').addEventListener('click', () => { intento++; Co.cerrar(); limpiarUrl(); mostrar('pTitulo'); });
+  $('btnNombreRed').addEventListener('click', probarRed); $('btnSalaRed').addEventListener('click', probarRed);
   $('btnWhatsapp').addEventListener('click', abrirWhatsapp);
   $('btnCopiar').addEventListener('click', copiarEnlace);
   $('btnEmpezar').addEventListener('click', () => {
@@ -956,6 +972,11 @@ export function iniciarPantallas() {
       H.avisoGlobal(t('sala.seUnio', { jugador: n }), 2000);
     } else if (actual === 'pSala') salaInvitado();
   };
+  // El anfitrión sin nadie todavía: si su sala se perdió de vista (volvió de WhatsApp, cambió de red) se le dice mientras vuelve.
+  Co.coop.alRed = (ok) => {
+    if (actual !== 'pSala' || !Co.coop.host || Co.conectado()) return;
+    estadoSala(ok ? 'sala.esperando' : 'sala.volviendo');
+  };
   Co.coop.alSalir = (n) => {
     if (actual === 'pSala') {
       estadoSala(() => t('sala.salio', { jugador: n || t('sala.tuCompaneroMay') }));
@@ -989,7 +1010,7 @@ export function iniciarPantallas() {
       if (G.estado === 'pausa' && actual === null) { seguir(); reanudar(); }
     }
   };
-  Co.coop.alError = (e) => { H.avisoGlobal(mensajeError(e), 3600); };
+  Co.coop.alError = (e) => { H.avisoGlobal(mensajeError(e), e && e.code === 'amigo-sin-ruta' ? 9000 : 3600); };
   Co.coop.alEmpezar = () => {
     mostrar(null); avisarPunteria();
     if (retomando) { retomando = false; setTimeout(() => { if (G.estado === 'juego' && pausar()) { sinSensores = true; mostrar('pPausa'); } }, 0); }
@@ -1031,7 +1052,16 @@ export function iniciarPantallas() {
     if (sala) pedirNombre('unirse', sala);
     else mostrar('pTitulo'); // presentación con el botón de descarga
   } else if (sala) pedirNombre('unirse', sala);
-  else mostrar('pTitulo');
+  else {
+    mostrar('pTitulo');
+    // Android cerró el juego mientras el anfitrión mandaba el enlace: se abre la misma sala, con el mismo código.
+    const mia = Co.salaPendiente();
+    if (mia) {
+      pedirNombre('crear');
+      if (actual === 'pNombre') { codigoMio = mia.codigo; $('inNombre').value = mia.nombre || $('inNombre').value; enviarNombre({ preventDefault() {} }); }
+    }
+  }
+  if (/[?&]red=1\b/.test(location.search)) probarRed();
 }
 
 // Al cambiar de idioma: ajustes, HUD y textos que no se repintan solos.

@@ -14,5 +14,7 @@ export const CONFIG = {
   versionCode: 2,
   politicaPublicada: false,
   // Servidor de señalización PeerJS. null = servidor público gratuito de PeerJS.
-  peer: null
+  peer: null,
+  // Dirección que entrega claves temporales del relevo (servidor-salas/, termina en /relevo). Vacío = sin relevo.
+  relevo: ""
 };

@@ -1,0 +1,8 @@
+{
+  "name": "encierro-z-salas",
+  "version": "1.0.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Servidor de salas y claves del relevo para Encierro Z (Cloudflare Workers). NO desplegado."
+}
