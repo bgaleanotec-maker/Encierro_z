@@ -10,7 +10,8 @@ A, LEN = AG.A, AG.LEN
 local, g = AG.local, AG.g
 
 
-_EZ = rotulo('EZ·09', 0.0085)
+_EZ = rotulo('EZ·09', 0.0062)
+K = 1.17                                                                         # corredera y armazón, más anchos que una pistola común: pesa a la vista
 
 
 # ------------------------------------------------------------------ corredera
@@ -23,7 +24,7 @@ def corredera(p):
     d = cruza(d, (-y * 0.55 + z * 0.835 - F(0.1722)), 0.001)                        # frente recortado por abajo
     d = cruza(d, (ax * 0.93 + z * 0.37 - F(0.0788)), 0.001)                         # nariz más angosta
     d = quita(d, caja(np.stack([ax, y, z], -1), (0.0131, -0.0245, 0.150), (0.0010, 0.0042, 0.030), 0.0006), 0.0006)  # rebaje lateral
-    P.mas(d, ACERO)
+    P.mas(d, PAVON)
     # estrías inclinadas para montar el arma, atrás y adelante
     u = z + y * 0.42
     for z0, cu in ((0.0050, 7), (0.1290, 4)):
@@ -37,17 +38,21 @@ def corredera(p):
     # cañón, guía del resorte y chaflán de la boca
     P.menos(cilindro(p, (0, -0.0150, 0.150), (0, -0.0150, 0.20), 0.0073), 0.0005)
     P.menos(cilindro(p, (0, -0.0268, 0.150), (0, -0.0268, 0.20), 0.0033), 0.0004)
-    # costados claros entre las estrías, con línea roja y rótulo de plantilla
-    lat = (ax > F(0.0088)) & (z > F(0.0385)) & (z < F(0.1262))
-    pinta(P, lat, HUESO, (ACERO,)); pinta(P, lat & (np.abs(y + F(0.0290)) < F(0.0009)), ROJO, (HUESO,))
-    pinta(P, (ax > F(0.0110)) & _EZ(np.where(p[:, 0] < 0, F(0.1180) - z, z - F(0.0500)), y + F(0.0270)), NEGRO, (HUESO,))
+    # biseles anchos arriba y rebaje del costado: filos que agarran la luz
+    P.menos(np.maximum(np.maximum(np.abs(y + F(0.0195)) - F(0.0062), F(0.0118) - ax), np.maximum(F(0.0420) - z, z - F(0.1220))), 0.0010)
+    lat = ax > F(0.0088)
+    pinta(P, lat & (np.abs(y + F(0.0300)) < F(0.0007)) & (z > F(0.0400)) & (z < F(0.1240)), ROJO, (PAVON,))
+    P.menos(np.where(lat & _EZ(np.where(p[:, 0] < 0, F(0.1160) - z, z - F(0.0520)), y + F(0.0226)), F(-0.0002), F(0.01)))
+    pinta(P, lat & _EZ(np.where(p[:, 0] < 0, F(0.1160) - z, z - F(0.0520)), y + F(0.0226)), HUESO, (PAVON,))
+    # tornillos de la placa trasera y pasador del extractor
+    for sx in (-1, 1): P.mas(cilindro(p, (sx * 0.0105, -0.0195, 0.0360), (sx * 0.0131, -0.0195, 0.0360), 0.0019, 0.0003), CANON, 0.0003)
     # alza y punto de mira
     s = caja(p, (0, -0.0008, 0.0125), (0.0106, 0.0040, 0.0058), 0.0008)
     s = cruza(s, plano(p, (0, 0.75, -0.66), -0.0042), 0.0004)
     s = quita(s, caja(p, (0, 0.0030, 0.0125), (0.0021, 0.0040, 0.02), 0.0003), 0.0002)
-    P.mas(s, ACERO, 0.0004)
+    P.mas(s, PAVON, 0.0004)
     f = cruza(caja(p, (0, -0.0006, 0.1790), (0.0018, 0.0034, 0.0052), 0.0006), plano(p, (0, 0.8, -0.6), -0.1040), 0.0004)
-    P.mas(f, ACERO, 0.0005)
+    P.mas(f, PAVON, 0.0005)
     for x0 in (-0.0063, 0.0063):
         P.mas(cilindro(p, (x0, 0.0004, 0.0062), (x0, 0.0004, 0.0075), 0.00125, 0.0002), PINTURA)
     P.mas(cilindro(p, (0, 0.0006, 0.1732), (0, 0.0006, 0.1752), 0.00125, 0.0002), NARANJA)
@@ -64,6 +69,20 @@ def canon(p):
     return P.d, P.m
 
 
+def freno(p):
+    """Compensador atornillado a la boca: bloque macizo con salidas arriba y a los lados."""
+    P = Pieza(len(p)); ax = np.abs(p[:, 0]); y, z = p[:, 1], p[:, 2]
+    d = caja(p, (0, -0.0205, 0.2065), (0.0150, 0.0165, 0.0135), 0.0014)
+    d = cruza(d, ax * 0.80 + y * 0.60 - F(0.0060), 0.0010); d = cruza(d, -y * 0.55 + z * 0.835 - F(0.1960), 0.0010); d = cruza(d, ax * 0.88 + z * 0.47 - F(0.1130), 0.0010)
+    P.mas(d, ACERO)
+    P.menos(cilindro(p, (0, -0.0150, 0.18), (0, -0.0150, 0.24), 0.0062), 0.0007); P.menos(cilindro(p, (0, -0.0150, 0.2165), (0, -0.0150, 0.24), 0.0085), 0.0005)
+    for z0 in (0.2015, 0.2090):
+        P.menos(caja(np.stack([ax, y - (z - F(z0)) * F(0.0), z - ax * F(0.35)], -1), (0.0040, 0.0, z0), (0.0052, 0.0085, 0.0018), 0.0004), 0.0005)
+        P.menos(caja(p, (0, -0.0150, z0), (0.03, 0.0040, 0.0017), 0.0006), 0.0005)
+    for sx in (-1, 1): P.mas(dado(p, (sx * 0.0146, -0.0290, 0.2010), (sx, 0, 0), 0.2, 0.0022, 0.0008)[0], CANON, 0.0002)
+    return P.d, P.m
+
+
 # ------------------------------------------------------------------ armazón
 def _empunadura(p, extra=0.0):
     q = local(p)
@@ -76,6 +95,8 @@ def _empunadura(p, extra=0.0):
 
 
 def armazon(p):
+    u = lambda x, a, b: np.clip((x - F(a)) / F(b - a), 0, 1)
+    p = p / np.stack([1 + F(K - 1) * u(p[:, 2], .008, .040) * u(p[:, 1], -.058, -.046), np.ones(len(p), F), np.ones(len(p), F)], -1)
     P = Pieza(len(p))
     ax = np.abs(p[:, 0]); y, z = p[:, 1], p[:, 2]
     sim = np.stack([ax, y, z], -1)
@@ -100,7 +121,9 @@ def armazon(p):
     # el hueco para la corredera y el del cargador
     P.menos(caja(p, (0, -0.0140, 0.0900), (0.0129, 0.0184, 0.130), 0.0004))
     P.menos(caja(np.stack([q[:, 0], q[:, 1], q[:, 2]], -1), (0, 0, LEN), (0.0108, 0.0180, 0.0160), 0.002), 0.0008)
-    pinta(P, (y > F(-0.0560)) & (z > F(0.0100)), HUESO, (POLIMERO,)); pinta(P, (z > F(0.1500)) & (((z + y * F(0.9)) / F(0.0095)) % 1 < F(0.5)), NEGRO, (HUESO,))
+    pinta(P, (y > F(-0.0545)) | (z > F(0.0480)), ACERO, (POLIMERO,))
+    P.menos(np.maximum(np.maximum(np.abs(y + F(0.0385)) - F(0.0030), F(0.0113) - ax), np.maximum(F(0.1120) - z, z - F(0.1290))), 0.0005)   # rebaje del guardapolvo
+    for sx in (-1, 1): P.mas(dado(p, (sx * 0.0108, -0.0400, 0.0980), (sx, 0, 0), 0.3, 0.0024, 0.0010)[0], ACERO, 0.0002)
     # palanca, retén del cargador y pasadores
     P.mas(caja(p, (-0.0126, -0.0365, 0.0760), (0.0012, 0.0024, 0.0165), 0.0009), ACERO)
     P.mas(caja(p, (-0.0137, -0.0350, 0.0640), (0.0012, 0.0016, 0.0050), 0.0008), ACERO, 0.0006)
@@ -194,14 +217,15 @@ VISTA = (0.08, 0.36)
 m0, m1 = caja_brazo(AG.W0, AG.brazo, 0.07, 0.40, 0.062)
 i0, i1 = caja_brazo(PUNO_W0, PUNO_DIR, 0.07, 0.26, 0.055)
 PARTES = [
-    Pz('corredera', corredera, (-0.016, -0.036, -0.004), (0.016, 0.006, 0.196), 2600, mueve='corredera'),
+    Pz('corredera', ensancha(corredera, K), (-0.0185, -0.036, -0.004), (0.0185, 0.006, 0.196), 2800, mueve='corredera'),
     Pz('canon', canon, (-0.013, -0.032, 0.056), (0.014, -0.003, 0.196), 900),
-    Pz('armazon', armazon, (-0.020, -0.136, -0.040), (0.020, -0.028, 0.178), 3000, agarre=AG),
+    Pz('freno', freno, (-0.018, -0.040, 0.190), (0.018, 0.000, 0.223), 700, sin='silenciador'),
+    Pz('armazon', armazon, (-0.022, -0.136, -0.040), (0.022, -0.028, 0.178), 3200, agarre=AG),
     Pz('gatillo', gatillo, (-0.005, -0.063, 0.068), (0.005, -0.036, 0.086), 140, mueve='gatillo'),
     Pz('cargador', cargador, (-0.018, -0.142, -0.040), (0.018, -0.032, 0.060), 420, mueve='cargador', sin='cargador'),
-    Pz('mira', mira, (-0.015, -0.006, 0.020), (0.015, 0.026, 0.062), 700, mueve='corredera', mejora='mira'),
+    Pz('mira', ensancha(mira, 1.12), (-0.017, -0.006, 0.020), (0.017, 0.026, 0.062), 700, mueve='corredera', mejora='mira'),
     Pz('cargador_largo', cargador_largo, (-0.018, -0.172, -0.052), (0.018, -0.032, 0.060), 520, mueve='cargador', mejora='cargador'),
-    Pz('contrapeso', contrapeso, (-0.014, -0.066, 0.114), (0.014, -0.045, 0.180), 420, mejora='empunadura'),
+    Pz('contrapeso', ensancha(contrapeso, K), (-0.017, -0.066, 0.114), (0.017, -0.045, 0.180), 420, mejora='empunadura'),
     Pz('silenciador', silenciador_, (-0.018, -0.032, 0.187), (0.018, 0.002, 0.328), 900, mejora='silenciador'),
     Pz('mano', lambda p: AG.mano(p, _hueco), (-0.040, -0.190, -0.130), (0.070, -0.020, 0.095), 4000, atlas='mano', paso=0.0007),
     Pz('manga', AG.manga, m0, m1, 1100, atlas='mano', brazo=(AG.W0, AG.brazo), paso=0.0011),

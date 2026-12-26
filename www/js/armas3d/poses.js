@@ -60,6 +60,9 @@ export function posarZombi(z, e) {
   girar(z, 'pecho', -0.27 - dob * 0.45 - 0.03 * Math.sin(ph * 2 + 0.6) - 0.24 * at + (e.golpeCab ? 0.1 : 0.3) * go, -(corre ? 0.26 : 0.14) * cs + go * 0.3 * e.golpeLado, 0.05 * sn + 0.25 * e.tilt);
   girar(z, 'cuello', -0.06 + dob * 0.55 + (bruto ? -0.12 : 0) + (corre ? 0.05 : 0.10) * Math.sin(ph * 0.5 + sm), 0.06 * Math.sin(ph * 0.31 + sm), 0.5 * e.tilt + (e.golpeCab ? go * 0.4 * e.golpeLado : 0));
   girar(z, 'cabeza', 0.46 + dob * 0.75 + 0.05 * Math.sin(ph + 1) + (e.golpeCab ? go * 0.7 : -go * 0.2) + cae * (e.muerteCab ? 0.7 : 0.35) - cae * 0.3, 0.10 * Math.sin(ph * 0.43 + sm), 0.8 * e.tilt + 0.07 * Math.sin(ph * 0.7) + cae * 0.3 * e.lado);
+  // ninguna cara es igual a la otra: ancho, alto y fondo del cráneo, y largo de la mandíbula
+  const r1 = (e.seed * 7.13) % 1, r2 = (e.seed * 13.37 + 0.31) % 1, r3 = (e.seed * 29.7 + 0.67) % 1;
+  h.cabeza.scale.set(0.91 + 0.17 * r1 + (bruto ? 0.05 : 0), 1.07 - 0.13 * r2, 0.95 + 0.10 * r3); h.quijada.scale.set(0.92 + 0.2 * r3, 0.86 + 0.32 * r2, 0.94 + 0.16 * r1);
   girar(z, 'quijada', -(0.03 + 0.07 * Math.abs(Math.sin(ph * 0.45 + e.seed * 5)) + 0.18 * at + 0.1 * go + (corre ? 0.08 : 0)), 0, 0.02 * Math.sin(ph * 1.7));
   for (let s = 1; s >= -1; s -= 2) {
     const l = s > 0 ? 'D' : 'I', roto = e.brazo && s < 0;

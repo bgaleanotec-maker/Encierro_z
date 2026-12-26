@@ -17,10 +17,12 @@ import { settings } from '../settings.js';
 import { CONFIG } from '../config.js';
 import { muestraColor } from '../camera.js';
 import { verCamara } from '../escenarios.js';
+import { muestra as muestraLugar, tinte as tinteLugar } from '../mundo3d/vista.js';
 import { capa3d, capaGolpe } from '../gun.js';
 import { esNativa } from '../acceso.js';
 import * as Visor from './visor.js';
 import * as Fig from './encender-figuras.js';
+import * as Fotos from './fotos.js';
 import { capaZombi } from '../enemies.js';
 import { capaAvatar } from '../avatares.js';
 import { t } from '../i18n.js';
@@ -47,7 +49,7 @@ let V = Visor, modo = ARMAS_3D, suma = 0, n = 0, salta = 0, mal = 0, menu = 0, b
 function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) { return null; } }
 function guardar(o) { try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) { /* nada */ } }
 function ir(fase, motivo) { estado.fase = fase; estado.motivo = motivo || ''; suma = 0; n = 0; mal = 0; if (fase === 'lista') escLista = rend.escalon; }
-function no(motivo, recordar) { if (motivo !== 'apagada') try { console.warn('[armas 3D] dibujo plano:', motivo); } catch (e) { /* nada */ } turno++; ir('no', motivo); V.soltarTodo(); if (recordar) guardar({ v: CONFIG.versionCode, no: motivo, base: +estado.base.toFixed(1), con: +estado.con.toFixed(1), hasta: Date.now() + OLVIDA }); }
+function no(motivo, recordar) { if (motivo !== 'apagada') try { console.warn('[armas 3D] dibujo plano:', motivo); } catch (e) { /* nada */ } turno++; ir('no', motivo); V.soltarTodo(); Fotos.poner(); if (recordar) guardar({ v: CONFIG.versionCode, no: motivo, base: +estado.base.toFixed(1), con: +estado.con.toFixed(1), hasta: Date.now() + OLVIDA }); }
 const forzada = () => modo === 'si' || (!deQuery && settings.calidad === 'alta');
 const modeloDe = (i) => { const m = i && i.def && (i.def.modelo || i.def.id); return m && V.MODELOS[m] ? m : ''; };
 /** Modelo 3D del arma que está en la mano, o '' si no tiene. */
@@ -77,7 +79,7 @@ async function cargar() {
   const ok = await V.preparar(Object.assign({ alPerder: perdida }, opciones)) && await V.pedir(id);
   if (mio !== turno) { if (estado.fase !== 'cargando') V.soltarTodo(); return; } // se canceló mientras llegaba
   if (!ok) { no('no-carga'); return; }
-  V.ponerLuz(verCamara() ? muestraColor : null);
+  V.ponerLuz(verCamara() ? muestraColor : muestraLugar);
   V.prender(); salta = ASIENTO; ir(forzada() ? 'lista' : 'prueba');
 }
 // Android se llevó la memoria gráfica (segundo plano): se vuelve a cargar, un par de veces como mucho.
@@ -86,6 +88,7 @@ function perdida() { turno++; estado.perdidas++; if (estado.perdidas > PERDIDAS)
 /** Una vez por segundo. Exportado para las pruebas. */
 export function revisar() {
   if (typeof document !== 'undefined' && document.hidden) return;
+  Fotos.poner(); Fotos.tenir(verCamara() ? null : tinteLugar()); // mientras no haya 3D, fotos de los mismos modelos
   // si va lento, primero se apagan las figuras: son lo que más pesa. Las armas solo se juzgan si sigue lento sin ellas
   if (Fig.pesan()) gracia = GRACIA; else if (gracia > 0) gracia--;
   revisarArmas();
@@ -100,8 +103,8 @@ function revisarArmas() {
   if (G.estado === 'titulo') { if (++menu === MENU_SUELTA && f !== 'espera') { turno++; V.soltarTodo(); ir('espera'); } return; }
   menu = 0;
   const encendida = f === 'prueba' || f === 'lista';
-  if (encendida && !capa3d.dibujar) { no('error'); return; } // gun.js la apagó porque falló al dibujar
-  if (encendida) V.ponerLuz(verCamara() ? muestraColor : null);
+  if (encendida && (!capa3d.dibujar || Fotos.puestas())) { no('error'); return; } // gun.js la apagó porque falló al dibujar
+  if (encendida) V.ponerLuz(verCamara() ? muestraColor : muestraLugar);
   if (G.estado !== 'juego') return;
   if (f === 'lista' && !calidadDa() && gracia > 0 && settings.calidad !== 'ahorro') return;
   // Con la cámara la calidad baja sola en muchos celulares: eso solo no apaga nada. En la prueba cuenta si va lento de
@@ -113,7 +116,7 @@ function revisarArmas() {
       if (mal >= SEGUIDOS) { estado.con = rend.media; no('lento', settings.calidad !== 'ahorro'); return; }
     } else if (f === 'lista' && !calidadDa() && rend.escalon > escLista && rend.media > LENTO) {
       // puede ser otra cosa (calor, batería): 2D un rato y se vuelve a intentar
-      V.apagar(); bien = 0; ir('pausa');
+      V.apagar(); Fotos.poner(); bien = 0; ir('pausa');
       if (++estado.pausas > PAUSAS) no('calidad');
       return;
     }
@@ -143,7 +146,7 @@ function revisarArmas() {
 let iniciado = false; // resumen(): antes de arrancar, nada que contar todavía
 /** Se llama una vez al arrancar. o: para las pruebas (modo, visor y opciones de preparar()). */
 export function iniciarArmas3d(o = {}) {
-  iniciado = true;
+  iniciado = true; if (!o.contexto) Fotos.cargar(o);
   opciones = o; V = o.visor || Visor; modo = ARMAS_3D;
   deQuery = false;
   try { const q = /[?&]armas3d=(no|si)\b/.exec(location.search || ''); if (q) { modo = q[1]; deQuery = true; } } catch (e) { /* Node */ }
