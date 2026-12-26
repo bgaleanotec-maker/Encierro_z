@@ -15,7 +15,7 @@ document.getElementById('btnSolo').click(); for (let i = 0; i < 40 && G.estado !
 G.porGenerar = 0; G.oleadaActiva = false; Z.limpiar();
 
 // ---- armas: se atrapa la pose que manda el juego y se pinta entera, más grande que la pantalla
-const NOM = ['pistola', 'escopeta', 'rifle', 'magnum'], AL = 620, fotos = [];
+const NOM = ['pistola', 'escopeta', 'rifle', 'magnum'], AL = 900, fotos = [];
 for (const id of NOM) await V.pedir(id); V.prender(); const clara = { d: new Uint8ClampedArray(32 * 18 * 4).fill(168), w: 32, h: 18, n: 1 }; for (let i = 0; i < 8; i++) V.ponerLuz(clara); let d0 = null; const real = capa3d.dibujar; capa3d.dibujar = (c, d, e) => { d0 = d; return real(c, d, e); };
 const mul = (M, x, y, z) => [M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z];
 for (const [i, id] of NOM.entries()) {
@@ -31,7 +31,7 @@ for (const [i, id] of NOM.entries()) {
     const e = { ojo, p: [pr(0, 0), pr(0.1, 0), pr(0, 0.1)], r: [...u(x0, y0), (x1 - x0) / d.F, (y1 - y0) / d.F] }; D.armas[id].push(e); fotos.push({ l, e });
   }
 }
-let X = 0, Y = 0, F = 0, AN = 1400; for (const f of fotos) { if (X + f.l.width > AN) { X = 0; Y += F + 2; F = 0; } f.e.s = [X, Y, f.l.width, f.l.height]; X += f.l.width + 2; F = Math.max(F, f.l.height); }
+let X = 0, Y = 0, F = 0, AN = 1804; for (const f of fotos) { if (X + f.l.width > AN) { X = 0; Y += F + 2; F = 0; } f.e.s = [X, Y, f.l.width, f.l.height]; X += f.l.width + 2; F = Math.max(F, f.l.height); }
 const ha = createCanvas(AN, Y + F); for (const f of fotos) ha.getContext('2d').drawImage(f.l, f.e.s[0], f.e.s[1]); fs.mkdirSync(SAL, { recursive: true }); fs.writeFileSync(SAL + '/armas.png', ha.toBuffer('image/png'));
 capa3d.dibujar = null;
 
