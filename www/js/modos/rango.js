@@ -1,5 +1,5 @@
-// Rango de Guerra: Recluta a General. Sube jugando duelos, nunca baja, no se compra y no da ninguna ventaja: solo se ve
-// en la presentación y en el final. Se guarda en el celular.
+// Rango: Recluta a General. Sube jugando Guerra y, menos, con las misiones del mes, los retos y Zombis (carrera/); nunca
+// baja, no se compra y no da ninguna ventaja: se ve en la sala, en la presentación y en el final. Se guarda en el celular.
 import { t } from '../i18n.js';
 
 const CLAVE = 'sv.rango.v1';
@@ -24,6 +24,13 @@ export function sumar(r) {
   const o = datos(), antes = mio();
   const sumo = Math.min(TOPE_PARTIDA, (r.empate ? PUNTOS.empate : r.gano ? PUNTOS.ganar : PUNTOS.perder) + PUNTOS.baja * Math.max(0, r.bajas | 0) + PUNTOS.cabeza * Math.max(0, r.cabezas | 0));
   o.x += sumo; o.j++; if (r.gano && !r.empate) o.g++;
+  try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) { /* nada */ }
+  return { sumo, antes, ahora: mio() };
+}
+/** Méritos que no salen de una Guerra: misiones del mes, retos y Zombis (carrera/). Devuelve lo mismo que sumar(). */
+export function premiar(n) {
+  const o = datos(), antes = mio(), sumo = Math.max(0, Math.min(2000, Math.floor(+n) || 0));
+  o.x += sumo;
   try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) { /* nada */ }
   return { sumo, antes, ahora: mio() };
 }

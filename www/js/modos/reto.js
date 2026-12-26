@@ -69,7 +69,7 @@ function empezar(papel, reto) {
   armasPara('guerra');
   Cb.reiniciar(0); // se cae y se vuelve
   G.oleada = 5; G.porGenerar = 0; G.oleadaActiva = false; G.sinFin = true;
-  Object.assign(R, { papel, reto, t: 0, frags: 0, pos: [], tiros: [], tg: 0, tr: 0, vuelta: 0, sig: 0, atras: [], acc: null, fin: false });
+  Object.assign(R, { papel, reto, t: 0, frags: 0, porArma: {}, pos: [], tiros: [], tg: 0, tr: 0, vuelta: 0, sig: 0, atras: [], acc: null, fin: false });
   // quien graba sale de un lado y quien lo enfrenta, del otro: cada uno en el puesto del soldado que tenía al frente
   const z0 = papel === 'graba' ? -LEJOS : LEJOS;
   Object.assign(R.yo, { x: 0, z: z0, vivo: true, respawnT: 0, invul: INVUL, frags: 0, off: wrap((z0 < 0 ? 0 : Math.PI) - aim.yaw) });
@@ -243,6 +243,7 @@ function finDisparo() {
   f.hp = Math.max(0, f.hp - A.dano); f.golpeT = 0.9;
   if (f.hp > 0) return;
   f.vivo = false; f.tm = 0; f.respawnT = VUELVE; f.cub = false; f.vx = f.vz = 0; R.yo.frags++;
+  const w = ARMAS[A.arma]; R.porArma[w] = (R.porArma[w] | 0) + 1; // para las misiones (carrera/)
   textoFlotante(cam.W / 2, cam.H / 2 - 40, t('vs.mas1'), '#ffcf4a'); marcaImpacto(false, true); S.sfxBaja();
   H.hudFeed(t('crec.tu'), f.nombre, '›', true, COLOR_MIO, COLOR_RIVAL);
   actualizarHud();
@@ -256,7 +257,7 @@ function pintarHud() {
   poner('quedanTexto', t('vs.tiempo', { t: '0:' + String(Math.max(0, Math.ceil(DURACION - R.t))).padStart(2, '0') }));
 }
 function resultado() {
-  const a = R.yo.frags, b = R.frags, st = { reto: true, papel: R.papel, yo: a, rival: b, nombre: R.rival.nombre };
+  const a = R.yo.frags, b = R.frags, st = { reto: true, papel: R.papel, yo: a, rival: b, nombre: R.rival.nombre, porArma: R.porArma };
   if (R.papel === 'graba') { while (R.pos.length < 4) R.pos.push(R.pos[R.pos.length - 1] || [0, -LEJOS, 0]); st.pos = R.pos; st.tiros = R.tiros; return st; }
   st.gane = a > b; st.empate = a === b;
   if (!st.empate) st.sello = { id: st.gane ? selloPuesto() : selloValido(SELLOS[R.reto.sello]), nombre: R.rival.nombre, mio: st.gane };
