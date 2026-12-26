@@ -242,9 +242,6 @@ def tope(p):
 
 
 VISTA = (0.20, 0.82)
-m0, m1 = caja_brazo(AG.W0, AG.brazo, 0.07, 0.40, 0.062)
-a0, a1 = caja_brazo(AP.W0, AP.brazo, 0.07, 0.42, 0.062)
-i0, i1 = caja_brazo(PUNO_W0, PUNO_DIR, 0.07, 0.26, 0.055)
 PARTES = [
     Pz('cajon', ensancha(cajon, 1.10), (-0.022, -0.104, -0.010), (0.0245, -0.012, 0.428), 2700),
     Pz('corredera', corredera, (-0.023, -0.050, -0.020), (0.023, -0.018, 0.138), 420, mueve='corredera'),
@@ -257,10 +254,12 @@ PARTES = [
     Pz('cargador_largo', lambda p: _cargador(p, 0.036), (-0.016, -0.230, 0.070), (0.016, -0.056, 0.204), 700, mueve='cargador', mejora='cargador'),
     Pz('silenciador', sil, (-0.019, -0.056, 0.618), (0.019, -0.016, 0.794), 700, mejora='silenciador'),
     Pz('contrapeso', tope, (-0.014, -0.106, 0.384), (0.014, -0.044, 0.424), 260, mejora='empunadura'),
-    Pz('mano', lambda p: AG.mano(p, _arma), (-0.040, -0.220, -0.120), (0.066, -0.050, 0.086), 3700, atlas='mano', paso=0.0007),
-    Pz('manga', AG.manga, m0, m1, 950, atlas='mano', brazo=(AG.W0, AG.brazo), paso=0.0011),
-    Pz('apoyo', lambda p: AP.mano(p, _arma), (-0.110, -0.142, 0.228), (0.046, -0.010, 0.390), 2700, atlas='mano', apoyo=True, paso=0.0007),
-    Pz('apoyo_manga', AP.manga, a0, a1, 750, atlas='mano', apoyo=True, brazo=(AP.W0, AP.brazo), paso=0.0011),
-    Pz('recarga', lambda p: puno(p, mano_carg), (-0.050, -0.125, -0.076), (0.040, 0.144, 0.064), 2700, mueve='manoi', atlas='mano', paso=0.0007),
-    Pz('recarga_manga', puno_manga, i0, i1, 500, mueve='manoi', atlas='mano', brazo=(PUNO_W0, PUNO_DIR), paso=0.0011),
 ]
+
+# las manos (manos.py): lado 1 derecha, -1 izquierda; hacia dónde van los dedos y mira la palma, dónde agarra, y el antebrazo
+MANOS = {
+    'mano': dict(lado=1, dedos=(.42, -.14, .89), palma=(-.90, -.16, .38), centro=(.0140, -.1060, .0080), brazo=(.34, -.74, -.58), codo=(.1, .6, -.5), fin=.32, meta=((6, (0.0010, -.0835, .0745), 520), (3, (-.0235, -.0700, .0500), 160)), libre=(4, 5, 6, 1, 2, 3)),
+    'apoyo': dict(lado=-1, dedos=(.76, -.02, .62), palma=(.30, .95, 0), centro=(-.0060, -.0620, .285), brazo=(-.40, -.62, -.68), codo=(-.55, .25, -.80), meta=((3, (-.0250, -.0300, .3400), 120),), libre=(1, 2, 3)),
+    'recarga': dict(lado=-1, sale=True, toca=['mano_carg'], dedos=(.10, .50, .86), palma=(1, 0, -.1), centro=(-.0130, .0480, .0), brazo=(-.24, -.78, -.58), codo=(-.5, .3, -.8), fin=.34),
+}
+EN_MANO = ('cargador', (0, .198, -.134))

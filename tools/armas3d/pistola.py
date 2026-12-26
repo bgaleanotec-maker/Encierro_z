@@ -214,8 +214,6 @@ def _en_mano(p):
 
 
 VISTA = (0.08, 0.36)
-m0, m1 = caja_brazo(AG.W0, AG.brazo, 0.07, 0.40, 0.062)
-i0, i1 = caja_brazo(PUNO_W0, PUNO_DIR, 0.07, 0.26, 0.055)
 PARTES = [
     Pz('corredera', ensancha(corredera, K), (-0.0185, -0.036, -0.004), (0.0185, 0.006, 0.196), 2800, mueve='corredera'),
     Pz('canon', canon, (-0.013, -0.032, 0.056), (0.014, -0.003, 0.196), 900),
@@ -227,8 +225,12 @@ PARTES = [
     Pz('cargador_largo', cargador_largo, (-0.018, -0.172, -0.052), (0.018, -0.032, 0.060), 520, mueve='cargador', mejora='cargador'),
     Pz('contrapeso', ensancha(contrapeso, K), (-0.017, -0.066, 0.114), (0.017, -0.045, 0.180), 420, mejora='empunadura'),
     Pz('silenciador', silenciador_, (-0.018, -0.032, 0.187), (0.018, 0.002, 0.328), 900, mejora='silenciador'),
-    Pz('mano', lambda p: AG.mano(p, _hueco), (-0.040, -0.190, -0.130), (0.070, -0.020, 0.095), 4000, atlas='mano', paso=0.0007),
-    Pz('manga', AG.manga, m0, m1, 1100, atlas='mano', brazo=(AG.W0, AG.brazo), paso=0.0011),
-    Pz('recarga', lambda p: puno(p, _en_mano), (-0.050, -0.125, -0.062), (0.040, 0.124, 0.080), 2100, mueve='manoi', atlas='mano', paso=0.0007),
-    Pz('recarga_manga', puno_manga, i0, i1, 500, mueve='manoi', atlas='mano', brazo=(PUNO_W0, PUNO_DIR), paso=0.0011),
 ]
+
+# las manos (manos.py): lado 1 derecha, -1 izquierda; hacia dónde van los dedos y mira la palma, dónde agarra, y el antebrazo
+MANOS = {
+    'mano': dict(lado=1, dedos=(.42, -.06, .90), palma=(-.90, -.16, .38), centro=(.0145, -.0730, .0090), brazo=(.30, -.82, -.48), codo=(.1, .6, -.5), fin=.32, meta=((6, (.0010, -.0490, .0870), 520), (3, (-.0225, -.0350, .0650), 200)), libre=(4, 5, 6, 1, 2, 3)),
+    'apoyo': dict(lado=-1, sobre='mano', dedos=(.30, -.36, .88), palma=(.93, 0, -.2), centro=(-.0230, -.0830, .0240), brazo=(-.44, -.74, -.50), codo=(-.55, .25, -.80), fin=.36, meta=((3, (-.0240, -.0440, .1000), 260),), libre=(1, 2, 3)),
+    'recarga': dict(lado=-1, sale=True, toca=['_en_mano'], dedos=(.12, -.22, .96), palma=(1, 0, -.1), centro=(-.0110, .0400, .0080), brazo=(-.24, -.78, -.58), codo=(-.5, .3, -.8), fin=.34),
+}
+EN_MANO = ('cargador', (0, .152, .016))

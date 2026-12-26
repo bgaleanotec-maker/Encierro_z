@@ -15,51 +15,6 @@ def elip(p, c, r):
     q = p - v3(*c); r = v3(*r); k0 = largo(q / r); k1 = largo(q / (r * r)) + F(1e-9); return k0 * (k0 - 1) / k1
 
 
-# ------------------------------------------------------------------ puño cerrado
-NUD = [(.0290, .0085, .0830, .0112), (.0098, .0118, .0880, .0116), (-.0095, .0098, .0850, .0111), (-.0275, .0045, .0775, .0100)]
-
-
-def puno(p):
-    P = Pieza(len(p)); x, y, z = p[:, 0], p[:, 1], p[:, 2]; gr = (fbm(p, 70, 3) - F(.5)) * F(FINO)
-    d = caja(p, (.001, -.0050, .0430), (.0385, .0195, .0430), .0175)
-    d = une(d, cadena(p, [(.001, -.004, .030), (0, -.003, .004), (0, -.005, -.046)], [.0265, .0255, .0265], .01), .020)
-    d = une(d, elip(p, (.0240, -.0120, .0280), (.0190, .0170, .0280)), .012)                              # base del pulgar
-    d = d - gr * F(.0022); P.mas(d, GUANTE)
-    # dedos doblados: nudillo, falange que baja, vuelta hacia la palma
-    for i, (nx, ny, nz, r) in enumerate(NUD):
-        l = (.96, 1.04, 1.0, .84)[i]
-        c = cadena(p, [(nx * .98, ny - .0010, nz - .016), (nx, ny - .0010, nz), (nx * .98, ny - .0370 * l, nz + .0135), (nx * .95, ny - .0480 * l, nz - .0200), (nx * .93, ny - .0330 * l, nz - .0330)], [r * .98, r * 1.05, r * 1.02, r * .96, r * .88], .003)
-        P.mas(c - gr * F(.0016), GUANTE, .0026)
-        P.mas(capsula(p, (nx, ny - .0150, nz + .0062), (nx * .99, ny - .0300 * l, nz + .0120), r * .84, r * .80), CUERO, .0014)       # refuerzo de la falange
-        if FINO: P.menos(np.maximum(np.abs((y - F(ny - .0370 * l)) * F(.8) + (z - F(nz + .013)) * F(.6)) - F(.0004), np.abs(x - F(nx)) - F(r)), .0009)
-    # pulgar cruzado por delante de los dedos
-    P.mas(cadena(p, [(.0300, -.0130, .0250), (.0425, -.0190, .0480), (.0370, -.0310, .0800), (.0140, -.0380, .1000)], [.0165, .0132, .0118, .0098], .005) - gr * F(.0016), GUANTE, .0060)
-    P.mas(capsula(p, (.0445, -.0150, .0520), (.0415, -.0235, .0740), .0106, .0098), CUERO, .0016)
-    # dorso: parche de cuero con costuras y las líneas de los tendones
-    pa = np.maximum(np.maximum(np.abs(x - F(.001)) - F(.0250) + (z - F(.03)) * F(.06), F(.0080) - z), z - F(.0620))
-    en = (P.m == GUANTE) & (pa < 0) & (y > .004); P.m = np.where(en, np.int8(CUERO), P.m)
-    P.d = P.d - np.clip(-pa / F(.0007), 0, 1) * F(.0008) * (P.d < .004) * (y > .004)
-    if FINO: P.menos(np.maximum(np.maximum(np.abs(np.abs(pa + F(.0026)) - F(.0011)) - F(.00030), np.abs(P.d) - F(.0014)), F(.004) - y), .0005)
-    for sx in (-.0085, .0105): FINO and P.menos(np.maximum(np.maximum(np.abs(x - F(sx) - (z - F(.03)) * F(sx * 4)) - F(.0005), np.abs(P.d) - F(.0013)), np.maximum(F(.004) - y, F(.012) - z)), .0009)
-    # protector de nudillos: pieza dura de la pintura clara del juego, gastada en los cantos
-    g = None
-    for nx, ny, nz, r in NUD:
-        e = elip(p, (nx, ny + .0042, nz + .0010), (.0104, .0078, .0135)); g = e if g is None else une(g, e, .0070)
-    g = une(g, capsula(p, (.0310, .0080, .0700), (-.0290, .0055, .0650), .0074, .0066), .0070)
-    g = np.maximum(g, F(-.0010) - y + (z - F(.080)) * F(.2)); P.mas(g, HUESO, .0004)
-    P.menos(np.maximum(np.abs(g + F(.0002)) - F(.0006), F(.0004) - g), .0005)
-    for i in range(3): m = [(NUD[i][k] + NUD[i + 1][k]) / 2 for k in range(3)]; FINO and P.menos(capsula(p, (m[0], m[1] + .0150, m[2] - .020), (m[0], m[1] + .0125, m[2] + .016), .0016), .0016)
-    for k in (.0245, -.0235): P.mas(cilindro(p, (k, .0100, .0668), (k, .0142, .0664), .0026, .0005), ACERO, .0003)
-    # correa de la muñeca, con su lengüeta
-    puno_guante(P, p, W0, ATRAS)
-    q = p - (W0 + ATRAS * F(.068)); P.mas(caja(q, (.0080, .0315, 0), (.0130, .0022, .0072), .0014), GOMA, .0006)
-    P.mas(caja(q, (.0200, .0310, 0), (.0022, .0030, .0085), .0010), ACERO, .0003)
-    return P.d, P.m
-
-
-def puno_manga(p): return manga(p, W0, ATRAS, .36)
-
-
 # ------------------------------------------------------------------ pierna que patea
 def bota(p):
     r = p - v3(LADO, 0, 0); x, y, z = r[:, 0], r[:, 1], r[:, 2]; P = Pieza(len(p)); gr = (fbm(p, 34, 3) - F(.5)) * F(FINO)
@@ -107,11 +62,16 @@ def pantalon(p):
 
 
 PARTES = [
-    Pz('puno', puno, (-.050, -.062, -.085), (.064, .046, .120), 3400, atlas='mano', paso=.00080, vecinos=('manga_p',)),
-    Pz('manga_p', puno_manga, (-.066, -.090, -.370), (.066, .064, -.060), 700, atlas='mano', paso=.00120, brazo=(W0, ATRAS)),
-    Pz('bota', bota, (LADO - .062, -.100, -.080), (LADO + .062, .125, .185), 2700, atlas='mano', paso=.00110, vecinos=('pantalon',)),
-    Pz('pantalon', pantalon, (LADO - .110, .080, -.130), (LADO + .110, .545, .150), 1300, atlas='mano', paso=.00170, brazo=(COD, ARR)),
+    Pz('bota', bota, (LADO - .062, -.100, -.080), (LADO + .062, .125, .185), 2700, mueve='manoi', paso=.00110, vecinos=('pantalon',)),
+    Pz('pantalon', pantalon, (LADO - .110, .080, -.130), (LADO + .110, .545, .150), 1300, mueve='manoi', paso=.00170, brazo=(COD, ARR)),
 ]
-DETALLE = {'puno': 1.6, 'manga_p': .80, 'bota': 1.05, 'pantalon': .55}
-_P, _B = ['puno', 'manga_p'], ['bota', 'pantalon']
-VISTAS = [((-.12, .24, -.30), (0, 0, .02), 38, 460, 900, _P), ((LADO + .05, .62, .34), (LADO, .12, .03), 40, 460, 900, _B), ((.05, .16, .22), (0, -.005, .05), 44, 560, 560, _P), ((LADO - .5, .10, .15), (LADO, .0, .04), 34, 340, 340, _B), ((.02, .30, .02), (0, 0, .05), 34, 280, 340, _P)]
+def pone(n, v, punto):
+    """La pierna se hornea de pie y a un lado; en el juego va acostada, con la punta hacia arriba."""
+    return v if n not in ('bota', 'pantalon') else np.stack([v[:, 0] - (LADO if punto else 0), v[:, 2], -v[:, 1]], 1).astype(F)
+
+
+DETALLE = {'bota': 1.05, 'pantalon': .55}
+# el puño izquierdo (manos.py), cerrado: la muñeca va en el origen y pega hacia +z
+MANOS = {'puno': dict(lado=-1, dedos=(0, 0, 1), palma=(0, -1, 0), centro=(0, -.018, .078), brazo=(0, -.05, -1), codo=(-.3, -1, 0), fin=.40, fija=(-.25, .80, .3, .80, .90, .03, 1.40, 1.62, 1.0, 0, 1.45, 1.62, 1.0, -.03, 1.45, 1.62, 1.0, -.06, 1.45, 1.62, .95))}
+_B = ['bota', 'pantalon']
+VISTAS = [((LADO + .05, .62, .34), (LADO, .12, .03), 40, 460, 900, _B), ((LADO - .5, .10, .15), (LADO, .0, .04), 34, 560, 560, _B)]

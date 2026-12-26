@@ -170,7 +170,7 @@ export function medir(d, c) {
   for (const n of m.nodos) {
     const g = d.grupos[n.grupo];
     if (!g.vis || !visible(n, d)) continue;
-    const e = pasar(B, g.m, g.p[0], g.p[1], g.p[2], g.t[0], g.t[1], g.t[2]).premultiply(A).elements, q = n.caja;
+    const s = n.apoyo ? d.suelta || 0 : 0, e = pasar(B, g.m, g.p[0], g.p[1], g.p[2], g.t[0] - 0.07 * s, g.t[1] - 0.24 * s, g.t[2] - 0.10 * s).premultiply(A).elements, q = n.caja;
     for (let i = 0; i < 8; i++) {
       const x = q[i & 1 ? 3 : 0], y = q[i & 2 ? 4 : 1], z = q[i & 4 ? 5 : 2];
       const w = Math.max(0.02, -(e[2] * x + e[6] * y + e[10] * z + e[14]));
@@ -205,7 +205,8 @@ export function dibujar(ctx, d, escala) {
     const g = d.grupos[n.grupo];
     n.o.visible = g.vis && visible(n, d);
     if (n.o.visible && n.o.morphTargetInfluences) n.o.morphTargetInfluences[0] = g.cierra || 0; // dedos: 0 abiertos, 1 cerrados
-    if (n.o.visible) n.o.matrix.copy(pasar(B, g.m, g.p[0], g.p[1], g.p[2], g.t[0], g.t[1], g.t[2])).multiply(n.propia);
+    const s = n.apoyo ? d.suelta || 0 : 0; // la mano de apoyo baja y se va, no desaparece de golpe
+    if (n.o.visible) n.o.matrix.copy(pasar(B, g.m, g.p[0], g.p[1], g.p[2], g.t[0] - 0.07 * s, g.t[1] - 0.24 * s, g.t[2] - 0.10 * s)).multiply(n.propia);
   }
   // nivel 5: acero bronceado. Aspecto comprado en la tienda: su color sobre la pintura clara del arma
   const ac = d.mejoras && d.mejoras.acabado, tono = ac && ac.cuerpo ? ac.cuerpo : ac === 'veterano' ? '#ffd9a0' : '#ffffff';
