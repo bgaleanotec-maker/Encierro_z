@@ -959,6 +959,12 @@ function sprites() {
   }
 }
 
+// La sensación del disparo (destruccion/tiro.js): fogonazo, golpe, humo, casquillos y recarga de cerca. Llega ya
+// empezada la partida; mientras m sea null, o si falla, todo se dibuja con lo de este archivo.
+export const capaTiro = { m: null };
+const NEUTRO = { p: 1, z: 1, y: 1, r: 1, lado: 1 };
+const conTiro = () => capaTiro.m && capaTiro.m.listo() ? capaTiro.m : null;
+const elTiro = { id: '', F: 0, x: 0, y: 0, dx: 0, dy: 0, flash: 1, a: 0, grande: false, sil: false };
 export const bocaPantalla = { x: 0, y: 0 };
 export const luzEscena = { k: 0, oscuro: 0 };
 const puertoP = { x: 0, y: 0 };
@@ -1100,16 +1106,17 @@ function dibujarArma0(ctx, e, espejo) {
 
   for (let i = 0; i < NG; i++) identidad(GR[i]);
   GR[G_MANOI].vis = false;
+  const T = conTiro();
 
   // ---------------- disparo
   if (disparo) {
     est.tiro = 0;
-    const R = m.retro, kA = 1 - 0.4 * a;
-    est.vp += R.p * kA * (0.9 + Math.random() * 0.2);
-    est.vz -= R.z * kA;
-    est.vy += R.y * kA;
-    est.vr += R.r * (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.6);
-    est.vyaw += R.p * kA * m.resorte.lado * (Math.random() - 0.42) * 0.5;
+    const R = m.retro, kA = 1 - 0.4 * a, g = settings.temblor !== false && T && !m.silenciado ? T.GOLPE[id] : NEUTRO;
+    est.vp += R.p * g.p * kA * (0.9 + Math.random() * 0.2);
+    est.vz -= R.z * g.z * kA;
+    est.vy += R.y * g.y * kA;
+    est.vr += R.r * g.r * (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.6);
+    est.vyaw += R.p * g.lado * kA * m.resorte.lado * (Math.random() - 0.42) * 0.5;
     est.sube = Math.min(0.075, est.sube + (m.resorte.sube || 0) * kA); // la ráfaga va levantando el cañón
     est.calor = Math.min(1, est.calor + CALOR[id]);
     haptico(m.silenciado ? 'silenciada' : id);
@@ -1203,6 +1210,7 @@ function dibujarArma0(ctx, e, espejo) {
   const rec = e.recarga;
   if (rec >= 0) {
     poseRecarga(id, Math.min(1, rec));
+    if (T) T.recarga(id, Math.min(1, rec), pose, vert);
     const lista = SONIDOS_REC[id];
     const r0 = est.recPrev < 0 ? 0 : est.recPrev;
     for (let i = 0; i < lista.length; i++) {
@@ -1244,7 +1252,8 @@ function dibujarArma0(ctx, e, espejo) {
   // ---------------- efectos del disparo
   if (disparo) {
     if (m.casquillo && id !== 'escopeta') expulsar(m.casquillo, false);
-    const nh = calidadFx() === 0 ? 1 : id === 'escopeta' || id === 'magnum' ? 3 + calidadFx() : 1;
+    if (T) { Object.assign(elTiro, { id, F, x: bocaPantalla.x, y: bocaPantalla.y, dx: bocaDir.x, dy: bocaDir.y, flash: m.flash, a, grande: est.grande, sil: m.silenciado }); T.disparo(elTiro); }
+    const nh = T ? 0 : calidadFx() === 0 ? 1 : id === 'escopeta' || id === 'magnum' ? 3 + calidadFx() : 1;
     for (let i = 0; i < nh; i++) {
       humo(bocaPantalla.x, bocaPantalla.y, F * 0.012 * (1 + i * 0.4), (CXs - bocaPantalla.x) * 0.15 + (Math.random() - 0.5) * 40, -30 - Math.random() * 40);
     }
@@ -1259,10 +1268,11 @@ function dibujarArma0(ctx, e, espejo) {
   // mirando por el visor (mira.js) el arma no se ve: hasta aquí llegan el sonido, la vibración y el casquillo
   if (e.oculta) { capa3d.activa = false; luzFlash = 0; est.adsPrev = a; luzEscena.k = Math.min(1.4, luzDisparo() * Math.max(1, m.flash)); return; }
 
+  if (T) T.desenfoque(ctx, rec, dt);
   // humo que sigue saliendo del cañón caliente después de una ráfaga
   if (est.calor > 0.45 && est.tiro > 0.15 && calidadFx() > 0) {
     est.humoT -= dt;
-    if (est.humoT <= 0) { est.humoT = 0.09; humo(bocaPantalla.x, bocaPantalla.y, F * 0.006, (Math.random() - 0.5) * 14, -45 - Math.random() * 25); }
+    if (est.humoT <= 0) { est.humoT = 0.09; if (T) T.vaho(bocaPantalla.x, bocaPantalla.y, F); else humo(bocaPantalla.x, bocaPantalla.y, F * 0.006, (Math.random() - 0.5) * 14, -45 - Math.random() * 25); }
   }
 
   const brilla = e.flash && !m.silenciado;
@@ -1286,6 +1296,7 @@ function dibujarArma0(ctx, e, espejo) {
   }
   traz.t += dt;
   dibujarHumo(ctx, dt);
+  if (T) T.detras(ctx, dt, F);
 
   // luz del fogonazo sobre la escena (y sobre la cámara): dura unos 110 ms y se apaga sola. Sale de
   // destello.js, que limita los destellos grandes a 3 por segundo (fotosensibilidad); con silenciador no hay.
@@ -1301,7 +1312,8 @@ function dibujarArma0(ctx, e, espejo) {
     ctx.drawImage(brilloSpr, bocaPantalla.x - R, bocaPantalla.y - R, R * 2, R * 2);
     ctx.restore();
   }
-  if (brilla) fogonazo(ctx, m, bocaPantalla.x, bocaPantalla.y, bocaDir.x, bocaDir.y, a, est.grande);
+  if (T) T.fuego(ctx, dt, bocaPantalla.x, bocaPantalla.y, bocaDir.x, bocaDir.y, F, m.flash, a);
+  else if (brilla) fogonazo(ctx, m, bocaPantalla.x, bocaPantalla.y, bocaDir.x, bocaDir.y, a, est.grande);
 
   if (gk >= 0 && golpe.tipo === 'patada') dibujarGolpe(ctx, 'patada', gk);
   // ---------------- piezas
@@ -1331,6 +1343,7 @@ function dibujarArma0(ctx, e, espejo) {
   if (lente) dibujarPuntoRojo(ctx, m);
 
   dibujarCasquillos(ctx, dt);
+  if (T) T.delante(ctx, dt, F);
   luzFlash = 0;
 }
 
@@ -1866,12 +1879,13 @@ function dibujarPuntoRojo(ctx, m) {
 // El casquillo sale volando en pantalla (cerca del arma) y a la vez cae al piso del mundo con física,
 // donde rebota y suena al tocar (fisica-juego.js): el tintineo llega cuando de verdad toca el piso.
 function expulsar(tipo, caer) {
-  const k = F / 0.42;
-  if (caer) {
+  const k = F / 0.42, T = conTiro();
+  if (T) T.expulsar(tipo, caer, puertoP.x, puertoP.y, F);
+  else if (caer) {
     const c = casquillo(tipo, puertoP.x, puertoP.y, k * 0.4, -0.4 + Math.random() * 0.8);
     c.vy = Math.random() * k * 0.3; c.vx *= 0.3;
   } else casquillo(tipo, puertoP.x, puertoP.y, k, 1);
-  if (!FJ.casquillo(tipo, caer)) S.sfxCasquillo(tipo === 'esc' ? 'escopeta' : 'metal', caer ? 0.3 + Math.random() * 0.2 : undefined);
+  if (!FJ.casquillo(tipo, caer, T ? -1 : 1)) S.sfxCasquillo(tipo === 'esc' ? 'escopeta' : 'metal', caer ? 0.3 + Math.random() * 0.2 : undefined);
 }
 function dibujarCasquillos(ctx, dt) {
   const grav = F * 6.5;

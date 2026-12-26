@@ -8,7 +8,7 @@
 import { cam, proyectar, OJO } from './world.js';
 import { wrap } from './aim.js';
 import * as Z from './enemies.js';
-import { explosion, chispas, destelloPantalla, sangre } from './fx.js';
+import { explosion, chispas, destelloPantalla, sangre, Des } from './fx.js';
 import { haptico } from './fx-haptics.js';
 import * as S from './audio.js';
 import { G, impactoZombi, danarJugador } from './game.js';
@@ -273,16 +273,19 @@ export function actualizar(dt) {
 }
 
 // ------------------------------------------------------------ explosión
+/** Un barril que revienta: lo mismo que una granada, sin que nadie la lance. ajena: el daño lo decide otro celular. */
+export function estallar(x, y, z, ajena) { explotar({ x, y, z, vivo: true, remota: !!ajena, b: null }); }
 function explotar(o) {
   o.vivo = false;
   soltarCuerpo(o);
+  if (Des.m) Des.m.ajena = !!o.remota;
   explosion(o.x, o.y, o.z, 1);
   FJ.escombros(o.x, o.y, o.z, 10);
   FJ.impulso(o.x, o.y, o.z, RADIO * 1.6, 7); // casquillos, escombros y cuerpos que caen salen volando
   fis.impulso(o.x, o.y, o.z, RADIO, 5);     // y las otras granadas del piso
   const dist = Math.hypot(o.x, o.y + OJO * 0.5, o.z);
   const pan = Math.sin(wrap(Math.atan2(o.x, o.z) - cam.yaw));
-  S.sfxExplosion(pan, dist);
+  if (!(Des.m && Des.m.sonidoExplosion(pan, dist))) S.sfxExplosion(pan, dist);
   haptico(dist < 9 ? 'explosion' : 'explosionLejos');
   G.shake = Math.min(34, G.shake + 30 * Math.max(0.3, 1 - dist / 16));
   destelloPantalla(0.12 + 0.6 * Math.max(0, 1 - dist / 12));
@@ -308,7 +311,7 @@ export function danoZombis(x, z, radio, dano) {
     const dmg = Math.round(D * Math.pow(k, 0.8));
     if (dmg <= 0) continue;
     e.hp -= dmg;
-    e.flash = 0.1;
+    e.flash = Des.m ? 0.03 : 0.1;
     e.aturdido = Math.max(e.aturdido, 0.5 + 0.6 * k);
     e.golpe = 0.22; e.golpeCab = false;
     e.golpeLado = (dx * Math.cos(e.a) - dz * Math.sin(e.a)) >= 0 ? -1 : 1;
@@ -321,7 +324,7 @@ export function danoZombis(x, z, radio, dano) {
     let murio = false;
     if (e.hp <= 0) {
       e.muerto = true; e.tm = 0; e.muerteCab = false; e.lado = e.golpeLado; murio = true; bajas++;
-      const v = 2.5 + 4.5 * k; e.kx = ux * v; e.kz = uz * v; // la explosión los tumba lejos del centro
+      const v = (2.5 + 4.5 * k) * (Des.m ? 1.35 : 1); e.kx = ux * v; e.kz = uz * v; // la explosión los tumba lejos del centro
     }
     impactoZombi(e, false, murio, dmg, 'explosion');
   }

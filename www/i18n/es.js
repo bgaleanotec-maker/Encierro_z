@@ -698,6 +698,7 @@ export default {
   'sala.empezarIgual': 'Empezar igual',
   'ajustes.comoJugar': 'Cómo jugar',
   'ajustes.temblor': 'Temblor de pantalla',
+  'ajustes.desenfoque': 'Fondo borroso al recargar',
   'ajustes.giro': 'Zombis desde',
   'ajustes.giro90': 'Solo al frente (90°)',
   'ajustes.giro120': 'Al frente (120°, recomendado)',
