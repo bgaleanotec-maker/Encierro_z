@@ -105,15 +105,16 @@ ok(Carr.insigniaDe(Carr.leerTarjeta([2, '2026-12', 1])).includes('Cabo') && Carr
 console.log('textos y reglas');
 const src = ['calculo', 'insignias', 'index'].map((f) => readFileSync(`${base}/js/carrera/${f}.js`, 'utf8')).join('\n');
 const es = (await imp('/i18n/es.js')).default, en = (await imp('/i18n/en.js')).default;
-const claves = new Set([...src.matchAll(/'(carr\.[\w.]*\w)'/g)].map((m) => m[1]));
+const claves = new Set([...src.matchAll(/'((?:carr|finde|sello)\.[\w.]*\w)'/g)].map((m) => m[1]));
 for (let i = 0; i < Rango.NIVELES.length; i++) claves.add('rango.' + i);
 for (const i of [1, 2, 3]) claves.add('carr.metal.' + i);
 for (const k of ['partida', 'bajas', 'victoria', 'oleadas', 'mision', 'misiones', 'reto', 'vuelta']) claves.add('carr.por.' + k);
 for (const m of C.misionesDe('2026-12')) claves.add(m.n === 1 ? `carr.mision.${m.k}1` : 'carr.mision.' + m.k);
 for (const k of ['bajasG', 'armaG']) claves.add('carr.mision.' + k);
+for (const k of Object.keys(C.REGLAS_FINDE)) claves.add('finde.regla.' + k), claves.add('finde.desc.' + k);
 const falta = [...claves].filter((k) => !(k in es) || !(k in en));
 ok(!falta.length, `${claves.size} textos en los dos idiomas${falta.length ? ' → faltan: ' + falta.join(', ') : ''}`);
-ok(!/setInterval|cuenta regresiva/i.test(src) && !/Cuenta\.|comprar\(/.test(src), 'sin cuentas regresivas y sin comprar desde aquí');
+ok(!/setInterval|cuenta regresiva/i.test(src) && !/purchase|otorgar|comprar\(/.test(src), 'sin cuentas regresivas y sin comprar desde aquí');
 ok(errores.length === 0, `sin errores (${errores.length})`);
 void el;
 setTimeout(() => process.exit(process.exitCode || 0), 50);

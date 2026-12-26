@@ -24,7 +24,7 @@ export const TIPOS = {
 // aparicion(yaw, rnd): distancia al aparecer; puerta(): dirección preferida o null.
 export const mundo = {
   sala: false, limite: null, aparicion: null, puerta: null,
-  velMult: 1, rangoMin: 0, bata: 0, ocultar: false, desvanecerPies: false,
+  velMult: 1, calma: 1, rangoMin: 0, bata: 0, ocultar: false, desvanecerPies: false,
   // Arco de aparición contra el mareo (comodo.js): frente = yaw fijo de la partida (null = sin fijar),
   // arco = medio ángulo máximo (Math.PI = todo alrededor). Lo pone game.js al empezar la partida.
   frente: null, arco: Math.PI,
@@ -126,7 +126,7 @@ export function actualizar(dt, t, cb, pacificos) {
     }
     if (e.kvx || e.kvz) empujar(e, dt);
     const T = e.T;
-    let v = T.vel * mundo.velMult;
+    let v = T.vel * mundo.velMult * mundo.calma;
     if (e.entra > 0) { e.entra -= dt; v = 0; }
     if (e.golpe > 0) e.golpe -= dt;
     if (e.aturdido > 0) { e.aturdido -= dt; v *= 0.25; }

@@ -29,3 +29,19 @@ Lo que llega de otro celular se valida en `leerTarjeta()` y solo se dibuja.
 ## Mensaje en la sala
 
 El saludo `{ t: 'crec', v: 1, id }` lleva ahora `r: [rango, 'AAAA-MM', metal]`. Las versiones anteriores lo ignoran.
+
+## Sello del mes
+
+La medalla que luces firma tus victorias de Guerra (`modos/sello.js`). Su id trae el mes y el metal: `mes12.2` es diciembre, plata (`cuenta.js`: `esSelloMes`). Se pone solo al ganar la medalla, salvo que lleves uno comprado o te lo hayas quitado. Sale en la tienda junto a los que se venden, sin precio. Una versión anterior del juego lo ve como el sello de todos. En «Dejar un reto» el rival también ve el de todos, porque el enlace solo tiene cuatro bits para el sello.
+
+## Fin de semana de Guerra
+
+Uno al mes, de viernes a domingo, desde el primer viernes a partir del 15. Las reglas rotan: una sola vida, con zombis sueltos y tres minutos. Son opciones que la sala ya tenía y sirven con dos jugadores, así que no piden el Pase. Se anuncia en la tarjeta de Guerra desde el lunes. Terminar dos partidas vale como una misión más del mes; el oro se alcanza sin él. Al volver al menú, las reglas que el jugador tenía en sus salas quedan como estaban. Para cambiar fechas o reglas: `finde()` y `REGLAS_FINDE` en `calculo.js`.
+
+## Ayuda en Zombis
+
+Después de dos partidas seguidas en solitario que terminan en la oleada 3 o antes, la siguiente arranca con zombis 20 % más lentos y más espaciados. Se avisa al empezar. Baja a la mitad en la oleada 4 y desaparece desde la 5. No aplica en cooperativo, Guerra ni Polígono. Por qué: en un experimento con más de 300.000 jugadores, bajar la dificultad a quien estaba por irse lo hizo volver más ([Columbia](https://business.columbia.edu/research-brief/digital-future/easier-games-more-revenue)). El porcentaje es una elección nuestra y no se ha probado con jugadores.
+
+## Aviso de misiones nuevas: pendiente
+
+Con el juego cerrado, un aviso sin servidor necesita una pieza nueva en la app de Android (notificaciones locales de Capacitor) y el permiso de notificaciones. No está instalada. Si se hace: apagado de entrada, se pide desde «Tu carrera» y como mucho uno por semana.
