@@ -37,7 +37,7 @@ Cualquiera puede escribir `?origen=app` en la dirección y ver el menú completo
 
 Lo que vale dinero no depende de esto:
 
-- Las compras (Pase de 3 meses, paquetes) se hacen con Google Play Billing, solo en la app (`docs/monetizacion.md`). En el navegador el proveedor es `'web'` ("Disponible en la app") y no cobra ni entrega nada.
+- Las compras (Pase de 1 año, paquetes) se hacen con Google Play Billing, solo en la app (`docs/monetizacion.md`). En el navegador el proveedor es `'web'` ("Disponible en la app") y no cobra ni entrega nada.
 - Las armas "solo app" siguen pidiendo la app en el navegador aunque se salte la presentación (salvo con `?origen=app`, que es el mismo caso: quien hace eso juega una versión web sin compras).
 
 ## Que el enlace abra la app instalada (Android App Links)

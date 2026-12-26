@@ -32,6 +32,7 @@ const imp = (p) => import(pathToFileURL(base + '/js/' + p).href);
 await imp('main.js');
 const J = globalThis.__juego, { G, aim } = J;
 const [g, Co, V, Cb, Gr, Cu, cj, A] = await Promise.all(['game.js', 'coop.js', 'modos/versus.js', 'combate.js', 'granadas.js', 'modos/guerra-cuarto.js', 'camera.js', 'aim.js'].map(imp));
+V.entrada.activa = !!workerData.entrada; // las de combate empiezan de una vez; la presentación tiene su prueba (entrada.mjs)
 const grad = { addColorStop() {} };
 G.ctx = new Proxy({}, { get: (t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern') ? () => grad : k === 'measureText' ? () => ({ width: 10 }) : (k === 'getTransform' ? () => ({ a: 1 }) : () => {}), set: () => true });
 

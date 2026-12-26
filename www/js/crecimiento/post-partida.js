@@ -38,12 +38,12 @@ function asegurarPanel() {
 }
 
 /** Pone los botones del fin según si hay sala (volver a la sala manda) o no (invitar manda). */
-function botones(enSala) {
+function botones(enSala, guerra) {
   const inv = $('btnInvitarFin'), otra = $('btnOtraVez');
   if (!inv || !otra) return;
-  if (enSala) {
-    inv.className = 'btn primario grande';
-    otra.className = 'btn secundario';
+  if (enSala) { // en Guerra manda «Revancha»; en lo demás, volver a la sala
+    inv.className = guerra ? 'btn secundario' : 'btn primario grande';
+    otra.className = guerra ? 'btn primario grande' : 'btn secundario';
   } else {
     inv.className = 'btn whatsapp grande';
     otra.className = 'btn secundario grande';
@@ -57,7 +57,7 @@ function botones(enSala) {
 export function pintarFin(r) {
   ultimo = r;
   const p = asegurarPanel();
-  botones(r.enSala);
+  botones(r.enSala, !!(r.st && r.st.versus));
   if (!p) return;
   let h = '';
   if (r.premio && r.premio.dias > 0) {

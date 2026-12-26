@@ -33,7 +33,7 @@ const html = cuerpo.innerHTML;
 ok(/Modo demostración/.test(html), 'avisa que es una demostración');
 ok((html.match(/Precio de referencia/g) || []).length === 9, 'cada precio de la demo dice "Precio de referencia"');
 ok((html.match(/data-acc="cerrar"/g) || []).length === 2, 'Cerrar arriba y abajo');
-ok(/un solo pago por 3 meses y no se renueva solo/.test(html) && !/Se renueva cada/.test(html), 'dice que el Pase es un solo pago, sin renovación');
+ok(/un solo pago por 1 año y no se renueva solo/.test(html) && !/Se renueva cada/.test(html), 'dice que el Pase es un solo pago, sin renovación');
 ok(/Sin cajas de botín/.test(html) && /solo cuentan en Zombis/.test(html), 'línea legal: sin cajas de botín y regla de Zombis');
 ok([...TU._estado().precios.values()].every((p) => p.fuente === 'referencia' && p.texto !== '—'), 'precios de referencia cargados');
 
