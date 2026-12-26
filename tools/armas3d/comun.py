@@ -8,7 +8,7 @@ import numpy as np
 from sdf import *
 
 (ACERO, POLIMERO, CANON, GUANTE, MANGA, PINTURA, NARANJA, GOMA, CUERO, VIDRIO,
- INOX, MADERA, ROJO, LATON, POLI2, NEGRO, HUESO) = range(17)
+ INOX, MADERA, ROJO, LATON, POLI2, NEGRO, HUESO, PAVON) = range(18)
 
 
 @dataclass
@@ -27,6 +27,11 @@ class Pz:
     brazo: Any = None                # (origen, dirección) del brazo, para el tejido de la manga
     paso: float = 0.0
     vecinos: tuple = ()              # piezas que le hacen sombra, además de las fijas
+
+
+def ensancha(f, k):
+    """La misma pieza, k veces más ancha."""
+    return lambda p: f(p / v3(k, 1, 1))
 
 
 class Agarre:

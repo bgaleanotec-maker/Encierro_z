@@ -4,7 +4,7 @@ import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
 import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
 import { dibujarArma, forzarCalidadArma, luzEscena, capa3d, rehacerDibujos as dibujosArma } from './gun.js';
-import { dibujarFondo, rehacerDibujos as dibujosFondo } from './bg.js';
+import { dibujarFondo, esconderLugar, hayLugar, rehacerDibujos as dibujosFondo } from './bg.js';
 import { camara, zoomCamara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
 import * as S from './audio.js';
@@ -747,8 +747,8 @@ function dibujar(dt) {
   G.sacX = (Math.random() - 0.5) * sac; G.sacY = (Math.random() - 0.5) * sac * 0.8;
 
   ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
-  if (Esc.verCamara()) ctx.clearRect(0, 0, W, Hh);
-  else if (G.modo && G.modo.fondo) G.modo.fondo(ctx, G.t); // polígono: campo de tiro
+  if (Esc.verCamara()) { esconderLugar(); ctx.clearRect(0, 0, W, Hh); }
+  else if (G.modo && G.modo.fondo) { esconderLugar(); G.modo.fondo(ctx, G.t); } // polígono: campo de tiro
   else dibujarFondo(ctx, G.t);
 
   Z.maquetar();
@@ -769,7 +769,7 @@ function dibujar(dt) {
   dibujarFx(ctx);
   if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx);
   if (giro) ctx.restore();
-  if (!(G.modo && G.modo.sinCapa)) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
+  if (!(G.modo && G.modo.sinCapa) && !hayLugar()) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
   if (jugando0) Comodo.dibujar(ctx, W, Hh); // viñeta al girar rápido (contra el mareo)
   luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
 

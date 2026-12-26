@@ -28,6 +28,8 @@ export const mundo = {
   // Arco de aparición contra el mareo (comodo.js): frente = yaw fijo de la partida (null = sin fijar),
   // arco = medio ángulo máximo (Math.PI = todo alrededor). Lo pone game.js al empezar la partida.
   frente: null, arco: Math.PI,
+  // sin cámara, en un lugar 3D: acomodar(e, cabe) corre al que va a salir a un rumbo despejado (mundo3d/vista.js)
+  acomodar: null,
 };
 
 function limitado() { return mundo.frente !== null && mundo.frente !== undefined && mundo.arco < Math.PI - 1e-3; }
@@ -63,6 +65,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   if (pu !== null && pu !== undefined && dentroDelArco(pu) && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
   else e.a = wrap(c + (Math.random() * 2 - 1) * r);
   e.d = mundo.sala && mundo.aparicion ? mundo.aparicion(e.a, Math.random()) : dMin + Math.random() * (dMax - dMin);
+  if (!mundo.sala && mundo.acomodar && e.d > 6) mundo.acomodar(e, dentroDelArco);
   e.entra = mundo.sala ? 0.6 : 0; // aparece desde la pared (se desvanece hacia adentro)
   e.bata = Math.random() < mundo.bata;
   e.hp = T.hp;
@@ -82,7 +85,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.ropa = (Math.random() * 3) | 0;
   e.tilt = (Math.random() - 0.5) * 0.35;
   e.pacifico = false; e.titere = false;
-  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false;
+  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false; e.her = null;
   e.pierna = false; e.brazo = false; // heridas por zona (combate v2): cojea / pega más suave
   e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
   e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
@@ -261,6 +264,14 @@ export function maquetar() {
   enemigos.sort(porProfundidad);
 }
 
+// Heridas que se quedan en el modelo 3D: dónde pegó, en metros sobre la figura de pie (x a su derecha, frente en -z). Las últimas cuatro.
+function herir(e, zona, x, y, dano) {
+  const r = 0.028 + Math.min(0.03, dano / 2500) + Math.random() * 0.012, l = x < 0 ? 1 : -1, c = (v, a, b) => Math.max(a, Math.min(b, v)); let h;
+  if (zona === 'cabeza') h = [c(-x, -0.055, 0.055), 1.62 + Math.random() * 0.09, -0.10]; else if (zona === 'pierna') h = [l * 0.12, c(y * 1.78, 0.35, 0.85), -0.075];
+  else if (zona === 'brazo') h = [l * 0.27, 1.27 + Math.random() * 0.05, -0.04]; else h = [c(-x, -0.15, 0.15), c(y * 1.78, 1.02, 1.42), -0.125];
+  h.push(r); if (!e.her) e.her = []; if (e.her.length > 3) e.her.shift(); e.her.push(h);
+}
+
 // Disparo en coordenadas de pantalla. Devuelve número de impactos.
 // cb.impacto(e, cabeza, muerto, dano)
 export function disparo(px, py, perfora, dano, empuje, cb) {
@@ -288,6 +299,7 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     e.aturdido = Math.max(e.aturdido, 0.12 * e.T.empujeRes + (cabeza ? 0.1 : 0));
     e.golpe = 0.22; e.golpeCab = cabeza;
     e.golpeLado = px < e.sx ? 1 : -1;
+    herir(e, zona, (px - e.sx) / e.s, (e.sy - py) / e.sv / e.T.alto, dano);
     const hy = cabeza ? -OJO + e.T.alto * 0.88 : -OJO + e.T.alto * (0.45 + Math.random() * 0.3);
     const k = (e.d - 0.25) / e.d;
     sangre(e.wx * k, hy, e.wz * k, cabeza ? 16 : 8, e.wx / e.d, e.wz / e.d, cabeza);
@@ -388,7 +400,7 @@ function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; re
 
 // Zombis en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
 // vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
-export const capaZombi = { cuadro: null, pintar: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
+export const capaZombi = { cuadro: null, pintar: null, foto: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
 
 // Otras figuras del mundo que se intercalan con los zombis por profundidad (rivales en Guerra con zombis):
 // lista = figuras con .prof (misma medida que los zombis), pintar(ctx, figura). Sin esto, un rival lejano
@@ -574,6 +586,7 @@ function dibujarUno(ctx, e) {
   ctx.translate(e.sx, e.sy + dy);
   if (rot) ctx.rotate(rot);
   ctx.scale(e.s, sv);
+  if (capaZombi.foto && capaZombi.foto(ctx, e)) { ctx.restore(); ctx.globalAlpha = 1; return; } // foto del modelo 3D (armas3d/fotos.js)
 
   const H = T.alto, w = T.ancho / 2, ph = e.fase;
   const bob = Math.abs(Math.sin(ph)) * 0.03 * (T.id === 'runner' ? 2 : 1);

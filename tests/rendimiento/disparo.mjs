@@ -118,6 +118,7 @@ if (Gun.estadoCapas) for (const [id, cada] of ARMAS) for (const ads of [0, 1]) {
   const mj = { mira: ads === 1 && id !== 'rifle', silenciador: ads === 1 && id === 'magnum' };
   const X = secuencia(directo, id, ads, cada, mj), Y = secuencia(a, id, ads, cada, mj);
   const [media, peor, color, peorC] = comparar(X, Y);
-  ok(peor > 0.9 && peorC < 9, `${`${id} ${ads ? 'apuntando' : 'de cadera'}`.padEnd(19)} silueta igual al ${(media * 100).toFixed(1)} % (peor cuadro ${(peor * 100).toFixed(1)} %), color a ${color.toFixed(1)} de 255 (peor ${peorC.toFixed(1)})`);
+  // 12 y no 9: desde que el arma está más cerca, la perspectiva cambia más entre una foto y otra (es el dibujo plano, el último respaldo)
+  ok(peor > 0.9 && peorC < 12, `${`${id} ${ads ? 'apuntando' : 'de cadera'}`.padEnd(19)} silueta igual al ${(media * 100).toFixed(1)} % (peor cuadro ${(peor * 100).toFixed(1)} %), color a ${color.toFixed(1)} de 255 (peor ${peorC.toFixed(1)})`);
 }
 process.exit(process.exitCode || 0);
