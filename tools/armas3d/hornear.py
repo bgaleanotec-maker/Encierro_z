@@ -50,7 +50,7 @@ def alto(p, m, z):
     i = m == POLI2
     if i.any(): h[i] = (fbm(p[i], 1500, 2) - .5) * 0.00009
     i = m == INOX
-    if i.any(): h[i] = (fbm(p[i] * v3(1, 1, .06), 4200, 2) - .5) * 0.000020
+    if i.any(): h[i] = (fbm(p[i] * v3(1, 1, .06), 4200, 2) - .5) * 0.000020 - rayas(p[i]) * .000025 - np.clip((fbm(p[i], 480, 2) - .78) * 9, 0, 1) * .00006
     i = m == MADERA
     if i.any():
         r, L = z.agarre.local(p[i]), z.agarre.LEN
@@ -154,10 +154,11 @@ def tono(p, m, conv, oc, z):
         for k, (es, c, lim) in enumerate((((1, 1, 1.8), (.082, .092, .060), .505), ((1.2, 1, 1.6), (.118, .092, .058), .555), ((1, 1.3, 2.2), (.034, .038, .030), .620))):
             t = np.clip((fbm(q * v3(*es) + v3(k * 3.7, 0, k), (26, 34, 50)[k], 2) - lim) * 40, 0, 1)[:, None]; col[i] = col[i] * (1 - t) + v3(*c) * t
         col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .5) * (1 + (r2[i] - .5)[:, None] * .3) + v3(.050, .046, .034) * (gasta(i, .20, .7) * .8)[:, None]
-    i = pon(INOX, (.56, .56, .555), .30, 1.0)
-    w = gasta(i, .20, .55)
-    col[i] = col[i] * (1 - .30 * np.clip((r1[i] - .47) * 3, 0, 1))[:, None] * (1 + .12 * w)[:, None]
-    rug[i] = .27 + .17 * np.clip((r1[i] - .42) * 2.4, 0, 1) + .08 * (ray[i] - .5) - .05 * w
+    i = pon(INOX, (.34, .335, .325), .34, 1.0)
+    if i.any():                                                                              # acero sin pavón, viejo: opaco en los planos, pulido en los filos, negro de pólvora en los rincones
+        q = p[i]; w = np.clip(np.maximum(gasta(i, .15, .38, .25), rayas(q) * .55), 0, 1); gr = np.clip((fbm(q * v3(1, 1, .6), 55, 5) - .44) * 3.4, 0, 1); hu = np.clip((fbm(q * v3(1, .7, .5), 150, 3) - .48) * 4, 0, 1); ox = np.clip((fbm(q, 260, 3) - .63) * 9, 0, 1) * gr * (1 - w); pol = np.clip((.80 - oc[i]) * 2.2, 0, 1)
+        col[i] = col[i] * (1 - .42 * gr - .22 * hu)[:, None] * (1 - .55 * pol)[:, None] * (1 - w[:, None]) + v3(.70, .69, .67) * w[:, None]; col[i] = col[i] * (1 - .5 * ox[:, None]) + v3(.120, .062, .030) * (.5 * ox)[:, None]
+        rug[i] = .30 + .16 * gr + .14 * hu + .10 * (ray[i] - .5) - .08 * w + .2 * ox + .15 * pol; met[i] = 1 - .5 * ox
     i = pon(MADERA, (.20, .080, .034), .42)
     if i.any():
         q = z.agarre.local(p[i])
