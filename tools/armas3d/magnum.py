@@ -146,9 +146,8 @@ def _rapido(p):
 
 
 VISTA = (0.13, 0.50)
-m0, m1 = caja_brazo(AG.W0, AG.brazo, 0.07, 0.40, 0.062)
-i0, i1 = caja_brazo(PUNO_W0, PUNO_DIR, 0.07, 0.26, 0.055)
 PARTES = [
+    Pz('municion', _rapido, (-0.0200, -0.0170, 0.002), (0.0200, 0.0230, 0.062), 900, mueve='manoi'),
     Pz('armazon', armazon, (-0.021, -0.078, -0.012), (0.018, 0.006, 0.130), 3000),
     Pz('canon', ensancha(canon, 1.16), (-0.0165, -0.037, 0.114), (0.0165, 0.006, 0.316), 1800),
     Pz('cachas', cachas, (-0.021, -0.152, -0.052), (0.021, -0.036, 0.040), 900, agarre=AG),
@@ -157,8 +156,11 @@ PARTES = [
     Pz('mira', mira, (-0.016, -0.006, 0.046), (0.016, 0.025, 0.086), 700, mejora='mira'),
     Pz('silenciador', sil, (-0.018, -0.030, 0.306), (0.018, 0.005, 0.454), 800, mejora='silenciador'),
     Pz('contrapeso', contrapeso, (-0.013, -0.051, 0.146), (0.013, -0.029, 0.280), 420, mejora='empunadura'),
-    Pz('mano', lambda p: AG.mano(p, _arma), (-0.042, -0.205, -0.150), (0.070, -0.020, 0.078), 3800, atlas='mano', paso=0.0007),
-    Pz('manga', AG.manga, m0, m1, 1000, atlas='mano', brazo=(AG.W0, AG.brazo), paso=0.0011),
-    Pz('recarga', lambda p: puno(p, _rapido), (-0.050, -0.125, -0.062), (0.040, 0.044, 0.062), 2100, mueve='manoi', atlas='mano', paso=0.0006),
-    Pz('recarga_manga', puno_manga, i0, i1, 500, mueve='manoi', atlas='mano', brazo=(PUNO_W0, PUNO_DIR), paso=0.0011),
 ]
+
+# las manos (manos.py): lado 1 derecha, -1 izquierda; hacia dónde van los dedos y mira la palma, dónde agarra, y el antebrazo
+MANOS = {
+    'mano': dict(lado=1, dedos=(.42, -.06, .90), palma=(-.90, -.16, .38), centro=(.0155, -.0800, -.0080), brazo=(.30, -.82, -.48), codo=(.1, .6, -.5), fin=.32, meta=((6, (.0010, -.0525, .0665), 520), (3, (-.0190, -.0640, .0360), 200)), pulgar=(.3, .5, 1., .35, .4), libre=(4, 5, 6, 1, 2, 3)),
+    'apoyo': dict(lado=-1, sobre='mano', dedos=(.30, -.36, .88), palma=(.93, 0, -.2), centro=(-.0240, -.0900, .0060), brazo=(-.44, -.74, -.50), codo=(-.55, .25, -.80), fin=.36, meta=((3, (-.0250, -.0640, .0700), 260),), libre=(1, 2, 3)),
+    'recarga': dict(lado=-1, sale=True, toca=['_rapido'], largo=.150, dedos=(.25, .35, .90), palma=(-.10, .92, -.35), centro=(0, -.0150, .0240), brazo=(-.24, -.66, -.71), codo=(-.5, .3, -.8), fin=.34, pose=(.3, .7, .2, .3, .3, .05, .35, .5, .3, 0, .35, .5, .3, -.05, .45, .6, .3, -.12, .6, .7, .3), meta=((3, (-.0060, .0235, .0240), 300),), libre=(1, 2, 13, 14)),
+}

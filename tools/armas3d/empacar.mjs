@@ -25,15 +25,17 @@ for (const n in partes) {
 }
 let tri = 0; const cuenta = {};
 for (const [g, q] of grupos) {
-  const P = [], N = [], U = [], I = [];
+  const P = [], N = [], U = [], I = [], C = [];
   for (const n of q.piezas) {
     const b = fs.readFileSync(`${T}/${n}.uv`), m = mallas[n], f = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + m.nv * 32)), t = new Uint32Array(b.buffer.slice(b.byteOffset + m.nv * 32, b.byteOffset + m.nv * 32 + m.nt * 12));
-    const o = P.length / 3;
+    const o = P.length / 3, luz = `${T}/${n}.luz`; // sombra de contacto, por punto
+    if (q.atlas === 'mano' && fs.existsSync(luz)) { const c = fs.readFileSync(luz); for (let i = 0; i < m.nv; i++) { const k = Math.round(c.readFloatLE(i * 4) * 255); C.push(k, k, k, 255); } }
     for (let i = 0; i < m.nv; i++) { P.push(f[i * 8], f[i * 8 + 1], -f[i * 8 + 2]); N.push(f[i * 8 + 3], f[i * 8 + 4], -f[i * 8 + 5]); U.push(f[i * 8 + 6], f[i * 8 + 7]); }
     for (let i = 0; i < m.nt; i++) I.push(o + t[i * 3], o + t[i * 3 + 2], o + t[i * 3 + 1]); // el espejo en z voltea las caras
   }
   const acc = (tipo, arr) => d.createAccessor().setType(tipo).setArray(arr).setBuffer(buf);
   const pr = d.createPrimitive().setAttribute('POSITION', acc('VEC3', new Float32Array(P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(N))).setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(U))).setIndices(acc('SCALAR', new Uint16Array(I))).setMaterial(mats[q.atlas]);
+  if (C.length) pr.setAttribute('COLOR_0', acc('VEC4', new Uint8Array(C)).setNormalized(true));
   esc.addChild(d.createNode(g).setMesh(d.createMesh(g).addPrimitive(pr)).setExtras({ mueve: q.mueve, ...(q.mejora ? { mejora: q.mejora } : {}), ...(q.sin ? { sin: q.sin } : {}), ...(q.apoyo ? { apoyo: true } : {}) }));
   tri += I.length / 3; cuenta[g] = I.length / 3;
 }

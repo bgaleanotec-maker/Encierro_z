@@ -168,10 +168,8 @@ def _cartucho(p):
     return P.d, P.m
 
 
-m0, m1 = caja_brazo(AG.W0, AG.brazo, 0.07, 0.40, 0.062)
-a0, a1 = caja_brazo(AP.W0, AP.brazo, 0.07, 0.42, 0.062)
-i0, i1 = caja_brazo(PUNO_W0, PUNO_DIR, 0.07, 0.26, 0.055)
 PARTES = [
+    Pz('municion', _cartucho, (-0.0300, 0.0270, -0.036), (-0.0060, 0.0510, 0.051), 300, mueve='manoi'),
     Pz('cajon', ensancha(cajon, 1.12), (-0.0205, -0.082, -0.006), (0.0205, 0.001, 0.216), 2300),
     Pz('canon', canon, (-0.0200, -0.046, 0.194), (0.0200, 0.0050, 0.727), 2500, paso=0.0005),
     Pz('culata', culata, (-0.024, -0.150, -0.310), (0.024, -0.022, 0.010), 1700, agarre=AG, paso=0.0007),
@@ -180,10 +178,11 @@ PARTES = [
     Pz('cargador_largo', cartuchera, (-0.041, -0.060, 0.062), (-0.013, 0.008, 0.172), 1100, mejora='cargador'),
     Pz('silenciador', sil, (-0.021, -0.032, 0.716), (0.021, 0.011, 0.896), 700, mejora='silenciador'),
     Pz('contrapeso', tope, (-0.014, -0.100, 0.388), (0.014, -0.040, 0.428), 260, mueve='bomba', mejora='empunadura'),
-    Pz('mano', lambda p: AG.mano(p, _arma), (-0.042, -0.200, -0.190), (0.080, -0.026, 0.066), 4300, atlas='mano', paso=0.0007),
-    Pz('manga', AG.manga, m0, m1, 950, atlas='mano', brazo=(AG.W0, AG.brazo), paso=0.0011),
-    Pz('apoyo', lambda p: AP.mano(p, _arma), (-0.110, -0.135, 0.240), (0.046, -0.010, 0.400), 2700, mueve='bomba', atlas='mano', apoyo=True, paso=0.0007),
-    Pz('apoyo_manga', AP.manga, a0, a1, 750, mueve='bomba', atlas='mano', apoyo=True, brazo=(AP.W0, AP.brazo), paso=0.0011),
-    Pz('recarga', lambda p: puno(p, _cartucho), (-0.050, -0.125, -0.062), (0.040, 0.060, 0.056), 2600, mueve='manoi', atlas='mano', paso=0.0007),
-    Pz('recarga_manga', puno_manga, i0, i1, 500, mueve='manoi', atlas='mano', brazo=(PUNO_W0, PUNO_DIR), paso=0.0011),
 ]
+
+# las manos (manos.py): lado 1 derecha, -1 izquierda; hacia dónde van los dedos y mira la palma, dónde agarra, y el antebrazo
+MANOS = {
+    'mano': dict(lado=1, dedos=(.42, -.10, .90), palma=(-.90, -.29, .30), centro=(.0155, -.0800, -.0580), techo=-.012, brazo=(.34, -.80, -.50), codo=(.1, .6, -.5), fin=.32, meta=((6, (.0010, -.0545, .0530), 520), (3, (-.0190, -.0560, -.0100), 120)), pulgar=(.3, .5, 1., .35, .4), libre=(4, 5, 6, 1, 2, 3)),
+    'apoyo': dict(lado=-1, mueve='bomba', dedos=(.82, -.02, .55), palma=(.22, .97, 0), centro=(-.0050, -.0600, .295), brazo=(-.40, -.62, -.68), codo=(-.55, .25, -.80), meta=((3, (-.0340, -.0330, .3450), 120),), libre=(1, 2, 3)),
+    'recarga': dict(lado=-1, sale=True, toca=['_cartucho'], largo=.132, dedos=(.70, .60, .28), palma=(-.62, .75, -.1), centro=(-.0045, .0215, .0110), brazo=(-.26, -.74, -.62), codo=(-.5, .3, -.8), fin=.34, pose=(.3, .7, .2, .4, .3, 0, .45, .7, .35, 0, .55, .8, .4, 0, .8, 1., .5, 0, .9, 1., .5), meta=((3, (-.0230, .0500, .0100), 300),), libre=(1, 2, 10, 11, 12, 13, 14, 15)),
+}

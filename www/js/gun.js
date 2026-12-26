@@ -588,7 +588,7 @@ function proy(x, y, z, out, i) {
 //   mano(d): el modelo trae la mano que recarga, y entonces no se dibuja la de siempre
 //   dibujar(ctx, d, escala) · medir(d, r) pone r.x0 y0 x1 y1 en px de pantalla · lista(d) · luz(): cambia si cambió la luz
 export const capa3d = { dibujar: null, medir: null, lista: null, mano: null, luz: null, activa: false };
-const datos3d = { id: '', mejoras: null, grupos: null, GM: null, GP: null, GO: null, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0, sinApoyo: false, sinMano: false };
+const datos3d = { id: '', mejoras: null, grupos: null, GM: null, GP: null, GO: null, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0, sinApoyo: false, sinMano: false, suelta: 0 };
 const caja3d = { x0: 0, y0: 0, x1: 0, y1: 0 };
 function apagar3d() { capa3d.dibujar = null; capa3d.activa = false; foto.ok = false; }
 function preparar3d(id, mejoras, sinApoyo, sinMano) {
@@ -1318,14 +1318,16 @@ function dibujarArma0(ctx, e, espejo) {
   if (gk >= 0 && golpe.tipo === 'patada') dibujarGolpe(ctx, 'patada', gk);
   // ---------------- piezas
   // la mano de apoyo suelta el arma mientras la izquierda recarga
-  const sinApoyo = rec > 0.08 && rec < 0.92 && (id === 'rifle' || id === 'escopeta');
+  const conPuno = gk >= 0 && golpe.tipo === 'puno';
+  // cuánto se ha ido la mano de apoyo: 0 agarra el arma, 1 ya no está. También la suelta para dar el puño
+  datos3d.suelta = rec >= 0 ? joroba(rec, 0.01, 0.1, 0.9, 0.99) : conPuno ? joroba(gk, 0, 0.16, 0.72, 1) : 0;
+  const sinApoyo = datos3d.suelta >= 0.99;
   const lente = m.mira === 'punto' || m.mira === 'holo';
   // quieta = no se mueve ninguna pieza respecto a las otras ni la alumbra el fogonazo: sirve la foto
   const quieta = est.tiro > 0.12 && luzFlash === 0 && rec < 0 && gk < 0 && est.bomba >= 0.5 && est.martillo >= 1 && Math.abs(est.tamborObj - est.tambor) < 0.003;
   const rapido = vaRapido();
   const firme = quieta && !rapido, h0 = foto.hechas;
   // el arma 3D manda si está lista; si no, la foto o las fotos por tramos; si tampoco, pieza por pieza
-  const conPuno = gk >= 0 && golpe.tipo === 'puno';
   capa3d.activa = preparar3d(id, e.mejoras, sinApoyo, conPuno) && dibujar3d(ctx, m, rapido, sinApoyo, quieta);
   const conCapas = !capa3d.activa && !(firme && sirveFoto(m, ctx.canvas ? ctx.canvas.width / cam.W : 0, false))
     && conFotos(dibujarCapas, ctx, m, firme ? TOL_QUIETA : Math.abs(a - est.adsPrev) > 0.004 ? tolMira() : TOL_CAPA, est.tiro < 0.5 && gk < 0 && e.cambio >= 1 && rec < 0, lente, rec >= 0, sinApoyo, rapido);
