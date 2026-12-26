@@ -118,13 +118,13 @@ def pesos_de(o):
             if g.group in nm: W[v.index, nm[g.group]] = g.weight
     return W / np.maximum(W.sum(1, keepdims=True), 1e-9)
 def ruido3(p, e, s=0): return np.array([noise.noise(Vector((q[0] * e + s, q[1] * e, q[2] * e))) for q in p])
-def coser(prendas, cuerpo_, cuadros=45):
-    """La tela cae sobre el cuerpo. prendas: [(objeto, puntos fijos 0..1, rigidez)]"""
+def coser(prendas, cuerpo_, cuadros=45, crece=0.):
+    """La tela cae sobre el cuerpo. prendas: [(objeto, puntos fijos 0..1, rigidez)]. crece: tela de más (0.1 = 10 %), para que haga pliegues."""
     s = bpy.context.scene; col = cuerpo_.modifiers.new('col', 'COLLISION'); cuerpo_.collision.thickness_outer = .004; cuerpo_.collision.cloth_friction = 12; s.frame_start = 1; s.frame_end = cuadros
     for o, fijo, rig in prendas:
         g = o.vertex_groups.new(name='fijo')
         for i in np.where(fijo > .01)[0]: g.add([int(i)], float(fijo[i]), 'REPLACE')
-        m = o.modifiers.new('tela', 'CLOTH'); t = m.settings; t.quality = 7; t.mass = .32; t.tension_stiffness = t.compression_stiffness = 18 * rig; t.shear_stiffness = 6 * rig; t.bending_stiffness = .35 * rig; t.air_damping = 1.5; t.vertex_group_mass = 'fijo'; t.pin_stiffness = 1; m.point_cache.frame_start = 1; m.point_cache.frame_end = cuadros; m.collision_settings.distance_min = .004; m.collision_settings.use_self_collision = True; m.collision_settings.self_distance_min = .003
+        m = o.modifiers.new('tela', 'CLOTH'); t = m.settings; t.quality = 7; t.mass = .32; t.tension_stiffness = t.compression_stiffness = 18 * rig; t.shear_stiffness = 6 * rig; t.bending_stiffness = .35 * rig; t.air_damping = 1.5; t.vertex_group_mass = 'fijo'; t.shrink_min = -crece; t.pin_stiffness = 1; m.point_cache.frame_start = 1; m.point_cache.frame_end = cuadros; m.collision_settings.distance_min = .004; m.collision_settings.use_self_collision = True; m.collision_settings.self_distance_min = .003
     for k in range(1, cuadros + 1): s.frame_set(k)
     for o, _, _ in prendas: aplica(o)
     cuerpo_.modifiers.remove(col)

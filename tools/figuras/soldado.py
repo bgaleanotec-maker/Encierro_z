@@ -17,6 +17,13 @@ COL = np.array([(.105, .108, .080), (.036, .040, .030), (.046, .050, .037), (.06
 RUG = np.array([.92, .90, .86, .66, .50, .88, .07, .74, .80])
 
 
+def camuflaje(p):
+    """Manchas grandes de cuatro tonos, dibujo propio: se tienen que leer a diez metros. Lo usan la tela y los bolsillos."""
+    p = np.asarray(p, F) * v3(1, 1, 1.55); n = [K.fbm(p + F(9.7 * k), e, 5) for k, e in enumerate((8., 10., 15.))]; c = np.repeat(np.array([[.158, .142, .094]], F), len(p), 0)
+    for k, (corte, col) in enumerate(((.535, (.060, .071, .040)), (.575, (.076, .055, .037)), (.610, (.022, .023, .018)))): b = np.clip((n[k] - corte) / .012 + .5, 0, 1)[:, None]; c = c * (1 - b) + np.array(col, F) * b
+    return c
+
+
 def manos_listas(V):
     """Alinea cada mano con su antebrazo, con la palma hacia adentro, y cierra los dedos como quien sostiene un rifle."""
     B = C.rig('game_engine'); cab = lambda b: C.cubo(V, B[b]['head']['cube_name']); gi = {}
@@ -112,8 +119,17 @@ def equipo(H, D, cr, PI):
         br = np.maximum(np.maximum(np.abs(d - .004) - .0036, np.abs(t - .46) - .125), .22 - x); pe = np.maximum(np.maximum(np.abs(d - .0285) - .0030, np.abs(y - yv - .108) - .017), np.maximum(np.abs(X - .045) - .058, .02 - z)); es = np.maximum(np.maximum(np.abs(d - .0915) - .0034, np.abs(y - yv - .118) - .020), np.maximum(x - .088, z + .02))
         return np.minimum(np.minimum(br, pe), es), np.full(len(p), BLANCO, np.int8)
     def eq_piernas(p): X, y, z = ej(p); x = np.abs(X); m = me(.60); d = D(p); return np.maximum(np.maximum(np.abs(d - .004) - .0036, np.abs(y - m[2]) - .021), .012 - x), np.full(len(p), BLANCO, np.int8)
+    def bolsillo(q, w, al, y0, d, lado, g): # caja de fuelle con tapa y botón: q a lo ancho, y0 a lo alto
+        cu_ = np.maximum(box(np.abs(q) - w, np.abs(y0) - al, np.abs(d - .010) - .014 - .006 * np.exp(-(q / w) ** 2 - (y0 / al) ** 2), .007) - g * .007, lado); cu_ = cruza(cu_, -(np.maximum(np.abs(np.abs(q) - w * .42) - .0022, .020 - d)), .002)
+        return np.minimum(cu_, np.minimum(np.maximum(box(np.abs(q) - w - .004, np.abs(y0 - al + .018) - .024, np.abs(d - .015) - .015, .005) - g * .004, lado), 9.))
+    def bolsillosP(p): # muslo izquierdo por fuera, derecho bajo la pistolera, y los de atrás
+        X, y, z = ej(p); d = D(p); g = fb(p, 24, 3); mi = md * (-1, 1, 1); ki = r0 * (-1, 1, 1); a = mi + (ki - mi) * .30; b = me(.80); at = H['pelvis']
+        r_ = np.minimum(bolsillo(z + a[1] - .008, .066, .070, y - a[2], d, .03 + a[0] - X, g), bolsillo(z + b[1] - .006, .058, .046, y - b[2] - .006, d, X - b[0] + .03, g)); r_ = np.minimum(r_, np.maximum(bolsillo(np.abs(X) - .082, .046, .056, y - at[2] + .060, d + .004, z + .03, g), 0 * d - 9)); return r_, np.full(len(p), UNIF, np.int8)
+    def bolsillosB(p): # hombros
+        X, y, z = ej(p); d = D(p); q = np.stack([-np.abs(X), p[:, 1], p[:, 2]], 1); b, a = H['brazoD'], H['antebrazoD']; e = (a - b) / np.linalg.norm(a - b); t = (q - b) @ e; ar = np.cross(e, (0, 1, 0)); ar = ar if ar[2] > 0 else -ar; return np.maximum(bolsillo((q - b)[:, 1] + .004, .046, .042, .052 - t, d + .002, .01 - (q - b) @ ar, fb(p, 24, 3)), .19 - np.abs(X)), np.full(len(p), UNIF, np.int8)
     L = lambda c_, *h: (np.array(c_) - h, np.array(c_) + h); hx = H['pelvis']; k = H['piernaD']; e = H['antebrazoD']
     P = {'casco': (casco, L(c + (0, 0, -.030), .135, .185, .170), 'cabeza', 2500, .0016), 'eq_casco': (eq_casco, L(c, .125, .155, .150), 'cabeza', 420, .0014), 'chaleco': (chaleco, L((0, 0, yv), .26, .27, .27), 'pecho', 3300, .0020), 'cinturon': (cinturon, L((0, 0, yc - .015), .25, .24, .10), 'pelvis', 1100, .0020), 'funda': (funda, L((me(.42)[0] - .02, me(.42)[1], me(.42)[2] + .01), .14, .16, .15), 'musloD', 420, .0018),
+         'bolsillosP': (bolsillosP, ((-.30, -.22, me(.80)[2] - .08), (.30, .26, H['pelvis'][2] + .03)), None, 800, .0022), 'bolsillosB': (bolsillosB, ((-.46, -.16, H['brazoD'][2] - .20), (.46, .16, H['brazoD'][2] + .10)), None, 420, .0022),
          'eq_cuerpo': (eq_cuerpo, ((-.46, -.24, yv - .17), (.46, .26, yv + .20)), None, 620, .0018), 'eq_piernas': (eq_piernas, ((-.28, -.18, me(.6)[2] - .035), (.28, .20, me(.6)[2] + .035)), None, 260, .0018)}
     for s, l in ((1, 'D'), (-1, 'I')): P['rodillera' + l] = (rodillera(s), L(k * (s, 1, 1), .10, .13, .10), 'pierna' + l, 300, .0018); P['codera' + l] = (codera(s), L(e * (s, 1, 1), .075, .085, .075), 'antebrazo' + l, 130, .0018)
     return P
@@ -156,12 +172,19 @@ def armar_soldado(rapido=False, tmp='/tmp/sold'):
     cr_ = q[(q[:, 2] > ojo_[2] + .035)]; c0 = np.array([0, (cr_[:, 1].min() + cr_[:, 1].max()) / 2, ojo_[2] + .030]); r0 = np.array([np.abs(cr_[:, 0]).max(), (cr_[:, 1].max() - cr_[:, 1].min()) / 2, cr_[:, 2].max() - c0[2]])
     # uniforme: el cuerpo inflado, cae con física
     tg = C.grupo('helper-tights'); w = W[tg]; x = V[tg]; tr = w[:, [I_('pecho'), I_('vientre'), I_('pelvis')]].sum(1); br = w[:, [I_('brazoD'), I_('brazoI'), I_('antebrazoD'), I_('antebrazoI')]].sum(1); mu = w[:, [I_('musloD'), I_('musloI'), I_('piernaD'), I_('piernaI')]].sum(1); zc = H['pelvis'][2]; mn = abs(H['manoD'][0])
+    zr = H['piernaD'][2]; cin = lambda z, *k: np.max([np.exp(-((z - a) / .016) ** 2) for a in k], 0)     # dónde aprietan las correas: ahí la tela se recoge y encima hace bolsa
+    def camo(m): return m.nodo('ShaderNodeAttribute', attribute_name='camo').outputs['Color']
     def prenda(n, sel, infla, fijo, rig):
-        o, u = objeto(n, V, f, tg[sel]); grupos_peso(o, W, u); q, nn = co(o), nor(o); pon_co(o, q + nn * infla(q)[:, None]); subdiv(o, 2); q = co(o); q += nor(o) * (.0085 * ruido3(q, 11, 3) + .004 * ruido3(q, 26, 1))[:, None]; pon_co(o, q); o.data.materials.append(tela(n, uniforme_, [(0, 0, -9, .01)], 900, .92, .55, .7)); P[n] = o; return o, fijo(co(o)), rig
-    cam_ = prenda('camisa', ((tr > .5) & (x[:, 2] > zc - .06) | (br > .3)) & (x[:, 2] < hc + .03) & (np.abs(x[:, 0]) < mn - .012), lambda q: .012 + .012 * (np.abs(q[:, 0]) > .20) * np.clip((mn - .03 - np.abs(q[:, 0])) / .05, 0, 1), lambda q: np.maximum(np.clip((q[:, 2] - (hc - .02)) / .02, 0, 1) * (np.abs(q[:, 0]) < .1), np.clip((np.abs(q[:, 0]) - (mn - .045)) / .02, 0, 1)), 1.3)
-    pan = prenda('pantalon', ((mu > .4) | (w[:, I_('pelvis')] > .35)) & (x[:, 2] < zc + .09) & (x[:, 2] > .19), lambda q: .010 + .020 * np.clip((q[:, 2] - .20) / .08, 0, 1) * np.clip((zc - .02 - q[:, 2]) / .1, 0, 1), lambda q: np.maximum(np.clip((q[:, 2] - (zc + .04)) / .025, 0, 1), np.clip((.235 - q[:, 2]) / .02, 0, 1)), 1.6)
-    ch, _ = objeto('choque', V, f, C.grupo('body')); subdiv(ch, 1); coser([cam_, pan], ch, 12 if rapido else 34); bpy.data.objects.remove(ch)
-    if not rapido: subdiv(P['camisa'], 1); subdiv(P['pantalon'], 1)
+        o, u = objeto(n, V, f, tg[sel]); grupos_peso(o, W, u); q, nn = co(o), nor(o); pon_co(o, q + nn * infla(q)[:, None]); subdiv(o, 2); q = co(o); q += nor(o) * (.0100 * ruido3(q, 11, 3) + .005 * ruido3(q, 26, 1))[:, None]; pon_co(o, q); o.data.materials.append(tela(n, camo, [(0, 0, -9, .01)], 900, .92, .38, .7)); P[n] = o; return o, fijo(co(o)), rig
+    ent = lambda v, a, b: np.clip((v - a) / (b - a), 0, 1); yv_ = hc - .185
+    cam_ = prenda('camisa', ((tr > .5) & (x[:, 2] > zc - .06) | (br > .3)) & (x[:, 2] < hc + .03) & (np.abs(x[:, 0]) < mn - .012), lambda q: .013 + .016 * (np.abs(q[:, 0]) > .20) * ent(mn - np.abs(q[:, 0]), .03, .08) + .010 * ent(yv_ - .10 - q[:, 2], 0, .05) * ent(q[:, 2] - zc, .03, .07),
+        lambda q: np.max([np.clip((q[:, 2] - (hc - .02)) / .02, 0, 1) * (np.abs(q[:, 0]) < .1), np.clip((np.abs(q[:, 0]) - (mn - .045)) / .02, 0, 1), .8 * (np.abs(q[:, 0]) < .15) * (q[:, 2] > yv_ - .13), 1. * (q[:, 2] < zc + .055) * (np.abs(q[:, 0]) < .25)], 0), .75)
+    pan = prenda('pantalon', ((mu > .4) | (w[:, I_('pelvis')] > .35)) & (x[:, 2] < zc + .09) & (x[:, 2] > .19), lambda q: (.012 + .026 * ent(q[:, 2], .20, .28) * ent(zc - q[:, 2], .02, .12)) * (1 - .75 * cin(q[:, 2], zr + .058, zr - .040)),
+        lambda q: np.max([ent(q[:, 2], zc + .04, zc + .065), ent(.235 - q[:, 2], 0, .02), .9 * cin(q[:, 2], zr + .058, zr - .040)], 0), .9)
+    ch, _ = objeto('choque', V, f, C.grupo('body')); subdiv(ch, 1); coser([cam_, pan], ch, 14 if rapido else 34, .13); bpy.data.objects.remove(ch)
+    for k in ('camisa', 'pantalon'):
+        if not rapido: subdiv(P[k], 1)
+        a = P[k].data.attributes.new('camo', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.concatenate([camuflaje(co(P[k])), np.ones((len(P[k].data.vertices), 1), F)], 1).astype(F).ravel())
     # botas: el pie y la caña, más gordas, con suela
     F_ = np.where(((W[:13380, I_('pieD')] + W[:13380, I_('pieI')] > .35) | (V[:13380, 2] < .255)) & (V[:13380, 2] < .255))[0]; o, u = objeto('zapatos', V, f, F_); grupos_peso(o, W, u); q, nn = co(o), nor(o); pon_co(o, q + nn * .013); tapar(o); W3 = pesos_de(o); q3 = co(o); m = o.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = .0055; m = o.modifiers.new('l', 'SMOOTH'); m.factor = .6; m.iterations = 20; aplica(o); q = co(o); nn = nor(o)
     s_ = q[:, 2] < .034; q += nn * np.where(s_, .0095, .004)[:, None] ; cor = np.abs(((q[:, 2] - .085) / .017) % 1 - .5) < .20; ce = np.sign(q[:, 0]) * abs(H['pieD'][0]); q += nn * (.0032 * cor * (np.abs(q[:, 0] - ce * 1.12) < .024) * (nn[:, 1] < -.3) * (q[:, 2] > .08) * (q[:, 2] < .225))[:, None]; q += nn * (.004 * (np.abs(q[:, 2] - .236) < .012))[:, None]; q[:, 2] = np.where(q[:, 2] < .016, q[:, 2] * .25 + .001, q[:, 2]); pon_co(o, q)
@@ -172,7 +195,7 @@ def armar_soldado(rapido=False, tmp='/tmp/sold'):
     D = Cuerpo([P['camisa'], P['pantalon'], P['zapatos']]); Dc = Cuerpo([P['cuerpo']], .005, 1.2, hc); mat = pintado(); livianas = {}
     for n, (fn, (lo, hi), hu, tri, paso) in equipo(H, D, (c0, r0), dict(ojo=ojo_, cab=Dc)).items():
         v, t = mallar(fn, lo, hi, paso * (1.6 if rapido else 1)); o = malla(n, v, t, mat, True); m = fn(v.astype(F))[1]; nn = nor(o); fr = fn((v + nn * .004).astype(F))[0]; bor = np.clip((fr - .0030) / .0010, -1, 1) if len(v) else 0      # 1 en lo que sobresale
-        n1, n2, n3 = (K.fbm(v.astype(F), *a) for a in ((60, 4), (300, 3), (14, 4))); d1 = fn((v - nn * .004).astype(F))[0]; con = np.clip((d1 + .004) / .0016 - .15, 0, 1); fil = np.clip(con + (n2 - .5) * 1.2 + (n1 - .5) * 1.2 - .25, 0, 1); c = COL[m] * (1 + (n1 - .5) * .7)[:, None] * (1 + (n2 - .5) * .3)[:, None]; cl = COL[m] * 1.4 + .040; c += (cl - c) * (fil * np.where(m == LENTE, 0, .55))[:, None]; c += (np.array([.19, .155, .105]) - c) * (np.clip((n3 - .47) * 3.2, 0, 1) * np.where(m == LENTE, .10, np.where(m == BLANCO, .10, .20)))[:, None]
+        n1, n2, n3 = (K.fbm(v.astype(F), *a) for a in ((60, 4), (300, 3), (14, 4))); d1 = fn((v - nn * .004).astype(F))[0]; con = np.clip((d1 + .004) / .0016 - .15, 0, 1); fil = np.clip(con + (n2 - .5) * 1.2 + (n1 - .5) * 1.2 - .25, 0, 1); c = COL[m] * (1 + (n1 - .5) * .7)[:, None] * (1 + (n2 - .5) * .3)[:, None]; cl = COL[m] * 1.4 + .040; c += (cl - c) * (fil * np.where(m == LENTE, 0, .55))[:, None]; c += (np.array([.19, .155, .105]) - c) * (np.clip((n3 - .47) * 3.2, 0, 1) * np.where(m == LENTE, .10, np.where(m == BLANCO, .10, .20)))[:, None]; c = np.where((m == UNIF)[:, None], camuflaje(v) * (1 + (n2 - .5) * .5)[:, None] * (.80 + .25 * con)[:, None], c)
         if n[:3] == 'eq_': c *= (1 - .35 * np.clip((n1 - .52) * 6, 0, 1))[:, None]
         a = o.data.attributes.new('color', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.concatenate([np.clip(c, 0, 1), np.ones((len(v), 1))], 1).astype(F).ravel()); atr(o, 'rug', np.clip(RUG[m] + (n1 - .5) * .2 - fil * .08, .05, 1)); P[n] = o
         if not rapido: lv, lt = liviana(v, t, tri, tmp + n); b = malla('b_' + n, lv, lt, None, True); livianas[n] = (b, hu)

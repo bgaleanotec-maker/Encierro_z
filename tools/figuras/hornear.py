@@ -25,12 +25,12 @@ cu = P['cuerpo']; q = co(cu); w = pesos_de(cu); bra = w[:, [C.ORDEN.index(h) for
 es_cab = (np.abs(q[:, 0]) < .13) & (q[:, 2] > cl - .055); cabeza = {}; cuerpo_ = {}
 if modo == 'soldado':
     c = dejar(cu, es_cab & (q[:, 2] > cl - .03)); c.name = 'b_cara'; cuerpo_['cara'] = (bajar(c, 800), [cu], 1.25)
-    for k, t, e in (('camisa', 2500, 1.), ('pantalon', 2000, .85), ('zapatos', 1150, .8), ('guanteD', 1000, 1.25), ('guanteI', 1000, 1.25)): o = P[k].copy(); o.data = o.data.copy(); S.collection.objects.link(o); cuerpo_[k] = (bajar(o, t), [P[k]], e)
+    for k, t, e in (('camisa', 3000, 1.), ('pantalon', 2700, .95), ('zapatos', 1150, .8), ('guanteD', 1000, 1.25), ('guanteI', 1000, 1.25)): o = P[k].copy(); o.data = o.data.copy(); S.collection.objects.link(o); cuerpo_[k] = (bajar(o, t), [P[k]], e)
     for k, (o, hu) in LIV.items():
         o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
         if hu: g_ = o.vertex_groups.new(name=hu); g_.add(list(range(len(o.data.vertices))), 1, 'REPLACE')
         else: # las franjas siguen a la tela que tienen debajo
-            from scipy.spatial import cKDTree; pr = P['camisa' if k == 'eq_cuerpo' else 'pantalon']; ww = pesos_de(pr)[cKDTree(co(pr)).query(co(o))[1]]; grupos_peso(o, ww, np.arange(len(ww)))
+            from scipy.spatial import cKDTree; pr = P['camisa' if k in ('eq_cuerpo', 'bolsillosB') else 'pantalon']; ww = pesos_de(pr)[cKDTree(co(pr)).query(co(o))[1]]; grupos_peso(o, ww, np.arange(len(ww)))
             if k == 'eq_cuerpo': z = co(o); vg = o.vertex_groups['pecho']; [g_.remove(np.where(np.abs(z[:, 0]) < .14)[0].tolist()) for g_ in o.vertex_groups]; vg.add(np.where(np.abs(z[:, 0]) < .14)[0].tolist(), 1, 'REPLACE')
         cuerpo_[k] = (o, [P[k]], {'casco': 1.5, 'eq_casco': 1., 'chaleco': 1.15, 'eq_cuerpo': .9, 'eq_piernas': .7}.get(k, .9))
     o, b = Sd.rifle(P, H, bajar); cuerpo_['arma'] = (b, [o], 1.2)
