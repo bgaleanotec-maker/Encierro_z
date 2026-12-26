@@ -54,7 +54,14 @@ function estilos() {
 .tnd-item p{margin:0;font-size:14px;line-height:1.35;color:var(--suave,#c9cdd0)}
 .tnd-item small{font-size:12.5px;opacity:.8}
 .tnd-ref{font-style:italic}
-.tnd-item .btn{min-height:44px}
+.tnd-item .btn{min-height:44px;margin-top:auto}
+.tnd-uno{grid-template-columns:1fr!important}
+.tnd-pase{position:relative;padding-left:92px;border-color:rgba(255,181,46,.6);background:linear-gradient(100deg,rgba(255,181,46,.16),rgba(10,12,14,.55) 60%)}
+.tnd-pase .tnd-ico{position:absolute;left:14px;top:14px;width:62px;height:62px}
+.tnd-ico{width:56px;height:56px;fill:none;stroke:#ffb52e;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.tnd-vista{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#0b0e0f}
+.tnd-sec{margin:10px 0 0;font-size:19px;font-weight:900}
+.tnd-secx{margin:-6px 0 0!important;font-size:14px;color:var(--suave,#c9cdd0)}
 .tnd-legal{font-size:12.5px!important;opacity:.85}
 .tnd-msg{position:sticky;top:0;z-index:1;margin:0;padding:9px 12px;border-radius:12px;font-size:14.5px;line-height:1.35;font-weight:700;color:#d6f5de;background:#17341f;border:1px solid #2f6b40}
 .tnd-msg:empty{display:none}
@@ -90,6 +97,26 @@ function textoDura(id) {
 // Cómo se cobra el Pase (un solo pago o renovación): sale de plan.renovable en cobro-config.js.
 function textoCobroPase() { return t(Cuenta.CATALOGO[Cuenta.ID_PASE].renovable ? 'tienda.pase.renueva' : 'tienda.pase.unPago', { dur: durPase() }); }
 function precioDe(id) { return precios.get(id) || { texto: '—', fuente: null }; }
+// ---------------------------------------------------------------- cómo se ve cada cosa
+// Los aspectos, con una foto del arma de verdad; los sellos, con su propio dibujo y tu nombre; lo de Zombis, con un ícono.
+const ICONOS = {
+  municion_ilimitada: '<path d="M18 52V30q0-9 4-14 4 5 4 14v22zM32 52V30q0-9 4-14 4 5 4 14v22z"/><path d="M46 38h14M53 31v14"/>',
+  kit_supervivencia: '<rect x="10" y="24" width="52" height="32" rx="4"/><path d="M27 24v-6h18v6M36 32v16M28 40h16"/>',
+  pase_encierro: '<path d="M36 8a28 28 0 0 1 24 14M64 36a28 28 0 0 1-14 24M36 64a28 28 0 0 1-24-14M8 36a28 28 0 0 1 14-24"/><path d="M26 44l10-9 10 9M26 33l10-9 10 9"/>',
+};
+export function imagenDe(id) { return Cuenta.CATALOGO[id].cosmetico && !Cuenta.CATALOGO[id].sello ? `modelos/tienda/${id}.webp` : ''; }
+function vista(id) {
+  const p = Cuenta.CATALOGO[id];
+  if (p.sello) return `<canvas class="tnd-vista" width="480" height="270" data-sello="${esc(p.sello)}" aria-hidden="true"></canvas>`;
+  if (imagenDe(id)) return `<img class="tnd-vista" src="${imagenDe(id)}" width="480" height="270" alt="" loading="lazy">`;
+  return ICONOS[id] ? `<svg class="tnd-ico" viewBox="0 0 72 72" aria-hidden="true">${ICONOS[id]}</svg>` : '';
+}
+function pintarSellos() {
+  const l = cuerpo && cuerpo.querySelectorAll ? cuerpo.querySelectorAll('canvas[data-sello]') : [];
+  if (!l.length) return;
+  import('./modos/sello.js').then((m) => { for (const cv of l) { const c = cv.getContext && cv.getContext('2d'); if (c) { c.clearRect(0, 0, 480, 270); m.dibujar(c, 480, 270, 1.55, { id: cv.dataset.sello, nombre: Cuenta.getPlayer().nombre || t('nombre.defecto'), mio: false }); } } }).catch(() => {});
+}
+
 function finoPuntero() { try { return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches); } catch (e) { return false; } }
 function enfocar(sel) {
   if (!capa || !finoPuntero()) return;
@@ -150,7 +177,7 @@ function htmlItem(id) {
   const ref = pr.fuente === 'referencia' ? `<small class="tnd-ref">${esc(t('tienda.referencia'))}</small>` : '';
   const pg = pr.pruebaGratis ? `<small>${esc(t('tienda.pruebaPlay'))}</small>` : '';
   const ver = Cuenta.CATALOGO[id].sello ? `<button class="btn texto" data-acc="ver-sello" data-id="${id}">${esc(t('tienda.selloVer'))}</button>` : '';
-  return `<li class="tnd-item${enfoque === id ? ' enfoque' : ''}" data-item="${id}">` +
+  return `<li class="tnd-item${enfoque === id ? ' enfoque' : ''}${id === Cuenta.ID_PASE ? ' tnd-pase' : ''}" data-item="${id}">` + vista(id) +
     `<div class="tnd-fila"><b>${esc(nombreProd(id))}</b><span class="tnd-precio">${esc(pr.texto)}</span></div>${ref}` +
     `<p>${esc(textoDa(id))}</p><small>${esc(textoDura(id))}</small>${pg}${ver}${botonCompra(id)}</li>`;
 }
@@ -180,12 +207,21 @@ function pintar() {
     htmlAviso() +
     `<p class="tnd-estado">${esc(textoEstado())}</p>` +
     `<ul class="tnd-activos" aria-live="off">${htmlActivos()}</ul>` +
-    `<ul class="tnd-lista">${Cuenta.ORDEN_TIENDA.map(htmlItem).join('')}</ul>` +
+    secciones() +
     `<p class="tnd-legal">${esc(t('tienda.ventajasNota'))}</p>` +
     `<p class="tnd-legal">${esc(t('tienda.legal', { pase: textoCobroPase() }))}</p>` +
     `<div class="tnd-acciones">${restaurar}${gestionar}</div>` +
     `<button class="btn secundario grande" data-acc="cerrar">${esc(t('tienda.cerrar'))}</button>` +
     (dialogo ? htmlDialogo() : '');
+  pintarSellos();
+}
+
+// El Pase arriba; después lo que se ve en Guerra y lo que ayuda en Zombis, cada cosa en su grupo.
+function secciones() {
+  const l = Cuenta.ORDEN_TIENDA, es = (id) => { const p = Cuenta.CATALOGO[id]; return p.tipo === 'suscripcion' ? 'pase' : p.cosmetico ? 'guerra' : 'zombis'; };
+  const grupo = (g) => l.filter((id) => es(id) === g).map(htmlItem).join('');
+  const parte = (g) => { const x = grupo(g); return x ? `<h3 class="tnd-sec" id="tnd-${g}">${esc(t('tienda.para.' + g))}</h3><p class="tnd-secx">${esc(t('tienda.para.' + g + '.x'))}</p><ul class="tnd-lista">${x}</ul>` : ''; };
+  return `<ul class="tnd-lista tnd-uno">${grupo('pase')}</ul>` + parte('guerra') + parte('zombis');
 }
 
 function htmlDialogo() {
@@ -288,6 +324,8 @@ export function abrir(opts = {}) {
   abierta = true;
   capa.hidden = false;
   pintar();
+  const a = opts.seccion ? $('tnd-' + opts.seccion) : enfoque && enfoque !== Cuenta.ID_PASE && cuerpo.querySelector ? cuerpo.querySelector(`[data-item="${enfoque}"]`) : null;
+  if (a && a.scrollIntoView) a.scrollIntoView({ block: 'start' }); else cuerpo.scrollTop = 0;
   enfocar('.tnd-x');
   if (prov && prov.motivo === 'sin-conexion') conectar(); else recargarPrecios();
 }
@@ -299,7 +337,46 @@ export function cerrar() {
   capa.hidden = true;
   if (pausadaPorTienda && G.estado === 'pausa') seguir();
   pausadaPorTienda = false;
+  if (avisarCierre) avisarCierre();
 }
+let avisarCierre = null;
+/** fn(): al cerrar la tienda (la sala vuelve a pintar tu estilo). */
+export function alCerrar(fn) { avisarCierre = fn; }
+
+// ---------------------------------------------------------------- Guerra: tu estilo en la sala y la tarjeta del final
+/** Lo que llevas puesto, para la sala de Guerra: { texto, abrir }. */
+export function estilo() {
+  if (!capa) return null;
+  const a = Cuenta.aspectos(), s = Cuenta.selloComprado();
+  return { texto: `${a.puesto ? nombreProd(a.puesto) : t('fg.sinAspecto')} · ${s ? nombreProd(s) : t('fg.selloCerco')}`, abrir: () => abrir({ seccion: 'guerra' }) };
+}
+const CLAVE_OFERTA = 'sv.oferta.v1';
+function leerOferta() { try { return Object.assign({ p: 0, n: 0, no: 0 }, JSON.parse(localStorage.getItem(CLAVE_OFERTA) || '{}')); } catch (e) { return { p: 0, n: 0, no: 0 }; } }
+function guardarOferta(o) { try { localStorage.setItem(CLAVE_OFERTA, JSON.stringify(o)); } catch (e) { /* nada */ } }
+/**
+ * Al terminar una partida de Guerra: una sola cosa para mostrar debajo de «Revancha», o null. Reglas: nunca en la primera,
+ * como mucho en una de cada dos partidas (una de cada seis si ya dijo «ahora no» tres veces seguidas), solo si se puede
+ * comprar de verdad, con su precio, y nada de lo que ya tiene. Sin plazos ni descuentos inventados.
+ */
+export function ofertaGuerra(st) {
+  if (!capa || !prov || !prov.puedeComprar || !['ultimo', 'limite', 'tiempo'].includes(st.razon)) return null;
+  const o = leerOferta(); o.p++; guardarOferta(o);
+  if (o.p < 2 || o.p % (o.no >= 3 ? 6 : 2)) return null;
+  const mios = Cuenta.aspectos().comprados, se = Cuenta.ORDEN_TIENDA.filter((id) => Cuenta.CATALOGO[id].cosmetico && !mios.includes(id));
+  const sellos = se.filter((id) => Cuenta.CATALOGO[id].sello), pieles = se.filter((id) => !Cuenta.CATALOGO[id].sello);
+  const suyo = st.sello && !st.sello.mio ? sellos.find((id) => Cuenta.CATALOGO[id].sello === st.sello.id) : null; // me acaban de firmar con este
+  const turno = [sellos[o.n % (sellos.length || 1)], pieles[o.n % (pieles.length || 1)], Cuenta.isPremium() || Cuenta.sinCobro() ? null : Cuenta.ID_PASE].filter(Boolean);
+  const id = suyo || turno[o.n % (turno.length || 1)], pr = id && precioDe(id);
+  if (!id || !pr || pr.fuente === null) return null;
+  o.n++; guardarOferta(o);
+  const p = Cuenta.CATALOGO[id], yo = Cuenta.getPlayer().nombre || t('nombre.defecto');
+  return {
+    id, precio: pr.texto, sello: p.sello || (id === Cuenta.ID_PASE ? 'cerco' : ''), imagen: imagenDe(id), nombre: suyo ? st.sello.nombre : yo,
+    titulo: suyo ? t('fg.oferta.suyo', { jugador: st.sello.nombre, producto: nombreProd(id) }) : t(id === Cuenta.ID_PASE ? 'fg.oferta.pase' : p.sello ? 'fg.oferta.sello' : 'fg.oferta.aspecto', { producto: nombreProd(id) }),
+  };
+}
+export function verOferta(f) { const o = leerOferta(); o.no = 0; guardarOferta(o); abrir({ enfoque: f.id }); }
+export function cerrarOferta() { const o = leerOferta(); o.no++; guardarOferta(o); }
 
 export function estaAbierta() { return abierta; }
 

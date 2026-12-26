@@ -67,6 +67,7 @@ export const v = {
   base: [0, 0],     // equipos: bajas de quienes ya habían salido cuando volví de recargar
   marcador: null,   // equipos: bajas [azul, rojo] que mandó el anfitrión al terminar
   cierre: 0, cierreRazon: '', // la partida ya se decidió: termina en este momento (performance.now; lo lleva el anfitrión)
+  rango: null,      // lo que subió mi rango al terminar (rango.js)
   partida: 0,       // número de esta partida (lo pone el anfitrión)
   rotas: 0,         // cosas de la arena ya rotas, un bit por cada una
   ultimaZona: '',   // dónde me dieron el último golpe
@@ -1067,7 +1068,7 @@ function terminarPartida(razon) {
 
 function finalizar(razon, tabla, eq, serie) {
   if (v.terminado) return;
-  v.terminado = true; v.cierre = 0;
+  v.terminado = true; v.rango = null; v.cierre = 0;
   v.razon = razon;
   v.tabla = tabla.filter((r) => r && typeof r === 'object').slice(0, 8).map((r) => ({
     id: String(r.id), nombre: String(r.nombre || '').slice(0, 24), frags: r.frags | 0, muertes: r.muertes | 0, equipo: r.equipo | 0,
@@ -1075,6 +1076,9 @@ function finalizar(razon, tabla, eq, serie) {
   }));
   v.marcador = Array.isArray(eq) && eq.length === 2 ? [eq[0] | 0, eq[1] | 0] : null; // sin él (versión anterior): se suma la tabla
   if (serie) Duelo.ponerSerie(coop.codigo, serie); else anotarSerie();
+  if (['ultimo', 'limite', 'tiempo'].includes(v.razon) && v.tabla.length > 1) { // el rango sube jugando, gane o pierda
+    const r = resumen(); v.rango = Rango.sumar({ gano: !!(r.sello && r.sello.mio), empate: !r.sello, bajas: v.yo.frags, cabezas: Duelo.hechos.cabezas });
+  }
   H.hudReaparicion(null);
   escenaFinal();
   if (v.cuarto) Cuarto.limpiar(); // panel, poses y detección de personas: no siguen debajo del resultado
@@ -1098,7 +1102,7 @@ function escenaFinal() {
 
 function resumen() {
   const tabla = v.tabla || tablaLocal();
-  const r = { versus: true, modo: v.infeccion ? 'infeccion' : v.modo, tabla, yo: coop.myId, razon: v.razon, vidas: v.vidas, pen: v.pen };
+  const r = { versus: true, modo: v.infeccion ? 'infeccion' : v.modo, tabla, yo: coop.myId, razon: v.razon, vidas: v.vidas, pen: v.pen, hechos: Object.assign({}, Duelo.hechos), rango: v.rango };
   if (v.modo === 'equipos') {
     let tot = v.marcador;
     if (!tot) { tot = [0, 0]; for (const f of tabla) tot[f.equipo | 0] += f.frags; }
