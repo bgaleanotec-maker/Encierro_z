@@ -2,18 +2,20 @@
 // permisos explicados y medición del tiempo hasta el primer disparo. Todo local, sin servidor.
 // Se engancha sin tocar el núcleo del juego: envuelve G.ui.fin, mira el estado del juego cada 250 ms
 // (barato) y agrega un oyente propio a la sesión de red para saludar con el id anónimo.
-import { G } from '../game.js';
+import { G, ponerAyuda } from '../game.js';
 import * as Co from '../coop.js';
 import * as net from '../net.js';
 import * as Esc from '../escenarios.js';
 import * as H from '../hud.js';
+import * as Guia from '../guia.js';
 import { avisoGlobal } from '../hud.js';
 import { settings } from '../settings.js';
-import { idParaAmigos } from './almacen.js';
+import { idParaAmigos, leer, escribir } from './almacen.js';
 import { t } from '../i18n.js';
 import { esInvitadoWeb } from '../acceso.js';
 import * as Lobby from '../lobby.js';
 import * as TiendaUI from '../tienda-ui.js';
+import * as ModosUI from '../modos-ui.js';
 import { estilos } from './estilos.js';
 import * as Reto from './reto-diario.js';
 import * as Inv from './invitaciones.js';
@@ -41,7 +43,8 @@ function repintarSala() { if (G.estado === 'titulo') try { Lobby.pintarSala(); }
 export function cargarCarrera() {
   return import('../carrera/index.js').then((m) => {
     Carr = m;
-    m.preparar({ tienda: esInvitadoWeb() ? null : () => TiendaUI.abrir(), cambio: () => { saludar(); repintarSala(); } });
+    m.preparar({ tienda: esInvitadoWeb() ? null : () => TiendaUI.abrir(), cambio: () => { saludar(); repintarSala(); }, finde: crearFinde, trasTienda: TiendaUI.repintar, cerrarTienda: TiendaUI.cerrar });
+    if (m.lleva()) { TiendaUI.ganable.html = m.htmlTienda; ModosUI.evento.linea = m.lineaFinde; ModosUI.evento.tocar = m.tocarFinde; ModosUI.repintar(); TiendaUI.repintar(); }
     for (const [k, r] of crudas) tarjetas.set(k, m.leerTarjeta(r));
     Lobby.adornos.jugador = (p) => m.insigniaDe(p.yo ? m.leerTarjeta(m.miTarjeta()) : tarjetas.get(String(p.id)));
     if (m.lleva()) Post.extra.titulo = m.chip, Post.extra.alTocar = m.abrir;
@@ -52,13 +55,31 @@ export function cargarCarrera() {
   }).catch((e) => { console.error(e); return null; });
 }
 
+// Fin de semana de Guerra: la sala nace con esas reglas y, al volver al menú, las tuyas quedan como estaban.
+const CLAVE_ANTES = 'sv.sala.antes.v1';
+function crearFinde(reglas) {
+  if (!leer(CLAVE_ANTES, null)) { const { vidas, tiempo, mixto, reglas: r } = Lobby.opcionesSala; escribir(CLAVE_ANTES, { vidas, tiempo, mixto, reglas: r }); }
+  porVolver = -4; // un segundo para que la sala alcance a abrir
+  ModosUI.crearGuerra(reglas);
+}
+let porVolver = 0;
+function devolverReglas() {
+  const tit = document.getElementById('pTitulo');
+  if (G.estado !== 'titulo' || sesion || !tit || tit.hidden) return;
+  if (++porVolver < 1) return;
+  porVolver = 0;
+  const a = leer(CLAVE_ANTES, null);
+  if (!a) return;
+  escribir(CLAVE_ANTES, null); Lobby.elegir(a);
+}
+
 /** Lo que la carrera necesita saber de una partida (ver aporte() en carrera/calculo.js). */
 export function datosCarrera(st, res, retoDelDia) {
   const d = { modo: 'zombis', completa: res.duracion >= 45, gano: false, bajas: res.bajas, porArma: res.bajasPorArma, oleada: res.oleada, esc: res.esc, seguida: false, duracion: res.duracion, retoDelDia };
   if (st && st.reto) return Object.assign(d, { modo: st.papel === 'graba' ? 'graba' : 'reto', gano: !!st.gane, bajas: st.yo | 0, porArma: st.porArma || {} });
   if (!st || !st.versus) return d;
   const mio = (st.tabla || []).find((x) => x.id === st.yo) || {}, decidida = ['ultimo', 'limite', 'tiempo'].includes(st.razon);
-  Object.assign(d, { modo: 'guerra', completa: d.completa || decidida, gano: decidida && (st.titulo === 'vs.ganaste' || st.titulo === 'vs.ganoTuEquipo'), bajas: mio.frags | 0, guerra: st.rango ? st.rango.sumo : 0 });
+  Object.assign(d, { reglas: { vidas: st.vidas, mixto: !!Co.coop.mixto, tiempo: Co.coop.tiempo }, modo: 'guerra', completa: d.completa || decidida, gano: decidida && (st.titulo === 'vs.ganaste' || st.titulo === 'vs.ganoTuEquipo'), bajas: mio.frags | 0, guerra: st.rango ? st.rango.sumo : 0 });
   d.seguida = d.completa && salaAnterior === sesion && !!sesion;
   if (d.completa) salaAnterior = sesion;
   return d;
@@ -88,11 +109,13 @@ function vigilarSesion() {
 // ---------------------------------------------------------------- seguimiento de la partida
 function armaActual() { const w = G.inv && G.inv[G.cur]; return (w && w.def && w.def.id) || ''; }
 
+const zombisSolo = () => !G.modo && !G.coop && !Co.activo() && !Guia.guia.activa;
 function empezarPartida() {
   partida.activa = true; partida.inicio = Date.now(); partida.bajasPorArma = {}; partida.ultBajas = G.bajas | 0;
   partida.esc = Esc.idActual(); partida.sala = Co.activo(); partida.jugadores = Co.total(); partida.peers = new Set();
   partida.nombres = new Map(); partida.avisado = false; partida.oleada = 0;
   Met.sumar('partidas');
+  if (Carr && zombisSolo() && Carr.Ayuda.toca()) { ponerAyuda(); avisoGlobal(t('ayuda.empieza'), 4200); }
   if (partida.sala) Met.sumar('partidasSala');
   // Quien entra por un enlace no ve el tutorial de tarjetas: una pista corta en el HUD.
   if (!settings.tutorialVisto) setTimeout(() => { if (G.estado === 'juego') H.hudAviso(t('crec.coach'), 5000); }, 400);
@@ -135,6 +158,7 @@ export function tic() {
     if (ms > 0) Met.ttfs(ms, porEnlace);
   }
   if (e === 'titulo' && estadoPrevio !== 'titulo') Post.pintarTitulo();
+  if (e === 'titulo') devolverReglas();
   estadoPrevio = e;
 }
 
@@ -150,6 +174,7 @@ export function alFin(st) {
   seguirPartida();
   partida.activa = false;
   const res = resumen();
+  if (Carr && zombisSolo() && !(st && (st.versus || st.reto))) Carr.Ayuda.anotar(res);
   const reto = Reto.registrarPartida(res);
   let premio = null, amigos = null;
   if (partida.sala) {

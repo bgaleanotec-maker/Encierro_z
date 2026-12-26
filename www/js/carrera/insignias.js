@@ -1,7 +1,7 @@
 // Dibujos de la carrera: la medalla de cada mes (SVG hecho aquí, sin imágenes que descargar) y la insignia de rango de
 // modos/rango.js puesta como imagen, para usarla dentro de una lista.
 import { insignia } from '../modos/rango.js';
-const METAL = [null, ['#e0a070', '#7d4a27'], ['#e8edf0', '#7c878e'], ['#ffe08a', '#a8741a']]; // bronce, plata, oro
+export const METAL = [null, ['#e0a070', '#7d4a27'], ['#e8edf0', '#7c878e'], ['#ffe08a', '#a8741a']]; // bronce, plata, oro
 
 const hechas = [];
 /** Insignia del rango n (0 a 7). */
@@ -14,7 +14,7 @@ export function rango(n, px = 28) {
 }
 
 // Un dibujo por mes, en un cuadro de 24: cosas del encierro.
-const MES = [
+export const MES = [
   'M7 11V8a5 5 0 0 1 10 0v3h1.5v9h-13v-9zm2.5 0h5V8a2.5 2.5 0 0 0-5 0z', // enero: candado
   'M12 20.5C5 15.5 3.5 12 3.5 9A4.3 4.3 0 0 1 12 7.5 4.3 4.3 0 0 1 20.5 9c0 3-1.5 6.5-8.5 11.5z', // febrero: corazón
   'M13.5 2L5 13.5h5.5L9.5 22 19 9.5h-6z', // marzo: rayo

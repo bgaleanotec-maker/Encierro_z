@@ -48,11 +48,34 @@ export function proximas(hoy) {
 }
 export function ultimoDia(hoy) { const [a, m] = hoy.split('-').map(Number); return new Date(Date.UTC(a, m, 0, 12)).toISOString().slice(0, 10); }
 
+// ---------------------------------------------------------------- fin de semana de Guerra
+// Uno al mes, de viernes a domingo: el primer viernes desde el 15. Sale de la fecha, igual en todos los celulares. Las
+// reglas son opciones que la sala ya tiene y que sirven con dos jugadores, así nadie necesita el Pase para jugarlo.
+export const REGLAS_FINDE = { una: { vidas: 1, tiempo: 300, mixto: false }, zombis: { vidas: 3, tiempo: 300, mixto: true }, relampago: { vidas: 0, tiempo: 180, mixto: false } };
+export const MISION_FINDE = { id: 'f', bloque: 9, dia: 1, k: 'finde', n: 2 }; // vale como una misión más del mes: nunca hace falta para el oro
+/** { ini, fin, regla } del mes 'AAAA-MM' (viernes y domingo). */
+export function finde(mes) {
+  const [a, m] = mes.split('-').map(Number), sem = new Date(Date.UTC(a, m - 1, 15, 12)).getUTCDay(), ini = `${mes}-${String(15 + (5 - sem + 7) % 7).padStart(2, '0')}`;
+  return { ini, fin: sumarDias(ini, 2), regla: Object.keys(REGLAS_FINDE)[(a * 12 + m + 2) % 3] };
+}
+/** El que está en curso o el próximo. activo: es hoy. cerca: es esta semana (se anuncia desde el lunes). */
+export function findeProximo(hoy) {
+  let f = finde(hoy.slice(0, 7));
+  if (hoy > f.fin) f = finde(sumarDias(ultimoDia(hoy), 1).slice(0, 7));
+  return { ...f, activo: hoy >= f.ini && hoy <= f.fin, cerca: hoy >= sumarDias(f.ini, -4) && hoy <= f.fin };
+}
+/** ¿Esta partida se jugó con las reglas de este fin de semana? r: { vidas, tiempo, mixto } de la sala. */
+export function esDelFinde(hoy, r) {
+  const f = findeProximo(hoy);
+  if (!f.activo || !r) return false;
+  return f.regla === 'una' ? r.vidas === 1 : f.regla === 'zombis' ? !!r.mixto : r.tiempo === REGLAS_FINDE.relampago.tiempo;
+}
+
 const esGuerra = (d) => d.modo === 'guerra', combate = (d) => d.modo === 'guerra' || d.modo === 'reto' || d.modo === 'graba';
 
 /**
  * Cuánto suma una partida a una misión.
- * d: { modo: 'guerra' | 'zombis' | 'reto' (jugó el de un amigo) | 'graba' (dejó uno), completa, gano, bajas, porArma: {id: n}, oleada, esc, seguida, duracion }
+ * d: { modo: 'guerra' | 'zombis' | 'reto' (jugó el de un amigo) | 'graba' (dejó uno), completa, gano, bajas, porArma: {id: n}, oleada, esc, seguida, duracion, finde: true si fue con las reglas del fin de semana de Guerra }
  */
 export function aporte(m, d) {
   const arma = (id) => Math.min(d.bajas | 0, ((d.porArma || {})[id]) | 0);
@@ -66,6 +89,7 @@ export function aporte(m, d) {
     case 'bajasZ': return d.modo === 'zombis' ? d.bajas | 0 : 0;
     case 'oleadas': return d.modo === 'zombis' ? d.oleada | 0 : 0;
     case 'pistolaZ': return d.modo === 'zombis' ? arma('pistola') : 0;
+    case 'finde': return esGuerra(d) && d.completa && d.finde ? 1 : 0;
     case 'lugar': return d.modo === 'zombis' && d.esc === m.esc ? d.bajas | 0 : 0;
     default: return 0;
   }
@@ -96,13 +120,13 @@ export function sanear(x) {
   e.cumplidas = n(o.cumplidas, 99999);
   if (/^\d{4}-\d\d$/.test(o.mes)) e.mes = o.mes;
   if (/^\d{4}-\d\d-\d\d$/.test(o.ultima)) e.ultima = o.ultima;
-  if (o.prog && typeof o.prog === 'object') for (const k of Object.keys(o.prog)) if (/^[0-3]\.[0-2]$/.test(k)) e.prog[k] = n(o.prog[k], 9999);
+  if (o.prog && typeof o.prog === 'object') for (const k of Object.keys(o.prog)) if (/^([0-3]\.[0-2]|f)$/.test(k)) e.prog[k] = n(o.prog[k], 9999);
   if (o.medallas && typeof o.medallas === 'object') for (const k of Object.keys(o.medallas)) if (/^\d{4}-(0[1-9]|1[0-2])$/.test(k)) { const v = Math.min(3, n(o.medallas[k], 3)); if (v) e.medallas[k] = v; }
   if (e.medallas[o.luce]) e.luce = o.luce;
   return e;
 }
 
-export function hechas(e, mes) { return e.mes === mes ? misionesDe(mes).filter((m) => (e.prog[m.id] | 0) >= m.n).length : 0; }
+export function hechas(e, mes) { return e.mes === mes ? [...misionesDe(mes), MISION_FINDE].filter((m) => (e.prog[m.id] | 0) >= m.n).length : 0; }
 export function medallaPor(n) { return MEDALLAS.filter((x) => n >= x).length; } // 0 ninguna, 1 bronce, 2 plata, 3 oro
 export function diasEntre(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
 
@@ -115,7 +139,7 @@ export function aplicar(estado, d, hoy) {
   // Volver después de unos días se premia; no volver no quita nada.
   if (base && e.ultima && diasEntre(e.ultima, hoy) >= DIAS_VUELTA) renglones.push({ k: 'vuelta', n: base });
   const avances = []; let premios = 0;
-  for (const m of abiertas(hoy)) {
+  for (const m of [...abiertas(hoy), MISION_FINDE]) {
     const v = e.prog[m.id] | 0;
     if (v >= m.n) continue;
     const a = aporte(m, d);
