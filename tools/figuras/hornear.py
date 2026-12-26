@@ -23,7 +23,7 @@ for k, t, e in (('ojo_l', 90, 2.6), ('ojo_r', 90, 2.6), ('dientes_a', 150, 2.6),
     o = P[k].copy(); o.data = o.data.copy(); S.collection.objects.link(o)
     if k[:3] == 'ojo': z = co(o); cortar(o, z[:, 1] > z[:, 1].mean() + .002)
     cabeza[k] = (bajar(o, t), [P[k]], e)
-r = random.Random(4); quien = otra or 'caminante'; cabello(P, V, f, g, W, H, quien, r, False, 330 if quien != 'vieja' else 420, 3.4, 4, 'peloB') if quien != 'bruto' else None
+r = random.Random(4); quien = otra or 'caminante'; cabello(P, V, f, g, W, H, quien, r, False, 330 if quien != 'vieja' else 440, 3.4 if quien != 'vieja' else 6.2, 4, 'peloB') if quien != 'bruto' else None
 if modo == 'cuerpo':
     c = dejar(cu, (~es_cab) & ((np.abs(q[:, 0]) > .30) | (q[:, 2] < 1.0) | (bra < .3))); cuerpo_['piel'] = (bajar(c, 3000), [cu], 1.35)
     for k, t, e in (('camisa', 3700, 1.), ('pantalon', 2300, .92), ('zapatos', 620, .8)): o = P[k].copy(); o.data = o.data.copy(); S.collection.objects.link(o); cuerpo_[k] = (bajar(o, t), [P[k]], e)
@@ -74,9 +74,11 @@ def area_uv(o):
     for p in o.data.polygons: q_ = u_[list(p.loop_indices)]; a2 += abs(np.sum(q_[:, 0] * np.roll(q_[:, 1], -1) - q_[:, 1] * np.roll(q_[:, 0], -1))) / 2
     return u_, math.sqrt(a2 / a3)
 for k, (o, _, e) in B.items(): u_, d = area_uv(o); u_ = u_ * e / d; o.data.uv_layers['uv'].data.foreach_set('uv', u_.ravel().astype(np.float32))
+# primero las islas separadas entre sí: el acomodo final junta lo que se monte (hace falta para las mechas) y mezclaría dientes con cara
+activo(L_); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=False, merge_overlap=False, margin_method='FRACTION', margin=.0035, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT')
 if 'peloB' in P: # las mechas comparten seis tiras de textura
     o = P['peloB']; n = len(o.data.vertices) // 8; uv = o.data.uv_layers.new(name='uv'); u_ = np.zeros((len(o.data.loops), 2), np.float32); lv = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', lv)
-    h = (lv // 8) % 6; j = (lv % 8) // 2; s_ = lv % 2; u_[:, 0] = 3 + h * .06 + s_ * .035; u_[:, 1] = j / 3 * .22; uv.data.foreach_set('uv', u_.ravel()); B['pelo'] = (o, None, 1.); L_.append(o)
+    h = (lv // 8) % 6; j = (lv % 8) // 2; s_ = lv % 2; u_[:, 0] = 30 + h * .06 + s_ * .035; u_[:, 1] = j / 3 * .22; uv.data.foreach_set('uv', u_.ravel()); B['pelo'] = (o, None, 1.); L_.append(o)
 activo(L_); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, scale=True, merge_overlap=True, margin_method='FRACTION', margin=.0035, shape_method='CONCAVE'); bpy.ops.object.mode_set(mode='OBJECT')
 print('UV', {k: round(area_uv(o)[1] * LADO / 100, 2) for k, (o, _, _) in B.items()}, 'px/cm', flush=True)
 # ---- horneado

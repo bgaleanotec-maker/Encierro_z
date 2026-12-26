@@ -7,5 +7,5 @@ def cielo_(D, ruido3, suave):
     import ficha_niebla as N; a = N.LUNA; N.LUNA = LUNA
     try: return _c(D, ruido3, suave)
     finally: N.LUNA = a
-EXPO = dict(A=3.3, C=1.1); CALIDAD = (72, 58, 60)
+EXPO = dict(A=3.3, C=1.1); CALIDAD = (80, 70, 74)
 JUEGO = dict(tinte=(0.58, 0.64, 0.78), linterna=dict(color=(1.0, .95, .86), fuerza=.6, ancho=.38), bruma=.55, tiro=.9, brazo=2.2, niebla=dict(dens=.022), vel=1, libre=None)

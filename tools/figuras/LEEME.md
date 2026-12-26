@@ -7,8 +7,9 @@ export MPFB2=/ruta/anny/data/mpfb2          # carpeta del paquete anny de PyPI (
 python ver.py caminante franela v.png cuerpo,cara 24        # mirar
 python hornear.py /tmp/za cuerpo                            # cuerpo, cabeza y ropas (con --rapido, borrador)
 python hornear.py /tmp/zv cabeza vieja                      # segunda cabeza
+python desgaste.py /tmp/za /tmp/zc                          # mugre, pliegues y salpicaduras de la ropa (segundos, sin volver a hornear); empacar desde /tmp/zc
 # textura a AVIF y un solo archivo (tools/armas3d/empacar-personaje.mjs, necesita sus paquetes de Node)
-node ../armas3d/empacar-personaje.mjs zombi.glb /tmp/za cabezaB=/tmp/zv
+node ../armas3d/empacar-personaje.mjs zombi.glb /tmp/zc cabezaB=/tmp/zv
 # fotos de respaldo, sacadas del juego ya con el modelo nuevo
 node ../armas3d/fotos.mjs <x.js> <@napi-rs/canvas> /tmp/fotos && python fotos.py /tmp/fotos ../../www/modelos/fotos
 ```
