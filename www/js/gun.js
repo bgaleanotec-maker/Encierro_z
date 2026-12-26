@@ -294,7 +294,7 @@ function pistola() {
   P.push(caja(-0.0017, 0.0017, top - 0.001, 0.0018, 0.177, 0.1835, M.negro, { r: 0.0007, rb: 0, g: G_CORR, decals: [punto([0, -0.0001, 0.1769], [0, 0, -1], 0.00135, '#ff7a1a', true)] }));
   return {
     partes: P, boca: [0, -0.019, 0.192], puerto: [0.006, top, 0.085], pivote: [0, -0.07, 0.0],
-    cadera: [0.088, -0.03, 0.38], ads: [0, 0, 0.36], giro: -0.22, casquillo: 'p9',
+    cadera: [0.080, -0.036, 0.310], ads: [0, 0, 0.36], giro: -0.22, casquillo: 'p9',
     retro: { p: 3.6, z: 0.42, y: 0.06, r: 1.4 }, resorte: { k: 300, c: 21, lado: 0.25 }, flash: 1, mira: 'hierro',
   };
 }
@@ -327,7 +327,7 @@ function escopeta() {
   P.push(elipsoide([0, 0.0003, 0.708], [1, 0, 0], [0, 1, 0], 0.0026, 0.0026, 0.0026, M.laton, { ns: 4, n: 10 }));
   return {
     partes: P, boca: [0, -0.0105, 0.725], puerto: [0.015, -0.02, 0.12], pivote: [0, -0.06, -0.04],
-    cadera: [0.092, -0.06, 0.38], ads: [0, 0, 0.44], giro: -0.08, casquillo: 'esc',
+    cadera: [0.088, -0.062, 0.325], ads: [0, 0, 0.44], giro: -0.08, casquillo: 'esc',
     retro: { p: 6, z: 0.95, y: 0.1, r: 2.2 }, resorte: { k: 170, c: 17, lado: 0.4 }, flash: 1.7, mira: 'bola',
   };
 }
@@ -367,7 +367,7 @@ function rifle() {
   P.push(caja(0.016, 0.0215, -0.0045, 0.0045, 0.1, 0.125, M.pavon, { r: 0.002 }));
   return {
     partes: P, boca: [0, -0.036, 0.63], puerto: [0.0125, -0.036, 0.1], pivote: [0, -0.08, -0.02],
-    cadera: [0.105, -0.044, 0.42], ads: [0, 0, 0.3], giro: -0.06, casquillo: 'r556',
+    cadera: [0.098, -0.050, 0.350], ads: [0, 0, 0.3], giro: -0.06, casquillo: 'r556',
     retro: { p: 1.5, z: 0.36, y: 0.04, r: 1.0 }, resorte: { k: 340, c: 24, lado: 0.9, sube: 0.011 }, flash: 1.15, mira: 'punto', tuboMira: { z0: 0.075, z1: 0.16, r: 0.0142 },
   };
 }
@@ -419,7 +419,7 @@ function magnum() {
   P.push(...mano.palma, ...mano.frente);
   return {
     partes: P, boca: [0, -0.0125, 0.314], puerto: [0, -0.026, 0.04], pivote: [0, -0.07, -0.01],
-    cadera: [0.088, -0.035, 0.38], ads: [0, 0, 0.34], giro: -0.2, casquillo: null,
+    cadera: [0.080, -0.040, 0.310], ads: [0, 0, 0.34], giro: -0.2, casquillo: null,
     retro: { p: 8.8, z: 0.9, y: 0.16, r: 3 }, resorte: { k: 190, c: 15, lado: 0.5 }, flash: 1.9, mira: 'hierro',
   };
 }

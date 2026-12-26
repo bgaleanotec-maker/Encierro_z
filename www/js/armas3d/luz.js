@@ -11,7 +11,7 @@ export function crearLuz(T, r, escena) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const u = (i + 0.5) / W, v = (j + 0.5) / H; // v = 0 abajo
     let l = v > 0.5 ? 0.34 + 0.5 * (v - 0.5) : 0.30 - 0.42 * (0.5 - v);
-    l += 8.5 * mancha(u, v, 0.52, 0.80, 0.085, 0.085) + 4.2 * mancha(u, v, 0.30, 0.66, 0.028, 0.12) + 2.6 * mancha(u, v, 0.80, 0.60, 0.022, 0.14);
+    l += 8.5 * mancha(u, v, 0.52, 0.80, 0.085, 0.085) + 4.2 * mancha(u, v, 0.30, 0.66, 0.028, 0.12) + 2.6 * mancha(u, v, 0.80, 0.60, 0.022, 0.14) + 1.5 * mancha(u, v, 0.735, 0.68, 0.05, 0.09); // la última, detrás del jugador: la ve el metal que mira hacia él
     const o = (j * W + i) * 4; px[o] = l; px[o + 1] = l; px[o + 2] = l * 1.02; px[o + 3] = 1;
   }
   const eq = new T.DataTexture(px, W, H, T.RGBAFormat, T.FloatType);

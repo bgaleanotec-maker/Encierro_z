@@ -23,6 +23,15 @@ def leer(n):
     return np.frombuffer(b, F, nv * 3, 8).reshape(-1, 3).copy(), np.frombuffer(b, np.uint32, nt * 3, 8 + nv * 12).reshape(-1, 3).copy()
 
 
+def rayas(p):
+    """Rayones finos y sueltos en varias direcciones, donde el arma roza la funda y las manos."""
+    r = np.zeros(len(p), F)
+    for k, (a, b) in enumerate(((.22, .1), (-.35, .7), (.9, -.3), (1.35, .4))):
+        c, s = np.cos(a), np.sin(a); q = np.stack([p[:, 0] * F(.02), p[:, 1] * F(c) - p[:, 2] * F(s), (p[:, 1] * F(s) + p[:, 2] * F(c)) * F(.013)], -1) + v3(0, k * .31, b)
+        r = np.maximum(r, np.clip((fbm(q, 1250 + 260 * k, 2) - .715) * 13, 0, 1) * np.clip((fbm(p + v3(k * .7, 0, 0), 75, 2) - .47) * 7, 0, 1))
+    return r
+
+
 def alto(p, m, z):
     """Relieve fino, en metros: grano, punteado del agarre y tejido. No existe en la malla, solo en la textura."""
     h = np.zeros(len(p), F)
@@ -51,8 +60,8 @@ def alto(p, m, z):
         a, b = (r[:, 1] + r[:, 2] * .62) / .0021, (r[:, 1] - r[:, 2] * .62) / .0021
         pico = np.minimum(np.abs(a % 1 - .5), np.abs(b % 1 - .5)) * 2
         h[i] += np.where(borde > 0, -.00030 * np.clip(borde / .0005, 0, 1) + .00042 * np.clip(pico * 1.5, 0, 1), 0)
-    i = m == ACERO
-    if i.any(): h[i] = (fbm(p[i] * v3(1, 1, .12), 5200, 2) - .5) * 0.000022
+    i = (m == ACERO) | (m == PAVON)
+    if i.any(): h[i] = (fbm(p[i] * v3(1, 1, .12), 5200, 2) - .5) * 0.000022 - rayas(p[i]) * .000022 - np.clip((fbm(p[i], 520, 2) - .80) * 9, 0, 1) * .00005     # rayones con fondo y golpes
     i = m == GUANTE
     if i.any():
         x = p[i]
@@ -117,13 +126,14 @@ def tono(p, m, conv, oc, z):
         col[i], rug[i], met[i] = c, r, k
         return i
     gasta = lambda i, a, b, g=.30: np.clip((conv[i] + (r2[i] - .5) * g + (r1[i] - .5) * .25 - a) / (b - a), 0, 1)
-    i = pon(ACERO, (.165, .169, .178), .40, .92)
-    w = gasta(i, .17, .46)
-    suc = np.clip((r1[i] - .46) * 3.0, 0, 1)
-    rasg = np.clip((ray[i] - .70) * 9, 0, 1) * .35
-    w = np.clip(w + rasg * (1 - w), 0, 1)
-    col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .5) * (1 - w[:, None]) + v3(.62, .61, .58) * w[:, None]
-    rug[i] = .31 + .20 * suc + .10 * (r2[i] - .5) - .06 * w
+    # metal de trabajo: el pavón se pela en los filos hasta el acero vivo, con rayones, golpes, grasa y huellas
+    for mat, base, viv, ru in ((ACERO, (.150, .150, .154), (.70, .68, .64), .36), (PAVON, (.088, .092, .102), (.66, .64, .60), .33)):
+        i = pon(mat, base, ru, .95)
+        if not i.any(): continue
+        q = p[i]; gr = fbm(q, 48, 4); filo = gasta(i, .16, .36, .20); roce = np.clip((conv[i] * 1.5 + (gr - .5) * 2.4 + (r2[i] - .5) * .30 - .40) * 2.6, 0, 1) * .42
+        w = np.clip(np.maximum(np.maximum(filo, roce), rayas(q) * .42), 0, 1); hu = np.clip((fbm(q * v3(1, .7, .5), 130, 3) - .50) * 4.5, 0, 1); ox = np.clip((fbm(q, 330, 3) - .62) * 9, 0, 1) * np.clip((gr - .50) * 6, 0, 1) * (1 - w)
+        col[i] = col[i] * (1 + (r1[i] - .5) * .7)[:, None] * (1 - w[:, None]) + v3(*viv) * (w * (.80 + .4 * r2[i]))[:, None]; col[i] = col[i] * (1 - .55 * ox[:, None]) + v3(.105, .050, .024) * (.55 * ox)[:, None]
+        rug[i] = ru + .22 * hu + .12 * (r2[i] - .5) - .10 * w * (1 - hu) + .25 * ox; met[i] = .95 - .55 * ox
     i = pon(POLIMERO, (.030, .031, .033), .60)
     # filos claros, rayones finos y polvo en las partes planas
     w = np.clip(gasta(i, .20, .55) + np.clip((ray[i] - .68) * 7, 0, 1) * .40 * np.clip((r1[i] - .40) * 4, 0, 1), 0, 1); pv = np.clip((fbm(p[i], 60, 4) - .50) * 4, 0, 1)

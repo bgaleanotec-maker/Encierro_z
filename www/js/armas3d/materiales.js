@@ -117,6 +117,9 @@ export function vestir(T, m, o, comun) {
       reflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), oc, material.roughness);`);
     cambia('#include <opaque_fragment>', `
       float bo = 1.0 - saturate(dot(normal, normalize(vViewPosition))); bo *= bo * bo;
+      #ifdef LUGAR
+      bo *= 0.4; // en un lugar en 3D la silueta la da su luz; con todo el brillo, los dobladillos salían como hilos blancos
+      #endif
       outgoingLight += (diffuseColor.rgb * 0.75 + 0.025) * uBorde * bo * (0.25 + 0.75 * esTela) * oc;
       #include <opaque_fragment>`);
     if (o.heridas) { // balazos: un hueco oscuro y mojado con sangre alrededor, pegado al cuerpo aunque se mueva

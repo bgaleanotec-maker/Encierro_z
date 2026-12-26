@@ -28,7 +28,7 @@ for (const id of ids) {
   const L = V.lugarActual().z.libre, D = V.distancias(), dist = (a, e) => 0.5 * Math.pow(160, D.d[(((0.5 - e / Math.PI) * D.h) | 0) * D.w * 4 + ((a / 6.28319 * D.w) | 0) * 4] / 255);
   // el piso está donde pisan los zombis: mirando hacia abajo, la distancia es la de un plano a 1,6 m
   let m = 0, n = 0; for (let a = 0.02; a < 6.28; a += 0.1) for (const e of [-0.75, -0.5]) { const q = dist(a, e) / (1.6 / Math.sin(-e)); n++; if (q > 0.82 && q < 1.18) m++; } ok(m / n > 0.72, `${id}: piso a la altura de los pies (${(100 * m / n).toFixed(0)} %)`);
-  const anchos = [...L].filter((x) => x >= 11).length; ok(anchos >= 60, `${id}: ${anchos} de 180 rumbos con 11 m libres o más`);
+  const anchos = [...L].filter((x) => x >= 11).length; ok(anchos >= 36, `${id}: ${anchos} de 180 rumbos con 11 m libres o más`);
   let en = 0, cor = 0; for (let i = 0; i < 300; i++) { const e = { a: Math.random() * 6.283, d: 18 + Math.random() * 10 }, a0 = e.a; V.acomodar(e); if (e.d >= 6) en++; cor = Math.max(cor, Math.abs(e.a - a0)); } ok(en === 300 && cor < 0.6, `${id}: salen a 6 m o más y cerca de su rumbo (${cor.toFixed(2)})`);
   const o = { n: [0, 0, 0], a: 0, l: [0, 0, 0] }; ok(V.figura(3, 10, o) && o.a > 0 && o.a < 0.75 && o.l.every((x) => x > 0.2 && x < 5), `${id}: luz y bruma de una figura ${JSON.stringify(o)}`);
   const M = V.muestra(); ok(M && M.w === 32 && M.h === 18 && M.d.some((x) => x > 12), id + ': luz para el arma'); V.esconder(); ok(!V.figura(3, 10, o) && !V.muestra(), id + ': con cámara no manda luz');

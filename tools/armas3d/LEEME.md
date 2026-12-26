@@ -19,6 +19,9 @@ node empacar.mjs TRABAJO ../../www/modelos/rifle/rifle.glb
 - **Gama baja:** no lleva archivo aparte; el juego achica las texturas al cargarlas.
 - **Modelo hecho en Blender o comprado:** sirve igual si exporta GLB con los mismos `extras`: `mueve`, `mejora`, `sin` (se esconde con esa mejora) y `apoyo` (mano que suelta el arma al recargar).
 
+- **Metal gastado:** `PAVON` (acero oscuro) y `ACERO` se pelan solos en los filos y llevan rayones, golpes, grasa y huellas; se ajusta en `tono()` de `hornear.py`. `ensancha(pieza, k)` hace una pieza más gruesa sin rehacerla.
+- **Tamaño en pantalla:** el tercer número de `cadera` en `gun.js`: más cerca, más grande.
+
 ## Personajes con huesos
 
 ```
