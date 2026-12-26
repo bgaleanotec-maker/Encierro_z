@@ -43,8 +43,8 @@ function barajar(lista, semilla) {
 export function misionesDe(mes) {
   const s = barajar(SOCIALES, mes + '|s'), z = barajar(ZOMBIS, mes + '|z'), h = hash(mes + '|b'), out = [];
   BLOQUES.forEach((dia, b) => {
-    const volumen = b % 2 === h % 2 ? { k: 'bajasG', n: [10, 12, 15][(h >>> (b + 3)) % 3] }
-      : { k: 'armaG', n: [5, 6, 8][(h >>> (b + 5)) % 3], arma: ((h >>> 9) + (b >> 1)) % 2 ? 'pistola' : 'escopeta' };
+    const volumen = b % 2 === h % 2 ? { k: 'bajasG', n: [10, 12, 15][((h >>> 3) + (b >> 1)) % 3] }
+      : { k: 'armaG', n: [5, 6, 8][((h >>> 5) + (b >> 1)) % 3], arma: ((h >>> 9) + (b >> 1)) % 2 ? 'pistola' : 'escopeta' };
     const zona = Object.assign({}, z[b]);
     if (zona.k === 'lugar') zona.esc = ESC_GRATIS[(h >>> 11) % ESC_GRATIS.length];
     [volumen, s[b], zona].forEach((m, i) => out.push({ id: b + '.' + i, bloque: b, dia, ...m }));

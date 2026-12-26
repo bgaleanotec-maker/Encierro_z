@@ -168,7 +168,7 @@ export function pintarTitulo() {
   const tit = $('pTitulo');
   if (!tit || !tit.querySelector) return;
   if (!chip) {
-    const ancla = tit.querySelector('.record');
+    const ancla = document.getElementById('btnTienda') || tit.querySelector('.record'); // encima de Tienda
     if (!ancla || !ancla.before) return;
     chip = document.createElement('button');
     chip.type = 'button';

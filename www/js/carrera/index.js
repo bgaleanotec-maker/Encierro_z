@@ -13,6 +13,7 @@ import * as D from './insignias.js';
 
 const KEY = 'sv.carrera.v1', KEY_D = 'sv.carrera.descanso.v1';
 const $ = (id) => document.getElementById(id);
+const A_LA_VISTA = 3; // misiones sin plegar en «Tu carrera»
 const MIN_VISTAS = 2; // misiones que se muestran al final de la partida
 
 export function cargar() { return C.sanear(leer(KEY, null)); }
@@ -102,20 +103,28 @@ function filaMision(m, v) {
 let capa = null, caja = null, alVerTienda = null, alCambiar = null, volverA = null;
 export function abierta() { return !!capa && !capa.hidden; }
 
+function plegadas(id, clave, lista, prog) {
+  if (!lista.length) return '';
+  const ant = caja && caja.querySelector ? caja.querySelector(`details[data-id="${id}"]`) : null;
+  return `<details data-id="${id}"${ant && ant.open ? ' open' : ''}><summary>${esc(t(lista.length === 1 ? clave + '1' : clave, { n: lista.length }))}</summary>${lista.map((m) => filaMision(m, prog(m))).join('')}</details>`;
+}
+
 export function pintar() {
   if (!capa) return;
   const e = cargar(), hoy = fechaLocal(), mes = hoy.slice(0, 7), { r, html } = lineaRango(e);
   const prog = (m) => (e.mes === mes ? Math.min(m.n, e.prog[m.id] | 0) : 0);
-  const l = C.abiertas(hoy), listas = l.filter((m) => prog(m) >= m.n), faltan = l.filter((m) => prog(m) < m.n).sort((a, b) => b.bloque - a.bloque);
+  const l = C.abiertas(hoy), listas = l.filter((m) => prog(m) >= m.n), faltan = l.filter((m) => prog(m) < m.n);
+  faltan.sort((a, b) => prog(b) / b.n - prog(a) / a.n || b.bloque - a.bloque); // las más avanzadas primero; si van igual, las nuevas
   const pr = Reto.progresoHoy(Reto.cargar(), hoy), n = listas.length;
   let h = `<div class="tnd-cab"><h2 id="carrT">${esc(t('carr.titulo'))}</h2><button type="button" class="tnd-x" data-carr="cerrar" aria-label="${esc(t('tienda.cerrar'))}">✕</button></div>` +
     `<div class="carr-fin">${D.rango(r.i, 58)}<div><b>${esc(nombreRango(r))}<i>${esc(t('carr.total', { n: num(e.m) }))}</i></b>${html}</div></div>` +
     `<h3>${esc(t('carr.temporada', { mes: nombreMes(mes) }))}</h3><div class="carr-camino">`;
   C.MEDALLAS.forEach((x, i) => { const ya = n >= x; h += `<div class="${ya ? 'ya' : ''}">${D.medalla(mes, ya ? i + 1 : 0, 44)}<b>${esc(t('carr.metal.' + (i + 1)))}</b><small>${esc(ya ? t('carr.ganada') : t('carr.deMisiones', { a: n, n: x }))}</small></div>`; });
   h += '</div>';
-  if (faltan.length) h += faltan.map((m) => filaMision(m, prog(m))).join('');
+  // Tres a la vista: a fin de mes son doce y juntas parecen una lista de tareas. Todas avanzan a la vez.
+  if (faltan.length) h += faltan.slice(0, A_LA_VISTA).map((m) => filaMision(m, prog(m))).join('') + plegadas('otras', 'carr.otras', faltan.slice(A_LA_VISTA), prog);
   else h += `<p>${esc(t('carr.todasListas'))}</p>`;
-  if (listas.length) h += `<details><summary>${esc(t('carr.cumplidas', { n: listas.length }))}</summary>${listas.map((m) => filaMision(m, m.n)).join('')}</details>`;
+  h += plegadas('listas', 'carr.cumplidas', listas, prog);
   const sig = C.proximas(hoy);
   h += `<p class="carr-nota">${esc(sig.slice(0, 7) === mes ? t('carr.sinAfan', { fin: dia(C.ultimoDia(hoy)), sig: dia(sig) }) : t('carr.sinAfanUltimas', { fin: dia(C.ultimoDia(hoy)) }))}</p>` +
     `<h3>${esc(t('crec.reto.titulo'))}</h3><div class="carr-mision${pr.hecho ? ' ok' : ''}"><span>${esc(Reto.textoReto(pr.reto, t))}</span><b>${pr.hecho ? esc(t('carr.cumplida')) : `${pr.valor} / ${pr.reto.n}`}</b>${pr.hecho ? '' : barra(pr.valor, pr.reto.n)}</div>`;
@@ -195,12 +204,14 @@ function estilos() {
 .carr-mision.ok b{color:#6fdc8f}
 .carr-descanso{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:rgba(90,170,220,.14);border:1px solid rgba(120,190,235,.4);text-align:left}
 .carr-descanso p{margin:0;font-size:14px}
-.carr .tarjeta{gap:9px;padding:18px 16px}
+.carr .tarjeta{gap:9px;padding:18px 16px;background:#0f1215}
 .carr h3{margin:8px 0 0;font-size:16px;font-weight:800}
 .carr p{font-size:14px}
 .carr .carr-nota{font-size:13px}
 .carr details{display:grid;gap:8px}.carr details .carr-mision{margin-top:8px}
-.carr summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#6fdc8f;cursor:pointer}
+.carr summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#ffcf4a;cursor:pointer}
+.carr summary::after{content:"";width:8px;height:8px;margin:-4px 0 0 9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.carr details[open] summary::after{margin-top:4px;transform:rotate(225deg)}
 .carr-camino{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .carr-camino div{display:grid;justify-items:center;gap:3px;padding:8px 4px;border-radius:12px;background:rgba(255,255,255,.04);text-align:center}
 .carr-camino b{font-size:14px}.carr-camino small{font-size:12.5px;color:var(--suave)}

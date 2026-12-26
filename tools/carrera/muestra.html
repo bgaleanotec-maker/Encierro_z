@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Muestra de la carrera</title>
+<!-- Abre el juego de verdad con una carrera de mentira guardada, para mirar las pantallas y sacar imágenes.
+     No va en el sitio (está fuera de www). Uso: muestra.html?ver=menu | carrera | fin | medalla | descanso | sala | tabla -->
+<script type="module">
+const ver = new URLSearchParams(location.search).get('ver') || 'menu', raiz = new URL('../../www/', location.href).href;
+const mes = new Date().toISOString().slice(0, 7), ant = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 7), ant2 = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 7);
+localStorage.setItem('sv.ajustes.v1', JSON.stringify({ tutorialVisto: true, avisoLuz: true, nombre: 'Ana' }));
+localStorage.setItem('sv.origen.v1', JSON.stringify('app'));
+const { misionesDe } = await import(raiz + 'js/carrera/calculo.js');
+const prog = {}; misionesDe(mes).forEach((m, i) => { prog[m.id] = i < (ver === 'medalla' ? 5 : 6) ? m.n : Math.floor(m.n * [0.6, 0.4, 0.8, 0, 0.3, 0.5][i % 6]); });
+localStorage.setItem('sv.carrera.v1', JSON.stringify({ m: ver === 'fin' ? 1150 : 2340, mes, prog, medallas: { [ant2]: 1, [ant]: 3, [mes]: ver === 'medalla' ? 1 : 2 }, luce: ant, ultima: new Date().toISOString().slice(0, 10), cumplidas: 21 }));
+if (ver === 'descanso') localStorage.setItem('sv.carrera.descanso.v1', JSON.stringify({ jugado: 1100, avisado: 0, fin: Date.now() / 1000 - 200 })); else localStorage.removeItem('sv.carrera.descanso.v1');
+const html = (await (await fetch(raiz + 'index.html')).text()).replace('<head>', `<head><base href="${raiz}">`);
+history.replaceState(null, '', location.pathname + '?ver=' + ver + '&origen=app');
+document.open(); document.write(html + `<script type="module">
+const R = '${raiz}js/', ver = '${ver}', espera = (ms) => new Promise((r) => setTimeout(r, ms));
+await espera(4000);
+const Carr = await import(R + 'carrera/index.js'), Post = await import(R + 'crecimiento/post-partida.js'), Lobby = await import(R + 'lobby.js'), P = await import(R + 'screens.js'), Reto = await import(R + 'crecimiento/reto-diario.js'), Co = await import(R + 'coop.js'), $ = (i) => document.getElementById(i);
+const otros = { b: Carr.leerTarjeta([7, 1, '${ant}', 2]), c: Carr.leerTarjeta([1, 1, '', 0]) }, mio = () => Carr.leerTarjeta(Carr.miTarjeta());
+Lobby.adornos.jugador = (p) => Carr.insigniaDe(p.yo ? mio() : otros[p.id]);
+if (ver === 'carrera') Carr.abrir();
+if (['fin', 'medalla', 'descanso', 'tabla'].includes(ver)) {
+  Carr.sumar({ modo: 'guerra', completa: true, gano: true, bajas: 5, porArma: { pistola: 3, escopeta: 2 }, seguida: true, duracion: 200, oleada: 5, esc: 'casa' });
+  const st = { versus: true, modo: 'todos', yo: 'a', vidas: 3, razon: 'ultimo', titulo: 'vs.ganaste', tabla: [{ id: 'a', nombre: 'Ana', frags: 5, muertes: 2, vidas: 1 }, { id: 'b', nombre: 'Beto', frags: 2, muertes: 5, vidas: 0 }] };
+  $('finTitulo').textContent = Lobby.tituloFin(st); Lobby.fin(st);
+  Post.pintarFin({ st, reto: { estado: Reto.cargar() }, amigos: null, premio: null, enSala: true, modoTexto: '', escTexto: '' });
+  $('btnOtraVez').textContent = 'Revancha'; $('btnInvitarFin').textContent = 'Volver a la sala'; P.mostrar('pFin');
+}
+if (ver === 'sala') { Object.assign(Co.coop, { host: true, myId: 'a', nombre: 'Ana', codigo: 'CR37TH3A', modo: 'todos', s: { players: () => [{ id: 'a', name: 'Ana', isHost: true }, { id: 'b', name: 'Beto' }, { id: 'c', name: 'Caro' }], on() {}, off() {}, send() {} } }); $('salaCodigo').textContent = 'CR37TH3A'; Lobby.pintarSala(); P.mostrar('pSala'); }
+</scr` + `ipt>`); document.close();
+</script>
