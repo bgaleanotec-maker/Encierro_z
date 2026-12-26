@@ -29,7 +29,6 @@ import * as Cub from '../cubrirse.js';
 import * as Inf from './infeccion.js';
 import * as Pen from './penitencias.js';
 import { selloPuesto, selloValido } from '../cuenta.js';
-import * as Rango from './rango.js';
 
 export const ARENA = 13;             // radio de la arena (m)
 export const RADIO_SALIDA = 10;      // los jugadores salen en un círculo de este radio
@@ -242,7 +241,7 @@ export function empezar(m) {
     actualizarHud();
     return;
   }
-  const rango = Rango.mio().n;
+  const rango = T ? T.Rango.mio().n : 0;
   enviar({ t: 'sl', s: selloPuesto(), r: rango });
   traerEscena();
   if (T) T.presentar(datosEntrada(en, rango));
@@ -630,7 +629,7 @@ export function recibir(m, from, f) {
       break;
     }
     case 'sl': // el sello de victoria que lleva (solo se ve si gana)
-      f.sello = selloValido(m.s); f.rango = Rango.valido(m.r);
+      f.sello = selloValido(m.s); f.rango = Math.max(0, Math.min(7, m.r | 0));
       break;
     case 'cs':
       if (v.cuarto) Cuarto.recibir(m, from);
@@ -1077,8 +1076,8 @@ function finalizar(razon, tabla, eq, serie) {
   }));
   v.marcador = Array.isArray(eq) && eq.length === 2 ? [eq[0] | 0, eq[1] | 0] : null; // sin él (versión anterior): se suma la tabla
   if (serie) Duelo.ponerSerie(coop.codigo, serie); else anotarSerie();
-  if (['ultimo', 'limite', 'tiempo'].includes(v.razon) && v.tabla.length > 1) { // el rango sube jugando, gane o pierda
-    const r = resumen(); v.rango = Rango.sumar({ gano: !!(r.sello && r.sello.mio), empate: !r.sello, bajas: v.yo.frags, cabezas: Duelo.hechos.cabezas });
+  if (T && ['ultimo', 'limite', 'tiempo'].includes(v.razon) && v.tabla.length > 1) { // el rango sube jugando, gane o pierda
+    const r = resumen(); v.rango = T.Rango.sumar({ gano: !!(r.sello && r.sello.mio), empate: !r.sello, bajas: v.yo.frags, cabezas: Duelo.hechos.cabezas });
   }
   H.hudReaparicion(null);
   escenaFinal();

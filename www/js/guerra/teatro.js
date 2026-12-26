@@ -11,7 +11,9 @@ import { maquetar } from '../avatares.js';
 import { salidaAmbiente } from '../audio.js';
 import { vibrar } from '../settings.js';
 import { PRESENTA, CUENTA } from '../modos/duelo.js';
-import { insignia, nombreRango } from '../modos/rango.js';
+import * as Rango from '../modos/rango.js';
+const { insignia, nombreRango } = Rango;
+export { Rango };
 
 const TAU = Math.PI * 2, HUESO = '#f1ebdd', AMBAR = '#ffb52e', ROJO = '#e02f24', NEGRO = '#07090a';
 const FUENTE = '"sans-serif-condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif';

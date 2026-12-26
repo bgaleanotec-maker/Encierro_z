@@ -177,7 +177,7 @@ function htmlItem(id) {
   const ref = pr.fuente === 'referencia' ? `<small class="tnd-ref">${esc(t('tienda.referenciaCorta'))}</small>` : '';
   const pg = pr.pruebaGratis ? `<small>${esc(t('tienda.pruebaPlay'))}</small>` : '';
   const ver = Cuenta.CATALOGO[id].sello ? `<button class="btn texto" data-acc="ver-sello" data-id="${id}">${esc(t('tienda.selloVer'))}</button>` : '';
-  return `<li class="tnd-item${enfoque === id ? ' enfoque' : ''}${id === Cuenta.ID_PASE ? ' tnd-pase' : ''}" data-item="${id}">` + vista(id) +
+  return `<li class="tnd-item${id === Cuenta.ID_PASE ? ' tnd-pase' : ''}${enfoque === id ? ' enfoque' : ''}" data-item="${id}">` + vista(id) +
     `<div class="tnd-fila"><b>${esc(nombreProd(id))}</b><span class="tnd-precio">${esc(pr.texto)}</span></div>${ref}` +
     `<p>${esc(textoDa(id))}</p><small>${esc(textoDura(id))}</small>${pg}${ver}${botonCompra(id)}</li>`;
 }

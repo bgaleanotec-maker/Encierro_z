@@ -1,0 +1,46 @@
+# Guerra, el modo estrella
+
+Cómo se vive una partida de Guerra a distancia y dónde entra la compra. Precios y qué es gratis: `docs/monetizacion.md`.
+
+## De principio a fin
+
+| Momento | Qué se ve | Dónde |
+|---|---|---|
+| Entrada, 2,8 s | Los soldados de la sala, frente a frente, con su nombre, color y rango | `guerra/teatro.js` |
+| Cuenta, 2,4 s | 3, 2, 1: el cerco se cierra alrededor de tu mira. Se puede apuntar; nadie dispara ni recibe | `guerra/teatro.js`, `modos/versus.js` (`entrada`) |
+| Cada baja | A quién, con qué arma, a cuántos metros, si fue a la cabeza, y doble, racha o venganza | `guerra/teatro.js` |
+| Última vida | Las cuatro esquinas laten en rojo, solo en tu pantalla | `guerra/teatro.js` |
+| Baja final | Franjas de cine y un acercamiento corto | `guerra/teatro.js` |
+| Final | El sello del ganador, su soldado de pie y el que cayó al lado | `modos/sello.js`, `guerra/teatro.js` |
+| Resultado | Marcador, tres cosas que hiciste bien, tu rango y «Revancha» de primera | `guerra/resultado.js` |
+| Revancha | Solo la cuenta, con el marcador de la serie | `modos/versus.js` |
+
+- La entrada la decide el anfitrión (`en` en el mensaje de inicio) y dura lo mismo en todos los celulares. El reloj de la partida empieza después de «¡Guerra!».
+- Quien vuelve después de recargar entra directo, sin presentación. En «Mismo cuarto» la preparación sigue siendo la de siempre.
+- `guerra/` baja aparte, al abrir la sala. Si no llega o falla, la partida sigue con los letreros de antes.
+- Con «Quitar animaciones» en el celular, todo sale quieto.
+
+## Rango
+
+De Recluta a General (`modos/rango.js`). Sube jugando, gane o pierda, nunca baja, no se compra y no da ventaja. Se guarda en el celular y el rival lo ve en la entrada.
+
+## La compra
+
+- **En la sala:** «Tu estilo» muestra el aspecto y el sello que llevas, y abre la tienda en «Para Guerra».
+- **Al pedir de 3 a 8 jugadores** sin el Pase, o cuando un amigo más no cabe: se dice que el duelo de 2 es gratis y que con el Pase caben hasta 8.
+- **Al terminar:** una sola tarjeta debajo de «Revancha», con su precio. Nunca en la primera partida, máximo en una de cada dos y, después de tres «ahora no» seguidos, en una de cada seis. Si el rival te firmó con un sello que no tienes, ofrece ese.
+- Nunca se ofrece algo que ya tienes, algo que dé ventaja ni un descuento o plazo inventado. Mientras el cobro no esté encendido, la tarjeta no sale.
+
+## Agregar un aspecto
+
+1. `www/js/cobro-config.js`: el producto, su ficha en `FICHAS_PLAY` y su precio de referencia. Sus textos en `www/i18n`.
+2. `www/js/armas3d/materiales.js`: un número en `PIELES` y su dibujo en `PIEL`. No se descargan imágenes para el arma.
+3. La foto de la tienda: `tools/guerra/aspectos.mjs`, a `www/modelos/tienda/<id>.webp` (480×270).
+4. `npm run cobro:lista` y las pruebas.
+
+Un sello nuevo se agrega como dice la primera parte de `www/js/modos/sello.js`.
+
+## Revisarlo
+
+- Pruebas: `tests/guerra/entrada.mjs` (los dos celulares, de la entrada a la revancha) y `tests/tienda/oferta.mjs` (cuándo sale la tarjeta).
+- Fotos y video sin celular: `tools/guerra/escena.mjs` con `pelicula` o `aspectos`. Pantallas con botones: `tools/visor/demo.html?ver=final`, `derrota` o `tienda`.
