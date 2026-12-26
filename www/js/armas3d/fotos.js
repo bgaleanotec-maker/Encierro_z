@@ -22,12 +22,20 @@ export function cargar(op = {}) {
 export function poner() { if (armas && !capa3d.dibujar) Object.assign(capa3d, arma); }
 /** ¿El arma que se ve es una foto? */
 export function puestas() { return !!armas && capa3d.dibujar === arma.dibujar; }
+/** El color del lugar que está puesto, como 'r,g,b' de 0 a 1 ('' = ninguno). */
+export function tinte() { return tono; }
+/** Pone esa luz sobre lo que ya hay en un lienzo, sin tocar lo transparente: oscurece y deja un velo suave del color. */
+export function alumbrar(g, c, w, h) {
+  const m = Math.max(...c); g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = `rgba(0,0,0,${(1 - m).toFixed(2)})`; g.fillRect(0, 0, w, h);
+  g.fillStyle = `rgba(${c.map((v) => Math.round(110 * (v / m) ** 2)).join()},0.2)`; g.fillRect(0, 0, w, h);
+}
 /** Color del lugar sobre las fotos (null = el de siempre). c: [r, g, b] de 0 a 1. */
 export function tenir(c) {
   const k = c ? c.map((v) => Math.round(v * 20) / 20).join() : ''; if (k === tono || !D) return; tono = k; version++;
   const uno = (im) => {
     if (!c) return im; const l = document.createElement('canvas'); l.width = im.width; l.height = im.height; const g = l.getContext('2d'); g.drawImage(im, 0, 0);
-g.globalCompositeOperation = 'source-atop'; const n = Math.min(...c); g.fillStyle = `rgba(${c.map((v) => Math.round(255 * Math.min(1, (v - n) / (1.02 - n)))).join()},${(1 - n).toFixed(2)})`; g.fillRect(0, 0, l.width, l.height); return l;
+    alumbrar(g, c, l.width, l.height); return l;
   };
   try { hojaT = uno(hoja); armasT = uno(armas); } catch (e) { hojaT = hoja; armasT = armas; }
 }

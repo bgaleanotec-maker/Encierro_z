@@ -43,7 +43,8 @@ export function impacto(av, px, py) {
 // Combatientes en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
 // vez (cada uno con sus datos en av.o3); pintar(ctx, av) copia uno y dice si pudo; boca(av): punta del rifle en pantalla.
 const PISO = { T: { ancho: 0.55 }, wx: 0, wz: 0, a: 0 };
-export const capaAvatar = { cuadro: null, pintar: null, boca: null, n: 0 }; // n: cuántos se ven
+// foto(ctx, av): lo que sale sin 3D (guerra/foto-rival.js); devuelve la boca del rifle, o null si no pudo.
+export const capaAvatar = { cuadro: null, pintar: null, boca: null, foto: null, n: 0 }; // n: cuántos se ven
 /** Antes de dibujar los avatares de un cuadro. */
 export function preparar(ctx, lista) {
   capaAvatar.n = lista.length;
@@ -102,6 +103,10 @@ function figura(ctx, av, o) {
     const b = o.flash && !o.muerto && capaAvatar.boca ? capaAvatar.boca(av) : null; if (b) fogonazo(ctx, b, Math.round((o.t || 0) * 30) + 1);
     ctx.restore();
     return;
+  }
+  if (capaAvatar.foto) {
+    let b = null; try { b = capaAvatar.foto(ctx, av); } catch (err) { capaAvatar.foto = null; }
+    if (b) { if (o.flash && !o.muerto) fogonazo(ctx, b, Math.round((o.t || 0) * 30) + 1); ctx.restore(); return; }
   }
   // sombra
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
