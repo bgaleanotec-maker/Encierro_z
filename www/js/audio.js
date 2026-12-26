@@ -2,7 +2,7 @@
 // mecánica de recarga, casquillos, gemidos con formantes, impactos y latido con poca vida.
 import { settings } from './settings.js';
 import { haptico } from './fx-haptics.js';
-import { generarDisparo, recetaDe, CLAVES, VARIANTES, FREC } from './armas/sintesis.js';
+import { generarDisparo, generarCola, generarPieza, recetaDe, CLAVES, CLASES_COLA, CLAVES_PIEZA, COLA_DE, VARIANTES, FREC, FREC_COLA } from './armas/sintesis.js';
 import { iniciar3D, voz3D, tick3D as mover3D } from './armas/audio3d.js';
 import { cam } from './world.js';
 import { efectos } from './rendimiento.js';
@@ -27,6 +27,9 @@ function impulso(seg, caida) {
   return b;
 }
 
+const alArrancar = [];
+/** Llama a f cuando haya sonido: ya, o con el primer toque. */
+export function conAudio(f) { if (ctx) f(); else alArrancar.push(f); }
 export function initAudio() {
   if (ctx) { reanudar(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -59,6 +62,7 @@ export function initAudio() {
     for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; crunch[i] = Math.tanh(x * 2.6); }
     iniciar3D(ctx, seco, reverb);
     prepararDisparos();
+    for (const f of alArrancar.splice(0)) f();
   } catch (e) { ctx = null; }
 }
 
@@ -143,7 +147,7 @@ function clic(t, f, q, gain, dest, dur) {
 
 // ------------------------------------------------------------------ disparos
 // Se generan una vez (armas/sintesis.js) y se guardan. envío a [reverberación, eco] por arma.
-const ENVIO = { pistola: [0.3, 0.22], escopeta: [0.5, 0.45], rifle: [0.26, 0.2], magnum: [0.55, 0.5], 'pistola:sil': [0.08, 0], 'rifle:sil': [0.08, 0] };
+const ENVIO = { pistola: [0.16, 0.12], escopeta: [0.26, 0.2], rifle: [0.13, 0.1], magnum: [0.28, 0.22], 'pistola:sil': [0.08, 0], 'rifle:sil': [0.08, 0] };
 const tiros = new Map(); // 'clave|variante' -> AudioBuffer
 
 // Sonido espacial barato (sirve para cualquier celular): paneo estéreo + la distancia apaga los agudos y el volumen.
@@ -170,17 +174,64 @@ function bufferDisparo(clave, v) {
   }
   return b;
 }
+const otros = new Map(); // colas de los tiros y piezas de metal: nombre -> AudioBuffer
+function bufferOtro(k) {
+  let b = otros.get(k);
+  if (b || otros.has(k)) return b;
+  const cola = CLASES_COLA.includes(k), d = cola ? generarCola(k) : [generarPieza(k)];
+  b = d[0] ? ctx.createBuffer(d.length, d[0].length, cola ? FREC_COLA : FREC) : null;
+  if (b) d.forEach((x, i) => b.getChannelData(i).set(x));
+  otros.set(k, b);
+  return b;
+}
 // De a uno por turno, para no congelar la pantalla al empezar.
 function prepararDisparos() {
   const cola = [];
   for (let v = 0; v < VARIANTES; v++) for (const c of CLAVES) cola.push([c, v]);
+  for (const k of [...CLASES_COLA, ...CLAVES_PIEZA]) cola.push([k]);
   const uno = () => {
     const x = cola.shift();
     if (!x || !ctx) return;
-    try { bufferDisparo(x[0], x[1]); } catch (e) { return; }
+    try { if (x.length > 1) bufferDisparo(x[0], x[1]); else bufferOtro(x[0]); } catch (e) { return; }
     setTimeout(uno, 15);
   };
   setTimeout(uno, 0);
+}
+/** Toca una pieza ya hecha. Devuelve false si no existe. */
+function pieza(nombre, dest, vol, retraso, tono) {
+  const b = bufferOtro(nombre);
+  if (!b) return false;
+  const t = ctx.currentTime + (retraso || 0);
+  if (!cabe(t, b.duration || 0.4)) return true;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = b; src.playbackRate.value = (tono || 1) * rnd(0.97, 1.03); g.gain.value = vol;
+  src.connect(g); g.connect(dest); src.start(t);
+  return true;
+}
+/** Guarda un sonido hecho en otro módulo. hacer() -> [canales]. false si el audio aún no arrancó. */
+export function guardarSonido(nombre, hacer, frec) {
+  if (!ctx) return false;
+  if (otros.has(nombre)) return true;
+  const d = hacer(), b = ctx.createBuffer(d.length, d[0].length, frec);
+  d.forEach((x, i) => b.getChannelData(i).set(x)); otros.set(nombre, b);
+  return true;
+}
+/** Toca un sonido guardado, desde donde está. o: { pan, dist, vol, rev, tono }. false si no se pudo. */
+export function tocar(nombre, o) {
+  if (!ok() || !otros.get(nombre)) return false;
+  return pieza(nombre, espacial(o.pan, o.dist, o.rev || 0, 0), o.vol === undefined ? 1 : o.vol, 0, o.tono);
+}
+// La cola del último tiro: una sola a la vez. El tiro nuevo apaga la anterior y pone la suya, así que en una ráfaga
+// nunca hay más de una (y la que se va), y al soltar el gatillo la última queda sonando entera.
+let colaG = null;
+function retumbo(id, vol) {
+  const b = bufferOtro(COLA_DE[id] || 'media'), t = ctx.currentTime;
+  if (colaG) colaG.gain.setTargetAtTime(0, t, 0.045);
+  if (!b) return;
+  const src = ctx.createBufferSource(), g = colaG = ctx.createGain();
+  src.buffer = b; src.playbackRate.value = rnd(0.94, 1.06); g.gain.value = vol;
+  src.connect(g); g.connect(master); src.start(t + 0.012);
+  src.onended = () => { g.disconnect(); if (colaG === g) colaG = null; };
 }
 
 let varAnt = 0;
@@ -201,14 +252,19 @@ export function sfxDisparo(def, opc) {
   const e = ENVIO[clave];
   src.connect(salida(0, e[0], e[1]));
   src.start();
+  if (!sil) retumbo(clave, 1.5);
 }
 
 /**
  * Disparo de otro jugador (Guerra a distancia): la misma muestra, desde donde está. Un tiro se oye lejos, así que
- * la distancia pesa la mitad que en un zombi. Al menos 35 ms entre uno y otro: una sala de 8 no satura el sonido.
+ * la distancia pesa la mitad que en un zombi. voz: 0,85 a 1,18, el tono propio de cada rival (vozDe): en una sala
+ * llena se reconoce quién dispara sin mirarlo. Al menos 35 ms entre uno y otro: una sala de 8 no satura el sonido.
  */
 let lejosT = -1;
-export function sfxDisparoLejos(def, pan, dist) {
+const VOCES = [1, 0.86, 1.14, 0.93, 1.07, 0.82, 1.2, 0.97];
+/** El tono del arma de un jugador, siempre el mismo para el mismo identificador. */
+export function vozDe(id) { let h = 0; const x = String(id); for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) >>> 0; return VOCES[h % VOCES.length]; }
+export function sfxDisparoLejos(def, pan, dist, voz) {
   if (!ok()) return;
   const t = ctx.currentTime;
   if (t - lejosT < 0.035 && t >= lejosT) return;
@@ -219,8 +275,8 @@ export function sfxDisparoLejos(def, pan, dist) {
   if (!cabe(t, b.duration || 0.5)) return;
   const src = ctx.createBufferSource();
   src.buffer = b;
-  src.playbackRate.value = rnd(0.94, 1.03);
-  src.connect(espacial(pan, (dist || 0) * 0.5, Math.min(0.7, e[0] * 1.4), e[1]));
+  src.playbackRate.value = rnd(0.97, 1.02) * (voz || 1);
+  src.connect(espacial(pan, (dist || 0) * 0.5, Math.min(0.7, e[0] * 2.6), e[1] * 2));
   src.start();
 }
 /** Bala que pasa cerca. lejos: 0 (rozando) a 1. */
@@ -259,54 +315,10 @@ export function sfxMecanica(nombre) {
   porArma = true;
   if (!ok()) return;
   const t = ctx.currentTime;
-  const d = salida(0.15, 0.08);
-  switch (nombre) {
-    case 'cargadorFuera':
-      clic(t, 1900, 6, 0.45, d); ruido(t + 0.02, 0.09, 'bandpass', 900, 500, 2, 0.25, d);
-      clic(t + 0.32, 700, 3, 0.25, d, 0.06); // cae al suelo
-      break;
-    case 'cargadorDentro':
-      ruido(t, 0.05, 'bandpass', 1200, 900, 3, 0.3, d);
-      clic(t + 0.05, 2800, 8, 0.7, d); clic(t + 0.058, 1500, 5, 0.4, d);
-      break;
-    case 'corredera':
-      ruido(t, 0.07, 'bandpass', 3200, 1800, 3, 0.3, d);
-      clic(t + 0.08, 2400, 7, 0.75, d); clic(t + 0.09, 1300, 4, 0.5, d, 0.05);
-      break;
-    case 'cerrojo':
-      ruido(t, 0.06, 'bandpass', 2600, 1600, 3, 0.3, d);
-      clic(t + 0.07, 2100, 6, 0.8, d); clic(t + 0.08, 1100, 4, 0.5, d, 0.06);
-      break;
-    case 'bombaAtras':
-      ruido(t, 0.09, 'bandpass', 1500, 800, 2.5, 0.4, d);
-      clic(t + 0.09, 1600, 6, 0.6, d, 0.05);
-      break;
-    case 'bombaAdelante':
-      ruido(t, 0.07, 'bandpass', 1700, 1000, 2.5, 0.35, d);
-      clic(t + 0.07, 2200, 7, 0.75, d); tono(t + 0.07, 0.05, 'triangle', 420, 300, 0.08, d);
-      break;
-    case 'cartucho':
-      ruido(t, 0.06, 'bandpass', 1300, 900, 3, 0.25, d);
-      clic(t + 0.06, 2000, 7, 0.5, d, 0.03);
-      break;
-    case 'tamborAbre':
-      clic(t, 2600, 8, 0.4, d); ruido(t + 0.02, 0.12, 'bandpass', 2000, 1200, 4, 0.18, d);
-      break;
-    case 'casquillos':
-      for (let i = 0; i < 6; i++) tintineo(t + 0.15 + Math.random() * 0.35, 0.3, d);
-      break;
-    case 'cargadorRapido':
-      ruido(t, 0.06, 'bandpass', 1100, 700, 3, 0.3, d); clic(t + 0.06, 2300, 7, 0.45, d);
-      break;
-    case 'tamborCierra':
-      clic(t, 2000, 7, 0.75, d, 0.05); clic(t + 0.012, 900, 4, 0.4, d, 0.06);
-      break;
-    case 'martillo':
-      clic(t, 3600, 10, 0.45, d, 0.025); clic(t + 0.03, 2700, 9, 0.35, d, 0.025);
-      break;
-    default:
-      clic(t, 2000, 6, 0.4, d);
-  }
+  const d = salida(0.1, 0.12);
+  if (nombre === 'casquillos') { for (let i = 0; i < 6; i++) tintineo(t + 0.15 + Math.random() * 0.35, 0.3, d); return; }
+  if (nombre === 'cargadorFuera') pieza('cargadorCae', d, 0.5, 0.42);
+  if (!pieza(nombre, d, 0.8)) clic(t, 2000, 6, 0.4, d);
 }
 
 // Fallback si nadie anima la recarga (se mantiene la API anterior).
@@ -647,6 +659,13 @@ export function sfxBlanco(tipo, pan, dist) {
     ruido(t, 0.05, 'bandpass', tipo === 'papel' ? 2400 : 900, 500, 1.4, 0.5, d, 0.001);
     tono(t, 0.06, 'sine', 160, 80, 0.25, d);
   }
+}
+/** Bala en el casco de un rival: el «clinc» que confirma el tiro a la cabeza. */
+export function sfxCasco(pan, dist) {
+  if (!ok()) return;
+  const t = ctx.currentTime, d = espacial(pan, (dist || 0) * 0.4, 0.25, 0.1), f = rnd(1750, 2050);
+  for (const [k, a, dur] of [[1, 0.42, 0.34], [1.62, 0.3, 0.26], [2.71, 0.2, 0.18], [4.2, 0.1, 0.1]]) tono(t, dur, 'sine', f * k, f * k * 0.992, a, d);
+  ruido(t, 0.018, 'highpass', 5200, 3000, 0.8, 0.6, d, 0.0004);
 }
 /** Blanco que cae al piso. */
 export function sfxBlancoCae(tipo, pan, dist) {
