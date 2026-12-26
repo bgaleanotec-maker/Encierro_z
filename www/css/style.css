@@ -38,6 +38,8 @@ body.con-camara #tinte { display: block; }
 /* ------------------------------------------------------------------ HUD */
 #hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
 #hud button, #hud .hud-tc { pointer-events: auto; }
+/* Presentación y final de Guerra (guerra/teatro.js): sin barras ni botones del juego encima */
+body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
 .hud-tl { position: absolute; top: calc(10px + var(--sa-t)); left: calc(12px + var(--sa-l)); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
 .btn-icono { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: var(--panel); display: grid; place-items: center; }
 .pausa-ico { width: 14px; height: 16px; border-left: 5px solid var(--texto); border-right: 5px solid var(--texto); }

@@ -334,13 +334,16 @@ export function escenarioPermitido(id, ahora = hora()) {
 }
 /** ¿Puede jugar este modo por su cuenta? Unirse por invitación siempre es gratis. */
 export function modoPermitido(id, ahora = hora()) {
-  return REGLAS.modosGratis.includes(id) || (id === 'guerra' && REGLAS.guerraGratis === true) || todoDesbloqueado(ahora);
+  return REGLAS.modosGratis.includes(id) || (id === 'guerra' && REGLAS.guerraGratisHasta >= 2) || todoDesbloqueado(ahora);
 }
-/** ¿Puede CREAR salas? Tras la prueba vienen con el Pase (las de Guerra, gratis si guerraGratis). modo: 'zombis' | 'guerra'. */
-export function salaPermitida(ahora = hora(), modo = 'zombis') {
-  if (modo === 'guerra' && REGLAS.guerraGratis === true) return true;
-  return REGLAS.crearSalaGratis === true || todoDesbloqueado(ahora);
+/** De cuántos jugadores puede CREAR una sala ahora mismo (0 = ninguna). modo: 'zombis' | 'guerra'. */
+export function maximoSala(modo = 'zombis', ahora = hora()) {
+  if (todoDesbloqueado(ahora)) return 8;
+  if (modo === 'guerra') return REGLAS.guerraGratisHasta >= 2 ? Math.min(8, REGLAS.guerraGratisHasta) : 0;
+  return REGLAS.crearSalaGratis === true ? 8 : 0;
 }
+/** ¿Puede CREAR salas? Tras la prueba vienen con el Pase, menos el duelo de Guerra (guerraGratisHasta). */
+export function salaPermitida(ahora = hora(), modo = 'zombis', jugadores = 2) { return maximoSala(modo, ahora) >= jugadores; }
 
 // ---------- proveedores de compra ----------
 const NO_CONFIG = Object.freeze({ ok: false, reason: 'no-configurado' });
@@ -353,6 +356,8 @@ export function proveedorPagos() { return proveedores.pagos; }
 /** Lo llama www/js/tienda.js al detectar dónde corre el juego. null = sin proveedor. */
 export function usarProveedorPagos(p) { proveedores.pagos = p || null; }
 
+/** Meses de un periodo de Google: 'P1Y' = 12, 'P3M' = 3. */
+export function mesesDe(periodo) { const m = /^P(\d+)([YM])$/.exec(periodo || ''); return m ? m[1] * (m[2] === 'Y' ? 12 : 1) : 0; }
 function sumarMeses(ms, n) {
   const d = new Date(ms);
   const dia = d.getUTCDate();
@@ -375,9 +380,9 @@ export function crearProveedorSimulado({ confirmar, ahora = () => Date.now() } =
       const ok = typeof confirmar === 'function' ? await confirmar(p) : false;
       if (!ok) return { ok: false, reason: 'cancelado' };
       const info = { fuente: 'simulado' };
-      if (p.tipo === 'suscripcion') { // comprarlo otra vez suma 3 meses al final, como hace Google
+      if (p.tipo === 'suscripcion') { // comprarlo otra vez suma otro periodo al final, como hace Google
         const t = ahora(), v = getPase();
-        info.expira = sumarMeses(paseVigente(v, t) && v.expira > t ? v.expira : t, 3);
+        info.expira = sumarMeses(paseVigente(v, t) && v.expira > t ? v.expira : t, mesesDe(p.periodo));
       }
       return { ok: true, info };
     },

@@ -85,7 +85,7 @@ Ver `docs/monetizacion.md`. Es el único documento del cobro.
 ### C. Documentos
 
 - Política de privacidad y de tratamiento de datos.
-- Términos del Pase: un solo pago por 3 meses, qué incluye, reembolsos.
+- Términos del Pase: un solo pago por 1 año, qué incluye, reembolsos.
 - URL de eliminación de cuenta.
 - Formulario Data safety.
 - Correo de soporte real (reemplaza `soporte@encierroz.example`).

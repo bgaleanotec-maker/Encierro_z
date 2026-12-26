@@ -3,7 +3,7 @@
 <style>body{margin:0;background:#333;display:flex;gap:16px;padding:12px;align-items:flex-start;font:14px system-ui;color:#eee}iframe{border:0;background:#000;flex:none}form{display:grid;gap:6px;width:260px}input{font:inherit;padding:6px}</style></head>
 <body>
 <!-- Solo para revisar el juego a tamaño de celular desde un navegador de escritorio.
-     ?src=URL del juego, &w=ancho, &h=alto (por defecto 412×915, un Android grande de pie).
+     ?src=URL del juego, &w=ancho, &h=alto, &esc=escala, &y=desde qué altura (por defecto 412×915, un Android grande de pie).
      El formulario abre un segundo celular al lado (por ejemplo, el invitado con ?sala=CÓDIGO). -->
 <script>
 const q = new URLSearchParams(location.search);
@@ -11,6 +11,7 @@ function celular(src, id) {
   const f = document.createElement('iframe');
   f.width = q.get('w') || 412; f.height = q.get('h') || 915;
   f.allow = 'camera; gyroscope; accelerometer; fullscreen';
+  if (+q.get('esc')) { f.style.cssText = `transform:scale(${q.get('esc')});transform-origin:0 0;margin:0 ${f.width * (q.get('esc') - 1)}px ${f.height * (q.get('esc') - 1)}px 0`; document.body.style.cssText = `padding:0;margin-top:-${+q.get('y') || 0}px;overflow:hidden`; } // más nítido para capturas
   f.src = src; f.id = id;
   document.body.insertBefore(f, document.getElementById('otro'));
 }
