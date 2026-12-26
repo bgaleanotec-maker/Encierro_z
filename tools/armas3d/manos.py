@@ -78,23 +78,26 @@ class Dist:
     def __call__(self, p): return map_coordinates(self.g, ((p - self.lo) / PASO).T, order=1, mode='nearest')
 
 
-def cerrar(m, D, meta, x0, libre=(), pasos=60):
+def cerrar(m, D, meta, x0, libre=(), pasos=60, pulgar=None):
     """Acomoda la mano: no se mete en el arma, las yemas y la palma la tocan, y queda cerca de una pose cómoda. meta: [(vértices, punto, peso)]."""
     sub = np.unique(np.concatenate([np.arange(0, len(m.v), 3)] + [y[::2] for y in m.yema])); pen = np.isin(sub, np.where(m.v[:, 0] > -.01)[0])
     yem = [np.searchsorted(sub, y[::2]) for y in m.yema]; pal = np.searchsorted(sub, np.intersect1d(sub, m.palma)); met = [(np.unique(np.searchsorted(sub, np.intersect1d(sub, a))), np.array(p), w) for a, p, w in meta]
     com = np.array([0] * 6 + [.25, .45, .2, .35, .35] + [.05, .75, .9, .5] + [0, .85, 1., .55] + [-.04, .9, 1., .55] + [-.10, .95, .95, .5]); com = x0.copy() if x0 is not None else com
     pes = np.array([45., 45, 45, 1.6, 1.6, 1.6] + [.5, .5, .8, .5, .5] + [1.8, .28, .28, .5] * 4)
     lo = np.array([-.03] * 3 + [-.7] * 3 + [-.5, -.6, -.6, -.35, -.3] + [-.25, -.35, 0, 0] * 4); hi = np.array([.03] * 3 + [.7] * 3 + [1.0, 1.3, 1.0, 1.1, 1.3] + [.25, 1.65, 1.85, 1.3] * 4)
+    if pulgar: com[6:11] = pulgar; pes[6:11] = .6, .6, 1.2, 1., 1.; hi[8] = 1.6      # el pulgar da la vuelta y apoya toda la yema, como quien agarra
     def res(x):
         V, R, T = m.malla(x, sub); d = D(V); r = [np.minimum(d[pen] + .0006, 0) * 420]
         for j, y in enumerate(yem):
             if len(y) and j not in libre: r.append([np.sort(d[y])[:max(3, len(y) // 5)].mean() * (190 if j % 3 else 80)])
-        r.append([np.sort(d[pal])[:len(pal) // 4].mean() * 260]); r += [(V[a].mean(0) - p) * w for a, p, w in met]
+        if pulgar: r.append(d[yem[2]] * 420 / len(yem[2]) ** .5); r.append(d[yem[1]] * 160 / len(yem[1]) ** .5)
+        r.append([np.sort(d[pal])[:len(pal) // (2 if pulgar else 4)].mean() * 260]); r += [(V[a].mean(0) - p) * w for a, p, w in met]
         J = [np.array([R[j] @ m.h[j] + T[j] for j in range(4 + d_ * 3, 7 + d_ * 3)] + [R[6 + d_ * 3] @ m.p[d_ + 1] + T[6 + d_ * 3]]) for d_ in range(4)]
         for a, b in zip(J, J[1:]):                              # los dedos vecinos no se cruzan
             ma, mb = (a[:-1] + a[1:]) / 2, (b[:-1] + b[1:]) / 2; r.append(np.minimum(np.linalg.norm(ma[:, None] - mb[None], axis=-1).min(1) - .0175, 0) * 220)
         r.append([(x[13 + 4 * k + 1] - x[13 + 4 * k] * .6) * .5 for k in range(4)]); r.append((x - com) * pes); return np.concatenate([np.ravel(q) for q in r])
     ab = np.array([0] * 6 + [.35, .2, .1, .05, .05] + [.05, .30, .15, .05, 0, .30, .15, .05, -.04, .30, .15, .05, -.10, .30, .15, .05]); mejor = None
+    if pulgar: ab[6:11] = .2, .1, pulgar[2], .1, .1
     for k in (0., .35, .7):                                     # entra con la mano abierta y se cierra; se queda con el mejor intento
         s = least_squares(res, np.clip(ab * (1 - k) + com * k, lo + 1e-4, hi - 1e-4), bounds=(lo, hi), max_nfev=pasos, x_scale=np.array([.01] * 3 + [.2] * 24)); mejor = s if mejor is None or s.cost < mejor.cost else mejor
     s = mejor; V, _, _ = m.malla(s.x); d = D(V); i = d < -.003; print('   metidos', {j: (int((i & (m.w[:, j] > .5)).sum()), round(float(d[m.w[:, j] > .5].min() * 1e3), 1)) for j in range(16) if (i & (m.w[:, j] > .5)).any()})
@@ -144,7 +147,7 @@ def main():
         if 'fija' in c: poses[n] = [0] * 6 + list(c['fija'])
         elif n in solo or n not in poses:
             print(n); x0 = np.array([0] * 6 + [.25, .45, .2, .35, .35] + [.05, .75, .9, .5] + [0, .85, 1., .55] + [-.04, .9, 1., .55] + [-.10, .95, .95, .5]); x0[6:] = np.where(np.isnan(q := np.array(c.get('pose', [np.nan] * 21), float)), x0[6:], q)
-            x = cerrar(m, D, [(m.yema[j - 1], q, w) for j, q, w in c.get('meta', ())], x0, [j - 1 for j in c.get('libre', ())]); poses[n] = x.tolist()
+            x = cerrar(m, D, [(m.yema[j - 1], q, w) for j, q, w in c.get('meta', ())], x0, [j - 1 for j in c.get('libre', ())], pulgar=c.get('pulgar')); poses[n] = x.tolist()
         x = np.array(poses[n]); V, N = m.malla(x, nor=True); R, W = m.poner(x); W = R[0] @ m.h[0] + W[0]
         # el relieve grueso del guante también está en la silueta; la luz la pone la textura
         hechas[n] = (V, N); r = base + '/relieve.npy'; V = V + N * np.load(r)[:, None] if os.path.exists(r) else V

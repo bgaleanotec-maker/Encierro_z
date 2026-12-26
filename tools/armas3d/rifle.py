@@ -258,7 +258,7 @@ PARTES = [
 
 # las manos (manos.py): lado 1 derecha, -1 izquierda; hacia dónde van los dedos y mira la palma, dónde agarra, y el antebrazo
 MANOS = {
-    'mano': dict(lado=1, dedos=(.42, -.14, .89), palma=(-.90, -.16, .38), centro=(.0140, -.1060, .0080), brazo=(.34, -.74, -.58), codo=(.1, .6, -.5), fin=.32, meta=((6, (0.0010, -.0835, .0745), 520), (3, (-.0235, -.0700, .0500), 160)), libre=(4, 5, 6, 1, 2, 3)),
+    'mano': dict(lado=1, dedos=(.42, -.14, .89), palma=(-.90, -.16, .38), centro=(.0140, -.1100, .0040), brazo=(.34, -.74, -.58), codo=(.1, .6, -.5), fin=.32, meta=((6, (0.0010, -.0835, .0745), 520), (3, (-.0200, -.1000, .0300), 200)), pulgar=(.4, .7, 1., .5, .5), libre=(4, 5, 6, 1, 2, 3)),
     'apoyo': dict(lado=-1, dedos=(.76, -.02, .62), palma=(.30, .95, 0), centro=(-.0060, -.0620, .285), brazo=(-.40, -.62, -.68), codo=(-.55, .25, -.80), meta=((3, (-.0250, -.0300, .3400), 120),), libre=(1, 2, 3)),
     'recarga': dict(lado=-1, sale=True, toca=['mano_carg'], dedos=(.10, .50, .86), palma=(1, 0, -.1), centro=(-.0130, .0480, .0), brazo=(-.24, -.78, -.58), codo=(-.5, .3, -.8), fin=.34),
 }
