@@ -7,6 +7,7 @@ await todos(P, 'await V.traerEscena(); return 1;');
 const fase = "V.escena().estado.fase", HIT = (d) => `Co.enviarA(Array.from(coop.jugadores.keys())[0], { t: 'hit', d: ${d}, h: 1, z: 'cabeza', w: 'magnum', pt: v.partida }); return 1;`;
 await empezar(P, { modo: 'todos', vidas: 2, tiempo: 180 });
 await espera(500);
+await todos(P, "(await imp('fx.js')).Des.m = null; return 1;"); // sin barriles ni muros en medio: salen al azar y paran las balas
 ok((await todos(P, `return ${fase};`)).join() === 'presenta,presenta', 'los dos ven la presentación');
 const el0 = await B.js("return V.escena().elenco(1).map((f) => [f.j.nombre, f.j.yo]).sort().join(' ');");
 ok(/J0/.test(el0) && /J1/.test(el0) && /true/.test(el0), `con los dos soldados: ${el0}`);
@@ -22,7 +23,7 @@ ok(Math.abs(falta[0] - falta[1]) < 150, `la cuenta va igual en los dos (${falta}
 ok(!(await A.js("return document.body.classList.contains('guerra-escena');")), 'en la cuenta ya se ve el juego y se puede apuntar');
 await hasta(A, `!v.entrada.tipo`, 4000); await espera(120);
 ok(await B.js('return v.yo.invulT;') <= 0, 'al salir nadie queda protegido de más');
-const m0 = await A.js(`const f = Array.from(coop.jugadores.values())[0]; for (let i = 0; i < 8 && f.hp === 100; i++) { apuntar(f, 1.2); await espera(80); G.gatillo = true; await espera(50); G.gatillo = false; await espera(250); } return v.tiros;`);
+const m0 = await A.js(`const f = Array.from(coop.jugadores.values())[0]; for (let i = 0; i < 8 && f.hp === 100; i++) { apuntar(f, 1.2); await espera(80); G.gatillo = true; await espera(50); G.gatillo = false; await espera(250); } return G.inv[G.cur].def.cargador - G.inv[G.cur].cargador;`);
 ok(m0 >= 1 && await B.js('return G.hp;') < 100, 'después de «¡Guerra!» sí');
 const baja = async (quien, otro) => { // elimina de verdad, con su arma
   await hasta(otro, 'v.yo.vivo && v.yo.invulT <= 0', 6000);

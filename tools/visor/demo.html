@@ -7,6 +7,7 @@ const q = new URLSearchParams(location.search), $ = (id) => document.getElementB
 const doc = new DOMParser().parseFromString(await (await fetch(R + 'index.html')).text(), 'text/html');
 for (const l of doc.querySelectorAll('head link[rel=stylesheet], head style')) document.head.appendChild(document.importNode(l, true));
 document.body.innerHTML = doc.body.innerHTML; document.body.className = doc.body.className;
+for (const k of ['sv.origen.v1']) { localStorage.removeItem(k); sessionStorage.removeItem(k); }
 localStorage.setItem('sv.oferta.v1', '{"p":1,"n":0,"no":0}');
 const imp = (p) => import(R + 'js/' + p);
 (await imp('config.js')).CONFIG.tiendaSimulada = true;
