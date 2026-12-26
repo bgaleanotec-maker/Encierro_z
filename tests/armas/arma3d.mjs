@@ -41,7 +41,7 @@ ok(leerGlb('zombi/zombi.glb').j.materials.filter((m) => /^(pintura|cabeza[B-D])-
 }
 { // el puño y la patada contra zombis
   const { b, j } = leerGlb('golpe/golpe.glb');
-  ok(b.length < 290000 && triangulos(j) < 8500, `golpe: pesa ${b.length}, ${triangulos(j)} triángulos`); ok(j.nodes.map((x) => x.name).join() === 'puno,pierna' && j.nodes[0].extras.mueve !== j.nodes[1].extras.mueve && j.images.length === 3, 'golpe: puño y pierna, cada uno por su lado');
+  ok(b.length < 290000 && triangulos(j) < 8500, `golpe: pesa ${b.length}, ${triangulos(j)} triángulos`); ok(j.nodes.map((x) => x.name).join() === 'manoi,mano' && j.nodes[0].extras.mueve !== j.nodes[1].extras.mueve && j.images.length === 6, 'golpe: puño y pierna, cada uno por su lado');
   ok(['puno', 'patada'].every((f) => fs.statSync(`${R}www/modelos/golpe/${f}.webp`).size < 32000) && fs.existsSync(R + 'www/modelos/golpe/LICENCIA.md'), 'golpe: fotos de respaldo y licencia');
 }
 const { instalar } = await import('../juego/dom.mjs');

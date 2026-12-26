@@ -1,6 +1,6 @@
 # Armas y personajes 3D: de la forma al archivo del juego
 
-La forma se escribe como código: cajas, cilindros y cápsulas que se unen y se restan. Hay un archivo por modelo (`pistola.py`, `escopeta.py`, `rifle.py`, `magnum.py`, `zombi.py`, `zombi_b.py`, `soldado.py`); manos, mangas, materiales y accesorios comunes están en `comun.py`. Lo demás sale solo.
+La forma se escribe como código: cajas, cilindros y cápsulas que se unen y se restan. Hay un archivo por modelo (`pistola.py`, `escopeta.py`, `rifle.py`, `magnum.py`, `golpe.py`, `garra.py`); materiales y accesorios comunes están en `comun.py`. Las manos con guante y la manga salen de un cuerpo humano libre (CC0), ver «Manos que sostienen». `zombi.py` y `zombi_b.py` son los zombis de antes; los de ahora y el soldado están en `tools/figuras`. Lo demás sale solo.
 
 ```
 pip install numpy scipy scikit-image xatlas pillow
@@ -8,7 +8,9 @@ npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions 
 python ver.py rifle vista.png                               # vista rápida para diseñar (10 a 15 s)
 python mallas.py rifle TRABAJO [pieza ...]                  # malla fina -> malla liviana
 python hornear.py rifle TRABAJO 1024 1024 [arma|mano]       # desgaste, normales, sombra y materiales
-python texturas.py rifle TRABAJO                            # AVIF (calidades en avif.py)
+python manos_base.py BASE && python guante.py BASE           # una sola vez para todas las armas (necesita bpy y MPFB2)
+python manos.py rifle TRABAJO BASE                           # dedos cerrados sobre el arma, brazo y sombra de contacto
+python texturas.py rifle TRABAJO 512 1024                    # AVIF (calidades en avif.py)
 node empacar.mjs TRABAJO ../../www/modelos/rifle/rifle.glb
 ```
 
@@ -24,17 +26,17 @@ node empacar.mjs TRABAJO ../../www/modelos/rifle/rifle.glb
 
 ## Personajes con huesos
 
-```
-python mallas.py soldado TRABAJO
-python hornear.py soldado TRABAJO 1024 0 zombi            # siempre "zombi" al final; zombi_b va a 512. El zombi saca una textura por ropa (VARIANTES)
-python pesos.py soldado TRABAJO                           # huesos, pesos y AVIF
-node empacar-personaje.mjs ../../www/modelos/soldado/soldado.glb TRABAJO
-node empacar-personaje.mjs ../../www/modelos/zombi/zombi.glb TRABAJO_ZOMBI cabezaB=TRABAJO_ZOMBI_B
-```
+Los zombis y el soldado de Guerra se hacen en `tools/figuras` (ver su LEEME) y se empacan con `empacar-personaje.mjs`.
 
 - `HUESOS` y `pesos()` dicen dónde está cada hueso y cuánto mueve a cada punto. Las posturas están en `www/js/armas3d/poses.js`; el dibujo, en `figuras.js`; cuándo se prenden, en `encender-figuras.js`.
 - **Otra ropa:** un nombre más en `VARIANTES` y sus colores en `tono()`. **Otra cara:** un archivo como `zombi_b.py`, con solo la cabeza.
 - El empacador deja tres niveles de detalle en el mismo archivo.
+
+## Manos que sostienen
+
+- Cada arma dice en `MANOS` dónde va la palma, hacia dónde salen los dedos, qué tan cerrados van y por dónde cae el codo. `manos.py` cierra cada dedo hasta tocar el arma sin atravesarla.
+- `mueve='manoi'` es la mano de apoyo: se suelta para recargar. El recorrido está en `datos3d.suelta` (`gun.js`) y `visor.js`.
+- El guante y la manga comparten una sola textura para las cuatro armas y el puño: se cambian en `guante.py` y se repite `manos.py`, `texturas.py` y `empacar.mjs` por arma.
 
 ## Manos del zombi (Infección)
 
@@ -45,7 +47,7 @@ python empacar_vista.py garra TRABAJO ../../www/modelos/garras/garras.glb      #
 GL=... xvfb-run -a node foto-vista.mjs garra garra.png                   # foto de respaldo; guardarla como www/modelos/garras/garra.webp
 ```
 
-El puño y la pierna del golpe se hacen igual con `golpe` en vez de `garra`; al hornear: `python hornear.py golpe TRABAJO 64 1024 mano`. Las costuras y surcos van solo en la textura (`FINO`).
+El puño y la pierna del golpe van por el camino de las armas: `mallas.py golpe`, `hornear.py golpe TRABAJO 512 64 arma`, `manos.py`, `texturas.py` y `empacar.mjs`.
 
 - `garra.py` tiene la forma, los huesos de cada dedo, las heridas y los colores. `cerrada()` hace la postura de dedos cerrados que el juego mezcla.
 - Los gestos (reposo, acecho, carga y zarpazo) son listas de números en `www/js/modos/garras.js`.

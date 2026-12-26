@@ -103,7 +103,7 @@ export function soltar() {
     for (const n of m.nodos) { n.o.geometry.dispose(); n.o.material.dispose(); }
     if (escena) escena.remove(m.raiz);
   }
-  listos.clear(); actual = null;
+  listos.clear(); comunes.clear(); actual = null;
 }
 /** Suelta todo, WebGL incluido. preparar() empieza de nuevo. */
 export function soltarTodo() {
@@ -116,10 +116,20 @@ export function soltarTodo() {
 export async function achicar(texturas) {
   if (!ligera || typeof createImageBitmap !== 'function') return;
   for (const t of texturas) {
-    const i = t.image; if (!i || !(i.width > 300) || t.isDataTexture) continue;
+    const i = t.image; if (!i || !(i.width > 300) || t.isDataTexture || t.chica) continue;
+    t.chica = true; // las del guante las comparten todas las armas: se achican una vez
     const n = await createImageBitmap(i, { resizeWidth: i.width >> 1, resizeHeight: i.height >> 1, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null);
     if (!n) continue; // sin recorte: se queda la grande
     t.image = n; t.source.needsUpdate = true; t.needsUpdate = true; if (i.close) i.close();
+  }
+}
+
+// El guante y la manga son la misma imagen en todas las armas: en la memoria gráfica queda una sola copia.
+const comunes = new Map();
+function compartir(mt) {
+  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) {
+    const t = mt[k], u = t && comunes.get(t.name); if (!t || u === t) continue;
+    if (u && t.name) { mt[k] = u; if (t.image && t.image.close) t.image.close(); } else comunes.set(t.name, t);
   }
 }
 
@@ -137,6 +147,7 @@ function armar(raiz) {
     const arma = mt.name !== 'mano' && mt.name !== 'garra';
     if (!mt.vestido) { mt.vestido = true; mt.piel = Mat.vestir(T, mt, mt.name === 'mano' ? { trama: 15, fuerza: 0.42, tono: 0.13 } : mt.name === 'garra' ? { trama: 15, fuerza: 0.30, tono: 0.10 } : { trama: 36, fuerza: 0.16, tono: 0.05, piel: true }, luz); }
     if (arma) o.onBeforeRender = () => { if (mt.piel.uPiel.value) { mt.piel.uPropia.value.copy(propia); mt.uniformsNeedUpdate = true; } }; // solo con un aspecto de la tienda
+    if (mt.name === 'mano') compartir(mt);
     if (mt.map) mt.map.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
     for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (mt[k]) texturas.add(mt[k]);
   });

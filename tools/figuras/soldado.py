@@ -125,7 +125,7 @@ def mallar(f, lo, hi, paso, B=8):
     lo = np.array(lo, F); n = (np.ceil((np.array(hi) - lo) / paso / B)).astype(int) * B; nb = n // B; ib = np.stack(np.meshgrid(*[np.arange(k) for k in nb], indexing='ij'), -1).reshape(-1, 3); d = f((lo + (ib * B + (B - 1) / 2) * paso).astype(F))[0]; ce = np.abs(d) < B * paso * 1.5
     vol = np.repeat(np.repeat(np.repeat(np.asarray(d, F).reshape(nb), B, 0), B, 1), B, 2).copy(); o = np.stack(np.meshgrid(*[np.arange(B)] * 3, indexing='ij'), -1).reshape(-1, 3); ic = ib[ce]
     for s in range(0, len(ic), 300): i = (ic[s:s + 300, None] * B + o).reshape(-1, 3); vol[i[:, 0], i[:, 1], i[:, 2]] = f((lo + i * paso).astype(F))[0]
-    vol[[0, -1]] = vol[:, [0, -1]] = vol[:, :, [0, -1]] = 1e-3; v, t, _, _ = marching_cubes(vol, 0.); return v * paso + lo, t[:, ::-1]
+    vol[[0, -1]] = vol[:, [0, -1]] = vol[:, :, [0, -1]] = 1e-3; v, t, _, _ = marching_cubes(vol, 0.); return v * paso + lo, t
 
 
 def liviana(v, t, tri, tmp):
@@ -183,7 +183,7 @@ def rifle(P, H, bajar):
     """El mismo rifle del jugador, en una pieza: detallado (con sus texturas) y liviano. El hueso queda entre las dos manos."""
     H['arma'] = H['pecho'] + np.array([0, -.254, .075]); of = np.array([0, -.074, .120]); V_, T_, U_, n = [], [], [], 0
     for k in ('cajon', 'corredera', 'canon', 'culata', 'pistolete', 'guardamanos', 'cargador', 'mira_cerco'):
-        q = np.load(f'{ARMAS}/rifle/{k}.npz'); v = q['v'] - of; V_.append(np.stack([-v[:, 0], -v[:, 2], v[:, 1]], 1) + H['arma']); T_.append(q['t'][:, ::1].astype(int) + n); U_.append(q['uv'][q['t'].ravel()]); n += len(v)
+        q = np.load(f'{ARMAS}/rifle/{k}.npz'); v = q['v'] - of; V_.append(np.stack([-v[:, 0], -v[:, 2], v[:, 1]], 1) + H['arma']); T_.append(q['t'][:, ::-1].astype(int) + n); U_.append(q['uv'][q['t'][:, ::-1].ravel()]); n += len(v)
     m = Mat('rifle'); im = lambda c: (lambda t: (setattr(t, 'image', bpy.data.images.load(f'{ARMAS}/rifle/arma_{c}.png')), t)[1])(m.nodo('ShaderNodeTexImage')); uv = m.nodo('ShaderNodeUVMap', uv_map='uv0').outputs[0]; a, b = im('color'), im('orm'); b.image.colorspace_settings.name = 'Non-Color'; [m.L.new(uv, x.inputs[0]) for x in (a, b)]; s = m.nodo('ShaderNodeSeparateColor'); m.L.new(b.outputs[0], s.inputs[0])
     m.pon(m.mezcla(m.op('MULTIPLY', s.outputs[2], .45), a.outputs[0], (.030, .031, .033)), s.outputs[1]); o = malla('rifle', np.concatenate(V_), np.concatenate(T_), m.m, True); u = o.data.uv_layers.new(name='uv0'); q = np.concatenate(U_).copy(); q[:, 1] = 1 - q[:, 1]; u.data.foreach_set('uv', q.astype(F).ravel()); P['rifle'] = o
     e = o.copy(); e.data = o.data.copy(); bpy.context.scene.collection.objects.link(e); w = e.modifiers.new('w', 'WELD'); w.merge_threshold = .0004; aplica(e); bajar(e, 1500); e.data.materials.clear(); g = e.vertex_groups.new(name='arma'); g.add(list(range(len(e.data.vertices))), 1, 'REPLACE'); return o, e

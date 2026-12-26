@@ -108,6 +108,7 @@ def salida(mat, cual):
     if i.is_linked: t.links.new(i.links[0].from_socket, e.inputs[0])
     else: v = i.default_value; e.inputs[0].default_value = tuple(v) if hasattr(v, '__len__') else (v, v, v, 1)
     ant = s.inputs[0].links[0].from_socket; t.links.new(e.outputs[0], s.inputs[0]); return lambda: (t.links.new(ant, s.inputs[0]), t.nodes.remove(e))
+LISO = bpy.data.materials.new('liso'); LISO.use_nodes = True
 def hornear(img, tipo, piezas, muestras=8):
     S.cycles.samples = muestras; S.cycles.use_denoising = False; ml = bpy.data.materials.new('destino'); ml.use_nodes = True; n = ml.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; ml.node_tree.nodes.active = n
     for k in piezas:
@@ -116,7 +117,10 @@ def hornear(img, tipo, piezas, muestras=8):
         else: # el pelo se hornea de sí mismo
             m = propios[0]; nn = m.node_tree.nodes.new('ShaderNodeTexImage'); nn.image = img; m.node_tree.nodes.active = nn
         for x in bpy.data.objects: x.hide_render = x not in [o] + (alt or []) and not (tipo == 'AO' and x in list(P.values()) and x.name != 'peloB')
+        liso = [(a, i, a.data.materials[i]) for a in (alt or []) for i in range(len(a.data.materials))] if tipo == 'AO' else []      # la sombra no necesita los materiales: sin ellos va muchas veces más rápido
+        for a, i, _ in liso: a.data.materials[i] = LISO
         activo([o] + (alt or []), o); bpy.ops.object.bake(type={'Normal': 'NORMAL', 'AO': 'AO'}.get(tipo, 'EMIT'), use_selected_to_active=bool(alt), cage_extrusion=.006 if k in cabeza else .005 if modo == 'soldado' and k not in ('camisa', 'pantalon') else .010, max_ray_distance=.0, margin=S.render.bake.margin, use_clear=False)
+        for a, i, m_ in liso: a.data.materials[i] = m_
         if alt: o.data.materials.clear(); [o.data.materials.append(m) for m in propios]
         else: m.node_tree.nodes.remove(nn)
         for d in des: d()
@@ -127,7 +131,7 @@ TODO = list(B)
 if SOLO: ao = (np.asarray(Image.open(T + '/zombi_orm.png').convert('RGB').resize((BK, BK), Image.BICUBIC))[..., 0] / 255. - .15) / .85
 else: i = imagen('no', (.5, .5, 1)); hornear(i, 'Normal', [k for k in TODO if k != 'pelo'], 1); nn = px(i) * 2 - 1; nn /= np.maximum(np.linalg.norm(nn, axis=2, keepdims=True), 1e-6); guardar(nn * .5 + .5, 'normal'); print('NORMAL', flush=True)
 if not SOLO: i = imagen('ao', (1, 1, 1)); hornear(i, 'AO', TODO, 12 if RAP else 48); ao = px(i)[..., 0]; i = imagen('ru', (.8, .8, .8)); hornear(i, 'Roughness', TODO, 2); ru = px(i)[..., 0]; guardar(np.stack([ao * .85 + .15, ru, ru * 0], -1), 'orm'); print('ORM', flush=True)
-def color(n): i = imagen('c' + n, (.05, .04, .035)); hornear(i, 'Base Color', TODO, 4 if RAP else 10); a = px(i); guardar(srgb(a * (.55 + .45 * ao[..., None])), 'color' + ('_' + n if n else '')); print('COLOR', n, flush=True)
+def color(n): i = imagen('c' + n, (.05, .04, .035)); hornear(i, 'Base Color', TODO, 4 if RAP or modo == 'soldado' else 10); a = px(i); guardar(srgb(a * (.55 + .45 * ao[..., None])), 'color' + ('_' + n if n else '')); print('COLOR', n, flush=True)
 if not SOLO: color('')
 fo = list(cu['focos']) if ROPAS else []; fo = [tuple(fo[j:j + 4]) for j in range(0, len(fo), 4)]
 for ropa in ROPAS:
