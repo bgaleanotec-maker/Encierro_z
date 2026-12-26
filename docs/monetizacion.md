@@ -22,7 +22,7 @@ Este es el único documento del cobro. Las cuentas de ingresos y costos se lleva
 | Entrar a la sala de un amigo | Sí | Sí | Sí |
 | Duelo de Guerra de 2, crear la sala incluida | Sí | Sí, con todas las armas | Sí |
 | Crear salas de Guerra de 3 a 8 | Sí | No | Sí |
-| Crear salas de Zombis | Sí | No, por decidir | Sí |
+| Crear salas de Zombis | Sí | Sí, de hasta 8 | Sí |
 | Munición, kit, aspectos y sellos | Se compran aparte | Se compran aparte | Se compran aparte |
 
 Reglas fijas:
@@ -94,9 +94,8 @@ Google no deja cambiar ni reutilizar un identificador. Por eso no llevan precio 
 |---|---|---|
 | Nombre | Pase Encierro 1 año | Encierro Pass 1 year |
 | Beneficio 1 | Guerra de 3 a 8 jugadores | War with 3 to 8 players |
-| Beneficio 2 | Crea salas para tus amigos | Create rooms for your friends |
-| Beneficio 3 | Todas las armas | Every weapon |
-| Beneficio 4 | Todos los lugares | Every place |
+| Beneficio 2 | Todas las armas | Every weapon |
+| Beneficio 3 | Todos los lugares | Every place |
 
 **Productos únicos**, cada uno con una opción de compra «Comprar» (no «Alquilar»).
 

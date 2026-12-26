@@ -208,7 +208,8 @@ await prueba('bloqueos: antes y durante la prueba todo abierto; después, pistol
   assert.equal(C.escenarioPermitido('hospital', fin), false);
   assert.equal(C.modoPermitido('zombis', fin), true, 'Zombis básico');
   assert.equal(C.salaPermitida(T0), true, 'durante la prueba crea salas');
-  assert.equal(C.salaPermitida(fin), false, 'después, crear salas viene con el Pase');
+  assert.equal(C.salaPermitida(fin), true, 'después, crear salas de Zombis sigue gratis');
+  assert.equal(C.salaPermitida(fin, 'zombis', 8), true, 'de hasta 8');
   assert.equal(C.bloqueoArma(escopeta, 'zombis', fin, true), null, 'en la sala de un amigo, lo mismo que el invitado de la web');
   assert.equal(C.bloqueoArma(rifle, 'zombis', fin, true), 'pase');
   assert.equal(C.modoPermitido('poligono', fin), true);
@@ -216,7 +217,7 @@ await prueba('bloqueos: antes y durante la prueba todo abierto; después, pistol
   assert.equal(C.modoPermitido('guerra', fin), true, 'Guerra: el duelo sigue tras la prueba');
   assert.equal(C.salaPermitida(fin, 'guerra'), true, 'crea la sala de su duelo');
   assert.equal(C.salaPermitida(fin, 'guerra', 3), false, 'de 3 en adelante: con el Pase');
-  assert.deepEqual([C.maximoSala('guerra', T0), C.maximoSala('guerra', fin), C.maximoSala('zombis', T0), C.maximoSala('zombis', fin)], [8, 2, 8, 0]);
+  assert.deepEqual([C.maximoSala('guerra', T0), C.maximoSala('guerra', fin), C.maximoSala('zombis', T0), C.maximoSala('zombis', fin)], [8, 2, 8, 8], 'Zombis: hasta 8 gratis siempre');
   // con Pase vuelve todo
   C.otorgar('pase_encierro', { expira: fin + 90 * DIA, fuente: 'play' }, fin);
   assert.equal(C.bloqueoArma(rifle, 'zombis', fin + DIA), null);
@@ -398,7 +399,7 @@ for (const [hasta, duelo, grande] of [[0, false, false], [8, true, true]]) {
   assert.equal(C2.modoPermitido('guerra', fin), duelo);
   assert.equal(C2.salaPermitida(fin, 'guerra'), duelo);
   assert.equal(C2.salaPermitida(fin, 'guerra', 8), grande);
-  assert.equal(C2.salaPermitida(fin), false, 'no regala las salas de Zombis');
+  assert.equal(C2.salaPermitida(fin), true, 'las salas de Zombis son gratis siempre (crearSalaGratis)');
   fs.rmSync(dir, { recursive: true, force: true });
   pasadas++; console.log(`ok - guerraGratisHasta ${hasta}: un solo valor decide Guerra, y nada más`);
 }
