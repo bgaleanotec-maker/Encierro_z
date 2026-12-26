@@ -188,6 +188,8 @@ Google recomienda además guardar cada comprobante para detectar el que se usa e
 - En Colombia el desarrollador declara el IVA de las ventas a compradores del país. Si no es responsable de IVA, Google suma 19 % de IVA sobre su comisión.
 - Para ser «no responsable», el parágrafo 3 del artículo 437 del Estatuto Tributario pide, entre otras cosas, no superar 3.500 UVT y no explotar intangibles. Hay que definir si vender un juego cae en esa última condición.
 - Cómo se atiende el derecho de retracto en contenido digital, y las compras hechas por menores.
+- El texto «Cómo pedir una devolución» de la tienda (`devol.*` en `www/i18n`). Lo que dice de Google sale de su ayuda, leída el 26 de diciembre de 2026: [48 horas y después el desarrollador](https://support.google.com/googleplay/answer/15574908?hl=es-419), [pasos y tiempo de respuesta](https://support.google.com/googleplay/answer/15574897?hl=es) y [cobros no autorizados, 120 días](https://support.google.com/googleplay/answer/2479637?hl=es-419). Falta que un abogado diga si hay que nombrar el retracto de 5 días hábiles, qué plazo propio damos después de las 48 horas y si basta con la frase sobre la ley de cada país.
+- La ficha de Google Play debe tener el correo de contacto antes de cobrar: el texto manda a los jugadores allá.
 
 ## Archivos y pruebas
 
