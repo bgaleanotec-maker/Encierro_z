@@ -62,7 +62,7 @@ Todo esto se hace en Chrome, en tu celular. Donde un menú no se vea completo, a
 
 | Paso | ¿Desde el celular? | Para cuándo |
 |---|---|---|
-| Confirmar tu nombre y aprobar la política | Sí, leyéndola aquí | Ya: sin ella no hay prueba |
+| Leer y aprobar la política, que ya lleva tu nombre | Sí, leyéndola aquí | Ya: sin ella no hay prueba |
 | Confirmar el identificador `com.encierroz.juego` | Sí | Ya |
 | Reunir los Gmail de los probadores | Sí, por WhatsApp | Antes del 5 de enero |
 | Poner privado el repositorio Encierro_z | Sí, en GitHub: *Settings > General > Danger Zone* | Cuando quieras |

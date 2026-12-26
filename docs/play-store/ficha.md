@@ -167,16 +167,16 @@ Hoy todo el juego está abierto y no vende nada, así que la ficha no habla de p
 Español
 <!-- campo:compras_es -->
 GRATIS PARA EMPEZAR
-Juegas 3 días con todo abierto. Después siguen gratis el duelo de Guerra de 2, el Polígono, Zombis básico y las salas a las que te inviten. El Pase abre todo lo demás: es un solo pago por un año y no se renueva solo. En Guerra nadie compra ventaja: solo se venden aspectos y sellos.
+Juegas 3 días con todo abierto. Después siguen gratis el duelo de Guerra de 2, el Polígono, Zombis básico, crear salas de Zombis y las salas a las que te inviten. El Pase abre todo lo demás: es un solo pago por un año y no se renueva solo. En Guerra nadie compra ventaja: solo se venden aspectos y sellos.
 <!-- /campo -->
 
 English
 <!-- campo:compras_en -->
 FREE TO START
-Play for 3 days with everything open. After that, 2-player War duels, the shooting range, basic Zombies and any room you're invited to stay free. The Pass opens everything else: a single payment for one year that doesn't renew by itself. In War nobody buys an advantage: only looks and seals are sold.
+Play for 3 days with everything open. After that, 2-player War duels, the shooting range, basic Zombies, creating Zombies rooms and any room you're invited to stay free. The Pass opens everything else: a single payment for one year that doesn't renew by itself. In War nobody buys an advantage: only looks and seals are sold.
 <!-- /campo -->
 
-Ya sigue lo que decidió Brian el 26 de diciembre: Pase de un año y duelo de Guerra de 2 gratis siempre. Falta decidir si crear salas de Zombis también queda gratis; si dices que sí, este párrafo cambia.
+Ya sigue lo que decidió Brian el 26 de diciembre: Pase de un año, y duelo de Guerra de 2 y salas de Zombis gratis siempre.
 
 ## 4. Palabras de búsqueda
 
@@ -233,7 +233,7 @@ Cómo tomarlas: escoge un cuarto sin fotos, documentos, pantallas ni personas; p
 | breve_en | 80 | 78 |
 | completa_en | 4000 | 1903 |
 | novedades_en | 500 | 270 |
-| compras_es | 500 | 302 |
-| compras_en | 500 | 315 |
+| compras_es | 500 | 325 |
+| compras_en | 500 | 339 |
 
 Fuentes, leídas el 22 de diciembre de 2026: [imágenes](https://support.google.com/googleplay/android-developer/answer/9866151), [reglas de la ficha](https://support.google.com/googleplay/android-developer/answer/9898842), [límites de texto](https://support.google.com/googleplay/android-developer/answer/9859152).

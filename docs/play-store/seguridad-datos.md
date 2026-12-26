@@ -52,6 +52,7 @@ No marques ubicación, fotos y videos, audio, contactos, archivos, información 
 | Nombre, estado de la partida | **Sí**, a los celulares de la sala. Si no se unen directo, pasa por el servidor de salas de Brian en Cloudflare, que lo reenvía sin guardarlo | `net.js`, `puente.js`, `coop.js`, `modos/`, `servidor-salas/` | **Sí** |
 | Rango y medalla que se lucen | **Sí**, a los celulares de la sala | `carrera/insignias.js` | **Sí**, en Otras acciones |
 | Misiones, medallas, sello del mes | No | `carrera/`, en el celular | No |
+| Avisos de misiones nuevas (llegan con la próxima app) | No, mientras los programe el celular. Si algún día salen de un servidor, el celular entregaría un identificador y habría que cambiar este formulario y la política | Se están construyendo; revisar el paquete final | No |
 | Código de la sala y nombre, para reabrirla si Android cierra el juego | No: quedan en el celular y sirven 10 minutos | `net.js` | No |
 | Posición dentro del cuarto (Guerra en el mismo cuarto) | **Sí**, a los celulares de la sala | `guerra-cuarto.js` | Sí, en Otras acciones. No es ubicación geográfica: se mide desde una marca en el piso |
 | Identificador al azar de la instalación | **Sí**, a los celulares de la sala | `crecimiento/almacen.js`. Es uno propio, distinto del que usa la tienda | **Sí** |
@@ -75,6 +76,7 @@ Si se agrega inicio de sesión, Google exige poder borrar la cuenta desde el jue
 |---|---|
 | Cámara | «Se usa como fondo del juego. La imagen se procesa solo en el celular, no se graba ni se envía.» |
 | Vibración | Respuesta al disparar y recibir golpes |
+| Notificaciones, y volver a programarlas al reiniciar | Avisos opcionales de misiones nuevas. Apagados hasta que la persona los active. Los programa el celular, sin servidor |
 | Internet y estado de la red | Salas con otras personas y aviso de actualización |
 
 La cámara, el giroscopio y el acelerómetro están marcados como opcionales, así que el juego se ofrece también a celulares que no los tienen.

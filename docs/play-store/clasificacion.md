@@ -80,7 +80,7 @@ Ante la duda, responde lo más estricto. Google puede retirar una app por respue
 |---|---|
 | Acceso a la app | Todo disponible sin usuario ni contraseña |
 | Función financiera, salud, noticias, gobierno, VPN | No |
-| Permisos especiales que exijan formulario | Ninguno |
+| Permisos especiales que exijan formulario | Ninguno. Notificaciones no lo exige |
 
 **Nota para el revisor**, con los nombres de los botones de la versión publicada:
 
