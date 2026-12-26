@@ -3,17 +3,17 @@
 import { cam, proyectar, OJO, horizonteY } from './world.js';
 import { idActual } from './escenarios.js';
 import { mundo as zombis } from './enemies.js';
+import * as vista from './mundo3d/vista.js';
 
-export let vista = null; let pedida = false;
-function traerVista() { if (pedida) return; pedida = true; import('./mundo3d/vista.js').then((m) => { vista = m; }).catch(() => { setTimeout(() => { pedida = false; }, 8000); }); }
 /** Con la cámara a la vista, el lugar se esconde. */
-export function esconderLugar() { hay = false; if (vista) { vista.esconder(); zombis.acomodar = null; } }
+export function esconderLugar() { hay = false; vista.esconder(); zombis.acomodar = null; }
 let hay = false;
 /** ¿Se está viendo un lugar (en 3D o su franja)? Trae su propia luz: no lleva encima el color del escenario. */
 export function hayLugar() { return hay; }
 export function dibujarFondo(ctx, t) {
-  if (!vista) traerVista();
-  else { const id = idActual(); hay = true; if (vista.dibujar(id, t)) { ctx.clearRect(0, 0, cam.W, cam.H); zombis.acomodar = vista.acomodar; return; } zombis.acomodar = null; if (vista.dibujarPlana(ctx, id)) return; }
+  const id = idActual(); hay = true;
+  if (vista.dibujar(id, t)) { ctx.clearRect(0, 0, cam.W, cam.H); zombis.acomodar = vista.acomodar; return; }
+  zombis.acomodar = null; if (vista.dibujarPlana(ctx, id)) return;
   hay = false;
   dibujado(ctx, t);
 }

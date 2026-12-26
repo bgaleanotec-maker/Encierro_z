@@ -1,0 +1,46 @@
+// Lugares en 360 grados que se ven sin cámara, fotos de respaldo y zombi: que estén completos, pesen poco y calcen con el juego.
+import fs from 'node:fs'; import { createRequire } from 'node:module';
+import { instalar } from './dom.mjs';
+const R = new URL('../..', import.meta.url).pathname, W = R + 'www/'; let bien = 0, mal = 0;
+const ok = (c, t) => { if (c) bien++; else { mal++; console.log('✖', t); } };
+instalar({ W: 400, H: 800, url: 'http://localhost:8080/' });
+const { loadImage, createCanvas } = createRequire(import.meta.url)('/opt/node-tools/node_modules/@napi-rs/canvas');
+const Esc = await import(W + 'js/escenarios.js'), V = await import(W + 'js/mundo3d/vista.js'), Z = await import(W + 'js/enemies.js'), { cam } = await import(W + 'js/world.js');
+const ids = Object.keys(Esc.ESCENARIOS), kb = (f) => fs.statSync(W + f).size / 1024;
+
+for (const id of ids) {
+  const d = `mundo/${id}/`; ok(fs.existsSync(W + d + 'ficha.json'), id + ': tiene lugar'); if (!fs.existsSync(W + d + 'ficha.json')) continue;
+  const f = JSON.parse(fs.readFileSync(W + d + 'ficha.json', 'utf8')), L = fs.readdirSync(W + d), t = L.reduce((a, x) => a + kb(d + x), 0);
+  for (const g of ['a', 'c', ...(f.parpadeo ? ['b'] : [])]) for (const c of 'nesoud') ok(L.includes(g + c + '.avif'), `${id}: falta ${g + c}`);
+  ok(L.includes('z.avif') && L.includes('franja.avif'), id + ': distancia y franja'); ok(t < 900, `${id}: pesa ${t.toFixed(0)} KB`); ok(kb(d + 'franja.avif') < 45, id + ': franja liviana');
+  ok(f.linterna && f.niebla && f.tinte && f.brazo, id + ': ficha completa');
+}
+ok(fs.existsSync(W + 'mundo/LICENCIA.md') && /CC0/.test(fs.readFileSync(W + 'modelos/zombi/LICENCIA.md', 'utf8')), 'licencias junto a los archivos');
+
+// un WebGL de mentira: lo que importa aquí es la geometría de las caras, los rumbos y la luz
+const nada = new Proxy({}, { get: (_, k) => (/^[A-Z_0-9]+$/.test(String(k)) ? 1 : (...a) => (/^get.*Parameter/.test(String(k)) ? true : /^create|^getUni/.test(String(k)) ? {} : undefined)) });
+globalThis.__lienzoReal = true; const ce = document.createElement; document.createElement = (t) => { const c = ce.call(document, t); if (t === 'canvas') c.toBuffer = undefined; return c; };
+globalThis.createImageBitmap = async (b) => { const i = await loadImage(Buffer.from(await b.arrayBuffer())), c = createCanvas(i.width, i.height); c.getContext('2d').drawImage(i, 0, 0); c.toBuffer = undefined; return c; };
+const leer = async (u) => { const b = fs.readFileSync(W + u); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+for (const id of ids) {
+  V.preparar({ contexto: nada, lienzo: { style: {}, width: 1, height: 1 }, leer }); await V.pedir(id); ok(V.lista(id), id + ': carga'); if (!V.lista(id)) continue;
+  Object.assign(cam, { W: 400, H: 800, cx: 200, cy: 400, focal: 800, fx: 0, fy: 0, fz: 1, rx: 1, rz: 0, ux: 0, uy: 1, uz: 0 }); ok(V.dibujar(id, 1), id + ': se dibuja');
+  const L = V.lugarActual().z.libre, D = V.distancias(), dist = (a, e) => 0.5 * Math.pow(160, D.d[(((0.5 - e / Math.PI) * D.h) | 0) * D.w * 4 + ((a / 6.28319 * D.w) | 0) * 4] / 255);
+  // el piso está donde pisan los zombis: mirando hacia abajo, la distancia es la de un plano a 1,6 m
+  let m = 0, n = 0; for (let a = 0.02; a < 6.28; a += 0.1) for (const e of [-0.75, -0.5]) { const q = dist(a, e) / (1.6 / Math.sin(-e)); n++; if (q > 0.82 && q < 1.18) m++; } ok(m / n > 0.72, `${id}: piso a la altura de los pies (${(100 * m / n).toFixed(0)} %)`);
+  const anchos = [...L].filter((x) => x >= 11).length; ok(anchos >= 60, `${id}: ${anchos} de 180 rumbos con 11 m libres o más`);
+  let en = 0, cor = 0; for (let i = 0; i < 300; i++) { const e = { a: Math.random() * 6.283, d: 18 + Math.random() * 10 }, a0 = e.a; V.acomodar(e); if (e.d >= 6) en++; cor = Math.max(cor, Math.abs(e.a - a0)); } ok(en === 300 && cor < 0.6, `${id}: salen a 6 m o más y cerca de su rumbo (${cor.toFixed(2)})`);
+  const o = { n: [0, 0, 0], a: 0, l: [0, 0, 0] }; ok(V.figura(3, 10, o) && o.a > 0 && o.a < 0.75 && o.l.every((x) => x > 0.2 && x < 5), `${id}: luz y bruma de una figura ${JSON.stringify(o)}`);
+  const M = V.muestra(); ok(M && M.w === 32 && M.h === 18 && M.d.some((x) => x > 12), id + ': luz para el arma'); V.esconder(); ok(!V.figura(3, 10, o) && !V.muestra(), id + ': con cámara no manda luz');
+}
+// quién sale dónde: con un lugar puesto, generar() respeta el arco del frente
+Z.mundo.sala = false; Z.mundo.frente = 0; Z.mundo.arco = 0.5; let fuera = 0; Z.mundo.acomodar = (e, cabe) => { if (cabe(2)) fuera++; }; for (let i = 0; i < 20; i++) { Z.generar('walker', 0, 3, 18, 28); } ok(fuera === 0, 'acomodar conoce el arco del frente'); Z.mundo.acomodar = null; Z.mundo.frente = null; Z.mundo.arco = Math.PI; Z.limpiar();
+
+// fotos de respaldo
+const J = JSON.parse(fs.readFileSync(W + 'modelos/fotos/fotos.json', 'utf8')), F = await import(W + 'js/armas3d/fotos.js'), { capa3d } = await import(W + 'js/gun.js');
+ok(kb('modelos/fotos/zombis.avif') + kb('modelos/fotos/armas.avif') < 380, 'fotos livianas'); ok(['pistola', 'escopeta', 'rifle', 'magnum'].every((a) => J.armas[a].length === 2), 'las cuatro armas, de cadera y apuntando');
+ok(await F.cargar({ leer, imagen: (u) => loadImage(W + u) }) && F.puestas() && Z.capaZombi.foto, 'las fotos se ponen donde no hay 3D');
+const g = createCanvas(400, 800).getContext('2d'); g.translate(200, 700); g.scale(300, 300); for (const id of ['walker', 'runner', 'brute']) { g.clearRect(-1, -2.2, 2, 2.4); ok(Z.capaZombi.foto(g, { T: Z.TIPOS[id], seed: 0.4, fase: 9, golpe: 0, lunge: 0 }), id + ': foto'); const p = g.getImageData(200, 420, 1, 1).data; ok(p[3] > 200, id + ': hay cuerpo en el centro'); }
+const real = capa3d.dibujar; capa3d.dibujar = () => true; F.poner(); ok(!F.puestas(), 'si llega el 3D, las fotos no lo tapan'); capa3d.dibujar = real;
+ok(kb('modelos/zombi/zombi.glb') < 860, `zombi ${kb('modelos/zombi/zombi.glb').toFixed(0)} KB`);
+console.log(`${bien}/${bien + mal} bien`); process.exit(mal ? 1 : 0);

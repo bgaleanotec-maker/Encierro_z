@@ -11,4 +11,4 @@ def cielo_(D, ruido3, suave):
     azul = np.array((.0075, .0115, .019)) * (1 + 1.2 * np.exp(-3 * z)); nube = np.array((.030, .040, .058)) * (.25 + 1.0 * n[..., None] ** 1.4)
     x = azul * (1 - n[..., None]) + nube * n[..., None] * (.55 + 9 * halo[..., None]); return (x + (1 - .72 * n)[..., None] * (halo[..., None] * np.array((.75, .88, 1.)) * .55 + disco[..., None] * np.array((1.5, 1.6, 1.6)))).astype(np.float32)
 
-JUEGO = dict(tinte=(0.62, 0.62, 0.66), linterna=dict(color=(1.0, .95, .86), fuerza=.55, ancho=.36), bruma=.75, tiro=.9, brazo=2.2, niebla=dict(dens=.030), vel=1, libre=None)
+JUEGO = dict(tinte=(0.62, 0.62, 0.66), linterna=dict(color=(1.0, .95, .86), fuerza=.55, ancho=.36), bruma=.5, tiro=.9, brazo=2.2, niebla=dict(dens=.030), vel=1, libre=None)

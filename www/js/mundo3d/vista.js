@@ -13,6 +13,7 @@ import { luzDisparo } from '../armas/destello.js';
 
 const CARAS = ['e', 'o', 'u', 'd', 'n', 's']; // el orden de WebGL: +x, -x, +y, -y, +z, -z
 const VS = 'attribute vec2 a; varying vec2 p; uniform vec2 uT, uC; void main() { p = a * uT + uC; gl_Position = vec4(a, 0.0, 1.0); }';
+// q y n, dentro: la bruma son dos capas que van despacio, más donde hay más aire de por medio.
 const FS = `precision highp float; varying vec2 p;
 uniform samplerCube uA, uB, uL, uZ; uniform sampler2D uR; uniform vec3 uFr, uDe, uAr, uMira; uniform vec4 uLuz, uBri; uniform float uT0, uTiro, uHayB, uCurva; uniform vec2 uCono;
 void main() {
@@ -21,7 +22,7 @@ void main() {
   if (uHayB > 0.5) { vec3 b = textureCube(uB, r).rgb; a += b * b * b * 4.0 * uBri.rgb * (0.35 + 1.3 * pow(0.5 + 0.5 * cos(atan(r.x, r.z) - uBri.a), 2.0)); }
   float m = dot(r, uMira), c = smoothstep(uCono.x, uCono.y, m); c = c * (0.62 + 0.38 * smoothstep(uCono.y, 1.0, m));
   a += l * (uLuz.rgb * (c + 0.03) + uTiro * vec3(1.0, 0.72, 0.42) * (0.25 + 0.75 * max(0.0, m)));
-  vec2 q = vec2(atan(r.x, r.z) * 1.6, r.y * 5.0); // la bruma: dos capas que van despacio, más donde hay más aire de por medio
+  vec2 q = vec2(atan(r.x, r.z) * 1.6, r.y * 5.0);
   float n = texture2D(uR, q * vec2(0.31, 0.22) + vec2(uT0 * 0.006, uT0 * 0.0021)).r + texture2D(uR, q * vec2(0.74, 0.5) - vec2(uT0 * 0.0095, 0.0)).r - 1.0;
   a *= 1.0 + uLuz.a * n * smoothstep(3.0, 26.0, z) * smoothstep(0.55, 0.02, abs(r.y));
   a *= 0.72; a = clamp(a * (2.51 * a + 0.03) / (a * (2.43 * a + 0.59) + 0.14), 0.0, 1.0);

@@ -1,0 +1,18 @@
+# Zombis
+
+Cuerpo humano de licencia libre (CC0) + ropa con física de tela + piel, heridas y mugre por código, todo en Blender; después se baja a lo que un celular económico mueve.
+
+```bash
+export MPFB2=/ruta/anny/data/mpfb2          # carpeta del paquete anny de PyPI (solo esa parte, CC0)
+python ver.py caminante franela v.png cuerpo,cara 24        # mirar
+python hornear.py /tmp/za cuerpo                            # cuerpo, cabeza y ropas (con --rapido, borrador)
+python hornear.py /tmp/zv cabeza vieja                      # segunda cabeza
+# textura a AVIF y un solo archivo (tools/armas3d/empacar-personaje.mjs, necesita sus paquetes de Node)
+node ../armas3d/empacar-personaje.mjs zombi.glb /tmp/za cabezaB=/tmp/zv
+# fotos de respaldo, sacadas del juego ya con el modelo nuevo
+node ../armas3d/fotos.mjs <x.js> <@napi-rs/canvas> /tmp/fotos && python fotos.py /tmp/fotos ../../www/modelos/fotos
+```
+
+- `cuerpo.py`: malla de base, rasgos, pose y paso de sus huesos a los 18 del juego.
+- `zombi.py`: quiénes son (`TIPOS`), telas y ropas (`telas_de`), piel, pelo, rotos.
+- Ropa nueva: una entrada en `telas_de` y `TONOS`, su nombre en `ROPAS` de `hornear.py` y en `CAMINANTES` de `www/js/armas3d/figuras.js`.

@@ -85,7 +85,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.ropa = (Math.random() * 3) | 0;
   e.tilt = (Math.random() - 0.5) * 0.35;
   e.pacifico = false; e.titere = false;
-  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false;
+  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false; e.her = null;
   e.pierna = false; e.brazo = false; // heridas por zona (combate v2): cojea / pega más suave
   e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
   e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
@@ -264,6 +264,14 @@ export function maquetar() {
   enemigos.sort(porProfundidad);
 }
 
+// Heridas que se quedan en el modelo 3D: dónde pegó, en metros sobre la figura de pie (x a su derecha, frente en -z). Las últimas cuatro.
+function herir(e, zona, x, y, dano) {
+  const r = 0.028 + Math.min(0.03, dano / 2500) + Math.random() * 0.012, l = x < 0 ? 1 : -1, c = (v, a, b) => Math.max(a, Math.min(b, v)); let h;
+  if (zona === 'cabeza') h = [c(-x, -0.055, 0.055), 1.62 + Math.random() * 0.09, -0.10]; else if (zona === 'pierna') h = [l * 0.12, c(y * 1.78, 0.35, 0.85), -0.075];
+  else if (zona === 'brazo') h = [l * 0.27, 1.27 + Math.random() * 0.05, -0.04]; else h = [c(-x, -0.15, 0.15), c(y * 1.78, 1.02, 1.42), -0.125];
+  h.push(r); if (!e.her) e.her = []; if (e.her.length > 3) e.her.shift(); e.her.push(h);
+}
+
 // Disparo en coordenadas de pantalla. Devuelve número de impactos.
 // cb.impacto(e, cabeza, muerto, dano)
 export function disparo(px, py, perfora, dano, empuje, cb) {
@@ -291,6 +299,7 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     e.aturdido = Math.max(e.aturdido, 0.12 * e.T.empujeRes + (cabeza ? 0.1 : 0));
     e.golpe = 0.22; e.golpeCab = cabeza;
     e.golpeLado = px < e.sx ? 1 : -1;
+    herir(e, zona, (px - e.sx) / e.s, (e.sy - py) / e.sv / e.T.alto, dano);
     const hy = cabeza ? -OJO + e.T.alto * 0.88 : -OJO + e.T.alto * (0.45 + Math.random() * 0.3);
     const k = (e.d - 0.25) / e.d;
     sangre(e.wx * k, hy, e.wz * k, cabeza ? 16 : 8, e.wx / e.d, e.wz / e.d, cabeza);

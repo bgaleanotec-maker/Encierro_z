@@ -948,20 +948,13 @@ function sprites() {
     const c = document.createElement('canvas');
     c.width = c.height = 256;
     const x = c.getContext('2d');
-    const r1 = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-    r1.addColorStop(0, 'rgba(255,255,240,1)'); r1.addColorStop(0.15, 'rgba(255,236,170,1)');
-    r1.addColorStop(0.42, 'rgba(255,160,50,0.85)'); r1.addColorStop(0.8, 'rgba(255,90,10,0.25)'); r1.addColorStop(1, 'rgba(255,60,0,0)');
-    x.fillStyle = r1;
-    const puntas = 5 + v;
-    x.beginPath();
-    for (let i = 0; i < puntas * 2; i++) {
-      const a = (i / (puntas * 2)) * Math.PI * 2 + v * 0.3;
-      const r = i % 2 ? 22 + ((i * 7 + v * 3) % 5) * 4 : 70 + ((i * 13 + v * 11) % 7) * 8;
-      x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r);
-    }
-    x.closePath(); x.fill();
-    x.globalCompositeOperation = 'lighter';
-    x.beginPath(); x.arc(128, 128, 38, 0, 6.2832); x.fill();
+    // gas encendido: lenguas suaves de distinto largo, nudos de fuego y un centro blanco; sin puntas de estrella
+    let z = v * 97 + 13; const az = () => (z = (z * 16807) % 2147483647) / 2147483647;
+    const lengua = (an, l, g, c0, al) => { x.save(); x.translate(128, 128); x.rotate(an); x.translate(l * 0.42, 0); x.scale(l * 0.58, g); const r = x.createRadialGradient(-0.35, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(${c0},${al})`); r.addColorStop(0.45, `rgba(${c0},${al * 0.42})`); r.addColorStop(1, `rgba(${c0},0)`); x.fillStyle = r; x.beginPath(); x.arc(0, 0, 1, 0, 6.2832); x.fill(); x.restore(); };
+    x.globalCompositeOperation = 'lighter'; const n = 5 + v;
+    for (let i = 0; i < n; i++) { const an = (i + 0.7 * (az() - 0.5)) / n * 6.2832 + v, l = 62 + 62 * az(); lengua(an, l, 9 + 13 * az(), '255,96,18', 0.55); lengua(an + 0.05, l * 0.72, 5 + 7 * az(), '255,178,72', 0.8); }
+    for (let i = 0; i < 26; i++) { const an = az() * 6.2832, d = 10 + 62 * az() ** 1.5, q = 4 + 12 * az(), r = x.createRadialGradient(128 + Math.cos(an) * d, 128 + Math.sin(an) * d, 0, 128 + Math.cos(an) * d, 128 + Math.sin(an) * d, q); r.addColorStop(0, `rgba(255,${120 + az() * 90 | 0},50,0.32)`); r.addColorStop(1, 'rgba(255,90,10,0)'); x.fillStyle = r; x.fillRect(0, 0, 256, 256); }
+    const r1 = x.createRadialGradient(128, 128, 0, 128, 128, 46); r1.addColorStop(0, 'rgba(255,252,238,1)'); r1.addColorStop(0.35, 'rgba(255,226,160,0.75)'); r1.addColorStop(1, 'rgba(255,150,50,0)'); x.fillStyle = r1; x.fillRect(0, 0, 256, 256);
     estrella.push(c);
   }
 }

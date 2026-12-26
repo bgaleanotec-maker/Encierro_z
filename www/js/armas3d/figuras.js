@@ -137,7 +137,7 @@ function copia(t) {
   raiz.traverse((n) => {
     if (!n.isSkinnedMesh) return;
     const o = t.mallas[n.userData.malla].o; hu = hu || o.skeleton.bones.map((b) => por[b.name]); sk = sk || new T.Skeleton(hu, o.skeleton.boneInverses);
-    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera, lugar: true }, comunDe(I.luz)); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
+    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera, lugar: true, heridas: !I.ligera }, comunDe(I.luz)); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
   });
   return { raiz, m, z: Poses.esqueleto(hu), sirve: false, est: null };
 }
@@ -149,12 +149,13 @@ let Q0 = null, Q1, V0, S0, P0, MV, MM, M3, V1, SO = null;
 const CORRE = [0.22, -0.16];
 function vestirZombi(t, u, e, lod) {
   const id = e.T.id, par = id === 'runner' ? [numero(e.seed) < 0.5 ? 'cabeza' : 'cabezaB', 'corredor'] : id === 'brute' ? ['cabeza', 'bruto'] : e.bata ? ['cabeza', 'hospital'] : CAMINANTES[(numero(e.seed + 3) * CAMINANTES.length) | 0];
-  const gordo = id === 'brute', [cab, pin] = par, f = e.flash > 0 ? 0.5 : 0;
+  const gordo = id === 'brute', [cab, pin] = par, f = e.flash > 0 ? 0.006 : 0;
   for (const n in u.m) {
     const o = u.m[n], q = t.mallas[n]; o.visible = n === 'cuerpo' || n === cab; if (!o.visible) continue;
     const mapa = (pin && t.pinturas.get((n === 'cabezaB' ? 'cabezaB-' : 'pintura-') + pin)) || q.o.material.map;
     if (o.material.map !== mapa) o.material.map = mapa;
-    o.geometry = (gordo && q.gordo ? q.gordo : q.geo)[Math.min(lod, q.geo.length - 1)]; o.material.emissive.setRGB(f, f * 0.9, f * 0.8);
+    if (o.cap && o.cap.uHer) for (let i = 0; i < 4; i++) { const h = e.her && e.her[i], v = o.cap.uHer.value[i]; if (h) v.set(h[0] * (gordo ? 1.25 : 1), h[1], h[2] * (gordo ? 1.5 : 1), h[3]); else v.w = 0; }
+    o.geometry = (gordo && q.gordo ? q.gordo : q.geo)[Math.min(lod, q.geo.length - 1)]; o.material.emissive.setRGB(f, f * 0.5, f * 0.4);
   }
 }
 const CUERPO = { walker: 1.78, runner: 1.70, brute: 1.83 }; // alto del modelo que corresponde al alto del juego

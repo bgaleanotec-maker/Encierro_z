@@ -46,6 +46,9 @@ export function soltar() { if (mapas) mapas.trama.dispose(); mapas = null; }
 
 // tapado(): de cada punto al sol, ¿pasa cerca de una cápsula?
 const CAB = `
+#ifdef HERIDAS
+uniform vec4 uHer[4]; varying vec3 vQuieto;
+#endif
 #ifdef LUGAR
 uniform mat3 uGiro; uniform sampler2D uLejos; uniform vec4 uNiebla; uniform vec3 uLuzF; uniform float uTapa;
 #endif
@@ -90,11 +93,12 @@ void main() {
 export function vestir(T, m, o, comun) {
   const M = preparar(T), u = { uTrama: { value: M.trama }, uDet: { value: new T.Vector3(o.trama, o.fuerza, o.tono) }, uBorde: comun.borde };
   if (o.capsulas) { u.uCapA = { value: Array.from({ length: CAPSULAS }, () => new T.Vector4(0, -99, 0, 0.001)) }; u.uCapB = { value: Array.from({ length: CAPSULAS }, () => new T.Vector3()) }; u.uSol = comun.sol; u.uCerca = { value: 1 }; }
+  if (o.heridas) u.uHer = { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 0)) };
   if (o.lugar) Object.assign(u, { uGiro: comun.giro, uLejos: comun.lejos, uTapa: comun.tapa, uNiebla: { value: new T.Vector4(0, 0, 0, 0) }, uLuzF: { value: new T.Vector3(1, 1, 1) } });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     const cambia = (a, b) => { if (!s.fragmentShader.includes(a)) throw new Error('material: falta ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); };
-    cambia('#include <common>', '#include <common>\n' + (o.capsulas ? `#define CAPSULAS ${CAPSULAS}\n` : '') + (o.lugar ? '#define LUGAR\n' : '') + CAB);
+    cambia('#include <common>', '#include <common>\n' + (o.capsulas ? `#define CAPSULAS ${CAPSULAS}\n` : '') + (o.lugar ? '#define LUGAR\n' : '') + (o.heridas ? '#define HERIDAS\n' : '') + CAB);
     cambia('#include <roughnessmap_fragment>', 'orm = texture2D(roughnessMap, vRoughnessMapUv); float roughnessFactor = roughness * orm.g;');
     cambia('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * orm.b;');
     cambia('#include <normal_fragment_maps>', `
@@ -115,6 +119,12 @@ export function vestir(T, m, o, comun) {
       float bo = 1.0 - saturate(dot(normal, normalize(vViewPosition))); bo *= bo * bo;
       outgoingLight += (diffuseColor.rgb * 0.75 + 0.025) * uBorde * bo * (0.25 + 0.75 * esTela) * oc;
       #include <opaque_fragment>`);
+    if (o.heridas) { // balazos: un hueco oscuro y mojado con sangre alrededor, pegado al cuerpo aunque se mueva
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQuieto;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQuieto = (bindMatrix * vec4(position, 1.0)).xyz;');
+      cambia('#include <map_fragment>', `#include <map_fragment>
+      float hu = 0.0; { float ru = texture2D(uTrama, vMapUv * 5.0).b - 0.5; for (int i = 0; i < 4; i++) { if (uHer[i].w <= 0.0) continue; vec3 q = vQuieto - uHer[i].xyz; q.z *= 0.55; q.y *= q.y < 0.0 ? 0.55 : 1.0; float d = length(q) / uHer[i].w + ru * 0.9; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.070, 0.004, 0.003), 0.92 * smoothstep(2.2, 1.0, d)); diffuseColor.rgb *= 1.0 - 0.85 * smoothstep(0.55, 0.30, d); hu = max(hu, smoothstep(1.9, 0.9, d)); } }`);
+      cambia('float metalnessFactor', 'roughnessFactor = mix(roughnessFactor, 0.22, hu); float metalnessFactor');
+    }
     if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa, y la bruma y la luz de ese punto le caen encima
       cambia('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) discard; }`);
@@ -122,6 +132,6 @@ export function vestir(T, m, o, comun) {
       cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a);');
     }
   };
-  const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : ''); m.customProgramCacheKey = () => clave;
+  const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : ''); m.customProgramCacheKey = () => clave;
   return u;
 }
