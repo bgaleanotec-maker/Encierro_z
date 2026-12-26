@@ -696,6 +696,7 @@ export default {
   'sala.empezarIgual': 'Start anyway',
   'ajustes.comoJugar': 'How to play',
   'ajustes.temblor': 'Screen shake',
+  'ajustes.desenfoque': 'Blurred background while reloading',
   'ajustes.giro': 'Zombies come from',
   'ajustes.giro90': 'Front only (90°)',
   'ajustes.giro120': 'The front (120°, recommended)',

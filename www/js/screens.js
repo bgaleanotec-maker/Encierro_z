@@ -86,6 +86,7 @@ const OPCIONES = [
   { k: 'sacudir', t: 'ajustes.sacudir' },
   { k: 'cubrirse', t: 'ajustes.cubrirse' },
   { k: 'temblor', t: 'ajustes.temblor' },
+  { k: 'desenfoque', t: 'ajustes.desenfoque' },
   { k: 'comodo', t: 'ajustes.comodo' },
   { k: 'numerosDano', t: 'ajustes.numerosDano' },
   { k: 'mostrarFps', t: 'ajustes.mostrarFps' },

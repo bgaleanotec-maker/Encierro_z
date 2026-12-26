@@ -7,6 +7,9 @@ import { vaciarHapticos } from './fx-haptics.js';
 import { factorParticulas } from './rendimiento.js';
 import { pedirDestello, destellosFuertes } from './armas/destello.js';
 
+// La destrucción (destruccion/index.js) llega ya empezada la partida. Mientras m sea null, valen los efectos de aquí.
+export const Des = { m: null };
+
 // ------------------------------------------------------------------ partículas del mundo
 const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4, FUEGO = 5, HUMO = 6;
 const MAXP = 380;
@@ -203,6 +206,7 @@ export function limpiarFx() {
 // ------------------------------------------------------------------ explosión (granadas)
 // Bola de fuego, humo, escombros y chispas en (x, y, z). k: 1 = granada normal.
 export function explosion(x, y, z, k) {
+  if (Des.m && Des.m.explosion(x, y, z, k)) return;
   const f = k || 1;
   for (let i = 0; i < 14 * f; i++) {
     const p = nueva(FUEGO, x + (Math.random() - 0.5) * 0.4, y + 0.15 + Math.random() * 0.3, z + (Math.random() - 0.5) * 0.4, 0.28 + Math.random() * 0.3, 0.25 + Math.random() * 0.3);
