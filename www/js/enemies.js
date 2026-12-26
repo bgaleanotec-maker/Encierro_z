@@ -28,6 +28,8 @@ export const mundo = {
   // Arco de aparición contra el mareo (comodo.js): frente = yaw fijo de la partida (null = sin fijar),
   // arco = medio ángulo máximo (Math.PI = todo alrededor). Lo pone game.js al empezar la partida.
   frente: null, arco: Math.PI,
+  // sin cámara, en un lugar 3D: acomodar(e, cabe) corre al que va a salir a un rumbo despejado (mundo3d/vista.js)
+  acomodar: null,
 };
 
 function limitado() { return mundo.frente !== null && mundo.frente !== undefined && mundo.arco < Math.PI - 1e-3; }
@@ -63,6 +65,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   if (pu !== null && pu !== undefined && dentroDelArco(pu) && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
   else e.a = wrap(c + (Math.random() * 2 - 1) * r);
   e.d = mundo.sala && mundo.aparicion ? mundo.aparicion(e.a, Math.random()) : dMin + Math.random() * (dMax - dMin);
+  if (!mundo.sala && mundo.acomodar && e.d > 6) mundo.acomodar(e, dentroDelArco);
   e.entra = mundo.sala ? 0.6 : 0; // aparece desde la pared (se desvanece hacia adentro)
   e.bata = Math.random() < mundo.bata;
   e.hp = T.hp;
@@ -388,7 +391,7 @@ function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; re
 
 // Zombis en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
 // vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
-export const capaZombi = { cuadro: null, pintar: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
+export const capaZombi = { cuadro: null, pintar: null, foto: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
 
 // Otras figuras del mundo que se intercalan con los zombis por profundidad (rivales en Guerra con zombis):
 // lista = figuras con .prof (misma medida que los zombis), pintar(ctx, figura). Sin esto, un rival lejano
@@ -574,6 +577,7 @@ function dibujarUno(ctx, e) {
   ctx.translate(e.sx, e.sy + dy);
   if (rot) ctx.rotate(rot);
   ctx.scale(e.s, sv);
+  if (capaZombi.foto && capaZombi.foto(ctx, e)) { ctx.restore(); ctx.globalAlpha = 1; return; } // foto del modelo 3D (armas3d/fotos.js)
 
   const H = T.alto, w = T.ancho / 2, ph = e.fase;
   const bob = Math.abs(Math.sin(ph)) * 0.03 * (T.id === 'runner' ? 2 : 1);

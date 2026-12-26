@@ -5,6 +5,7 @@
 // armas (visor.js). Ellos copian cada recuadro en su orden de siempre, de lejos a cerca, con su sombra y su nombre.
 // Si algo falla o no cabe, esa figura sale con el dibujo de siempre. Cuándo se prende lo decide encender.js.
 import { cam, OJO } from '../world.js';
+import * as Lugar from '../mundo3d/vista.js';
 import { capaZombi, intercalar } from '../enemies.js';
 import { capaAvatar } from '../avatares.js';
 import * as FJ from '../fisica-juego.js';
@@ -16,7 +17,7 @@ export const TOPE = 8, TOPE_LIGERA = 5;   // figuras 3D a la vez; las más lejan
 const LADO = 1024;                        // lienzo compartido, en píxeles
 const LEJOS = [230, 95];                  // px de alto: por debajo, menos triángulos
 // Qué cabeza y qué ropa le toca a cada zombi: [cabeza, pintura]. Comparten la misma malla del cuerpo.
-const CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabeza', 'oficina'], ['cabezaB', ''], ['cabeza', 'corredor']];
+export const VARIOS = 7; const CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabeza', 'obrero'], ['cabezaB', ''], ['cabeza', 'oficina'], ['cabezaB', 'corredor'], ['cabeza', 'corredor']];
 // Bruto: la misma malla, engordada por zonas al cargar (metros).
 const GORDO = { pecho: 0.055, vientre: 0.080, pelvis: 0.050, brazoD: 0.052, brazoI: 0.052, antebrazoD: 0.034, antebrazoI: 0.034, manoD: 0.010, manoI: 0.010, musloD: 0.045, musloI: 0.045, piernaD: 0.026, piernaI: 0.026, cuello: 0.040, cabeza: 0.004, quijada: 0.012 };
 
@@ -113,6 +114,21 @@ function engordar(o) {
   }
   return new T.BufferAttribute(r, 3);
 }
+// Lo que el lugar sin cámara les hace a las figuras (mundo3d/vista.js): qué las tapa, la bruma y la luz de donde están parados.
+const COMUN = { luz: null }, FL = { n: [0, 0, 0], a: 0, l: [1, 1, 1] };
+function comunDe(luz) {
+  if (COMUN.luz !== luz) { const t = plano(new Uint8Array(16).fill(255), 2, 2); Object.assign(COMUN, { luz, borde: luz.borde, sol: luz.sol, giro: { value: new T.Matrix3() }, lejos: { value: t }, tapa: { value: 0 }, de: null, vacia: t }); }
+  return COMUN;
+}
+const plano = (d, w, h) => { const t = new T.DataTexture(d, w, h, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t; };
+function lugarCuadro() {
+  if (!COMUN.luz) return; const z = Lugar.distancias(); COMUN.tapa.value = z ? 1 : 0; if (!z || COMUN.de === z) return;
+  if (COMUN.lejos.value !== COMUN.vacia) COMUN.lejos.value.dispose();
+  COMUN.lejos.value = plano(z.d, z.w, z.h); COMUN.de = z;
+}
+function lugarFigura(u, x, z) {
+  const si = Lugar.figura(x, z, FL); for (const n in u.m) { const c = u.m[n].cap; if (!c || !c.uNiebla) continue; if (si) { c.uNiebla.value.set(FL.n[0], FL.n[1], FL.n[2], FL.a); c.uLuzF.value.set(FL.l[0], FL.l[1], FL.l[2]); } else { c.uNiebla.value.w = 0; c.uLuzF.value.set(1, 1, 1); } }
+}
 /** Una figura: huesos propios; malla y texturas, las mismas de todas. */
 function copia(t) {
   const raiz = t.base.clone(true), por = {}, m = {}; raiz.matrixAutoUpdate = false;
@@ -121,7 +137,7 @@ function copia(t) {
   raiz.traverse((n) => {
     if (!n.isSkinnedMesh) return;
     const o = t.mallas[n.userData.malla].o; hu = hu || o.skeleton.bones.map((b) => por[b.name]); sk = sk || new T.Skeleton(hu, o.skeleton.boneInverses);
-    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera }, I.luz); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
+    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera, lugar: true }, comunDe(I.luz)); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
   });
   return { raiz, m, z: Poses.esqueleto(hu), sirve: false, est: null };
 }
@@ -229,6 +245,7 @@ function cuadro(tipo, lista, escala) {
   cam3.near = 0.05; cam3.far = 60; cam3.fov = 2 * Math.atan(cam.H / 2 / cam.focal) * 180 / Math.PI; cam3.aspect = cam.W / cam.H;
   // la cámara se queda quieta y se mueve el mundo: así la luz medida del cuarto llega igual al arma y a las figuras
   MV.set(cam.rx, 0, -cam.rz, 0, cam.ux, cam.uy, -cam.uz, 0, -cam.fx, -cam.fy, cam.fz, 0, 0, 0, 0, 1);
+  lugarCuadro(); if (COMUN.luz) COMUN.giro.value.setFromMatrix4(MV).transpose();
   r.autoClear = false; r.setScissorTest(false); r.setViewport(0, 0, LADO, alto); r.clear(); r.setScissorTest(true);
   let sombras = 0; // solo las cuatro más grandes (dos en gama baja) proyectan su figura; las demás llevan la mancha de siempre
   try {
@@ -239,7 +256,7 @@ function cuadro(tipo, lista, escala) {
       H.vestir(t, u, e, lod); u.par = !u.par; if (lod < 2 || u.par) H.posar(u, e); H.ubicar(u, e); // de lejos, la postura va a medio ritmo
       u.raiz.matrix.copy(MV).multiply(MM.compose(P0, Q0, S0)); u.raiz.matrixWorldNeedsUpdate = true; u.raiz.updateMatrixWorld(true);
       if (!I.ligera) { for (const n in u.m) u.m[n].cap.uCerca.value = lod ? 0 : 1; if (!lod) H.capsulas(u); }
-      I.luz.disparo(H.fuego(u, e));
+      lugarFigura(u, e.wx, e.wz); I.luz.disparo(H.fuego(u, e));
       const y = alto - q.y - q.ch;
       r.setViewport(q.x, y, q.cw, q.ch); r.setScissor(q.x, y, q.cw, q.ch);
       cam3.setViewOffset(cam.W, cam.H, q.x0 - (cam.cx - cam.W / 2), q.y0 - (cam.cy - cam.H / 2), q.w, q.h);

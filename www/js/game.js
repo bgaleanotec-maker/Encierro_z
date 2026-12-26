@@ -4,7 +4,7 @@ import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
 import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
 import { dibujarArma, forzarCalidadArma, luzEscena, capa3d, rehacerDibujos as dibujosArma } from './gun.js';
-import { dibujarFondo, esconderLugar, rehacerDibujos as dibujosFondo } from './bg.js';
+import { dibujarFondo, esconderLugar, hayLugar, rehacerDibujos as dibujosFondo } from './bg.js';
 import { camara, zoomCamara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
 import * as S from './audio.js';
@@ -764,7 +764,7 @@ function dibujar(dt) {
   dibujarFx(ctx);
   if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx);
   if (giro) ctx.restore();
-  if (!(G.modo && G.modo.sinCapa)) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
+  if (!(G.modo && G.modo.sinCapa) && !hayLugar()) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
   if (jugando0) Comodo.dibujar(ctx, W, Hh); // viñeta al girar rápido (contra el mareo)
   luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
 

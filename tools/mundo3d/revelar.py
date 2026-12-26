@@ -51,7 +51,11 @@ def componer(M, R, g, c, n=0):
     elif g == 'B': x, _ = niebla(x, z, D, {**N, 'color': (0, 0, 0), 'faroles': getattr(M, 'FAROLES_B', []), 'luna': ((0, 0, 1), (0, 0, 0))})
     else: # la linterna: la niebla la apaga y devuelve un velo cerca
         h = N['alto']; op = (N['dens'] * np.exp(-OJO / h) + N.get('aire', .004)) * np.minimum(z, 60); x = x * np.exp(-2 * op)[..., None] / 1. + np.array(N.get('velo', (1, .95, .88)), F) * (N['dens'] * .55 * np.exp(-.5 * op) * np.minimum(1, z / 4))[..., None]
-    return np.maximum(x, 0) * M.EXPO.get(g, 1), z
+    x = np.maximum(x, 0) * M.EXPO.get(g, 1); m = x.max(-1) > 1.6 # bombillos: su borde salía en escalera
+    if m.any():
+        from scipy.ndimage import gaussian_filter, binary_dilation
+        k = gaussian_filter(binary_dilation(m, iterations=2).astype(F), 1.)[..., None]; y = np.minimum(x, 2.2); y = np.stack([gaussian_filter(y[..., i], .85) for i in range(3)], -1); x = np.minimum(x, 2.2) * (1 - k) + y * k
+    return x, z
 if __name__ == '__main__':
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     lugar, R, S = sys.argv[1:4]
@@ -69,8 +73,8 @@ if __name__ == '__main__':
             n = lados[1] if c == 'U' or (c == 'D' and g != 'A') else lados[0]; x, z = componer(M, R, g, c, 0)
             if x is None: continue
             x = agranda(x, n); f = f'{S}/{g.lower()}{c.lower()}.avif'; guardar(np.cbrt(np.clip(x / 4, 0, 1)), f, q); peso += os.path.getsize(f)
-    # distancia: 256 por lado, escala logarítmica de 0,5 a 80 m
-    Z = np.concatenate([np.clip(np.log(np.maximum(agranda(np.minimum(cargar(R, 'A', c)[1], 200), 256), .5) / .5) / np.log(160), 0, 1) for c in 'NESOUD'], 1); f = S + '/z.avif'; guardar(Z, f, 60); peso += os.path.getsize(f)
+    # distancia: 512 por lado, escala logarítmica de 0,5 a 80 m
+    Z = np.concatenate([np.clip(np.log(np.maximum(agranda(np.minimum(cargar(R, 'A', c)[1], 200), 512), .5) / .5) / np.log(160), 0, 1) for c in 'NESOUD'], 1); f = S + '/z.avif'; guardar(Z, f, 72); peso += os.path.getsize(f)
     # la franja para los celulares sin WebGL: vuelta completa, de -45 a 45 grados, ya revelada y con algo de linterna
     an, al = 2048, 652; az_ = (np.arange(an, dtype=F) + .5) / an * 2 * np.pi; tv = 1 - (np.arange(al, dtype=F) + .5) / al * 2
     D = np.stack([np.sin(az_)[None].repeat(al, 0), np.cos(az_)[None].repeat(al, 0), tv[:, None].repeat(an, 1)], -1); out = np.zeros((al, an, 3), F)

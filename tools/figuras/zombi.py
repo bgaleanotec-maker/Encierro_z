@@ -62,11 +62,20 @@ def tela(nombre, dibujo, focos, trama=700, rug=.86, mugre=.6, seco=.7, relieve=.
     """dibujo(m) -> color. Encima: trama, desgaste en los dobleces, barro abajo y sangre."""
     m = Mat(nombre); c = dibujo(m); g = m.ruido(4.5, 8, .66, .5); f = m.ruido(30, 6, .7); c = m.mezcla(m.op('MULTIPLY', m.rampa(g, .42, .74), mugre), c, (.040, .030, .019)); c = m.mezcla(m.op('MULTIPLY', m.rampa(f, .45, .8), .35), c, (.022, .018, .013))
     z = m.eje(m.pos(), 2); ba = m.op('MULTIPLY', m.rampa(m.op('ADD', z, m.op('MULTIPLY', g, .35)), .20, .62, True), .85); c = m.mezcla(ba, c, (.050, .035, .021)); c = m.mezcla(m.op('MULTIPLY', m.rampa(oclu(m, .05), .35, .95, True), .75), c, (.012, .009, .007)); k = salpica(m, focos, 1.); hal = salpica(m, [(x_, y_, z_, r_ * 1.22) for x_, y_, z_, r_ in focos], .8); c = m.mezcla(m.op('MULTIPLY', hal, .55), c, (.045, .010, .007)); r = m.op('MULTIPLY_ADD', f, .10, rug - .05); c, r = _sangre(m, c, r, k, seco); r = m.mezcla(k, rug, m.op('MULTIPLY_ADD', f, .4, .35))
-    p = m.pos(); s = m.op('MULTIPLY', m.op('SINE', m.op('MULTIPLY', m.op('ADD', m.eje(p, 0), m.eje(p, 1)), trama * 2.)), m.op('SINE', m.op('MULTIPLY', z, trama * 2.))); m.relieve(m.op('ADD', s, m.op('MULTIPLY', f, 2.)), relieve, .7); return m.pon(c, r, esp=.25)
+    m.relieve(m.op('ADD', m.op('MULTIPLY', f, 1.3), m.op('MULTIPLY', m.ruido(170, 4, .7), .8)), relieve * 1.6, .7); return m.pon(c, r, esp=.25)
 def franela(c1=(.17, .022, .018), c2=(.030, .028, .030), linea=(.30, .25, .19)):
     def d(m):
         uv = m.nodo('ShaderNodeAttribute', attribute_name='tela').outputs['Vector']; x, y = m.eje(uv, 0), m.eje(uv, 1); fr = lambda t, e, a: m.rampa(m.op('ABSOLUTE', m.op('SUBTRACT', m.op('FRACT', m.op('MULTIPLY', t, e)), .5)), a - .012, a + .012)
         a, b = fr(x, 13, .25), fr(y, 13, .25); s = m.op('MULTIPLY', m.op('ADD', a, b), .5); c = m.mezcla(s, c1, c2); li = m.op('MAXIMUM', fr(m.op('ADD', x, .0192), 13, .478), fr(m.op('ADD', y, .0192), 13, .478)); return m.mezcla(m.op('MULTIPLY', li, .55), c, linea)
+    return d
+def abotonada(d0, corbata=None):
+    """Encima de la tela: la tapa con botones al frente y, si se pide, una corbata floja."""
+    def d(m):
+        p = m.pos(); X, Y, Z = (m.eje(p, i) for i in range(3)); fr = m.op('LESS_THAN', Y, 0.); ax = m.op('ABSOLUTE', X); c = d0(m); c = m.mezcla(m.op('MULTIPLY', fr, m.rampa(m.op('ABSOLUTE', m.op('SUBTRACT', ax, .017)), .0008, .0024, True)), c, (.012, .010, .008))
+        zb = m.op('SUBTRACT', m.op('FRACT', m.op('MULTIPLY', Z, 10.5)), .5); bo = m.op('SQRT', m.op('ADD', m.op('POWER', X, 2.), m.op('POWER', m.op('DIVIDE', zb, 10.5), 2.))); c = m.mezcla(m.op('MULTIPLY', fr, m.rampa(bo, .0055, .0066, True)), c, (.32, .28, .20)); c = m.mezcla(m.op('MULTIPLY', fr, m.rampa(m.op('ABSOLUTE', m.op('SUBTRACT', bo, .0066)), .0006, .002, True)), c, (.01, .008, .006))
+        if corbata:
+            q = m.op('ADD', X, m.op('MULTIPLY', m.op('SUBTRACT', 1.40, Z), .10)); w = m.op('ADD', .013, m.op('MULTIPLY', m.op('MAXIMUM', 0., m.op('SUBTRACT', 1.38, Z)), .085)); k = m.op('MULTIPLY', m.op('MULTIPLY', fr, m.op('GREATER_THAN', Z, 1.06)), m.rampa(m.op('SUBTRACT', m.op('ABSOLUTE', q), w), -.001, .001, True)); ra = m.op('GREATER_THAN', m.op('FRACT', m.op('MULTIPLY', m.op('ADD', Z, X), 26.)), .72); c = m.mezcla(k, c, m.mezcla(ra, corbata, tuple(x * 2.6 for x in corbata)))
+        return c
     return d
 liso_ = lambda c, v=.75: (lambda m: m.mezcla(m.rampa(m.ruido(2.4, 6, .6), .3, .7), tuple(x * v for x in c), c))
 def jean(c=(.050, .072, .115)):
@@ -133,7 +142,7 @@ def armar(tipo='caminante', ropa='franela', rapido=False, cabeza=None):
     subdiv(cu, 1 if rapido else 2); q = co(cu); n = nor(cu); a = np.empty(len(q), np.float32); cu.data.attributes['carne'].data.foreach_get('value', a); a = np.clip(a, 0, 1); q -= n * (a * .0055 + .0016 * a * ruido3(q, 160))[:, None]
     cab = q[:, 2] > H['cuello'][2]; q += n * (.0011 * ruido3(q, 75) * cab + .0018 * ruido3(q, 22))[:, None]; pon_co(cu, q)
     bc = (bo[0], bo[1] - .01, bo[2] - .012); F_c = [(*bc, .042), (bc[0], bc[1] + .015, bc[2] - .06, .055), (*mej, .020), (*cuello, .045), (H['manoD'][0] - .03, H['manoD'][1] - .06, H['manoD'][2] - .06, .10), (H['manoI'][0] + .02, H['manoI'][1] - .08, H['manoI'][2] - .08, .07)]
-    cu.data.materials.append(piel(F_c, (.36, .335, .25) if tipo != 'bruto' else (.27, .25, .20))); P['cuerpo'] = cu
+    cu['focos'] = [x for q_ in F_c for x in q_]; cu.data.materials.append(piel(F_c, TONOS.get(ropa, TONOS['franela']))); P['cuerpo'] = cu
     # ojos, dientes, lengua
     mo, md, mb = ojo(), diente(), carne()
     for l, e in (('l', ojL), ('r', ojR)):
@@ -142,21 +151,38 @@ def armar(tipo='caminante', ropa='franela', rapido=False, cabeza=None):
         o, u2 = objeto(k, V, f, C.grupo(gr)); grupos_peso(o, W, u2); subdiv(o, 2 if 'dien' in k else 1); q = co(o); c0 = q.mean(0); atr(o, 'arco', np.arctan2(q[:, 0], -(q[:, 1] - q[:, 1].max())) / .235 + 20.5); z0, z1 = q[:, 2].min(), q[:, 2].max(); atr(o, 'encia', (q[:, 2] - z0) / (z1 - z0) if k == 'dientes_a' else (z1 - q[:, 2]) / (z1 - z0)); o.data.materials.append(md if 'dien' in k else mb); P[k] = o
     cabello(P, V, f, g, W, H, cabeza, r, rapido)
     vestir(P, V, f, W, H, tipo, ropa, r, rapido)
-    return P, H
-def cabello(P, V, f, g, W, H, tipo, r, rapido):
+    P['_'] = (V, f, g, W); return P, H
+def cabello(P, V, f, g, W, H, tipo, r, rapido, n_=None, ancho=1., N_=5, nombre='pelo'):
     """Mechones ralos y sucios: tiras que nacen del cuero cabelludo."""
     cu = P['cuerpo']; q, n = co(cu), nor(cu); hc = q[q[:, 2] > H['cuello'][2] + .03]; top = hc[:, 2].max(); oj = C.cubo(V, 'joint-l-eye'); orej = oj[1] + .085
     linea = top - .062 + np.clip((q[:, 1] - (oj[1] + .01)) / .10, 0, 1) * -.055; ok = (q[:, 2] > linea) & (q[:, 1] > oj[1] + .018 - .0 * q[:, 2]); cand = np.where(ok)[0]; k = ruido3(q[cand], 26, 5); cand = cand[k > (-.06 if tipo != 'vieja' else -.35)]
     marca = np.zeros(len(q)); marca[ok] = np.clip((q[ok][:, 2] - linea[ok]) / .02, 0, 1) * (1 if tipo != 'bruto' else .45); atr(cu, 'cuero', marca * np.clip(1.25 + 2.2 * ruido3(q, 26, 5), .25, 1) if tipo != 'vieja' else marca)
     if tipo == 'bruto': return
     VV, FF = [], []; largo_ = .055 if tipo != 'vieja' else .17
-    for i in r.choices(list(cand), k=2300 if tipo != 'vieja' else 2800):
-        p = Vector(q[i]) - Vector(n[i]) * .001; nn = Vector(n[i]); t = Vector((r.gauss(0, .35) + p.x * 3, (.35 if p.y > oj[1] + .06 else -.25) + r.gauss(0, .25), -.75)); t = (t - nn * t.dot(nn)).normalized(); L = largo_ * r.uniform(.45, 1.25); w = r.uniform(.0007, .0019); lat = nn.cross(t).normalized() * w; k0 = len(VV); d = (nn * .55 + t).normalized(); c = p.copy(); N_ = 5
+    for i in r.choices(list(cand), k=n_ or (2300 if tipo != 'vieja' else 2800)):
+        p = Vector(q[i]) - Vector(n[i]) * .001; nn = Vector(n[i]); t = Vector((r.gauss(0, .35) + p.x * 3, (.35 if p.y > oj[1] + .06 else -.25) + r.gauss(0, .25), -.75)); t = (t - nn * t.dot(nn)).normalized(); L = largo_ * r.uniform(.45, 1.25); w = r.uniform(.0007, .0019) * ancho; lat = nn.cross(t).normalized() * w; k0 = len(VV); d = (nn * .55 + t).normalized(); c = p.copy()
         for j in range(N_):
-            s = 1 - (j / (N_ - 1)) ** 2 * .85; VV += [c - lat * s, c + lat * s]; d = (d + Vector((0, 0, -.28)) + Vector((r.gauss(0, .10), r.gauss(0, .10), 0)) - nn * .10).normalized(); c = c + d * (L / (N_ - 1)); m = (Vector((c.x, c.y, c.z)) - Vector((0, oj[1] + .075, top - .10)))
+            s = 1 - (j / (N_ - 1)) ** 2 * .85; VV += [c - lat * s, c + lat * s]; d = (d + Vector((0, 0, -.28 if tipo != 'vieja' else -.62)) + Vector((r.gauss(0, .10), r.gauss(0, .10), 0)) - nn * .10).normalized(); c = c + d * (L / (N_ - 1)); m = (Vector((c.x, c.y, c.z)) - Vector((0, oj[1] + .075, top - .10)))
             if m.length < .098: c = c + m.normalized() * (.098 - m.length) * .6
         FF += [(k0 + 2 * j, k0 + 2 * j + 1, k0 + 2 * j + 3, k0 + 2 * j + 2) for j in range(N_ - 1)]
-    o = malla('pelo', VV, FF, pelo((.035, .028, .022) if tipo != 'vieja' else (.24, .22, .19)), True); vg = o.vertex_groups.new(name='cabeza'); vg.add(list(range(len(VV))), 1, 'REPLACE'); P['pelo'] = o
+    o = malla(nombre, VV, FF, pelo((.035, .028, .022) if tipo != 'vieja' else (.24, .22, .19)), True); vg = o.vertex_groups.new(name='cabeza'); vg.add(list(range(len(VV))), 1, 'REPLACE'); P[nombre] = o
+def chaleco():
+    """Chaleco de obra: naranja con cintas que brillan."""
+    def d(m):
+        z = m.eje(m.pos(), 2); x = m.op('ABSOLUTE', m.eje(m.pos(), 0)); ci = m.op('MAXIMUM', m.rampa(m.op('ABSOLUTE', m.op('SUBTRACT', z, 1.13)), .026, .030, True), m.op('MULTIPLY', m.rampa(m.op('ABSOLUTE', m.op('SUBTRACT', x, .095)), .022, .026, True), m.op('GREATER_THAN', z, 1.13))); br = m.op('GREATER_THAN', x, .215); c = m.mezcla(ci, (.36, .085, .012), (.42, .42, .34)); return m.mezcla(br, c, (.055, .060, .070))
+    return d
+def sudadera(c, c2):
+    def d(m): x = m.op('ABSOLUTE', m.eje(m.pos(), 0)); return m.mezcla(m.rampa(m.op('ABSOLUTE', m.op('SUBTRACT', m.eje(m.pos(), 2), 1.27)), .030, .034, True), m.mezcla(m.ruido(3, 6), tuple(k * .6 for k in c), c), c2)
+    return d
+FCAM = [(0, -.13, 1.30, .13), (.05, -.12, 1.12, .10), (.10, -.10, 1.40, .07), (-.08, -.10, .98, .06)]
+TONOS = dict(franela=(.30, .27, .19), oficina=(.27, .26, .20), hospital=(.29, .28, .235), bruto=(.17, .135, .095), corredor=(.23, .185, .13), obrero=(.20, .155, .105))
+def telas_de(ropa, H):
+    fc = FCAM + [(*(H['manoD'] + np.array([.02, 0, .05])), .10)]
+    if ropa in ('oficina', 'corredor'): fc = [(.06, -.12, 1.36, .10), (-.09, -.11, 1.10, .13), (.02, -.12, 1.0, .06), (.20, .05, 1.35, .08)]
+    if ropa in ('hospital', 'obrero'): fc = [(-.04, -.12, 1.20, .12), (.10, -.10, 1.36, .06), (.0, .12, 1.25, .13)]
+    fp = [(-.10, -.12, .80, .09), (.12, -.10, .55, .08), (.05, -.12, .95, .08)] if ropa in ('franela', 'bruto') else [(.10, -.12, .74, .11), (-.12, -.06, .42, .08)]
+    d = {'franela': ((abotonada(franela()),), (jean(),)), 'oficina': ((abotonada(liso_((.40, .385, .33)), (.050, .012, .016)), 900), (liso_((.040, .040, .048)), 800)), 'hospital': ((liso_((.21, .32, .30)), 800), (liso_((.21, .32, .30)), 800)), 'bruto': ((liso_((.10, .105, .075)), 500), (liso_((.075, .062, .042)), 500)), 'corredor': ((sudadera((.030, .038, .060), (.26, .26, .24)), 600), (jean((.030, .032, .038)),)), 'obrero': ((chaleco(), 500), (jean((.060, .058, .050)),))}[ropa]
+    return tela('camisa', d[0][0], fc, *d[0][1:]), tela('pantalon', d[1][0], fp, *d[1][1:])
 def vestir(P, V, f, W, H, tipo, ropa, r, rapido):
     I = C.ORDEN.index; tg = C.grupo('helper-tights'); w = W[tg]; x = V[tg]; cu = P['cuerpo']
     tr = w[:, [I('pecho'), I('vientre'), I('pelvis')]].sum(1); br = w[:, [I('brazoD'), I('brazoI')]].sum(1); an = w[:, [I('antebrazoD'), I('antebrazoI')]].sum(1); mu = w[:, [I('musloD'), I('musloI'), I('piernaD'), I('piernaI')]].sum(1); cl = H['cuello'][2]
@@ -167,8 +193,7 @@ def vestir(P, V, f, W, H, tipo, ropa, r, rapido):
         # coordenadas de tela: alrededor del cuerpo y a lo alto, para el dibujo a cuadros
         t = np.stack([np.arctan2(q[:, 0] * (np.abs(q[:, 0]) < .2) + (np.abs(q[:, 0]) >= .2) * (q[:, 2] - 1.2), -q[:, 1]) * .17, q[:, 2] * (np.abs(q[:, 0]) < .2) + (np.abs(q[:, 0]) >= .2) * np.abs(q[:, 0]) * 1.2, q[:, 0] * 0], 1); a = o.data.attributes.new('tela', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', t.astype(np.float32).ravel())
         o.data.materials.append(mat); P[n] = o; return o, fijo(q), rig
-    fc = [(0, -.13, 1.30, .13), (.05, -.12, 1.12, .10), (.10, -.10, 1.40, .07), (*(H['manoD'] + np.array([.02, 0, .05])), .10), (-.08, -.10, .98, .06)]; fp = [(-.10, -.12, .80, .09), (.12, -.10, .55, .08), (.05, -.12, .95, .08)]
-    telas = {'franela': (tela('camisa', franela(), fc), tela('pantalon', jean(), fp)), 'oficina': (tela('camisa', liso_((.44, .43, .38)), fc, 900), tela('pantalon', liso_((.045, .045, .052)), fp, 800)), 'hospital': (tela('camisa', liso_((.25, .36, .34)), fc, 800), tela('pantalon', liso_((.25, .36, .34)), fp, 800)), 'bruto': (tela('camisa', liso_((.12, .13, .10)), fc, 500), tela('pantalon', liso_((.070, .062, .045)), fp, 500))}[ropa]
+    telas = telas_de(ropa, H)
     corta = ropa in ('bruto',); sub = 2
     camisa = prenda('camisa', (((tr > .5) & (x[:, 2] > zc - .10)) | (br > .3) | ((an > .3) & (not corta))) & (x[:, 2] < cl + .02) & (np.abs(x[:, 0]) < abs(H['manoD'][0]) - .02), lambda q: .010 + .016 * np.clip((1.30 - q[:, 2]) / .3, 0, 1) + .010 * (np.abs(q[:, 0]) > .22), lambda q: np.clip((q[:, 2] - (cl - .045)) / .03, 0, 1) * (np.abs(q[:, 0]) < .12), telas[0], sub, 1.)
     pant = prenda('pantalon', ((mu > .4) | (w[:, I('pelvis')] > .35)) & (x[:, 2] < zc + .075) & (x[:, 2] > .085), lambda q: .008 + .012 * np.clip((.75 - q[:, 2]) / .5, 0, 1), lambda q: np.clip((q[:, 2] - (zc + .03)) / .025, 0, 1), telas[1], sub, 1.6)
@@ -176,7 +201,7 @@ def vestir(P, V, f, W, H, tipo, ropa, r, rapido):
     if not rapido:
         for o, _, _ in (camisa, pant): subdiv(o, 1)
     # rotos: el ruedo de la camisa, las mangas, una rodilla y un hueco en el costado
-    for n, foc, ruedo in (('camisa', [(.115, -.09, 1.16, .042), (-.15, -.03, 1.37, .026), (H['antebrazoI'][0], H['antebrazoI'][1], H['antebrazoI'][2], .045)], 1), ('pantalon', [(H['piernaD'][0], H['piernaD'][1] - .06, H['piernaD'][2] - .01, .055), (H['musloI'][0] + .03, -.09, .70, .028)], 0)):
+    for n, foc, ruedo in (('camisa', [(.115, -.09, 1.16, .042), (H['antebrazoI'][0], H['antebrazoI'][1], H['antebrazoI'][2], .045)], 1), ('pantalon', [(H['piernaD'][0], H['piernaD'][1] - .06, H['piernaD'][2] - .01, .055), (H['musloI'][0] + .03, -.09, .70, .028)], 0)):
         o = P[n]; q = co(o); k = np.full(len(q), 9.)
         for a in foc: k = np.minimum(k, np.linalg.norm((q - np.array(a[:3])) * (1, 1, .75), axis=1) / a[3])
         k += .55 * ruido3(q, 34, 1) + .3 * ruido3(q, 90, 2); fuera = k < .8; z0 = q[:, 2].min()

@@ -110,7 +110,7 @@ def ladrillo(nombre, c1=(.20, .075, .05), c2=(.11, .05, .038), junta=(.17, .155,
 def malla(nombre, v, c, mat=None, suave=False, col=None):
     me = bpy.data.meshes.new(nombre); me.from_pydata([tuple(map(float, p)) for p in v], [], [tuple(map(int, q)) for q in c]); me.update()
     o = bpy.data.objects.new(nombre, me); (col or bpy.context.scene.collection).objects.link(o)
-    if mat: me.materials.append(mat)
+    if mat: me.materials.append(getattr(mat, 'm', mat))
     if suave: me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
     return o
 def copia(o, loc, rot=(0, 0, 0), esc=1.):
@@ -145,7 +145,7 @@ def tubo(puntos, r, mat=None, nombre='tubo', res=6, cierra=False, suave=True):
     for i, p in enumerate(puntos): s.points[i].co = (*p, 1); s.points[i].radius = r[i] if hasattr(r, '__len__') else r
     s.use_smooth = suave
     o = bpy.data.objects.new(nombre, cu); bpy.context.scene.collection.objects.link(o)
-    if mat: cu.materials.append(mat)
+    if mat: cu.materials.append(getattr(mat, 'm', mat))
     return o
 def junta(objs, nombre='junta'):
     """Une varios objetos (con sus modificadores aplicados) en una malla."""

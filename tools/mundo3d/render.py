@@ -34,6 +34,7 @@ for g in grupos:
     quedan(g); s.cycles.samples = spp if g != 'C' else max(16, spp // 2)
     l2 = lado if g == 'A' or lado <= 512 else getattr(L, 'LADO', {}).get(g, lado // 2); s.render.resolution_x = s.render.resolution_y = l2
     for c in caras:
+        l3 = l2 // 2 if c == 'U' and l2 > 512 else l2; s.render.resolution_x = s.render.resolution_y = l3 # el techo o el cielo, a la mitad
         t = time.time(); d = Vector(MIRA[c][0]); r = d.to_track_quat('-Z', 'Y') if c in 'NESO' else None
         cam.rotation_mode = 'XYZ'; cam.rotation_euler = r.to_euler() if r else ((math.pi, 0, 0) if c == 'U' else (0, 0, 0)); cd.lens_unit = 'FOV'; cd.angle = math.pi / 2
         f = f'{sal}/{g}_{c}.exr'; s.render.filepath = f; bpy.ops.render.render(write_still=True); print('CARA', g, c, l2, round(time.time() - t), 's', flush=True)
@@ -41,5 +42,5 @@ for g in grupos:
         cm = next((v.pixels for k, v in ch.items() if 'Combined' in k), None); z = next((v.pixels for k, v in ch.items() if 'Depth' in k or k.split('.')[-1] in 'ZV' or '.Z' in k), None)
         if cm is None or z is None: print('ERROR canales:', list(ch)); sys.exit(1)
         if z.ndim == 3: z = z[..., 0]
-        q = (np.arange(l2) + .5) / l2 * 2 - 1; z = z * np.sqrt(1 + q[None] ** 2 + q[:, None] ** 2) # distancia real, no a lo hondo
+        q = (np.arange(l3) + .5) / l3 * 2 - 1; z = z * np.sqrt(1 + q[None] ** 2 + q[:, None] ** 2) # distancia real, no a lo hondo
         np.savez(f'{sal}/{g}_{c}.npz', c=cm[..., :3].astype(np.float16), z=np.minimum(z, 1000).astype(np.float16)); os.remove(f)

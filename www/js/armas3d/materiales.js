@@ -46,6 +46,9 @@ export function soltar() { if (mapas) mapas.trama.dispose(); mapas = null; }
 
 // tapado(): de cada punto al sol, ¿pasa cerca de una cápsula?
 const CAB = `
+#ifdef LUGAR
+uniform mat3 uGiro; uniform sampler2D uLejos; uniform vec4 uNiebla; uniform vec3 uLuzF; uniform float uTapa;
+#endif
 uniform sampler2D uTrama; uniform vec3 uDet; uniform vec3 uBorde;
 #ifdef CAPSULAS
 uniform vec4 uCapA[CAPSULAS]; uniform vec3 uCapB[CAPSULAS]; uniform vec3 uSol; uniform float uCerca;
@@ -87,10 +90,11 @@ void main() {
 export function vestir(T, m, o, comun) {
   const M = preparar(T), u = { uTrama: { value: M.trama }, uDet: { value: new T.Vector3(o.trama, o.fuerza, o.tono) }, uBorde: comun.borde };
   if (o.capsulas) { u.uCapA = { value: Array.from({ length: CAPSULAS }, () => new T.Vector4(0, -99, 0, 0.001)) }; u.uCapB = { value: Array.from({ length: CAPSULAS }, () => new T.Vector3()) }; u.uSol = comun.sol; u.uCerca = { value: 1 }; }
+  if (o.lugar) Object.assign(u, { uGiro: comun.giro, uLejos: comun.lejos, uTapa: comun.tapa, uNiebla: { value: new T.Vector4(0, 0, 0, 0) }, uLuzF: { value: new T.Vector3(1, 1, 1) } });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     const cambia = (a, b) => { if (!s.fragmentShader.includes(a)) throw new Error('material: falta ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); };
-    cambia('#include <common>', '#include <common>\n' + (o.capsulas ? `#define CAPSULAS ${CAPSULAS}\n` : '') + CAB);
+    cambia('#include <common>', '#include <common>\n' + (o.capsulas ? `#define CAPSULAS ${CAPSULAS}\n` : '') + (o.lugar ? '#define LUGAR\n' : '') + CAB);
     cambia('#include <roughnessmap_fragment>', 'orm = texture2D(roughnessMap, vRoughnessMapUv); float roughnessFactor = roughness * orm.g;');
     cambia('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * orm.b;');
     cambia('#include <normal_fragment_maps>', `
@@ -111,7 +115,13 @@ export function vestir(T, m, o, comun) {
       float bo = 1.0 - saturate(dot(normal, normalize(vViewPosition))); bo *= bo * bo;
       outgoingLight += (diffuseColor.rgb * 0.75 + 0.025) * uBorde * bo * (0.25 + 0.75 * esTela) * oc;
       #include <opaque_fragment>`);
+    if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa, y la bruma y la luz de ese punto le caen encima
+      cambia('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) discard; }`);
+      cambia('#include <opaque_fragment>', 'outgoingLight *= uLuzF;\n#include <opaque_fragment>');
+      cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a);');
+    }
   };
-  const clave = 'encierro' + (o.capsulas ? 1 : 0); m.customProgramCacheKey = () => clave;
+  const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : ''); m.customProgramCacheKey = () => clave;
   return u;
 }

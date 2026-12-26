@@ -3,6 +3,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zombi import *
 tipo, ropa, sal, plano = sys.argv[1:5]; spp = int(sys.argv[5]) if len(sys.argv) > 5 else 24
 cab = os.environ.get('CAB') or None; P, H = armar(tipo, ropa, '--fino' not in sys.argv, cab); s = bpy.context.scene
+P.pop('_')
 for k, o in P.items(): print('PIEZA', k, len(o.data.vertices), len(o.data.polygons))
 if '--guardar' in sys.argv: bpy.ops.wm.save_as_mainfile(filepath=sal[:-4] + '.blend')
 rect((-1.6, -2.4, 2.6), (.6, 1, -.5), (1, .95, .88), 75, (1.2, 1.2)); rect((2.2, 1.6, 2.2), (-1, -.8, -.4), (.55, .7, 1), 130, (.8, 1.8)); rect((1.8, -2.2, 1.0), (-.7, 1, .1), (.8, .85, 1), 22, (1.5, 1.5)); cielo((.06, .07, .08), .6)

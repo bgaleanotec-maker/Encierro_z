@@ -94,10 +94,14 @@ function filtro(k) { gl.texParameteri(k, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.t
 /** 16 × 16 colores de una cara: de ahí sale la luz del arma y de los zombis. */
 function resumen(q) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(q, 0, 0, 16, 16); return x.getImageData(0, 0, 16, 16).data; }
 async function distancia(id) {
-  const q = await imagen(`mundo/${id}/z.avif`), n = q.height, t = gl.createTexture(), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = n;
-  const orden = 'nesoud'; for (let i = 0; i < 6; i++) { x.drawImage(q, orden.indexOf(CARAS[i]) * n, 0, n, n, 0, 0, n, n); subir(t, i, c); }
-  filtro(gl.TEXTURE_CUBE_MAP); if (q.close) q.close(); return t;
+  const q = await imagen(`mundo/${id}/z.avif`), n = q.height, t = gl.createTexture(), c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true });
+  const orden = 'nesoud', px = []; for (let i = 0; i < 6; i++) { x.drawImage(q, orden.indexOf(CARAS[i]) * n, 0, n, n, 0, 0, n, n); subir(t, i, c); const d = x.getImageData(0, 0, n, n).data, k = new Uint8Array(n * n); for (let j = 0; j < k.length; j++) k[j] = d[j * 4]; px.push(k); }
+  filtro(gl.TEXTURE_CUBE_MAP); if (q.close) q.close(); return { t, n, px, libre: caminos(px, n) };
 }
+
+/** Para la foto de la jugada: vuelve a pintar el último cuadro y lo entrega. null = no hay lugar a la vista. */
+export function foto() { if (!visible || !lugar || !lugar.A || !gl) return null; dibujar(lugar.id, ultT); return lienzo; }
+let ultT = 0;
 
 /** Trae un lugar. Mientras llega se ve la franja en 2D. */
 export async function pedir(id) {
@@ -108,9 +112,9 @@ export async function pedir(id) {
     const f = JSON.parse(await (await leer(`mundo/${id}/ficha.json`)).text()); if (mio !== turno) return;
     if (!abrir()) { lugar = { id, f }; pidiendo = ''; return; }
     soltarLugar(); const mini = [], l = chica() ? f.lado / 2 : f.lado, nuevo = { id, f, mini };
-    nuevo.Z = await distancia(id); nuevo.L = await cubo(id, 'c', f.ladoC); if (f.parpadeo) nuevo.B = await cubo(id, 'b', f.ladoC); nuevo.A = await cubo(id, 'a', l, mini);
+    const z = await distancia(id); nuevo.Z = z.t; nuevo.z = z; nuevo.L = await cubo(id, 'c', f.ladoC); if (f.parpadeo) nuevo.B = await cubo(id, 'b', f.ladoC, nuevo.miniB = []); nuevo.A = await cubo(id, 'a', l, mini);
     if (mio !== turno || !gl) { if (gl) for (const k of 'ZLBA') if (nuevo[k]) gl.deleteTexture(nuevo[k]); return; }
-    lugar = nuevo; pidiendo = '';
+    lugar = nuevo; pidiendo = ''; const c = [0, 0, 0]; let p = 0; for (let i = 0; i < 24; i++) { const a = i * 0.2618; luzHacia(Math.sin(a), i & 1 ? -0.25 : -0.5, Math.cos(a), c); p += (c[0] + c[1] + c[2]) / 72; } nuevo.piso = p;
   } catch (e) { if (mio === turno) { pidiendo = ''; roto = roto || !!lugar; fallas++; try { console.warn('[mundo 3D]', id, e && e.message); } catch (x) { /* nada */ } } }
 }
 let fallas = 0;
@@ -124,7 +128,7 @@ export function esconder() { mostrar(false); }
 /** Pinta el lugar. true = quedó en su lienzo (el del juego va transparente encima). false = no está listo. */
 export function dibujar(id, t) {
   if (!lista(id)) { if (!pidiendo && fallas < 3 && !(lugar && lugar.id === id)) pedir(id); mostrar(false); return false; }
-  const t0 = performance.now(), f = lugar.f, W = cam.W, H = cam.H, e = rend.escalon, tope = op.pixeles || (e < 2 ? 1500000 : e < 4 ? 850000 : 420000);
+  ultT = t; const t0 = performance.now(), f = lugar.f, W = cam.W, H = cam.H, e = rend.escalon, tope = op.pixeles || (e < 2 ? 1500000 : e < 4 ? 850000 : 420000);
   const k = Math.min(Math.min(2, op.dpr || globalThis.devicePixelRatio || 1), Math.sqrt(tope / (W * H))), w = Math.round(W * k), h = Math.round(H * k);
   if (Math.abs(lienzo.width - w) > 2 || Math.abs(lienzo.height - h) > 2) { lienzo.width = w; lienzo.height = h; }
   medidas.px = w * h;
@@ -158,11 +162,14 @@ function luces(f, t) {
 const M = { d: new Uint8ClampedArray(32 * 18 * 4), w: 32, h: 18, n: 0 }; let ultM = 0;
 /** Color (luz lineal) hacia una dirección del mundo. */
 export function luzHacia(x, y, z, o) {
+  mira(lugar.mini, x, y, z, o); if (lugar.miniB && lugar.miniB[0]) { mira(lugar.miniB, x, y, z, colB); for (let k = 0; k < 3; k++) o[k] += colB[k] * est.b[k]; } return o;
+}
+function mira(mini, x, y, z, o) {
   const X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z); let c, s, t;
   if (Z >= X && Z >= Y) { c = z > 0 ? 4 : 5; s = (z > 0 ? x : -x) / Z; t = -y / Z; } else if (X >= Y) { c = x > 0 ? 0 : 1; s = (x > 0 ? -z : z) / X; t = -y / X; } else { c = y > 0 ? 2 : 3; s = x / Y; t = (y > 0 ? z : -z) / Y; }
-  const d = lugar.mini[c], i = (Math.min(15, ((t + 1) * 8) | 0) * 16 + Math.min(15, ((s + 1) * 8) | 0)) * 4; for (let k = 0; k < 3; k++) { const v = d[i + k] / 255; o[k] = v * v * v * 4; } return o;
+  const d = mini[c], i = (Math.min(15, ((t + 1) * 8) | 0) * 16 + Math.min(15, ((s + 1) * 8) | 0)) * 4; for (let k = 0; k < 3; k++) { const v = d[i + k] / 255; o[k] = v * v * v * 4; } return o;
 }
-const col = [0, 0, 0];
+const col = [0, 0, 0], colB = [0, 0, 0];
 /** Lo mismo que camera.js > muestraColor, pero del lugar: así el arma toma la luz de donde está. null si no hay lugar. */
 export function muestra() {
   if (!visible || !lugar || !lugar.mini) return null;
@@ -174,6 +181,52 @@ export function muestra() {
   }
   M.n++; return M;
 }
+const aces = (a) => { a *= 0.72; return Math.pow(Math.max(0, Math.min(1, a * (2.51 * a + 0.03) / (a * (2.43 * a + 0.59) + 0.14))), 1 / 2.2); };
+/**
+ * Lo que el lugar le hace a una figura parada en (x, z): n = color de la bruma en pantalla, a = cuánta; l = luz que le
+ * llega ahí (1 = la de siempre), con el color del farol más cercano y la linterna si le está apuntando. false = no hay lugar.
+ */
+export function figura(x, z, o) {
+  if (!visible || !lugar || !lugar.mini) return false;
+  const d = Math.max(0.5, Math.hypot(x, z)); x /= d; z /= d; luzHacia(x, 0.03, z, col); for (let k = 0; k < 3; k++) o.n[k] = aces(col[k]);
+  o.a = 1 - Math.exp(-lugar.f.niebla.dens * Math.max(0, d - 1.5));
+  luzHacia(x, -1.6 / d, z, col); const l = (col[0] + col[1] + col[2]) / 3 + 1e-5, m = Math.max(0.55, Math.min(1.9, Math.pow(l / (lugar.piso + 1e-5), 0.55)));
+  const q = Math.max(0, Math.min(1, (x * cam.fx + z * cam.fz - 0.90) / 0.08)), t = est.lint * q * 1.5 / (1 + d * d / 60), c = lugar.f.linterna.color;
+  for (let k = 0; k < 3; k++) o.l[k] = m * (0.45 + 0.55 * Math.min(2.2, col[k] / l)) + t * c[k];
+  return true;
+}
+/** Distancias del lugar para el WebGL de los zombis, abiertas como un mapamundi de 1024 × 512: { d, w, h }. */
+export function distancias() {
+  if (!visible || !lugar || !lugar.z) return null; const z = lugar.z; if (z.mapa) return z.mapa;
+  const w = 1024, h = 512, d = new Uint8Array(w * h * 4);
+  for (let j = 0; j < h; j++) { const e = (0.5 - (j + 0.5) / h) * Math.PI, y = Math.sin(e), c = Math.cos(e); for (let i = 0; i < w; i++) { const a = (i + 0.5) / w * Math.PI * 2; d[(j * w + i) * 4] = en(z.px, z.n, Math.sin(a) * c, y, Math.cos(a) * c); } }
+  z.mapa = { d, w, h }; z.px = null; return z.mapa;
+}
+function en(px, n, x, y, z) {
+  const X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z); let c, s, t;
+  if (Z >= X && Z >= Y) { c = z > 0 ? 4 : 5; s = (z > 0 ? x : -x) / Z; t = -y / Z; } else if (X >= Y) { c = x > 0 ? 0 : 1; s = (x > 0 ? -z : z) / X; t = -y / X; } else { c = y > 0 ? 2 : 3; s = x / Y; t = (y > 0 ? z : -z) / Y; }
+  return px[c][Math.min(n - 1, ((t + 1) / 2 * n) | 0) * n + Math.min(n - 1, ((s + 1) / 2 * n) | 0)];
+}
+// Por dónde puede llegar un zombi: hasta qué distancia está despejado cada rumbo (180, de a 2 grados), con espacio para el cuerpo.
+function caminos(px, n) {
+  const N = 180, r = new Float32Array(N).fill(60), cubo = (x, y, z) => 0.5 * Math.pow(160, en(px, n, x, y, z) / 255);
+  for (let i = 0; i < N * 2; i++) {
+    const a = i * Math.PI / N, sx = Math.sin(a), cz = Math.cos(a);
+    for (let p = -44; p <= 5; p += 0.75) {
+      const e = p * Math.PI / 180, y = Math.sin(e), h = Math.cos(e), d = cubo(sx * h, y, cz * h), al = 1.6 + d * y, k = d * h; if (al < 0.72 || al > 2 || k > 40) continue;
+      const g = Math.ceil(Math.asin(Math.min(1, 0.42 / Math.max(0.6, k))) * N / Math.PI / 2 * 1); for (let j = -g; j <= g; j++) { const b = (((i >> 1) + j) % N + N) % N; if (k - 0.35 < r[b]) r[b] = k - 0.35; }
+    }
+  }
+  return r;
+}
+/** Pone a un zombi que va a salir en un rumbo despejado cerca del que le tocó; si el lugar es más chico, sale más cerca. */
+export function acomodar(e, cabe) {
+  if (!visible || !lugar || !lugar.z) return; const L = lugar.z.libre, N = L.length, b0 = Math.round(e.a / Math.PI / 2 * N); let mejor = -1, md = 0;
+  for (let j = 0; j <= 16; j++) for (const s of j ? [j, -j] : [0]) { const a = (b0 + s) * Math.PI * 2 / N; if (cabe && !cabe(a)) continue; const l = L[((b0 + s) % N + N) % N]; if (l >= e.d) { if (j) e.a = a; return; } if (l > md) { md = l; mejor = a; } }
+  if (md > 0) { e.a = mejor; e.d = Math.max(6, Math.min(e.d, md - 0.3)); }
+}
+/** Color del lugar para las fotos de respaldo. null = no hay lugar. */
+export function tinte() { return lugar && lugar.f ? lugar.f.tinte || null : null; }
 export function lugarActual() { return visible && lugar && lugar.A ? lugar : null; }
 
 // ---------------------------------------------------------------- sin WebGL, o mientras llega: una franja de la foto

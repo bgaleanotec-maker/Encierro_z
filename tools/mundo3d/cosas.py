@@ -41,8 +41,8 @@ def escombro(mat, n, r0, r1, tam=(.015, .07), semilla=4, donde=None):
 def sangre_mat():
     m = Mat('sangre'); g = m.ruido(6, 7, .65); return m.pon(m.mezcla(m.rampa(g, .3, .7), (.018, .002, .002), (.075, .005, .004)), m.op('MULTIPLY_ADD', g, .5, .08), esp=.6)
 def mancha(mat, x, y, r, semilla=1, z=.004, estira=1., ang=0.):
-    q = random.Random(semilla); n = 72; f = [(q.uniform(1, 4), q.uniform(0, 6.28), q.uniform(.05, .20)) for _ in range(6)]; V = [(0, 0, 0)]; c, s = math.cos(ang), math.sin(ang)
-    for i in range(n): t = 6.2832 * i / n; k = r * (1 + sum(a * math.sin(int(e * 2 + 1) * t + p) for e, p, a in f)) * (1.25 if q.random() < .07 else 1); a, b = k * math.cos(t) * estira, k * math.sin(t); V.append((a * c - b * s, a * s + b * c, 0))
+    q = random.Random(semilla); n = 72; f = [(q.uniform(1, 4), q.uniform(0, 6.28), q.uniform(.03, .11)) for _ in range(6)]; V = [(0, 0, 0)]; c, s = math.cos(ang), math.sin(ang)
+    for i in range(n): t = 6.2832 * i / n; k = r * (1 + sum(a * math.sin(int(e * 2 + 1) * t + p) for e, p, a in f)) * (1.10 if q.random() < .05 else 1); a, b = k * math.cos(t) * estira, k * math.sin(t); V.append((a * c - b * s, a * s + b * c, 0))
     o = malla('mancha', V, [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)], mat, True); o.location = (x, y, z); return o
 def cartel(texto, ancho, loc, rot, fondo, letra, alto=None, borde=.0):
     """Letrero con letras de Blender (fuente incluida, libre)."""
