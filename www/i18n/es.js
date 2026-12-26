@@ -1005,7 +1005,7 @@ export default {
   'finde.desc.relampago': 'Vidas sin límite y solo tres minutos.',
   'finde.jugar': 'Jugar',
   'finde.crear': 'Crear la sala',
-  'finde.invitar': 'Invitar por WhatsApp',
+  'finde.invitar': 'Invitar amigos',
   'finde.texto': '{fechas} hay fin de semana de Guerra en Encierro Z: {regla}. ¿Jugamos? {enlace}',
   'ayuda.empieza': 'Esta vez los zombis arrancan más despacio.',
   'devol.titulo': 'Cómo pedir una devolución',

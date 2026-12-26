@@ -1003,7 +1003,7 @@ export default {
   'finde.desc.relampago': 'Unlimited lives and only three minutes.',
   'finde.jugar': 'Play',
   'finde.crear': 'Create the room',
-  'finde.invitar': 'Invite on WhatsApp',
+  'finde.invitar': 'Invite friends',
   'finde.texto': 'War weekend in Encierro Z, {fechas}: {regla}. Shall we play? {enlace}',
   'ayuda.empieza': 'This time the zombies start slower.',
   'devol.titulo': 'How to ask for a refund',
