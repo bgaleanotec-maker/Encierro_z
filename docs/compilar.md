@@ -87,7 +87,7 @@ Antes de cada publicación sube `versionCode` en 1 (y `version` si quieres, por 
 - Botón Atrás: `MainActivity.java` pregunta a `www/js/atras.js`. Android 16 ya no llama a `onBackPressed()`; por eso usa `OnBackPressedDispatcher`. Si algún día se instala `@capacitor/app`, no agregar otro oyente de `backButton`.
 - Visor web (WebView) mínimo: 87. Con uno más viejo sale `www/actualiza.html`. Android 6 llega hasta el 106, así que `minSdk` 23 sirve si el visor está al día.
 - Sin bibliotecas nativas (`.so`), así que la exigencia de páginas de 16 KB no aplica. Si se agrega una pieza nueva, revisarlo en Play Console > *Explorador de App Bundle*.
-- Permisos: internet, estado de red, cámara y vibración. El micrófono no se usa ni se pide.
+- Permisos: internet, estado de red, cámara y vibración. La pieza de avisos (`@capacitor/local-notifications`) suma notificaciones, inicio del celular y `WAKE_LOCK`; el de notificaciones solo se pide si el jugador activa los avisos (`docs/v2/carrera.md`). El micrófono no se usa ni se pide.
 - Pantalla completa inmersiva: `MainActivity.java`. La interfaz debe respetar `env(safe-area-inset-*)` por el notch.
 
 ## R8 (encoger y ofuscar el Java): apagado

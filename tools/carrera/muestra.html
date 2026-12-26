@@ -1,10 +1,10 @@
 <!doctype html><meta charset="utf-8"><title>Muestra de la carrera</title>
 <!-- Abre el juego de verdad con una carrera de mentira guardada, para mirar las pantallas y sacar imágenes.
-     No va en el sitio (está fuera de www). Uso: muestra.html?ver=menu | carrera | zombis | medalla | descanso | guerra | sala | tienda | devolucion | sello | finde | anuncio
+     No va en el sitio (está fuera de www). Uso: muestra.html?ver=menu | carrera | zombis | medalla | descanso | guerra | sala | tienda | devolucion | sello | finde | anuncio | avisos (el interruptor, con un Android de mentira; &no: Android lo bloquea)
      Con &hoy=2027-01-16 el juego cree que es ese día (para el fin de semana de Guerra). -->
 <script type="module">
 const ver = new URLSearchParams(location.search).get('ver') || 'menu', raiz = new URL('../../www/', location.href).href;
-const hoy = new URLSearchParams(location.search).get('hoy'), salto = hoy ? Date.parse(hoy + 'T17:00:00Z') - Date.now() : 0, real = Date.now; Date.now = () => real() + salto;
+const no = new URLSearchParams(location.search).has('no'), hoy = new URLSearchParams(location.search).get('hoy'), salto = hoy ? Date.parse(hoy + 'T17:00:00Z') - Date.now() : 0, real = Date.now; Date.now = () => real() + salto;
 const mes = new Date(Date.now()).toISOString().slice(0, 7), ant = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 7), ant2 = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 7);
 localStorage.setItem('sv.ajustes.v1', JSON.stringify({ tutorialVisto: true, avisoLuz: true, nombre: 'Ana' }));
 localStorage.setItem('sv.sello.mes.v1', JSON.stringify('mes' + mes.slice(5) + '.2')); localStorage.removeItem('sv.sala.antes.v1');
@@ -16,6 +16,11 @@ localStorage.setItem('sv.rango.v1', JSON.stringify({ x: ver === 'zombis' ? 1270 
 if (ver === 'descanso') localStorage.setItem('sv.carrera.descanso.v1', JSON.stringify({ jugado: 1100, avisado: 0, fin: Date.now() / 1000 - 200 })); else localStorage.removeItem('sv.carrera.descanso.v1');
 const html = (await (await fetch(raiz + 'index.html')).text()).replace('<head>', `<head><base href="${raiz}">`);
 history.replaceState(null, '', location.pathname + '?ver=' + ver + '&origen=app');
+if (ver === 'avisos') { // la pieza de la app, de mentira: el interruptor solo sale en Android
+  const dice = { display: no ? 'denied' : 'granted' };
+  localStorage.removeItem('sv.avisos.v1');
+  window.ponerAndroid = () => { window.Capacitor = { isNativePlatform: () => true, nativePromise: async (p, m) => (/Permissions$/.test(m) ? dice : {}), Plugins: { LocalNotifications: { addListener() {} } } }; };
+}
 document.open(); document.write(html + `<script type="module">
 const R = '${raiz}js/', ver = '${ver}', espera = (ms) => new Promise((r) => setTimeout(r, ms));
 await espera(4000);
@@ -23,6 +28,7 @@ const Carr = await import(R + 'carrera/index.js'), Post = await import(R + 'crec
 const otros = { b: Carr.leerTarjeta([4, '${ant}', 2]), c: Carr.leerTarjeta([1, '', 0]) }, mio = () => Carr.leerTarjeta(Carr.miTarjeta());
 Lobby.adornos.jugador = (p) => Carr.insigniaDe(p.yo ? mio() : otros[p.id]);
 if (ver === 'carrera' || ver === 'anuncio') Carr.abrir();
+if (ver === 'avisos') { ponerAndroid(); Carr.preparar({}); Carr.abrir(); await espera(200); document.querySelector('[data-carr="avisos"]').scrollIntoView({ block: 'center' }); }
 if (ver === 'tienda' || ver === 'devolucion') { const T = await import(R + 'tienda-ui.js'); T.abrir({ seccion: 'guerra' }); if (ver === 'devolucion') { await espera(300); const d = document.querySelector('.tnd-dev'); d.open = true; d.scrollIntoView({ block: 'center' }); } }
 if (ver === 'sello') { const S = await import(R + 'modos/sello.js'), c = document.createElement('canvas'); c.width = innerWidth * 2; c.height = innerHeight * 2; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:99'; document.body.appendChild(c); const g = c.getContext('2d'); g.scale(2, 2); S.dibujar(g, innerWidth, innerHeight, 1.6, { id: 'mes' + '${mes}'.slice(5) + '.2', nombre: 'Ana', mio: false }); }
 if (['zombis', 'medalla', 'descanso'].includes(ver)) {

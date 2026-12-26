@@ -43,13 +43,13 @@ function repintarSala() { try { if (G.estado === 'titulo') Lobby.pintarSala(); e
 export function cargarCarrera() {
   return import('../carrera/index.js').then((m) => {
     Carr = m;
-    m.preparar({ tienda: esInvitadoWeb() ? null : () => TiendaUI.abrir(), cambio: () => { saludar(); repintarSala(); }, finde: crearFinde, trasTienda: TiendaUI.repintar, cerrarTienda: TiendaUI.cerrar });
+    m.preparar({ tienda: esInvitadoWeb() ? null : () => TiendaUI.abrir(), cambio: () => { saludar(); repintarSala(); }, finde: crearFinde, trasTienda: TiendaUI.repintar, cerrarTienda: TiendaUI.cerrar, enMenu: () => G.estado === 'titulo' });
     if (m.lleva()) { TiendaUI.ganable.html = m.htmlTienda; ModosUI.evento.linea = m.lineaFinde; ModosUI.evento.tocar = m.tocarFinde; ModosUI.repintar(); TiendaUI.repintar(); }
     for (const [k, r] of crudas) tarjetas.set(k, m.leerTarjeta(r));
     Lobby.adornos.jugador = (p) => m.insigniaDe(p.yo ? m.leerTarjeta(m.miTarjeta()) : tarjetas.get(String(p.id)));
     if (m.lleva()) Post.extra.titulo = m.chip, Post.extra.alTocar = m.abrir;
     Post.extra.fin = () => m.htmlFin();
-    Post.extra.idioma = () => { if (m.abierta()) m.pintar(); };
+    Post.extra.idioma = m.idioma;
     Post.pintarTitulo(); saludar(); repintarSala();
     return m;
   }).catch((e) => { console.error(e); return null; });
