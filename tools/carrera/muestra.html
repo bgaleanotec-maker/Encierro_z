@@ -1,17 +1,20 @@
 <!doctype html><meta charset="utf-8"><title>Muestra de la carrera</title>
 <!-- Abre el juego de verdad con una carrera de mentira guardada, para mirar las pantallas y sacar imágenes.
-     No va en el sitio (está fuera de www). Uso: muestra.html?ver=menu | carrera | zombis | medalla | descanso | guerra | sala -->
+     No va en el sitio (está fuera de www). Uso: muestra.html?ver=menu | carrera | zombis | medalla | descanso | guerra | sala | tienda | devolucion | sello | finde | anuncio
+     Con &hoy=2027-01-16 el juego cree que es ese día (para el fin de semana de Guerra). -->
 <script type="module">
 const ver = new URLSearchParams(location.search).get('ver') || 'menu', raiz = new URL('../../www/', location.href).href;
-const mes = new Date().toISOString().slice(0, 7), ant = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 7), ant2 = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 7);
+const hoy = new URLSearchParams(location.search).get('hoy'), salto = hoy ? Date.parse(hoy + 'T17:00:00Z') - Date.now() : 0, real = Date.now; Date.now = () => real() + salto;
+const mes = new Date(Date.now()).toISOString().slice(0, 7), ant = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 7), ant2 = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 7);
 localStorage.setItem('sv.ajustes.v1', JSON.stringify({ tutorialVisto: true, avisoLuz: true, nombre: 'Ana' }));
+localStorage.setItem('sv.sello.mes.v1', JSON.stringify('mes' + mes.slice(5) + '.2')); localStorage.removeItem('sv.sala.antes.v1');
 localStorage.removeItem('sv.salaAbierta.v1'); // la sala de mentira no se intenta recuperar
 const { misionesDe } = await import(raiz + 'js/carrera/calculo.js');
 const prog = {}; misionesDe(mes).forEach((m, i) => { prog[m.id] = i < (ver === 'medalla' ? 5 : 6) ? m.n : Math.floor(m.n * [0.6, 0.4, 0.8, 0, 0.3, 0.5][i % 6]); });
-localStorage.setItem('sv.carrera.v1', JSON.stringify({ mes, prog, medallas: { [ant2]: 1, [ant]: 3, [mes]: ver === 'medalla' ? 1 : 2 }, luce: ant, ultima: new Date().toISOString().slice(0, 10), cumplidas: 21 }));
+localStorage.setItem('sv.carrera.v1', JSON.stringify({ mes, prog, medallas: { [ant2]: 1, [ant]: 3, [mes]: ver === 'medalla' ? 1 : 2 }, luce: ant, ultima: new Date(Date.now()).toISOString().slice(0, 10), cumplidas: 21 }));
 localStorage.setItem('sv.rango.v1', JSON.stringify({ x: ver === 'zombis' ? 1270 : 3100, j: 20, g: 11 }));
 if (ver === 'descanso') localStorage.setItem('sv.carrera.descanso.v1', JSON.stringify({ jugado: 1100, avisado: 0, fin: Date.now() / 1000 - 200 })); else localStorage.removeItem('sv.carrera.descanso.v1');
-const html = (await (await fetch(raiz + 'index.html')).text()).replace('<head>', `<head><base href="${raiz}">`);
+const html = (await (await fetch(raiz + 'index.html')).text()).replace('<head>', `<head><base href="${raiz}"><scr` + `ipt>{ const r = Date.now; Date.now = () => r() + ${salto}; }</scr` + `ipt>`);
 history.replaceState(null, '', location.pathname + '?ver=' + ver + '&origen=app');
 document.open(); document.write(html + `<script type="module">
 const R = '${raiz}js/', ver = '${ver}', espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -19,7 +22,9 @@ await espera(4000);
 const Carr = await import(R + 'carrera/index.js'), Post = await import(R + 'crecimiento/post-partida.js'), Lobby = await import(R + 'lobby.js'), P = await import(R + 'screens.js'), Reto = await import(R + 'crecimiento/reto-diario.js'), Co = await import(R + 'coop.js'), $ = (i) => document.getElementById(i);
 const otros = { b: Carr.leerTarjeta([4, '${ant}', 2]), c: Carr.leerTarjeta([1, '', 0]) }, mio = () => Carr.leerTarjeta(Carr.miTarjeta());
 Lobby.adornos.jugador = (p) => Carr.insigniaDe(p.yo ? mio() : otros[p.id]);
-if (ver === 'carrera') Carr.abrir();
+if (ver === 'carrera' || ver === 'anuncio') Carr.abrir();
+if (ver === 'tienda' || ver === 'devolucion') { const T = await import(R + 'tienda-ui.js'); T.abrir({ seccion: 'guerra' }); if (ver === 'devolucion') { await espera(300); const d = document.querySelector('.tnd-dev'); d.open = true; d.scrollIntoView({ block: 'center' }); } }
+if (ver === 'sello') { const S = await import(R + 'modos/sello.js'), c = document.createElement('canvas'); c.width = innerWidth * 2; c.height = innerHeight * 2; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:99'; document.body.appendChild(c); const g = c.getContext('2d'); g.scale(2, 2); S.dibujar(g, innerWidth, innerHeight, 1.6, { id: 'mes' + '${mes}'.slice(5) + '.2', nombre: 'Ana', mio: false }); }
 if (['zombis', 'medalla', 'descanso'].includes(ver)) {
   Carr.sumar({ modo: 'zombis', completa: true, gano: false, bajas: 41, porArma: { pistola: 30, escopeta: 11 }, duracion: 260, oleada: 7, esc: 'casa' });
   const st = { puntos: 4120, oleada: 7, record: 5200, bajas: 41 };

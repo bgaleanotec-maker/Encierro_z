@@ -11,6 +11,10 @@ import { esInvitadoWeb } from '../acceso.js';
 import * as C from './calculo.js';
 import * as D from './insignias.js';
 import * as Rango from '../modos/rango.js';
+export * as Ayuda from './ayuda-zombis.js';
+import * as Cuenta from '../cuenta.js';
+import { enlaceJuego, urlWhatsappTexto } from '../crecimiento/compartir.js';
+import { abrirFuera } from '../puente.js';
 
 const KEY = 'sv.carrera.v1', KEY_D = 'sv.carrera.descanso.v1';
 const $ = (id) => document.getElementById(id);
@@ -48,6 +52,48 @@ export function insigniaDe(r, px = 21) {
 export const leerTarjeta = C.leerTarjeta;
 export function miTarjeta() { return lleva() ? C.tarjeta(cargar(), Rango.mio().n) : null; }
 
+// ---------------------------------------------------------------- sello del mes: la medalla firma tus victorias de Guerra
+const idSello = (mes, metal) => `mes${mes.slice(5, 7)}.${metal}`;
+/** La medalla que daría el sello: la que luces o la más nueva. '' si no hay ninguna. */
+function mesDelSello(e) { return e.luce || Object.keys(e.medallas).sort().pop() || ''; }
+function verSello(id) { import('../modos/sello.js').then((m) => m.mostrar({ id, nombre: settings.nombre || t('nombre.defecto') })).catch(() => {}); }
+/** Al ganar una medalla su sello se pone solo, si no lleva uno comprado y no se lo había quitado. */
+function estrenarSello(r) {
+  if (!r.medalla || Cuenta.selloComprado() || Cuenta.selloMes() === '') return false;
+  return Cuenta.ponerSelloMes(idSello(r.estado.mes, r.medalla));
+}
+function botonSello(id) {
+  const puesto = Cuenta.selloPuesto() === id;
+  return `<button type="button" class="btn secundario" data-carr="${puesto ? 'sello-quitar' : 'sello-poner'}" data-sello="${id}">${esc(t(puesto ? 'tienda.selloQuitar' : 'tienda.aspectoPoner'))}</button>`;
+}
+const nombreSello = (mes) => t('sello.mes.nombre', { mes: nombreMes(mes) });
+/** Tarjeta para la tienda: va con los sellos que se venden, pero no tiene precio. */
+export function htmlTienda() {
+  if (!lleva()) return '';
+  const e = cargar(), mes = fechaLocal().slice(0, 7), metal = e.medallas[mes] | 0, id = idSello(mes, metal || 1), n = C.hechas(e, mes);
+  return `<li class="tnd-item" data-item="selloMes"><canvas class="tnd-vista" width="480" height="270" data-sello="${id}" aria-hidden="true"></canvas>` +
+    `<div class="tnd-fila"><b>${esc(nombreSello(mes))}</b><span class="tnd-precio">${esc(t('sello.mes.precio'))}</span></div><p>${esc(t('sello.mes.da'))}</p>` +
+    `<small>${esc(metal ? t('sello.mes.dura') : t('sello.mes.faltan', { a: n, n: C.MEDALLAS[0] }))}</small><button type="button" class="btn texto" data-carr="sello-ver" data-sello="${id}">${esc(t('tienda.selloVer'))}</button>` +
+    (metal ? botonSello(id) : `<button type="button" class="btn secundario" data-carr="misiones">${esc(t('sello.mes.misiones'))}</button>`) + '</li>';
+}
+
+// ---------------------------------------------------------------- fin de semana de Guerra
+const diaLargo = (iso) => `${enFecha(iso, { weekday: 'long' })} ${+iso.slice(8)}`;
+export function proximoFinde() { return C.findeProximo(fechaLocal()); }
+function fechasFinde(f) { return t('finde.fechas', { ini: diaLargo(f.ini), fin: diaLargo(f.fin), mes: nombreMes(f.fin.slice(0, 7)) }); }
+/** Línea dentro de la tarjeta de Guerra del menú, solo la semana en que toca. */
+export function lineaFinde() {
+  const f = proximoFinde();
+  if (!f.cerca || !lleva()) return '';
+  return `<button type="button" class="ms-esc carr-finde" data-evento><span><b>${esc(t(f.activo ? 'finde.hoy' : 'finde.titulo'))}</b><small>${esc(t('finde.regla.' + f.regla) + ' · ' + (f.activo ? t('finde.hasta', { fin: diaLargo(f.fin) }) : fechasFinde(f)))}</small></span><em>${esc(t(f.activo ? 'finde.jugar' : 'carr.ver'))}</em></button>`;
+}
+function bloqueFinde(e, f) {
+  const v = e.mes === f.ini.slice(0, 7) ? Math.min(C.MISION_FINDE.n, e.prog.f | 0) : 0;
+  if (!f.cerca) return `<p class="carr-nota">${esc(t('finde.proximo', { fechas: fechasFinde(f), regla: t('finde.regla.' + f.regla).toLowerCase() }))}</p>`;
+  return `<div class="carr-evento"><b>${esc(t('finde.titulo') + ': ' + t('finde.regla.' + f.regla).toLowerCase())}</b><p>${esc(t('finde.desc.' + f.regla))}</p><small>${esc(fechasFinde(f))}</small>${filaMision(C.MISION_FINDE, v)}<div class="tnd-acciones">` +
+    (f.activo ? `<button type="button" class="btn primario" data-carr="finde">${esc(t('finde.crear'))}</button>` : '') + `<button type="button" class="btn secundario" data-carr="invitar">${esc(t('finde.invitar'))}</button></div></div>`;
+}
+
 // ---------------------------------------------------------------- menú
 export function chip() {
   const e = cargar(), hoy = fechaLocal(), n = Rango.mio().n, l = C.abiertas(hoy);
@@ -62,8 +108,9 @@ let ultimo = null; // lo que se contó de la última partida, para repintar al c
 
 /** d: ver aporte() en calculo.js. Guarda y devuelve lo que se va a contar. */
 export function sumar(d, hoy = fechaLocal(), ahoraS = Date.now() / 1000) {
+  if (d.reglas) d.finde = C.esDelFinde(hoy, d.reglas);
   const r = lleva() ? C.aplicar(cargar(), d, hoy) : null;
-  if (r) { guardar(r.estado); r.rango = Rango.premiar(r.total); r.guerra = d.guerra | 0; }
+  if (r) { guardar(r.estado); r.firma = estrenarSello(r); r.rango = Rango.premiar(r.total); r.guerra = d.guerra | 0; }
   Object.assign(reposo, leer(KEY_D, null) || {});
   const cansado = C.descanso(reposo, ahoraS, d.duracion || 0);
   escribir(KEY_D, reposo);
@@ -87,7 +134,7 @@ export function htmlFin(x = ultimo) {
     h += `<div class="carr-fin${subio ? ' subio' : ''}">${corto ? '' : D.rango(g.ahora.n, 46)}<div><b>${esc(subio ? t('fg.sube', { rango: nombreRango(g.ahora.n) }) : r.guerra ? t('carr.extra') : nombreRango(g.ahora.n))}<i>${esc(t('carr.meritos', { n: num(r.total) }))}</i></b>${corto ? '' : avanceRango(g.ahora)}` +
       `<small class="carr-cuenta">${esc(r.renglones.map((l) => t('carr.por.' + l.k + (l.k === 'mision' && l.x > 1 ? 'es' : ''), { n: l.n, x: l.x || 0 })).join(' · '))}</small></div></div>`;
   }
-  if (r.medalla) h += `<div class="carr-fin subio">${D.medalla(r.estado.mes, r.medalla, 46)}<div><b>${esc(t('carr.medallaGanada', { metal: t('carr.metal.' + r.medalla), mes: nombreMes(r.estado.mes) }))}</b><small>${esc(t('carr.medallaSala'))}</small></div></div>`;
+  if (r.medalla) h += `<div class="carr-fin subio">${D.medalla(r.estado.mes, r.medalla, 46)}<div><b>${esc(t('carr.medallaGanada', { metal: t('carr.metal.' + r.medalla), mes: nombreMes(r.estado.mes) }))}</b><small>${esc(t(r.firma ? 'carr.medallaFirma' : 'carr.medallaSala'))}</small></div></div>`;
   for (const a of r.avances.slice(0, MIN_VISTAS)) h += filaMision(a.mision, a.valor);
   return h;
 }
@@ -104,7 +151,7 @@ function filaMision(m, v) {
 }
 
 // ---------------------------------------------------------------- pantalla «Tu carrera»
-let capa = null, caja = null, alVerTienda = null, alCambiar = null, volverA = null, abrioEn = 0;
+let capa = null, caja = null, alVerTienda = null, alCambiar = null, alFinde = null, volverA = null, abrioEn = 0;
 export function abierta() { return !!capa && !capa.hidden; }
 
 function plegadas(id, clave, lista, prog) {
@@ -119,24 +166,27 @@ export function pintar() {
   const prog = (m) => (e.mes === mes ? Math.min(m.n, e.prog[m.id] | 0) : 0);
   const l = C.abiertas(hoy), listas = l.filter((m) => prog(m) >= m.n), faltan = l.filter((m) => prog(m) < m.n);
   faltan.sort((a, b) => prog(b) / b.n - prog(a) / a.n || b.bloque - a.bloque); // las más avanzadas primero; si van igual, las nuevas
-  const pr = Reto.progresoHoy(Reto.cargar(), hoy), n = listas.length;
+  const pr = Reto.progresoHoy(Reto.cargar(), hoy), n = C.hechas(e, mes), f = C.findeProximo(hoy);
   let h = `<div class="tnd-cab"><h2 id="carrT">${esc(t('carr.titulo'))}</h2><button type="button" class="tnd-x" data-carr="cerrar" aria-label="${esc(t('tienda.cerrar'))}">✕</button></div>` +
-    `<div class="carr-fin">${D.rango(r.n, 58)}<div><b>${esc(nombreRango(r.n))}<i>${esc(t('carr.total', { n: num(r.x) }))}</i></b>${avanceRango(r)}</div></div>` +
+    `<div class="carr-fin">${D.rango(r.n, 58)}<div><b>${esc(nombreRango(r.n))}<i>${esc(t('carr.total', { n: num(r.x) }))}</i></b>${avanceRango(r)}</div></div>` + (f.cerca ? bloqueFinde(e, f) : '') +
     `<h3>${esc(t('carr.temporada', { mes: nombreMes(mes) }))}</h3><div class="carr-camino">`;
   C.MEDALLAS.forEach((x, i) => { const ya = n >= x; h += `<div class="${ya ? 'ya' : ''}">${D.medalla(mes, ya ? i + 1 : 0, 44)}<b>${esc(t('carr.metal.' + (i + 1)))}</b><small>${esc(ya ? t('carr.ganada') : t('carr.deMisiones', { a: n, n: x }))}</small></div>`; });
   h += '</div>';
+  if (!n || n < C.MEDALLAS[0]) h += `<p class="carr-nota">${esc(t('sello.mes.promesa', { n: C.MEDALLAS[0], sello: nombreSello(mes) }))} <button type="button" class="carr-link" data-carr="sello-ver" data-sello="${idSello(mes, 1)}">${esc(t('tienda.selloVer'))}</button></p>`;
   // Tres a la vista: a fin de mes son doce y juntas parecen una lista de tareas. Todas avanzan a la vez.
   if (faltan.length) h += faltan.slice(0, A_LA_VISTA).map((m) => filaMision(m, prog(m))).join('') + plegadas('otras', 'carr.otras', faltan.slice(A_LA_VISTA), prog);
   else h += `<p>${esc(t('carr.todasListas'))}</p>`;
   h += plegadas('listas', 'carr.cumplidas', listas, prog);
   const sig = C.proximas(hoy);
-  h += `<p class="carr-nota">${esc(sig.slice(0, 7) === mes ? t('carr.sinAfan', { fin: dia(C.ultimoDia(hoy)), sig: dia(sig) }) : t('carr.sinAfanUltimas', { fin: dia(C.ultimoDia(hoy)) }))}</p>` +
+  h += `<p class="carr-nota">${esc(sig.slice(0, 7) === mes ? t('carr.sinAfan', { fin: dia(C.ultimoDia(hoy)), sig: dia(sig) }) : t('carr.sinAfanUltimas', { fin: dia(C.ultimoDia(hoy)) }))}</p>` + (f.cerca ? '' : bloqueFinde(e, f)) +
     `<h3>${esc(t('crec.reto.titulo'))}</h3><div class="carr-mision${pr.hecho ? ' ok' : ''}"><span>${esc(Reto.textoReto(pr.reto, t))}</span><b>${pr.hecho ? esc(t('carr.cumplida')) : `${pr.valor} / ${pr.reto.n}`}</b>${pr.hecho ? '' : barra(pr.valor, pr.reto.n)}</div>`;
   const ganadas = Object.keys(e.medallas).sort().reverse();
   if (ganadas.length) {
     h += `<h3>${esc(t('carr.medallas'))}</h3><p>${esc(t('carr.elige'))}</p><div class="carr-vitrina" role="group" aria-label="${esc(t('carr.medallas'))}">`;
     for (const x of ganadas) h += `<button type="button" data-luce="${x}" aria-pressed="${e.luce === x}">${D.medalla(x, e.medallas[x], 48)}<small>${esc(enFecha(x + '-01', { month: 'short', year: 'numeric' }))}</small></button>`;
     h += '</div>';
+    const ms = mesDelSello(e), id = idSello(ms, e.medallas[ms]);
+    h += `<div class="carr-sello"><b>${esc(nombreSello(ms))}</b><small>${esc(t('sello.mes.da'))}</small><div class="tnd-acciones"><button type="button" class="btn secundario" data-carr="sello-ver" data-sello="${id}">${esc(t('tienda.selloVer'))}</button>${botonSello(id)}</div></div>`;
   }
   h += `<p class="carr-nota">${esc(t('carr.reglas'))}</p><div class="tnd-acciones">` + (alVerTienda ? `<button type="button" class="btn secundario" data-carr="tienda">${esc(t('carr.aspectos'))}</button>` : '') +
     `<button type="button" class="btn secundario" data-carr="cerrar">${esc(t('tienda.cerrar'))}</button></div>`;
@@ -167,20 +217,44 @@ function alClic(ev) {
   const b = ev.target.closest ? ev.target.closest('[data-carr],[data-luce]') : null;
   if (!b) return;
   const mes = b.getAttribute('data-luce'), acc = b.getAttribute('data-carr');
-  if (mes) { const e = cargar(); e.luce = e.luce === mes ? '' : mes; guardar(e); pintar(); if (alCambiar) alCambiar(); return; }
+  if (mes) {
+    const e = cargar(); e.luce = e.luce === mes ? '' : mes; guardar(e);
+    if (Cuenta.esSelloMes(Cuenta.selloPuesto())) { const ms = mesDelSello(e); Cuenta.ponerSelloMes(idSello(ms, e.medallas[ms])); } // el sello va con la medalla que luce
+    pintar(); if (alCambiar) alCambiar(); return;
+  }
+  if (accion(acc, b)) { pintar(); return; }
   cerrar();
   if (acc === 'tienda' && alVerTienda) alVerTienda();
+  if (acc === 'finde') jugarFinde();
 }
 
-/** o: { tienda(): abre los aspectos, cambio(): la insignia que ven los demás cambió } */
+/** Botones que sirven aquí y en la tienda. Devuelve true si no hay que cerrar la pantalla. */
+function accion(acc, b) {
+  const id = b.getAttribute('data-sello');
+  if (acc === 'sello-ver') verSello(id);
+  else if (acc === 'sello-poner') Cuenta.ponerSelloMes(id);
+  else if (acc === 'sello-quitar') Cuenta.ponerSelloMes('');
+  else if (acc === 'invitar') { const f = proximoFinde(); abrirFuera(urlWhatsappTexto(t('finde.texto', { fechas: fechasFinde(f), regla: t('finde.regla.' + f.regla).toLowerCase(), enlace: enlaceJuego() }))); }
+  else return false;
+  return true;
+}
+
+/** o: { tienda(): abre los aspectos, cambio(): la insignia que ven los demás cambió, finde(reglas): crea la sala del fin de semana, trasTienda(): repinta la tienda } */
 export function preparar(o = {}) {
-  alVerTienda = o.tienda || null; alCambiar = o.cambio || null;
+  alVerTienda = o.tienda || null; alCambiar = o.cambio || null; alFinde = o.finde || null;
   estilos();
   document.addEventListener('click', (ev) => { // «Terminar por hoy» en la pantalla de fin
     const b = ev.target && ev.target.closest ? ev.target.closest('[data-carr="terminar"]') : null;
     if (b && $('btnMenuFin')) $('btnMenuFin').click();
+    const x = ev.target && ev.target.closest ? ev.target.closest('.tnd-item [data-carr]') : null; // la tarjeta de la tienda
+    if (!x) return;
+    if (x.getAttribute('data-carr') === 'misiones') { if (o.cerrarTienda) o.cerrarTienda(); abrir(); } else if (accion(x.getAttribute('data-carr'), x) && o.trasTienda) o.trasTienda();
   });
 }
+
+/** Tocaron la línea del menú: si es hoy, crea la sala con esas reglas; si falta, abre el anuncio. */
+export function tocarFinde() { if (proximoFinde().activo) jugarFinde(); else abrir(); }
+function jugarFinde() { const f = proximoFinde(); if (f.activo && alFinde) alFinde(Object.assign({}, C.REGLAS_FINDE[f.regla])); }
 
 function estilos() {
   if ($('carrEstilos') && $('carrEstilos').textContent) return;
@@ -213,6 +287,14 @@ function estilos() {
 .carr h3{margin:8px 0 0;font-size:16px;font-weight:800}
 .carr p{font-size:14px}
 .carr .carr-nota{font-size:13px}
+.carr-link{padding:8px 4px;margin:-8px 0;border:0;background:none;color:#ffcf4a;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.carr-evento,.carr-sello{display:grid;gap:7px;padding:11px 12px;border-radius:12px;background:rgba(200,16,46,.16);border:1px solid rgba(255,80,90,.45);text-align:left}
+.carr-sello{background:rgba(255,255,255,.06);border-color:transparent}
+.carr-evento p{margin:0}.carr-evento small,.carr-sello small{font-size:13px;color:var(--suave)}
+.carr .tnd-acciones .btn{flex:1;min-height:44px;white-space:normal}
+.ms-esc.carr-finde{border-color:rgba(255,80,90,.6);background:rgba(200,16,46,.2)}
+.ms-esc.carr-finde span{flex:1;min-width:0;display:grid;opacity:1}
+.ms-esc.carr-finde b{white-space:normal}.ms-esc.carr-finde small{font-size:13px;opacity:.85}
 .carr details{margin:-5px 0}.carr details .carr-mision{margin-top:8px}
 .carr summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#ffcf4a;cursor:pointer}
 .carr summary::after{content:"";width:8px;height:8px;margin:-4px 0 0 9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}

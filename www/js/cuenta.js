@@ -270,9 +270,16 @@ export function ponerAspecto(id) {
 // Sello de victoria (modos/sello.js): la animación que ve tu rival cuando le ganas. Solo se ve, no da ventaja.
 // 'cerco' es de todos; los demás se compran. El orden no se cambia: el duelo que espera guarda el número en el enlace.
 export const SELLOS = Object.freeze(['cerco', 'sirena', 'cuarentena', 'garra']);
-export function selloValido(id) { return SELLOS.includes(id) ? id : 'cerco'; }
-/** El sello que llevo puesto: 'cerco' si no he comprado (o me lo quité). */
-export function selloPuesto() { const s = tienda(); return s.sello ? selloValido(CATALOGO[s.sello].sello) : 'cerco'; }
+// El sello del mes no se vende: se gana con las misiones (carrera/). Su id dice el mes y el metal: 'mes12.2' = diciembre, plata.
+const SELLO_MES = /^mes(0[1-9]|1[0-2])\.[1-3]$/, KEY_SELLO_MES = 'sv.sello.mes.v1';
+export function esSelloMes(id) { return typeof id === 'string' && SELLO_MES.test(id); }
+export function selloValido(id) { return SELLOS.includes(id) || esSelloMes(id) ? id : 'cerco'; }
+/** El sello que llevo puesto: uno comprado, el del mes o, si no hay, 'cerco'. */
+export function selloPuesto() { const s = tienda(), g = s.sello ? '' : leerJSON(KEY_SELLO_MES); return s.sello ? selloValido(CATALOGO[s.sello].sello) : selloValido(g); }
+/** Lo guardado: null si nunca se ha puesto uno, '' si se lo quitó. */
+export function selloMes() { const g = leerJSON(KEY_SELLO_MES); return g === '' || esSelloMes(g) ? g : null; }
+/** Se pone el sello del mes en lugar del comprado, que se puede volver a poner cuando quiera. '' se lo quita. */
+export function ponerSelloMes(id) { if (id && !esSelloMes(id)) return false; if (id) ponerSello(null); escribirJSON(KEY_SELLO_MES, id || ''); avisar(); return true; }
 /** Id del producto del sello puesto, o null. */
 export function selloComprado() { return tienda().sello; }
 export function ponerSello(id) {

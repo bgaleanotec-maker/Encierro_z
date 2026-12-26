@@ -19,6 +19,9 @@ import { t, texto, getLang, onLang } from './i18n.js';
 import * as ModosUI from './modos-ui.js';
 import { coop } from './coop.js';
 
+/** Lo que se gana jugando y se muestra junto a lo que se vende (carrera/): () -> html. */
+export const ganable = { html: null };
+
 const $ = (id) => document.getElementById(id);
 function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
@@ -63,6 +66,8 @@ function estilos() {
 .tnd-sec{margin:10px 0 0;font-size:19px;font-weight:900}
 .tnd-secx{margin:-6px 0 0!important;font-size:14px;color:var(--suave,#c9cdd0)}
 .tnd-legal{font-size:12.5px!important;opacity:.85}
+.tnd-dev summary{min-height:44px;display:flex;align-items:center;font-size:14.5px;font-weight:700;color:#ffcf4a;cursor:pointer}
+.tnd-dev ul{margin:0;padding-left:18px;display:grid;gap:7px;font-size:14px;line-height:1.4;color:var(--suave,#c9cdd0)}
 .tnd-msg{position:sticky;top:0;z-index:1;margin:0;padding:9px 12px;border-radius:12px;font-size:14.5px;line-height:1.35;font-weight:700;color:#d6f5de;background:#17341f;border:1px solid #2f6b40}
 .tnd-msg:empty{display:none}
 .tnd-acciones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
@@ -211,6 +216,7 @@ function pintar() {
     secciones() +
     `<p class="tnd-legal">${esc(t('tienda.ventajasNota'))}</p>` +
     `<p class="tnd-legal">${esc(t('tienda.legal', { pase: textoCobroPase() }))}</p>` +
+    htmlDevolver() +
     `<div class="tnd-acciones">${restaurar}${gestionar}</div>` +
     `<button class="btn secundario grande" data-acc="cerrar">${esc(t('tienda.cerrar'))}</button>` +
     (dialogo ? htmlDialogo() : '');
@@ -221,8 +227,14 @@ function pintar() {
 function secciones() {
   const l = Cuenta.ORDEN_TIENDA, es = (id) => { const p = Cuenta.CATALOGO[id]; return p.tipo === 'suscripcion' ? 'pase' : p.cosmetico ? 'guerra' : 'zombis'; };
   const grupo = (g) => l.filter((id) => es(id) === g).map(htmlItem).join('');
-  const parte = (g) => { const x = grupo(g); return x ? `<h3 class="tnd-sec" id="tnd-${g}">${esc(t('tienda.para.' + g))}</h3><p class="tnd-secx">${esc(t('tienda.para.' + g + '.x'))}</p><ul class="tnd-lista">${x}</ul>` : ''; };
+  const parte = (g) => { const x = (g === 'guerra' && ganable.html ? ganable.html() : '') + grupo(g); return x ? `<h3 class="tnd-sec" id="tnd-${g}">${esc(t('tienda.para.' + g))}</h3><p class="tnd-secx">${esc(t('tienda.para.' + g + '.x'))}</p><ul class="tnd-lista">${x}</ul>` : ''; };
   return `<ul class="tnd-lista tnd-uno">${grupo('pase')}</ul>` + parte('guerra') + parte('zombis');
+}
+
+// Cómo pedir una devolución. Los plazos y los pasos son los de la ayuda de Google Play (docs/monetizacion.md trae los
+// enlaces y lo que falta por revisar con un abogado). Si Google los cambia, se cambian allá y en www/i18n.
+function htmlDevolver() {
+  return `<details class="tnd-dev"><summary>${esc(t('devol.titulo'))}</summary><ul>` + ['antes', 'despues', 'ajeno', 'efecto', 'ley'].map((k) => `<li>${esc(t('devol.' + k))}</li>`).join('') + '</ul></details>';
 }
 
 function htmlDialogo() {
@@ -348,8 +360,8 @@ export function alCerrar(fn) { avisarCierre = fn; }
 /** Lo que llevas puesto, para la sala de Guerra: { texto, abrir }. */
 export function estilo() {
   if (!capa) return null;
-  const a = Cuenta.aspectos(), s = Cuenta.selloComprado();
-  return { texto: `${a.puesto ? nombreProd(a.puesto) : t('fg.sinAspecto')} · ${s ? nombreProd(s) : t('fg.selloCerco')}`, abrir: () => abrir({ seccion: 'guerra' }) };
+  const a = Cuenta.aspectos(), s = Cuenta.selloComprado(), p = Cuenta.selloPuesto(), mes = Cuenta.esSelloMes(p) ? +p.slice(3, 5) : 0;
+  return { texto: `${a.puesto ? nombreProd(a.puesto) : t('fg.sinAspecto')} · ${s ? nombreProd(s) : mes ? t('sello.mes.nombre', { mes: nombreMes(mes) }) : t('fg.selloCerco')}`, abrir: () => abrir({ seccion: 'guerra' }) };
 }
 const CLAVE_OFERTA = 'sv.oferta.v1';
 function leerOferta() { try { return Object.assign({ p: 0, n: 0, no: 0 }, JSON.parse(localStorage.getItem(CLAVE_OFERTA) || '{}')); } catch (e) { return { p: 0, n: 0, no: 0 }; } }
@@ -381,6 +393,8 @@ export function verOferta(f) { const o = leerOferta(); o.no = 0; guardarOferta(o
 export function cerrarOferta() { const o = leerOferta(); o.no++; guardarOferta(o); }
 
 export function estaAbierta() { return abierta; }
+export function repintar() { if (abierta) pintar(); }
+function nombreMes(m) { return new Date(Date.UTC(2026, m - 1, 15)).toLocaleDateString(locale(), { month: 'long', timeZone: 'UTC' }); }
 
 async function recargarPrecios() {
   if (!prov) return;
