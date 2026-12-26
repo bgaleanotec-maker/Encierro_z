@@ -74,9 +74,9 @@ export const COBRO = congelar({
     escenariosGratis: ['casa', 'apagon', 'niebla'],
     // Modos que se pueden jugar gratis tras la prueba. Unirse a una sala por invitación: siempre.
     modosGratis: ['zombis', 'poligono'],
-    // ¿Se pueden crear salas de Zombis gratis tras la prueba? No: vienen con el Pase. Entrar a la de un amigo, siempre.
-    // Falta que Brian confirme si las de Zombis quedan gratis; las de Guerra van en guerraGratisHasta.
-    crearSalaGratis: false,
+    // Crear salas de Zombis es gratis siempre, de hasta 8 (Brian, 26 dic: traen amigos nuevos). Entrar a la de un amigo,
+    // siempre. Las de Guerra van en guerraGratisHasta. El invitado de la web sigue sin poder crear partidas.
+    crearSalaGratis: true,
     // Guerra gratis para siempre hasta con este número de jugadores en la sala (Brian, 26 dic: el duelo de 2 es
     // gratis para que cada jugador traiga a otro). De ahí hasta 8, crear la sala viene con el Pase. 0 = Guerra solo
     // con el Pase; 8 = Guerra gratis del todo. Entrar a la sala de un amigo es gratis siempre, sean los que sean.
@@ -129,8 +129,8 @@ export const COBRO = congelar({
 // beneficios de 40 caracteres que no mencionan precio ni prueba gratis.
 export const FICHAS_PLAY = /* @__PURE__ */ congelar({
   pase_encierro: {
-    es: { nombre: 'Pase Encierro 1 año', beneficios: ['Guerra de 3 a 8 jugadores', 'Crea salas para tus amigos', 'Todas las armas', 'Todos los lugares'] },
-    en: { nombre: 'Encierro Pass 1 year', beneficios: ['War with 3 to 8 players', 'Create rooms for your friends', 'Every weapon', 'Every place'] },
+    es: { nombre: 'Pase Encierro 1 año', beneficios: ['Guerra de 3 a 8 jugadores', 'Todas las armas', 'Todos los lugares'] },
+    en: { nombre: 'Encierro Pass 1 year', beneficios: ['War with 3 to 8 players', 'Every weapon', 'Every place'] },
   },
   municion_ilimitada: {
     es: { nombre: 'Munición ilimitada 24 h', descripcion: 'Dispara sin recargar y sin quedarte sin balas durante 24 horas desde la compra. Solo en Zombis. Si ya está activa, suma 24 h. No se renueva.' },

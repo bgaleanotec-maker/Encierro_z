@@ -488,8 +488,8 @@ function filtroArmas(def) {
   return Cuenta.bloqueoArma(def, Tienda.categoriaModo(G), undefined, !!coop.s && !coop.host);
 }
 
-// Candado del selector de modos (modos-ui.js): tras la prueba y sin Pase, crear salas de Zombis y las de Guerra de 3
-// a 8 piden el Pase; el duelo de Guerra es gratis siempre (cobro-config: guerraGratisHasta). Unirse a la sala de un amigo por enlace no pasa por aquí: siempre es gratis.
+// Candado del selector de modos (modos-ui.js): tras la prueba y sin Pase, las salas de Guerra de 3 a 8 piden el Pase
+// (las de Zombis son gratis: cobro-config, crearSalaGratis); el duelo de Guerra es gratis siempre (cobro-config: guerraGratisHasta). Unirse a la sala de un amigo por enlace no pasa por aquí: siempre es gratis.
 function candadoModo(def, con) {
   if (!def) return null;
   if (con === 'amigos' && !Cuenta.salaPermitida()) return { texto: t('tienda.modoCandado'), alTocar: () => salaBloqueada() };

@@ -72,9 +72,10 @@ ok(!/Con el Pase/.test(bloqueGuerra), 'Guerra: sin candado, el duelo es gratis s
 const iz = sel.indexOf('data-modo="zombis"'), fz = sel.indexOf('class="ms-modo', iz + 1); // Guerra va primero, Zombis segundo
 const bz = sel.slice(iz, fz > 0 ? fz : undefined);
 ok(!/Con el Pase/.test(bz.slice(0, bz.indexOf('data-con="amigos"'))), 'Zombis solo: sin candado');
-ok(/Con el Pase/.test(bz.slice(bz.indexOf('data-con="amigos"'))), 'crear sala con amigos: "Con el Pase"');
+ok(!/Con el Pase/.test(bz.slice(bz.indexOf('data-con="amigos"'))), 'crear sala de Zombis con amigos: gratis siempre, sin candado');
 MU.jugar('zombis', 'amigos');
-ok(TU._estado().abierta && /Crear esa sala viene con el Pase/.test(TU._estado().mensaje), 'tocarlo abre la tienda y explica cómo entrar gratis');
+ok(!TU._estado().abierta, 'tocarlo no abre la tienda');
+ok(!TU.salaBloqueada('zombis', 8) && !TU._estado().abierta, 'crear la sala de Zombis de hasta 8: libre');
 TU.cerrar();
 ok(!TU.salaBloqueada('guerra') && !TU._estado().abierta, 'crear el duelo de Guerra: libre');
 ok(TU.salaBloqueada('guerra', 3) && /de 3 a 8 jugadores vienen con el Pase/.test(TU._estado().mensaje), 'de 3 a 8: abre el Pase y dice que el duelo es gratis');
@@ -92,7 +93,8 @@ ok(TU._estado().abierta && L.opciones().max === 2, 'pedir 5 abre el Pase; la sal
 L.elegir({ reglas: 'infeccion' });
 ok(TU._estado().abierta && L.opciones().modo === 'todos', 'Infección (3 o más) también'); TU.cerrar();
 L.elegir({ modo: 'zonas' });
-ok(TU._estado().abierta && L.opciones().modo === 'todos', 'cambiar la sala a Zombis también'); TU.cerrar();
+ok(!TU._estado().abierta && L.opciones().modo === 'zonas', 'cambiar la sala a Zombis: libre'); TU.cerrar();
+L.elegir({ modo: 'guerra', reglas: 'todos' }); L.elegir({ max: 2 }); TU.cerrar();
 L.elegir({ lugar: 'cuarto' });
 ok(!TU._estado().abierta && L.opciones().modo === 'cuarto', 'el duelo en el mismo cuarto: libre');
 
