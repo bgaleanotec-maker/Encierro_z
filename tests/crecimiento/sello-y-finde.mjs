@@ -65,7 +65,7 @@ ok(/Cómo pedir una devolución/.test(h) && /48 horas/.test(h) && /play\.google\
 ok(!/undefined|sello\.mes|devol\.|NaN/.test(h), 'sin textos sueltos');
 Carr.sumar({ modo: 'guerra', completa: true, gano: true, bajas: 0, porArma: {}, duracion: 200, guerra: 100 }, mes + '-31');
 ok(Cuenta.selloPuesto() === `mes${mes.slice(5)}.1` && /ya firma tus victorias/.test(Carr.htmlFin()), 'al ganar el bronce el sello se pone solo, y el final lo dice');
-TU.repintar(); h = TU._capas().cuerpo.innerHTML; ok(/Es tuyo para siempre/.test(h) && /data-carr="sello-quitar"/.test(h), 'la tienda pasa a «En uso»');
+TU.repintar(); h = TU._capas().cuerpo.innerHTML; ok(/Es tuyo y se guarda en este celular/.test(h) && /data-carr="sello-quitar"/.test(h), 'la tienda pasa a «En uso»');
 ok(/Sello de/.test(TU.estilo().texto), `la sala lo dice en «Tu estilo» (${TU.estilo().texto})`);
 TU.cerrar();
 Carr.abrir(); Carr.cerrar();

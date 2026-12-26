@@ -14,7 +14,7 @@ const prog = {}; misionesDe(mes).forEach((m, i) => { prog[m.id] = i < (ver === '
 localStorage.setItem('sv.carrera.v1', JSON.stringify({ mes, prog, medallas: { [ant2]: 1, [ant]: 3, [mes]: ver === 'medalla' ? 1 : 2 }, luce: ant, ultima: new Date(Date.now()).toISOString().slice(0, 10), cumplidas: 21 }));
 localStorage.setItem('sv.rango.v1', JSON.stringify({ x: ver === 'zombis' ? 1270 : 3100, j: 20, g: 11 }));
 if (ver === 'descanso') localStorage.setItem('sv.carrera.descanso.v1', JSON.stringify({ jugado: 1100, avisado: 0, fin: Date.now() / 1000 - 200 })); else localStorage.removeItem('sv.carrera.descanso.v1');
-const html = (await (await fetch(raiz + 'index.html')).text()).replace('<head>', `<head><base href="${raiz}"><scr` + `ipt>{ const r = Date.now; Date.now = () => r() + ${salto}; }</scr` + `ipt>`);
+const html = (await (await fetch(raiz + 'index.html')).text()).replace('<head>', `<head><base href="${raiz}">`);
 history.replaceState(null, '', location.pathname + '?ver=' + ver + '&origen=app');
 document.open(); document.write(html + `<script type="module">
 const R = '${raiz}js/', ver = '${ver}', espera = (ms) => new Promise((r) => setTimeout(r, ms));

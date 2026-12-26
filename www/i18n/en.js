@@ -984,7 +984,7 @@ export default {
   'sello.mes.nombre': '{mes} seal',
   'sello.mes.precio': 'Earned by playing',
   'sello.mes.da': 'Your medal of the month signs your wins in War. Not for sale.',
-  'sello.mes.dura': 'Yours forever.',
+  'sello.mes.dura': 'It’s yours and it’s kept on this phone.',
   'sello.mes.faltan': '{a} of {n} missions done this month.',
   'sello.mes.misiones': 'See missions',
   'sello.mes.promesa': 'With {n} missions you earn the {sello}, which signs your wins in War.',

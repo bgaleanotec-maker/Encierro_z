@@ -106,14 +106,14 @@ export function dibujar(ctx, W, H, s, o) {
   const k = suave((s - 0.55) / 0.22);
   if (k > 0) {
     ctx.globalAlpha = sale * k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    const frase = fraseDe(id, o.mio).toUpperCase(), y = H * (id === 'cerco' ? 0.42 : id === 'sirena' || esSelloMes(id) ? 0.62 : 0.56);
+    const frase = fraseDe(id, o.mio).toUpperCase(), y = H * (id === 'cerco' ? 0.42 : esSelloMes(id) ? (W > H ? 0.74 : 0.62) : id === 'sirena' ? 0.62 : 0.56);
     let f = u * (id === 'cerco' ? 0.105 : 0.13); ctx.font = `900 ${Math.round(f)}px system-ui, sans-serif`;
     const max = id === 'cerco' ? u * 0.56 : W * 0.88, partes = id === 'cerco' ? frase.split(' ') : [frase];
     const w = Math.max(...partes.map((p) => ctx.measureText(p).width)) || 1; if (w > max) { f *= max / w; ctx.font = `900 ${Math.round(f)}px system-ui, sans-serif`; }
     ctx.save(); ctx.translate(W / 2, y); const e = 1 + 0.5 * (1 - k); ctx.scale(e, e); ctx.rotate(id === 'cuarentena' ? -0.06 : 0);
     partes.forEach((p, i) => { const dy = (i - (partes.length - 1) / 2) * f * 1.05; ctx.lineWidth = f * 0.2; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(p, 0, dy); ctx.fillStyle = '#fff'; ctx.fillText(p, 0, dy); });
     ctx.restore();
-    const abajo = H * (id === 'cerco' ? 0.42 : id === 'sirena' || esSelloMes(id) ? 0.62 : 0.56) + (id === 'cerco' ? u * 0.52 : f * 1.15);
+    const abajo = H * (id === 'cerco' ? 0.42 : esSelloMes(id) ? (W > H ? 0.74 : 0.62) : id === 'sirena' ? 0.62 : 0.56) + (id === 'cerco' ? u * 0.52 : f * 1.15);
     ctx.font = `800 ${Math.round(u * 0.055)}px system-ui, sans-serif`; ctx.lineWidth = u * 0.014; ctx.strokeStyle = 'rgba(0,0,0,0.85)';
     const linea = o.mio ? t('sello.tuyo') : t('vs.gano', { jugador: o.nombre || '' });
     ctx.strokeText(linea, W / 2, abajo, W * 0.9); ctx.fillStyle = o.mio ? '#9be36b' : AMBAR; ctx.fillText(linea, W / 2, abajo, W * 0.9);

@@ -80,6 +80,7 @@ export function htmlTienda() {
 // ---------------------------------------------------------------- fin de semana de Guerra
 const diaLargo = (iso) => `${enFecha(iso, { weekday: 'long' })} ${+iso.slice(8)}`;
 export function proximoFinde() { return C.findeProximo(fechaLocal()); }
+const mayus = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 function fechasFinde(f) { return t('finde.fechas', { ini: diaLargo(f.ini), fin: diaLargo(f.fin), mes: nombreMes(f.fin.slice(0, 7)) }); }
 /** Línea dentro de la tarjeta de Guerra del menú, solo la semana en que toca. */
 export function lineaFinde() {
@@ -90,7 +91,7 @@ export function lineaFinde() {
 function bloqueFinde(e, f) {
   const v = e.mes === f.ini.slice(0, 7) ? Math.min(C.MISION_FINDE.n, e.prog.f | 0) : 0;
   if (!f.cerca) return `<p class="carr-nota">${esc(t('finde.proximo', { fechas: fechasFinde(f), regla: t('finde.regla.' + f.regla).toLowerCase() }))}</p>`;
-  return `<div class="carr-evento"><b>${esc(t('finde.titulo') + ': ' + t('finde.regla.' + f.regla).toLowerCase())}</b><p>${esc(t('finde.desc.' + f.regla))}</p><small>${esc(fechasFinde(f))}</small>${filaMision(C.MISION_FINDE, v)}<div class="tnd-acciones">` +
+  return `<div class="carr-evento"><b>${esc(t('finde.titulo') + ': ' + t('finde.regla.' + f.regla).toLowerCase())}</b><p>${esc(t('finde.desc.' + f.regla))}</p><small>${esc(mayus(fechasFinde(f)))}</small>${filaMision(C.MISION_FINDE, v)}<div class="tnd-acciones">` +
     (f.activo ? `<button type="button" class="btn primario" data-carr="finde">${esc(t('finde.crear'))}</button>` : '') + `<button type="button" class="btn secundario" data-carr="invitar">${esc(t('finde.invitar'))}</button></div></div>`;
 }
 
@@ -234,7 +235,7 @@ function accion(acc, b) {
   if (acc === 'sello-ver') verSello(id);
   else if (acc === 'sello-poner') Cuenta.ponerSelloMes(id);
   else if (acc === 'sello-quitar') Cuenta.ponerSelloMes('');
-  else if (acc === 'invitar') { const f = proximoFinde(); abrirFuera(urlWhatsappTexto(t('finde.texto', { fechas: fechasFinde(f), regla: t('finde.regla.' + f.regla).toLowerCase(), enlace: enlaceJuego() }))); }
+  else if (acc === 'invitar') { const f = proximoFinde(); abrirFuera(urlWhatsappTexto(mayus(t('finde.texto', { fechas: fechasFinde(f), regla: t('finde.regla.' + f.regla).toLowerCase(), enlace: enlaceJuego() })))); }
   else return false;
   return true;
 }
