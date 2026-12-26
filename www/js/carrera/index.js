@@ -316,7 +316,7 @@ function estilos() {
 .carr-sello{background:rgba(255,255,255,.06);border-color:transparent}
 .carr-evento p{margin:0}.carr-evento small,.carr-sello small{font-size:13px;color:var(--suave)}
 .carr .tnd-acciones .btn{flex:1;min-height:44px;white-space:normal}
-.carr-avisos{display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.carr-avisos{flex:none;display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .carr-avisos span{flex:1;min-width:0;display:grid;gap:3px}
 .carr-avisos b{font-size:15px;line-height:1.25}.carr-avisos small{font-size:13px;line-height:1.35;color:var(--suave)}
 .carr-avisos i{flex:none;width:46px;height:28px;border-radius:14px;background:#5b636b;position:relative;transition:background .15s}
