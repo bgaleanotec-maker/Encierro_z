@@ -4,7 +4,7 @@
      Con &hoy=2027-01-16 el juego cree que es ese día (para el fin de semana de Guerra). -->
 <script type="module">
 const ver = new URLSearchParams(location.search).get('ver') || 'menu', raiz = new URL('../../www/', location.href).href;
-const hoy = new URLSearchParams(location.search).get('hoy'), salto = hoy ? Date.parse(hoy + 'T17:00:00Z') - Date.now() : 0, real = Date.now; Date.now = () => real() + salto;
+const no = new URLSearchParams(location.search).has('no'), hoy = new URLSearchParams(location.search).get('hoy'), salto = hoy ? Date.parse(hoy + 'T17:00:00Z') - Date.now() : 0, real = Date.now; Date.now = () => real() + salto;
 const mes = new Date(Date.now()).toISOString().slice(0, 7), ant = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 7), ant2 = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 7);
 localStorage.setItem('sv.ajustes.v1', JSON.stringify({ tutorialVisto: true, avisoLuz: true, nombre: 'Ana' }));
 localStorage.setItem('sv.sello.mes.v1', JSON.stringify('mes' + mes.slice(5) + '.2')); localStorage.removeItem('sv.sala.antes.v1');
@@ -17,7 +17,7 @@ if (ver === 'descanso') localStorage.setItem('sv.carrera.descanso.v1', JSON.stri
 const html = (await (await fetch(raiz + 'index.html')).text()).replace('<head>', `<head><base href="${raiz}">`);
 history.replaceState(null, '', location.pathname + '?ver=' + ver + '&origen=app');
 if (ver === 'avisos') { // la pieza de la app, de mentira: el interruptor solo sale en Android
-  const no = new URLSearchParams(location.search).has('no'), dice = { display: no ? 'denied' : 'granted' };
+  const dice = { display: no ? 'denied' : 'granted' };
   localStorage.removeItem('sv.avisos.v1');
   window.ponerAndroid = () => { window.Capacitor = { isNativePlatform: () => true, nativePromise: async (p, m) => (/Permissions$/.test(m) ? dice : {}), Plugins: { LocalNotifications: { addListener() {} } } }; };
 }
