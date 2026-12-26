@@ -83,7 +83,7 @@ export function alTerminar(st) {
   E.st = st;
   if (st.papel === 'graba') {
     E.bajas = st.yo;
-    E.enlace = Cod.enlaceReto(CONFIG.webUrl, Cod.codificar({ id: Math.floor(Math.random() * 65536), nombre: yo(), esc: Math.max(0, Esc.ORDEN.indexOf(E.esc)), pen: Pen.indice(E.pen), sello: SELLOS.indexOf(selloPuesto()), pos: st.pos, tiros: st.tiros }));
+    E.enlace = Cod.enlaceReto(CONFIG.webUrl, Cod.codificar({ id: Math.floor(Math.random() * 65536), nombre: yo(), esc: Math.max(0, Esc.ORDEN.indexOf(E.esc)), pen: Pen.indice(E.pen), sello: Math.max(0, SELLOS.indexOf(selloPuesto())), pos: st.pos, tiros: st.tiros }));
     E.paso = 'listo';
   } else E.paso = 'resultado';
   pintar();

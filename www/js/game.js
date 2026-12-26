@@ -114,6 +114,7 @@ export function nuevaPartida(coop) {
   G.municionLibre = false;
   centrarArrastre();
   // Zombis al frente (contra el mareo): el frente se fija con el primer zombi de la partida.
+  G.ayuda = false; Z.mundo.calma = 1;
   Z.mundo.frente = null; Z.mundo.arco = Comodo.arcoAjuste(settings.giro);
   Comodo.reiniciar(); G.descansoPendiente = false;
   Guia.cancelar();
@@ -141,6 +142,7 @@ export function iniciarOleada(n) {
   }
   const prev = G.oleada;
   G.oleada = n;
+  calmar();
   prepararZombis(n, !!(G.modo && G.modo.sinFin));
   if (Des.m && !Guia.guia.activa) Des.m.oleada(n);
   if (n > 1) {
@@ -164,6 +166,12 @@ export function iniciarOleada(n) {
   if (armaNueva) { const pista = Guia.pistaCambio(); if (pista) setTimeout(() => { if (G.estado === 'juego') H.hudAviso(pista, 4200); }, 2400); }
   actualizarHud();
 }
+
+// Ayuda tras dos partidas cortas seguidas (carrera/ayuda-zombis.js la pide): los zombis caminan más despacio y salen
+// más espaciados. Se va sola: completa hasta la oleada 3, a la mitad en la 4 y nada desde la 5.
+export const CALMA = 0.8;
+function calmar() { Z.mundo.calma = !G.ayuda || G.coop || G.modo || G.oleada > 4 ? 1 : G.oleada > 3 ? (1 + CALMA) / 2 : CALMA; }
+export function ponerAyuda() { G.ayuda = true; calmar(); }
 
 // Composición de zombis del nivel n. sinFin: se generan sin parar (el modo decide cuándo termina).
 export function prepararZombis(n, sinFin) {
@@ -198,7 +206,7 @@ function generarTick(dt) {
   if (Z.generar(tipo, aim.yaw, rango, 18, 28) && !G.sinFin) {
     G.gen[tipo]--; G.porGenerar--;
   }
-  G.genT = Math.max(0.45, 2.1 - G.oleada * 0.13) * (0.7 + Math.random() * 0.6);
+  G.genT = Math.max(0.45, 2.1 - G.oleada * 0.13) * (0.7 + Math.random() * 0.6) / Z.mundo.calma;
 }
 
 function revisarFinOleada(dt) {

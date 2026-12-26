@@ -13,6 +13,7 @@ const CLAVE = 'sv.modo.v1';
 let ctxBase = null;     // lo da screens.js: { jugarSolo, crearSala, prepararSensores, conTutorial, antesDeJugar, mostrar, ... }
 let caja = null;
 const PRIMERA_VEZ = { id: 'guerra', con: 'remoto' }; // botón principal la primera vez (ver arriba)
+export const evento = { linea: null, tocar: null }; // fin de semana de Guerra (carrera/): linea() -> html, tocar()
 let candado = null;     // opcional (prueba gratis / tienda): fn(def, con) -> null | { texto, alTocar() }
 
 registrarModo({
@@ -78,6 +79,7 @@ export function html() {
     }
     h += '</div>';
     if (def.id === 'zombis') h += htmlEscenario();
+    if (def.id === 'guerra' && evento.linea) h += evento.linea();
     h += '</div>';
   }
   return h;
@@ -93,6 +95,9 @@ function htmlEscenario() {
     `<span>${esc(t('esc.titulo'))}</span><b><i style="background:${esc(color)}"></i>${esc(nombre)}</b><em>${esc(t('sel.cambiar'))}</em></button><div class="ms-escaja"></div>`;
 }
 
+/** Crea la sala de Guerra a distancia con unas reglas puestas. */
+export function crearGuerra(reglas) { if (!ctxBase) return; guardarUltimo('guerra', 'remoto'); ctxBase.crearSala({ modo: 'guerra', lugar: 'remoto', reglas: 'todos', ...reglas }); pintar(); }
+export function repintar() { pintar(); }
 function pintar() {
   if (!caja) return;
   const lista = typeof document !== 'undefined' && document.getElementById ? document.getElementById('escenarios') : null;
@@ -124,6 +129,7 @@ export function iniciar(ui) {
       const ab = e.target && e.target.closest ? e.target.closest('[data-escabre]') : null;
       if (ab) { escAbierto = !escAbierto; pintar(); return; }
       if (e.target && e.target.closest && e.target.closest('[data-esc]')) { escAbierto = false; setTimeout(pintar, 0); return; } // eligió: se cierra
+      if (evento.tocar && e.target && e.target.closest && e.target.closest('[data-evento]')) { evento.tocar(); return; }
       const b = e.target && e.target.closest ? e.target.closest('button[data-modo]') : null;
       if (b) jugar(b.getAttribute('data-modo'), b.getAttribute('data-con'));
     });
