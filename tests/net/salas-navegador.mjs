@@ -7,6 +7,7 @@
 //   OUT=/carpeta guarda las capturas
 import { createServer } from 'node:http';
 import { createSocket } from 'node:dgram';
+import { createServer as tcp, connect } from 'node:net';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -52,12 +53,29 @@ const mf = new Miniflare({
   bindings: { ORIGENES: SITIO, TURN_ID: 'id-prueba', TURN_CLAVE: 'secreto-prueba', TURN_API: `http://127.0.0.1:${api.address().port}` },
 });
 const salas = await mf.ready; // http://127.0.0.1:puerto/
-const nav = await pw.launch({ executablePath: await chromium.executablePath(), args: [...chromium.args.filter((x) => x !== '--disable-web-security'), '--disable-features=WebRtcHideLocalIpsWithMdns'], headless: true });
+// La línea del anfitrión con el servidor pasa por aquí para poder cortarla como la corta Android, o dejarla muda.
+const pares = new Set();
+const linea = tcp((a) => {
+  const b = connect(+salas.port, '127.0.0.1'), x = { a, b }; pares.add(x);
+  a.pipe(b); b.pipe(a, { end: false }); b.on('close', () => { if (!x.muda) a.destroy(); pares.delete(x); }); a.on('close', () => b.destroy()); a.on('error', () => {}); b.on('error', () => {});
+});
+await new Promise((r) => linea.listen(0, '127.0.0.1', r));
+const cortar = (muda) => { for (const x of pares) { x.muda = muda; x.b.destroy(); if (!muda) x.a.destroy(); } };
+// Cada celular es un navegador aparte: congelarlo (SIGSTOP a todos sus procesos) es lo que hace Android con una app en segundo plano.
+const args = [...chromium.args.filter((x) => x !== '--disable-web-security'), '--disable-features=WebRtcHideLocalIpsWithMdns'];
+const ejecutable = await chromium.executablePath();
+const vivos = [];
+async function navegador() {
+  const srv = await pw.launchServer({ executablePath: ejecutable, args, headless: true }), b = await pw.connect(srv.wsEndpoint());
+  const n = { srv, b, congelar: () => process.kill(-srv.process().pid, 'SIGSTOP'), seguir: () => process.kill(-srv.process().pid, 'SIGCONT') };
+  vivos.push(n); return n;
+}
 
-async function celular({ relevo = true, antes } = {}) {
-  const c = await nav.newContext({ viewport: { width: 412, height: 915 }, locale: 'es-CO', isMobile: true, hasTouch: true });
+async function celular({ relevo = true, antes, puerto = +salas.port } = {}) {
+  const nav = await navegador();
+  const c = await nav.b.newContext({ viewport: { width: 412, height: 915 }, locale: 'es-CO', isMobile: true, hasTouch: true });
   await c.route('**/js/config.js', async (r) => {
-    const t = readFileSync(join(WWW, 'js/config.js'), 'utf8').replace(/peer: null/, `peer: ${JSON.stringify({ host: '127.0.0.1', port: +salas.port, path: '/', secure: false })}`)
+    const t = readFileSync(join(WWW, 'js/config.js'), 'utf8').replace(/peer: null/, `peer: ${JSON.stringify({ host: '127.0.0.1', port: puerto, path: '/', secure: false })}`)
       .replace(/relevo: ""/, `relevo: ${JSON.stringify(relevo ? new URL('/relevo', salas).href : '')}`);
     await r.fulfill({ contentType: 'text/javascript', body: t });
   });
@@ -67,7 +85,7 @@ async function celular({ relevo = true, antes } = {}) {
     window.RTCPeerConnection = class extends P { constructor(o) { super(window.__solo ? Object.assign({}, o, { iceTransportPolicy: 'relay' }) : o); window.__pcs.push(o); } };
   });
   if (antes) await c.addInitScript(antes);
-  const p = await c.newPage();
+  const p = await c.newPage(); p.nav = nav;
   p.on('pageerror', (e) => console.log('    [página] ' + e.message));
   return p;
 }
@@ -75,9 +93,9 @@ const visible = (p, id) => p.evaluate((i) => { const e = document.getElementById
 const hasta = async (f, ms) => { const t = Date.now(); for (;;) { if (await f()) return Date.now() - t; if (Date.now() - t > ms) return -1; await espera(100); } };
 const letras = (p, id) => p.evaluate((i) => (document.getElementById(i) || {}).textContent || '', id);
 async function mayor(p) { await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/tengo 18|Sí, soy|18 años o más/i.test(b.textContent)) b.click(); }); }
-const foto = async (p, n) => { if (OUT) await p.screenshot({ path: join(OUT, n + '.png') }); };
+const foto = async (p, n) => { if (!OUT) return; await p.bringToFront(); await p.screenshot({ path: join(OUT, n + '.png'), timeout: 15000 }).catch((e) => console.log('    sin captura: ' + e.message.split('\n')[0])); };
 async function anfitrion(op) {
-  const p = await celular(op);
+  const p = await celular(Object.assign({ puerto: linea.address().port }, op));
   await p.goto(`${SITIO}/?app=1`); await espera(700); await mayor(p);
   await p.evaluate(() => document.getElementById('btnCoop').click()); await espera(200);
   await p.evaluate(() => { document.getElementById('inNombre').value = 'Ana'; document.getElementById('formNombre').requestSubmit(); });
@@ -90,32 +108,44 @@ async function invitado(codigo, op) {
   await p.evaluate(() => { document.getElementById('inNombre').value = 'Beto'; document.getElementById('formNombre').requestSubmit(); });
   return p;
 }
-const vida = async (p, state) => { const s = await p.context().newCDPSession(p); await s.send('Page.setWebLifecycleState', { state }); };
 const cual = (process.argv[2] || '').split(',').filter(Boolean);
-async function caso(n, nombre, fn) { if (cual.length && !cual.includes(n)) return; console.log(`${n}. ${nombre}`); try { await fn(); } catch (e) { ok(false, String(e.stack || e).split('\n').slice(0, 3).join(' | ')); } for (const c of nav.contexts()) await c.close(); }
+async function caso(n, nombre, fn) { if (cual.length && !cual.includes(n)) return; console.log(`${n}. ${nombre}`); try { await fn(); } catch (e) { ok(false, String(e.stack || e).split('\n').slice(0, 3).join(' | ')); } for (const n of vivos.splice(0)) { try { n.seguir(); } catch (e) { /* ya cerrado */ } await n.srv.kill(); } }
 
 await caso('entrar', 'dos celulares se unen por el enlace', async () => {
   const a = await anfitrion(); ok(a.ms >= 0 && /^[A-Z0-9]{8}$/.test(a.codigo), `la sala se crea en ${a.ms} ms`);
   const b = await invitado(a.codigo);
   const ms = await hasta(() => visible(b, 'pSala'), 15000); ok(ms >= 0, `el amigo entra en ${ms} ms`);
   ok((await letras(a.p, 'mdSala')).includes('Beto'), 'el anfitrión lo ve en la lista');
-  await foto(a.p, 'sala-anfitrion');
+  await foto(a.p, 'sala-entro');
 });
-await caso('whatsapp', 'el amigo toca el enlace con el juego del anfitrión congelado (está en WhatsApp)', async () => {
-  const a = await anfitrion(); await vida(a.p, 'frozen');
-  const b = await invitado(a.codigo);
-  const t0 = Date.now();
-  const aviso = await hasta(async () => /no está en el juego ahora/.test(await letras(b, 'nombreEstado')), 25000);
-  ok(aviso >= 0, `le dice que quien invitó no está en el juego (a los ${aviso} ms)`); await foto(b, 'invitado-esperando');
-  await espera(4000); ok(!(await visible(b, 'pPresenta')), 'no se rinde ni pide otro enlace');
-  await vida(a.p, 'active');
-  const ms = await hasta(() => visible(b, 'pSala'), 20000); ok(ms >= 0, `al volver el anfitrión, entra solo en ${ms} ms (llevaba ${Math.round((Date.now() - t0 - ms) / 1000)} s esperando)`);
+await caso('guerra', 'la sala de Guerra: dice primero que falta un amigo y no salen zombis detrás', async () => {
+  const p = await celular(); await p.goto(`${SITIO}/?app=1`); await espera(700); await mayor(p);
+  await p.evaluate(async () => { (await import('/js/lobby.js')).elegir({ modo: 'cuarto' }); document.getElementById('btnCoop').click(); });
+  await espera(400); await p.evaluate(() => document.getElementById('formNombre').requestSubmit());
+  ok(await hasta(() => visible(p, 'pSala'), 12000) >= 0, 'sala de Guerra creada'); await espera(1500);
+  ok(await p.evaluate(async () => (await import('/js/enemies.js')).enemigos.length) === 0, 'sin zombis detrás');
+  const y = await p.evaluate(() => ['salaEstado', 'btnWhatsapp', 'salaCodigo', 'mdSala'].map((i) => document.getElementById(i).getBoundingClientRect().top));
+  ok(y.every((v, i) => !i || v > y[i - 1]), 'orden: qué falta, invitar, código, opciones'); ok(!(await visible(p, 'btnEmpezar')), 'Empezar aparece solo cuando hay con quién');
+  await foto(p, 'sala-guerra');
+  await p.evaluate(() => document.getElementById('btnSalaCancelar').click()); await espera(1500);
+  ok(await p.evaluate(async () => (await import('/js/enemies.js')).enemigos.length) > 0, 'en el menú siguen los de adorno');
 });
-await caso('linea', 'la línea del anfitrión murió mientras estaba fuera: al volver, su sala se encuentra otra vez', async () => {
+const queDice = async (p) => (await letras(p, 'nombreEstado')) + ' | ' + (await letras(p, 'nombreError')) + ' | ' + (await letras(p, 'presAviso'));
+for (const [n, nombre, corta] of [
+  ['whatsapp', 'el amigo toca el enlace con el juego del anfitrión congelado (está en WhatsApp)', false],
+  ['linea', 'lo mismo, y además Android le cortó la línea con el servidor (Android 14 en adelante)', true]]) await caso(n, nombre, async () => {
+  const a = await anfitrion(); a.p.nav.congelar(); if (corta) cortar(false);
+  const b = await invitado(a.codigo), t0 = Date.now();
+  const aviso = await hasta(async () => /no está en el juego/.test(await queDice(b)), 20000);
+  ok(aviso >= 0, `le dice que quien invitó no está en el juego (a los ${aviso} ms)`); if (corta) await foto(b, 'invitado-esperando');
+  await espera(3000); ok(!(await visible(b, 'pPresenta')), 'no se rinde ni pide otro enlace' + ((await visible(b, 'pPresenta')) ? ': ' + await queDice(b) : ''));
+  a.p.nav.seguir();
+  const ms = await hasta(() => visible(b, 'pSala'), 20000); ok(ms >= 0, `al volver el anfitrión, entra solo en ${ms} ms (llevaba ${Math.round((Date.now() - t0 - Math.max(0, ms)) / 1000)} s)`);
+});
+await caso('muda', 'la línea del anfitrión murió sin que su celular se entere: al volver al juego, la sala se renueva', async () => {
   const a = await anfitrion();
-  // Sin red de verdad: el servidor lo da por ido y la página no puede volver hasta que haya red.
-  await a.p.context().setOffline(true); await a.p.evaluate(() => { for (const w of window.__ws || []) w.close(); });
-  await espera(1500); await a.p.context().setOffline(false);
+  const ver = (h) => a.p.evaluate((v) => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+  await ver(true); cortar(true); await espera(8500); await ver(false); await espera(1500);
   const b = await invitado(a.codigo);
   const ms = await hasta(() => visible(b, 'pSala'), 20000); ok(ms >= 0, `el amigo entra en ${ms} ms`);
 });
@@ -152,5 +182,5 @@ await caso('prueba', 'la pantalla «¿Por qué no conecta?»', async () => {
   ok(await hasta(() => p.evaluate(() => { const e = document.getElementById('redInforme'); return !!e && !e.hidden; }), 25000) >= 0, 'da un resultado'); await foto(p, 'prueba-conexion');
   const x = await letras(p, 'redInforme'); console.log(x.replace(/^/gm, '      ')); ok(/salas: sí/.test(x), 've el servidor de salas'); ok(!/\d+\.\d+\.\d+\.\d+/.test(x.replace(/Chrome\S*/g, '')), 'sin direcciones IP');
 });
-await nav.close(); await mf.dispose(); udp.close(); api.close(); sitio.close();
+linea.close(); await mf.dispose(); udp.close(); api.close(); sitio.close();
 console.log(fallos ? `\n${fallos} con fallos` : '\nTodo bien'); process.exit(fallos ? 1 : 0);

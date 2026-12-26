@@ -233,7 +233,7 @@ function pintarQR(mostrar) {
     const p = document.createElement('p'); p.className = 'md-cuenta';
     qrCaja.appendChild(cv); qrCaja.appendChild(p);
     qrCaja._cv = cv; qrCaja._p = p;
-    insertarAntes($('salaEstado'), qrCaja, $('pSala'));
+    insertarAntes($('salaCodigoTitulo'), qrCaja, $('pSala'));
   }
   if (!qrCaja) return;
   qrCaja.hidden = !mostrar;
@@ -254,7 +254,7 @@ function crearSala() {
   sala = document.createElement('div');
   sala.className = 'md-panel';
   sala.id = 'mdSala';
-  insertarAntes($('salaEstado'), sala, $('pSala'));
+  insertarAntes($('btnSalaRed'), sala, $('pSala'));
 }
 
 /** Datos de la sala para la interfaz y las pruebas. */
@@ -271,10 +271,10 @@ export function pintarSala() {
   if (!Co.coop.s) return;
   crearSala();
   const c = Co.coop, l = Co.lista();
-  let h = '';
+  let h = '', opciones = '';
   if (c.host && !c.enPartida) {
     const o = { radio: c.radio, det: c.det };
-    h += `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModoSala', c.modo)}</div>` + htmlMixto('mdMixtoSala', c.mixto, c.modo) +
+    opciones = `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModoSala', c.modo)}</div>` + htmlMixto('mdMixtoSala', c.mixto, c.modo) +
       htmlVidas('mdVidasSala', c.vidas, c.modo) + htmlTiempo('mdTiempoSala', c.tiempo, c.modo) + htmlCuarto('mdRadioSala', 'mdDetSala', o, c.modo) + htmlPen('mdPenSala', c.pen, c.modo) + htmlEscenario('mdEscSala');
   } else {
     h += `<p class="md-cuenta">${esc(resumenModo(c))}</p>`;
@@ -290,6 +290,7 @@ export function pintarSala() {
   h += '</ul>';
   if (c.modo === 'equipos') h += `<p class="md-cuenta">${esc(t('lobby.equiposAuto'))}</p>`;
   if (c.modo === 'infeccion' && l.length < Co.minimo()) h += `<p class="md-cuenta" id="mdFaltan"><b>${esc(t('inf.minimo', { n: Co.minimo() }))}</b></p>`;
+  h += opciones; // después de quién está: primero la gente, luego las reglas
   if (!c.host) h += `<button type="button" id="mdListo" class="btn ${c.listo ? 'secundario' : 'primario'}">${esc(t(c.listo ? 'lobby.noListo' : 'lobby.estoyListo'))}</button>`;
   sala.innerHTML = h;
   sala.hidden = false;

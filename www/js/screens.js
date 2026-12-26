@@ -790,7 +790,7 @@ function estadoSala(txt, clase, params) {
   ultimoEstado = [txt, clase, params];
   if (typeof txt !== 'function') { const k = txt; txt = t(k, params); } else txt = txt();
   const p = $('salaEstado');
-  p.className = 'estado' + (clase ? ' ' + clase : '');
+  p.className = 'estado sala-falta' + (clase ? ' ' + clase : '');
   p.innerHTML = '<span class="girando"></span>';
   p.appendChild(document.createTextNode(txt));
 }
@@ -887,6 +887,9 @@ export function iniciarPantallas() {
   alRotar(() => { if (repintarTut) repintarTut(); });
 
   G.ui = { fin: alFin, app: mostrarApp };
+  // Los zombis de adorno del menú no salen detrás de una sala de Guerra ni al entrar a la de un amigo: parecía que la partida
+  // ya había empezado y con otro modo.
+  G.sinAdorno = () => (actual === 'pNombre' && (modoNombre === 'unirse' || Lobby.opciones().modo !== 'zonas')) || (actual === 'pSala' && Co.coop.modo !== 'zonas');
   // Tienda, prueba de 3 días y bloqueos del Pase: solo con la app. El invitado de la web no ve la tienda
   // ni empieza la prueba (juega la sala con lo básico; las armas de la app le ofrecen descargarla).
   if (!INVITADO) TiendaUI.iniciar().catch((e) => console.error(e));
