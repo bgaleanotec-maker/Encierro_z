@@ -1,9 +1,12 @@
 <!doctype html>
 <!-- Solo para revisar pantallas: abre el juego con la tienda de demostración (no cobra) y va directo a una pantalla.
-     ?ver=tienda|final|derrota|sala &fondo=000000 (color detrás del panel, para recortarlo) &oferta=id del producto -->
+     ?ver=tienda|final|derrota|sala &fondo=000000 (color detrás del panel, para recortarlo) &oferta=id del producto &co=1 (precios de Colombia) -->
 <html lang="es"><head><meta charset="utf-8"><base href="../../www/"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Demostración</title></head>
 <body><script type="module">
-const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), R = new URL('../../www/', location.href.split('?')[0]).href;
+const q = new URLSearchParams(location.search);
+if (q.get('co')) { const ro = Intl.DateTimeFormat.prototype.resolvedOptions; Intl.DateTimeFormat.prototype.resolvedOptions = function () { return Object.assign(ro.call(this), { timeZone: 'America/Bogota' }); }; Object.defineProperty(navigator, 'language', { get: () => 'es-CO' }); }
+document.head.insertAdjacentHTML('beforeend', '<style>::-webkit-scrollbar{display:none}*{scrollbar-width:none}</style>');
+const $ = (id) => document.getElementById(id), R = new URL('../../www/', location.href.split('?')[0]).href;
 const doc = new DOMParser().parseFromString(await (await fetch(R + 'index.html')).text(), 'text/html');
 for (const l of doc.querySelectorAll('head link[rel=stylesheet], head style')) document.head.appendChild(document.importNode(l, true));
 document.body.innerHTML = doc.body.innerHTML; document.body.className = doc.body.className;
@@ -19,7 +22,7 @@ if (!TU._capas().capa) await TU.iniciar(); // sin ?origen=app el juego se cree i
 for (let i = 0; i < 100 && !TU._estado().precios.size; i++) await espera(50);
 await espera(400);
 const ver = q.get('ver');
-if (ver === 'tienda') TU.abrir({ seccion: q.get('seccion') || '' });
+if (ver === 'tienda') { TU.abrir({ seccion: q.get('seccion') || '' }); const c = document.querySelector('#pTienda .tarjeta'); if (q.get('baja')) c.scrollTop = +q.get('baja'); }
 if (ver === 'final' || ver === 'derrota') {
   const mal = ver === 'derrota', yo = { id: 'a', nombre: 'Brian', frags: mal ? 2 : 3, muertes: mal ? 3 : 1, equipo: 0, vidas: mal ? 0 : 2 }, el = { id: 'b', nombre: 'Leo', frags: mal ? 3 : 1, muertes: mal ? 2 : 3, equipo: 0, vidas: mal ? 1 : 0 };
   const de = (n, x, a, b) => ({ n, x, de: a, a: b, k: (x - a) / (b - a), jugadas: 4, ganadas: 2 });
