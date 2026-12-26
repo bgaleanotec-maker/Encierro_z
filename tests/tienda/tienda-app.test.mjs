@@ -63,7 +63,7 @@ await prueba('Pase: prepago, se guarda ANTES de confirmarlo a Google, y se confi
   let guardado = null;
   g.alCerrar = () => { guardado = C.isPremium(); };
   assert.deepEqual(await C.purchase('pase_encierro'), { ok: true, id: 'pase_encierro' });
-  assert.equal(g.pedidos[0].planIdentifier, 'prepago-3m');
+  assert.equal(g.pedidos[0].planIdentifier, 'prepago-1a');
   assert.equal(g.pedidos[0].productType, 'subs');
   assert.equal(g.pedidos[0].autoAcknowledgePurchases, false);
   assert.equal(guardado, true);

@@ -43,14 +43,14 @@ await prueba('cuenta.js arma el catálogo, el orden y las reglas desde la config
     if (p.cargas) assert.equal(e.cargas, p.cargas);
     if (p.da.ventaja) assert.equal(e.ventaja, p.da.ventaja);
     if (p.da.aspecto) { assert.equal(e.cosmetico, true); assert.deepEqual({ ...e.colores }, { ...p.da.aspecto }); }
-    if (p.tipo === 'suscripcion') { assert.equal(e.plan, p.plan.id); assert.equal(e.periodo, 'P3M'); }
+    if (p.tipo === 'suscripcion') { assert.equal(e.plan, p.plan.id); assert.equal(e.periodo, 'P1Y'); }
   }
   assert.deepEqual({ ...C.CATALOGO.kit_supervivencia.contenido }, { ...COBRO.productos.find((p) => p.id === 'kit_supervivencia').da.contenido });
 });
 
 await prueba('ids estables de Play Console', () => {
   assert.deepEqual(COBRO.productos.map((p) => p.id), ['pase_encierro', 'municion_ilimitada', 'kit_supervivencia', 'aspecto_oxido', 'aspecto_camuflaje', 'aspecto_oro', 'sello_sirena', 'sello_cuarentena', 'sello_garra']);
-  assert.equal(K.producto('pase_encierro').plan.id, 'prepago-3m');
+  assert.equal(K.producto('pase_encierro').plan.id, 'prepago-1a');
   assert.equal(K.producto('pase_encierro').plan.renovable, false, 'un solo pago: no se renueva solo');
   assert.equal(C.ID_PASE, 'pase_encierro');
   assert.ok(COBRO.productos.every((p) => !/\d/.test(p.id)), 'ningún id dice precio ni duración: Google no deja cambiarlos');
@@ -100,7 +100,7 @@ await prueba('precios: referencia para cada producto y lista de Play Console con
   for (const mon of Object.keys(K.PRECIOS_REFERENCIA)) assert.deepEqual(Object.keys(K.PRECIOS_REFERENCIA[mon]).sort(), K.idsTienda().sort());
   assert.equal(T.PRECIOS_REFERENCIA, K.PRECIOS_REFERENCIA, 'tienda.js solo la re-exporta');
   const fila = (p) => K.PRECIOS_PLAY_CONSOLE.find((x) => x.pais === p);
-  assert.deepEqual([fila('CO').pase, fila('CO').paquete, fila('CO').aspecto], [9900, 5000, 3900]);
+  assert.deepEqual([fila('CO').pase, fila('CO').paquete, fila('CO').aspecto], [9000, 5000, 3900]);
   for (const x of K.PRECIOS_PLAY_CONSOLE.filter((x) => x.moneda === 'USD')) assert.equal(x.pase, 4.99, `${x.pais}: Pase de 5 dólares`);
   for (const x of K.PRECIOS_PLAY_CONSOLE) for (const k of ['pase', 'paquete', 'aspecto']) assert.ok(x[k] > 0, `${x.pais}.${k}`);
 });

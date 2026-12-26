@@ -1,5 +1,5 @@
 // El cambio de una línea: copia www/ con proveedor: 'play' y abre el juego como app de Android con la pieza de
-// cobro falsa. Comprueba precios de Google Play, compra, Pase de un solo pago y botón para sumar 3 meses.
+// cobro falsa. Comprueba precios de Google Play, compra, Pase de un solo pago y botón para sumar un año.
 // Uso: node tests/tienda/ui-app.mjs
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,7 +35,7 @@ ok(/S\/ 12\.90/.test(cuerpo.innerHTML) && !/Precio de referencia|Modo demostraci
 await TU._comprar('pase_encierro');
 ok(C.isPremium() && g.confirmados.length === 1, 'compra el Pase y lo confirma sin servidor');
 ok(/Pase activo\. En Google Play ves hasta qué día/.test(cuerpo.innerHTML), 'sin servidor no inventa la fecha: manda a Google Play');
-ok(/Sumar 3 meses/.test(cuerpo.innerHTML) && /Ver mi Pase en Google Play/.test(cuerpo.innerHTML), 'ofrece sumar 3 meses y ver el Pase');
+ok(/Sumar 1 año/.test(cuerpo.innerHTML) && /Ver mi Pase en Google Play/.test(cuerpo.innerHTML), 'ofrece sumar un año y ver el Pase');
 g.resultado = 'cancelar';
 await TU._comprar('aspecto_oro');
 ok(/no se completó\. Si no pagaste, no se cobró nada/.test(TU._estado().mensaje), 'compra cancelada: lo dice claro');

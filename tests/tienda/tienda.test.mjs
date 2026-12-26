@@ -31,7 +31,7 @@ await prueba('web pública: proveedor "web" (se compra en la app), con precio de
   assert.equal(p.puedeComprar, false);
   const m = await T.cargarPrecios(p, { locale: 'es-CO', moneda: 'COP' });
   assert.equal(m.get('pase_encierro').fuente, 'referencia');
-  assert.match(m.get('pase_encierro').texto, /^\$\s?9\.900$/u);
+  assert.match(m.get('pase_encierro').texto, /^\$\s?9\.000$/u);
 });
 
 await prueba('localhost: proveedor simulado (demo, no cobra)', async () => {
@@ -103,8 +103,8 @@ await prueba('moneda de referencia y formato', () => {
   assert.equal(T.formatearPrecio(5, ''), '—');
 });
 
-await prueba('referencia: Pase 9.900 COP o 4,99 USD; paquetes 5.000 COP; aspectos desde 3.900 COP', () => {
-  assert.equal(T.PRECIOS_REFERENCIA.COP.pase_encierro, 9900);
+await prueba('referencia: Pase 9.000 COP o 4,99 USD; paquetes 5.000 COP; aspectos desde 3.900 COP', () => {
+  assert.equal(T.PRECIOS_REFERENCIA.COP.pase_encierro, 9000);
   assert.equal(T.PRECIOS_REFERENCIA.USD.pase_encierro, 4.99);
   assert.equal(T.PRECIOS_REFERENCIA.COP.municion_ilimitada, 5000);
   assert.equal(T.PRECIOS_REFERENCIA.COP.kit_supervivencia, 5000);
@@ -161,7 +161,7 @@ await prueba('enlace del Pase en Google Play', () => {
 
 await prueba('ningún precio fijo fuera de la tabla de referencia', () => {
   const www = new URL('../../www/', import.meta.url).pathname;
-  const precio = /\b(?:19[.,]?900|9[.,]900|9900|3[.,]900|3900)\b/; // en todo www/
+  const precio = /\b(?:19[.,]?900|9[.,]000|3[.,]900|3900)\b/; // en todo www/
   const decimal = /\b(?:4[.,]99|1[.,]99|1[.,]49|0[.,]99)\b/; // solo en la tienda, la cuenta, la prueba, i18n y el HTML
   const moneda = /(?:\$\s?\d|\d[\d.,]*\s?(?:COP|USD|MXN|PEN|CLP|ARS|EUR|pesos|d[oó]lares|dollars)\b|\b(?:COP|USD|US\$)\s?\d)/i;
   const archivos = [];

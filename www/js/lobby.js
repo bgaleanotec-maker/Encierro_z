@@ -33,10 +33,16 @@ function leer() {
 }
 function guardarOpciones() { try { localStorage.setItem(CLAVE, JSON.stringify(opcionesSala)); } catch (e) { /* nada */ } }
 
+// Lo que esta cuenta puede crear (lo pone screens.js con la tienda): el duelo de Guerra es gratis siempre y de 3 a 8
+// viene con el Pase. Sin esto, todo abierto. maximo(tipo) -> 0 a 8; pedirPase(tipo, jugadores) abre la tienda.
+export const permisos = { maximo: () => 8, pedirPase: () => {} };
+const tope = (modo) => permisos.maximo(modo === 'zonas' ? 'zombis' : 'guerra');
+const minimoDe = (modo) => (modo === 'infeccion' ? 3 : 2);
+
 /** Opciones elegidas para crear la sala. */
 export function opciones() {
   const o = opcionesSala;
-  return { modo: o.modo, max: o.max, mixto: o.mixto, vidas: o.vidas, reglas: o.reglas, tiempo: o.tiempo, radio: o.radio, det: o.det, pen: o.pen };
+  return { modo: o.modo, max: Math.max(2, Math.min(o.max, tope(o.modo) || 8)), mixto: o.mixto, vidas: o.vidas, reglas: o.reglas, tiempo: o.tiempo, radio: o.radio, det: o.det, pen: o.pen };
 }
 /**
  * Cambia opciones (desde la interfaz, el selector de modos o pruebas). Si ya hay sala y soy anfitrión, avisa a todos.
@@ -45,6 +51,11 @@ export function opciones() {
  */
 export function elegir(o) {
   const s = opcionesSala;
+  // Lo que viene con el Pase se dice y se ofrece; lo elegido se queda como estaba.
+  if (o && o.modo === 'guerra' && s.reglas === 'infeccion' && tope('todos') < 3) s.reglas = 'todos'; // elegida durante la prueba: Guerra abre igual, en duelo
+  const quiere = o && (o.reglas === 'infeccion' ? 'infeccion' : o.modo) || s.modo;
+  const pide = o && o.max ? o.max | 0 : o && (o.modo || o.reglas) && (quiere === 'zonas' || quiere === 'infeccion') ? minimoDe(quiere) : 0;
+  if (pide > tope(quiere) && (visibleForm || Co.coop.s)) { permisos.pedirPase(quiere === 'zonas' ? 'zombis' : 'guerra', pide); pintarFormulario(); pintarSala(); return; }
   if (o && o.modo === 'guerra') o = Object.assign({}, o, { modo: s.lugar === 'cuarto' ? 'cuarto' : s.reglas });
   if (o && Co.MODOS.includes(o.modo)) {
     s.modo = o.modo;
@@ -198,11 +209,13 @@ function pintarFormulario() {
   if (!form || !visibleForm) return;
   const o = opcionesSala;
   let maxOps = '';
-  for (let i = 2; i <= 8; i++) maxOps += `<option value="${i}"${i === o.max ? ' selected' : ''}>${i}</option>`;
+  const cabe = tope(o.modo) || 8, max = Math.min(o.max, cabe);
+  for (let i = 2; i <= 8; i++) maxOps += `<option value="${i}"${i === max ? ' selected' : ''}>${i}${i > cabe ? ' · ' + esc(t('tienda.modoCandado')) : ''}</option>`;
   form.innerHTML = `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModo', o.modo)}</div>` +
     htmlMixto('mdMixto', o.mixto, o.modo) + htmlVidas('mdVidas', o.vidas, o.modo) + htmlTiempo('mdTiempo', o.tiempo, o.modo) +
     htmlCuarto('mdRadio', 'mdDet', o, o.modo) + htmlPen('mdPen', o.pen, o.modo) +
-    `<label class="md-op"><span>${esc(t('modo.maxJugadores'))}</span><select id="mdMax">${maxOps}</select></label>`;
+    `<label class="md-op"><span>${esc(t('modo.maxJugadores'))}</span><select id="mdMax">${maxOps}</select></label>` +
+    (cabe < 8 ? `<p class="md-cuenta" id="mdTope">${esc(t('lobby.dueloGratis'))}</p>` : '');
   cablearOpciones(form, 'mdModo', 'mdMixto', 'mdVidas', 'mdTiempo', 'mdRadio', 'mdDet', 'mdPen');
   escuchar(form, '#mdMax', 'change', (e) => elegir({ max: +e.target.value }));
 }

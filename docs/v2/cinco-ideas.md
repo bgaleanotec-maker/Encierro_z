@@ -22,7 +22,7 @@ También son 3D (`www/modelos/golpe`, `www/js/armas/golpe-vista.js`), con el gua
 
 - Nada de esto da ventaja por pagar: el sello solo se ve.
 - El invitado sin la app abre y repite el reto que le mandaron. No puede crear uno: se le ofrece la app.
-- Crear un reto pide el Pase en los mismos casos que crear una sala de Guerra (`guerraGratis` en `cobro-config.js`).
+- Crear un reto es gratis siempre, como el duelo de Guerra de 2 (`guerraGratisHasta` en `cobro-config.js`).
 - El enlace del reto no lleva cámara, sonido, ubicación ni el identificador de la instalación. Va después de `#`, así que el navegador no lo manda al servidor. Lo que sí lleva: el nombre que escribió el jugador.
 - El enlace se puede alterar, como cualquier partida guardada en el celular del otro. Se revisa al leerlo y un reto no da premios ni cuenta para el récord.
 - En las salas, quien se cubre decide si la bala lo tocó, y se rechazan zarpazos de quien no es zombi, desde lejos o demasiado seguidos.

@@ -75,7 +75,9 @@ function locale() {
   if (nav && nav.toLowerCase().split('-')[0] === l) return nav;
   return l === 'es' ? 'es-CO' : 'en-US';
 }
-function nombreProd(id) { return t('tienda.item.' + Cuenta.CATALOGO[id].clave + '.nombre'); }
+/** Lo que dura el Pase, en palabras: sale de plan.periodo en cobro-config.js. */
+function durPase() { return t('periodo.' + Cuenta.CATALOGO[Cuenta.ID_PASE].periodo); }
+function nombreProd(id) { return t('tienda.item.' + Cuenta.CATALOGO[id].clave + '.nombre', { dur: durPase() }); }
 function textoDa(id) {
   const p = Cuenta.CATALOGO[id];
   return t('tienda.item.' + p.clave + '.da', p.contenido || null);
@@ -86,7 +88,7 @@ function textoDura(id) {
   return t(k, params);
 }
 // Cómo se cobra el Pase (un solo pago o renovación): sale de plan.renovable en cobro-config.js.
-function textoCobroPase() { return t(Cuenta.CATALOGO[Cuenta.ID_PASE].renovable ? 'tienda.pase.renueva' : 'tienda.pase.unPago'); }
+function textoCobroPase() { return t(Cuenta.CATALOGO[Cuenta.ID_PASE].renovable ? 'tienda.pase.renueva' : 'tienda.pase.unPago', { dur: durPase() }); }
 function precioDe(id) { return precios.get(id) || { texto: '—', fuente: null }; }
 function finoPuntero() { try { return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches); } catch (e) { return false; } }
 function enfocar(sel) {
@@ -120,7 +122,7 @@ function textoActivos() {
 function botonCompra(id) {
   const p = Cuenta.CATALOGO[id];
   const pr = precioDe(id);
-  const sumar = p.tipo === 'suscripcion' && !p.renovable && Cuenta.isPremium(); // prepago: comprar otra vez suma 3 meses
+  const sumar = p.tipo === 'suscripcion' && !p.renovable && Cuenta.isPremium(); // prepago: comprar otra vez suma otro periodo
   if (p.tipo === 'suscripcion' && Cuenta.isPremium() && !(sumar && prov && prov.puedeComprar)) return `<button class="btn secundario" disabled>${esc(t('tienda.activo'))}</button>`;
   if (p.cosmetico) {
     const a = Cuenta.aspectos();
@@ -140,7 +142,7 @@ function botonCompra(id) {
   if (!prov.puedeComprar) return `<button class="btn secundario" disabled>${esc(t('tienda.prontoBoton'))}</button>`;
   const dis = ocupado || pr.fuente === null ? ' disabled' : '';
   const aria = esc(t('tienda.comprarAria', { producto: nombreProd(id), precio: pr.texto }));
-  return `<button class="btn ${sumar ? 'secundario' : 'primario'}" data-acc="comprar" data-id="${id}" aria-label="${aria}"${dis}>${esc(t(sumar ? 'tienda.sumar' : 'tienda.comprar'))}</button>`;
+  return `<button class="btn ${sumar ? 'secundario' : 'primario'}" data-acc="comprar" data-id="${id}" aria-label="${aria}"${dis}>${esc(t(sumar ? 'tienda.sumar' : 'tienda.comprar', { dur: durPase() }))}</button>`;
 }
 
 function htmlItem(id) {
@@ -314,8 +316,8 @@ function pintarFin() {
     `<h2 id="tndFinT">${esc(t('prueba.fin.titulo'))}</h2>` +
     `<p>${esc(t('prueba.fin.texto', { d: Prueba.DIAS }))}</p>` +
     `<p><b>${esc(t('prueba.fin.gratis'))}</b></p>` +
-    `<ul><li>${esc(t('prueba.fin.g1'))}</li><li>${esc(t('prueba.fin.g2'))}</li><li>${esc(t('prueba.fin.g3'))}</li></ul>` +
-    `<p>${esc(t('prueba.fin.pase', { precio: precioDe(Cuenta.ID_PASE).texto, cobro: textoCobroPase() }))}</p>` +
+    `<ul>${Cuenta.REGLAS.guerraGratisHasta >= 2 ? `<li>${esc(t('prueba.fin.g0'))}</li>` : ''}<li>${esc(t('prueba.fin.g1'))}</li><li>${esc(t('prueba.fin.g2'))}</li><li>${esc(t('prueba.fin.g3'))}</li></ul>` +
+    `<p>${esc(t('prueba.fin.pase', { precio: precioDe(Cuenta.ID_PASE).texto, cobro: textoCobroPase(), dur: durPase() }))}</p>` +
     `<button class="btn primario grande" data-acc="fin-pase">${esc(t('prueba.fin.verPase'))}</button>` +
     `<button class="btn secundario" data-acc="fin-gratis">${esc(t('prueba.fin.seguirGratis'))}</button></div>`;
 }
@@ -393,8 +395,8 @@ function filtroArmas(def) {
   return Cuenta.bloqueoArma(def, Tienda.categoriaModo(G), undefined, !!coop.s && !coop.host);
 }
 
-// Candado del selector de modos (modos-ui.js): tras la prueba y sin Pase, Guerra y crear salas piden el
-// Pase. Unirse a la sala de un amigo por enlace no pasa por aquí: siempre es gratis.
+// Candado del selector de modos (modos-ui.js): tras la prueba y sin Pase, crear salas de Zombis y las de Guerra de 3
+// a 8 piden el Pase; el duelo de Guerra es gratis siempre (cobro-config: guerraGratisHasta). Unirse a la sala de un amigo por enlace no pasa por aquí: siempre es gratis.
 function candadoModo(def, con) {
   if (!def) return null;
   if (con === 'amigos' && !Cuenta.salaPermitida()) return { texto: t('tienda.modoCandado'), alTocar: () => salaBloqueada() };
@@ -402,11 +404,13 @@ function candadoModo(def, con) {
   return { texto: t('tienda.modoCandado'), alTocar: () => abrir({ enfoque: Cuenta.ID_PASE, mensaje: t('tienda.modoConPase') }) };
 }
 /** true si crear una sala necesita el Pase (y abre la tienda en él). La llama screens.js antes de crearla. */
-export function salaBloqueada(modo) {
-  if (!capa || Cuenta.salaPermitida(undefined, modo === 'guerra' ? 'guerra' : 'zombis')) return false;
-  abrir({ enfoque: Cuenta.ID_PASE, mensaje: t('tienda.salaConPase') });
+export function salaBloqueada(modo, jugadores = 2) {
+  if (jugadores <= maximoSala(modo)) return false;
+  abrir({ enfoque: Cuenta.ID_PASE, mensaje: t(jugadores > 2 ? 'tienda.salaGrande' : 'tienda.salaConPase') });
   return true;
 }
+/** De cuántos jugadores puede crear la sala (8 = todas; sin tienda en pantalla no se bloquea nada). */
+export function maximoSala(modo) { return capa ? Cuenta.maximoSala(modo === 'guerra' ? 'guerra' : 'zombis') : 8; }
 function repintarCandado() { if (typeof ModosUI.ponerCandado === 'function') ModosUI.ponerCandado(candadoModo); }
 
 function abrirPorArma(def) {

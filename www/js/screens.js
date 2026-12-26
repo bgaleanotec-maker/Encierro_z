@@ -680,7 +680,7 @@ function cerrarApp() {
 }
 
 // ------------------------------------------------------------ coop
-let salaDeGuerra = false; // la sala que se va a crear es de Guerra (cobro-config: guerraGratis)
+let salaDeGuerra = false; // la sala que se va a crear es de Guerra (cobro-config: guerraGratisHasta)
 function pedirNombre(modo, codigo) {
   if (modo === 'crear' && INVITADO) { mostrar('pTitulo'); return; } // sin la app no se crean salas
   if (modo === 'crear' && TiendaUI.salaBloqueada(salaDeGuerra ? 'guerra' : 'zombis')) { mostrar('pTitulo'); return; } // tras la prueba, crear salas viene con el Pase
@@ -894,6 +894,8 @@ export function iniciarPantallas() {
   // Tienda, prueba de 3 días y bloqueos del Pase: solo con la app. El invitado de la web no ve la tienda
   // ni empieza la prueba (juega la sala con lo básico; las armas de la app le ofrecen descargarla).
   if (!INVITADO) TiendaUI.iniciar().catch((e) => console.error(e));
+  Lobby.permisos.maximo = (tipo) => TiendaUI.maximoSala(tipo);
+  Lobby.permisos.pedirPase = (tipo, n) => TiendaUI.salaBloqueada(tipo, n);
 
   // La partida no empieza mientras la tarjeta de la cámara o el permiso del sistema esperan respuesta (B3).
   $('btnSolo').addEventListener('click', () => {
@@ -980,6 +982,13 @@ export function iniciarPantallas() {
   Co.coop.alRed = (ok) => {
     if (actual !== 'pSala' || !Co.coop.host || Co.conectado()) return;
     estadoSala(ok ? 'sala.esperando' : 'sala.volviendo');
+  };
+  // Un amigo más no cupo: se le dice a quien invitó, una vez por amigo cada 20 s (su celular sigue intentando).
+  const noCupo = new Map();
+  Co.coop.alLlena = (p) => {
+    const ya = performance.now(); if (ya - (noCupo.get(p.name) || -1e9) < 20000) return;
+    noCupo.set(p.name, ya);
+    H.avisoGlobal(t(p.max < 8 && TiendaUI.maximoSala('guerra') < 8 ? 'sala.noCupoPase' : 'sala.noCupo', { jugador: p.name, n: p.max }), 6000);
   };
   Co.coop.alSalir = (n) => {
     if (actual === 'pSala') {
