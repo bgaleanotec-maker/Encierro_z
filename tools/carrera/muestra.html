@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Muestra de la carrera</title>
 <!-- Abre el juego de verdad con una carrera de mentira guardada, para mirar las pantallas y sacar imágenes.
-     No va en el sitio (está fuera de www). Uso: muestra.html?ver=menu | carrera | zombis | medalla | descanso | sala. El final de Guerra: tools/visor/demo.html?ver=final -->
+     No va en el sitio (está fuera de www). Uso: muestra.html?ver=menu | carrera | zombis | medalla | descanso | guerra | sala -->
 <script type="module">
 const ver = new URLSearchParams(location.search).get('ver') || 'menu', raiz = new URL('../../www/', location.href).href;
 const mes = new Date().toISOString().slice(0, 7), ant = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 7), ant2 = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 7);
@@ -25,6 +25,15 @@ if (['zombis', 'medalla', 'descanso'].includes(ver)) {
   const st = { puntos: 4120, oleada: 7, record: 5200, bajas: 41 };
   $('finTitulo').textContent = 'Te alcanzaron'; $('finPuntos').textContent = '4120'; $('finOleada').textContent = '7'; $('finRecord').textContent = '5200';
   Post.pintarFin({ st, reto: { estado: Reto.cargar() }, amigos: null, premio: null, enSala: false, modoTexto: '', escTexto: '' }); P.mostrar('pFin');
+}
+if (ver === 'guerra') {
+  const F = await import(R + 'guerra/resultado.js'), de = (x) => ({ n: 4, x, de: 2400, a: 4000, k: (x - 2400) / 1600 });
+  const st = { versus: true, modo: 'todos', yo: 'a', vidas: 3, pen: 'ninguna', razon: 'ultimo', titulo: 'vs.ganaste', tabla: [{ id: 'a', nombre: 'Ana', frags: 3, muertes: 1, vidas: 2 }, { id: 'b', nombre: 'Beto', frags: 1, muertes: 3, vidas: 0 }],
+    hechos: { tiros: 24, aciertos: 15, cabezas: 2, racha: 3, lejos: 14, dano: 306 }, sello: { id: 'cerco', nombre: 'Ana', mio: true }, rango: { sumo: 140, antes: de(2960), ahora: de(3100) } };
+  Carr.sumar({ modo: 'guerra', guerra: 140, completa: true, gano: true, bajas: 3, porArma: { pistola: 1, escopeta: 2 }, seguida: true, duracion: 200, oleada: 5, esc: 'casa' });
+  $('finTitulo').textContent = Lobby.tituloFin(st); Lobby.fin(st); F.pintar(st, {});
+  Post.pintarFin({ st, reto: { estado: Reto.cargar() }, amigos: null, premio: null, enSala: true, modoTexto: '', escTexto: '' });
+  $('btnOtraVez').textContent = 'Revancha'; $('btnInvitarFin').textContent = 'Volver a la sala'; P.mostrar('pFin');
 }
 if (ver === 'sala') { Object.assign(Co.coop, { host: true, myId: 'a', nombre: 'Ana', codigo: 'CR37TH3A', modo: 'todos', s: { players: () => [{ id: 'a', name: 'Ana', isHost: true }, { id: 'b', name: 'Beto' }, { id: 'c', name: 'Caro' }], on() {}, off() {}, send() {} } }); $('salaCodigo').textContent = 'CR37TH3A'; Lobby.pintarSala(); P.mostrar('pSala'); }
 </scr` + `ipt>`); document.close();
