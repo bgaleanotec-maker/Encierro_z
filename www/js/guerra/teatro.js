@@ -116,10 +116,11 @@ export function camara(fov, yaw, pitch, W, H) {
 }
 
 // ------------------------------------------------------------ dibujo
+const ancho = (c, txt) => { const m = c.measureText(txt); return (m && m.width) || txt.length * 8 || 1; };
 function letra(c, px, peso) { c.font = `${peso || 900} ${Math.round(px)}px ${FUENTE}`; }
 /** Texto con borde negro que cabe en 'max'. Devuelve el tamaño que usó. */
 function rotulo(c, txt, x, y, px, max, color, alinea) {
-  letra(c, px); const w = c.measureText(txt).width || 1; if (w > max) { px *= max / w; letra(c, px); }
+  letra(c, px); const w = ancho(c, txt); if (w > max) { px *= max / w; letra(c, px); }
   c.textAlign = alinea || 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = Math.max(2, px * 0.14); c.strokeStyle = 'rgba(0,0,0,0.72)'; c.strokeText(txt, x, y); c.fillStyle = color; c.fillText(txt, x, y);
   return px;
 }
@@ -219,7 +220,7 @@ function dibujarBaja(c, W, H, dt) {
   rotulo(c, t(b.fuera ? 'gt.fuera' : b.cabeza ? 'gt.cabeza' : 'gt.eliminado').toUpperCase(), 0, -u * 0.072, u * 0.044, W * 0.8, b.cabeza ? AMBAR : '#ff8a7d');
   const px = rotulo(c, String(b.nombre || '').toUpperCase(), 0, 0, u * 0.115, W * 0.84, color);
   const sub = [b.arma, b.d ? t('gt.metros', { n: Math.round(b.d) }) : ''].filter(Boolean).join(' · '); rotulo(c, sub, 0, px * 0.62 + u * 0.018, u * 0.040, W * 0.8, HUESO);
-  if (b.extra) { const w = Math.min(W * 0.8, 40 + (letra(c, u * 0.05), c.measureText(b.extra).width)), yb = px * 0.62 + u * 0.085, q = golpe((s - 0.16) / 0.2); if (q > 0) { c.globalAlpha *= q; c.fillStyle = AMBAR; c.beginPath(); c.moveTo(-w / 2 + 8, yb - u * 0.036); c.lineTo(w / 2 + 8, yb - u * 0.036); c.lineTo(w / 2 - 8, yb + u * 0.036); c.lineTo(-w / 2 - 8, yb + u * 0.036); c.closePath(); c.fill(); c.fillStyle = '#14100a'; letra(c, u * 0.05); c.fillText(b.extra.toUpperCase(), 0, yb + 1, w - 20); } }
+  if (b.extra) { const w = Math.min(W * 0.8, 40 + (letra(c, u * 0.05), ancho(c, b.extra))), yb = px * 0.62 + u * 0.085, q = golpe((s - 0.16) / 0.2); if (q > 0) { c.globalAlpha *= q; c.fillStyle = AMBAR; c.beginPath(); c.moveTo(-w / 2 + 8, yb - u * 0.036); c.lineTo(w / 2 + 8, yb - u * 0.036); c.lineTo(w / 2 - 8, yb + u * 0.036); c.lineTo(-w / 2 - 8, yb + u * 0.036); c.closePath(); c.fill(); c.fillStyle = '#14100a'; letra(c, u * 0.05); c.fillText(b.extra.toUpperCase(), 0, yb + 1, w - 20); } }
   c.restore();
 }
 function dibujarUltima(c, W, H, dt) { // las cuatro esquinas laten: no tapan nada y se ven de reojo

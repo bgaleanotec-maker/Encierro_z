@@ -119,7 +119,7 @@ const modo = {
   atacar() { if (v.yo.vivo && !v.terminado && !enEntrada()) Inf.atacar(gInf); },
   espera: enEntrada,
   camara(fov, yaw, pitch, W, H) { return T ? T.camara(fov, yaw, pitch, W, H) : null; },
-  encima(ctx, dt, W, H) { if (!T) return; T.encima(ctx, dt, W, H); taparHud(T.sinHud()); },
+  encima(ctx, dt, W, H) { if (!T) return; try { T.encima(ctx, dt, W, H); taparHud(T.sinHud()); } catch (e) { T = null; taparHud(false); console.error(e); } }, // un fallo del adorno nunca corta la partida
   dibujarManos(ctx, W, H) { Inf.dibujarManos(ctx, W, H); },
   modelo3d() { return v.infeccion ? 'garras' : ''; }, // lo pide armas3d/encender.js después del arma
   invulnerable() { return v.yo.invulT > 0 || (v.cuarto && !Cuarto.puedeRecibir()); },
