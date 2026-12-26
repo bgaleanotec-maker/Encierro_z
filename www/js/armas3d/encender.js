@@ -32,7 +32,7 @@ const CLAVE = 'sv.armas3d.v1';
 export const MUESTRAS = 6;        // segundos de juego que se promedian, antes y después
 export const ASIENTO = 4;         // segundos que se dejan pasar al encender, antes de medir (Three compila al empezar)
 export const PEOR = 1.3;          // un cuadro 30 % más largo que con el 2D...
-export const LENTO = 30;          // ...y por debajo de 33 cuadros por segundo: no pasa. El 2D queda para el que de verdad no puede
+export const LENTO = 22;          // ...y por debajo de 45 cuadros por segundo: no pasa (el juego de apuntar tiene que ir fluido)
                                   // (antes 45, y antes 54: celulares que juegan bien quedaban planos)
 export const SEGUIDOS = 4;        // segundos casi seguidos así de lento para cortar la prueba antes de tiempo (un tirón suelto no cuenta)
 const OLVIDA = 864e5;             // un «no pudo» se recuerda un día

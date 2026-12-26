@@ -18,10 +18,10 @@ import * as Visor from './visor.js';
 // Ajustes > Calidad también manda: Alta = siempre en 3D (sin prueba), Ahorro de batería = nunca.
 export const FIGURAS_3D = 'auto';
 const CLAVE = 'sv.figuras3d.v1', RECUPERA = 15, PAUSAS = 2, RESPIRO = 12; // RESPIRO: segundos para que la calidad se recupere con la mitad de figuras
-const MUY = 40, VECES = 1.5, SEGUIDOS = 4; // tan lento durante 4 segundos (menos de 25 cuadros): no se espera al final de la prueba
+const MUY = 28, VECES = 1.5, SEGUIDOS = 3; // tan lento durante 3 segundos (menos de 36 cuadros): no se espera al final de la prueba
 // Las figuras se ven mucho mejor en 3D: pasan si el juego sigue fluido (45 cuadros o más), aunque cueste algo más que el 2D.
 // Antes pedían casi lo mismo que las armas (54 cuadros) y en celulares de 60 Hz con la cámara quedaban planas.
-const LENTO_F = 30, PEOR_F = 1.3; // 33 cuadros o más: pasan (antes 45: celulares que juegan bien quedaban planos)
+const LENTO_F = 22, PEOR_F = 1.3; // 45 cuadros o más: pasan
 const OLVIDA = 864e5; // un «no pudo» se recuerda un día: el celular puede ir mejor otro día (sin otras apps, sin calor)
 const SIN_CALIDAD = 8; // s jugando con la calidad baja: se prueba igual, con pocas figuras (antes 30)
 export const estado = { fase: 'no', motivo: 'apagadas', base: 0, con: 0, tope: 0, pausas: 0 };
@@ -78,7 +78,7 @@ export function revisar(o) {
   } else if (f === 'prueba') {
     if (!hay() || !F.medidas.figuras) return; // sin figuras a la vista no hay nada que medir
     // va muy lento: que el jugador no lo sufra 20 segundos. Un tirón suelto no cuenta; tienen que ser casi seguidos
-    mal = !forzada && salta <= 0 && rend.media > MUY && rend.media > estado.base * VECES ? mal + 1 : Math.max(0, mal - 0.5);
+    mal = !forzada && rend.media > MUY && rend.media > estado.base * VECES ? mal + 1 : Math.max(0, mal - 0.5);
     if (mal >= SEGUIDOS) { estado.con = rend.media; const mitad = (estado.con + estado.base) / 2; if (mitad > MUY) no('lento', true); else bajar(); return; }
     if (salta > 0) { salta--; return; }
     const p = promedio(); if (p === null) return;
