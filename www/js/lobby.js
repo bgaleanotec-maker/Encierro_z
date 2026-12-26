@@ -285,7 +285,7 @@ export function pintarSala() {
     const color = c.modo === 'equipos' ? COLOR_EQUIPO[p.equipo] : (p.listo ? '#35c46a' : '#777');
     const extra = p.host ? t('lobby.anfitrion') : (p.listo ? t('lobby.listo') : t('lobby.esperando'));
     h += `<li class="${p.listo ? 'ok' : ''}"><span class="md-eq" style="background:${color}"></span>` +
-      `<b>${esc(p.nombre)}${p.yo ? ' ' + esc(t('lobby.tu')) : ''}</b><small>${esc(extra)}</small></li>`;
+      `<b>${esc(p.nombre)}${p.yo ? ' ' + esc(t('lobby.tu')) : ''}</b><small>${esc(extra)}${p.via ? ' · ' + esc(t(p.via === 'puente' ? 'lobby.viaPuente' : 'lobby.viaDirecta')) : ''}</small></li>`;
   }
   h += '</ul>';
   if (c.modo === 'equipos') h += `<p class="md-cuenta">${esc(t('lobby.equiposAuto'))}</p>`;

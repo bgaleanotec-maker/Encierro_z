@@ -237,7 +237,7 @@ export function lista() {
     const yo = p.id === coop.myId;
     return {
       id: p.id, nombre: yo ? coop.nombre : (f ? f.nombre : p.name), host: !!p.isHost, yo,
-      listo: !!p.isHost || (yo ? coop.listo : !!(f && f.listo)), equipo: eq[p.id] || 0,
+      listo: !!p.isHost || (yo ? coop.listo : !!(f && f.listo)), equipo: eq[p.id] || 0, via: coop.s.via ? coop.s.via(p.id) : '',
     };
   });
 }

@@ -209,6 +209,7 @@ function enlace(conn, onMsg, onFin, op) {
   function cerrar(causa) { if (soltar()) onFin(causa); }
   return {
     putRaw, put: (m) => putRaw(JSON.stringify(m)), fin: () => cerrar('orden'),
+    puente: !!conn.puente, // la partida pasa por el servidor propio
     soltar, // cierra sin avisar (lo reemplaza otro canal)
     ultimo: () => ultimo,
     /** ¿Quedan datos sin salir del celular? (señal floja): lo que caduca es mejor no encolarlo. */
@@ -345,13 +346,13 @@ function cargarPeerJS() {
 }
 // STUN: le dice a cada celular su dirección pública. Dos proveedores, los dos gratis: si uno no responde queda el otro.
 const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-// Relevo (TURN): cuando las redes no dejan unir los celulares directamente (datos móviles, wifi de empresa), la partida pasa por
-// él, cifrada. El que traía PeerJS ya no existe (sus nombres eu-0/us-0.turn.peerjs.com no están en internet), así que sin uno
-// propio esas parejas de redes NO conectan. CONFIG.relevo es la dirección que entrega claves temporales
-// (servidor-salas/): la clave de verdad nunca va en el juego, que es público.
+// Relevo (TURN), opcional: el que traía PeerJS ya no existe (sus nombres eu-0/us-0.turn.peerjs.com no están en internet). Si el
+// servidor propio (CONFIG.servidor) tiene uno, entrega claves temporales: la de verdad nunca va en el juego, que es público.
+// Lo que sí une a todos es el puente, más abajo.
 const RELEVO_MS = 4000;
 let relevo = { lista: null, vence: 0 }, pidiendoRelevo = null, relevoDesde = 0; // relevoDesde: si falló, no se vuelve a pedir antes
-const urlRelevo = () => String(CONFIG.relevo || '').trim();
+const servidorPropio = () => { const u = String(CONFIG.servidor || '').trim().replace(/\/+$/, ''); return /^https?:\/\//.test(u) ? u : ''; };
+const urlRelevo = () => (servidorPropio() ? servidorPropio() + '/relevo' : '');
 export const hayRelevo = () => !!(relevo.lista && relevo.vence > Date.now()) || tieneTurn((CONFIG.peer || {}).iceServers);
 const tieneTurn = (l) => !!(l && l.some((s) => [].concat(s.urls).some((u) => /^turns?:/.test(u))));
 /** Servidores para unir los celulares. Nunca falla: sin relevo quedan los STUN. */
@@ -374,6 +375,7 @@ async function pedirRelevo() {
     const lista = ((m && Array.isArray(m.iceServers) && m.iceServers) || []).filter((s) => s && s.urls)
       .map((s) => Object.assign({}, s, { urls: [].concat(s.urls).filter((u) => /^(stun|turns?):/.test(u) && !/:53(\?|$)/.test(u)) }))
       .filter((s) => s.urls.length);
+    if (m && !lista.length) { relevoDesde = Date.now() + 3600000; return; } // el servidor no tiene relevo: no se pregunta en cada intento
     if (!tieneTurn(lista)) { relevoDesde = Date.now() + 15000; anotar('relevo', 'sin claves (' + r.status + ')'); return; }
     // Se renueva a la mitad de su vida: la clave no puede vencerse con la partida andando.
     relevo = { lista, vence: Date.now() + Math.max(60, Math.min(86400, Number(m.ttl) || 3600)) * 500 };
@@ -549,7 +551,162 @@ function peerNet(Peer) {
     }
   };
 }
-async function transporte() { return netMode() === 'local' ? local : peerNet(await cargarPeerJS()); }
+
+// ---------- El puente (servidor propio) ----------
+// Cuando las redes no dejan unir los celulares, la partida pasa por el servidor propio con un WebSocket al puerto 443: el mismo
+// camino por el que abre cualquier página, así que si hay internet, hay partida. Es más lento que ir directo (cada mensaje da la
+// vuelta por el servidor), por eso primero se intenta directo.
+const urlPuente = (code, resto) => servidorPropio().replace(/^http/, 'ws') + '/puente?sala=' + encodeURIComponent(roomId(code)) + resto;
+// Los mensajes se juntan: sale uno de una vez y lo que venga en los siguientes JUNTAR_MS va en el mismo envío, uno por línea (el
+// JSON no trae saltos de línea). Cloudflare cobra por envío recibido; en una sala de 8 esto lo baja unas seis veces.
+const JUNTAR_MS = 45;
+function buzon(ws) {
+  let l = [], x = 0, ultimo = 0;
+  const salir = () => { x = 0; if (!l.length) return; const s = l.join('\n'); l = []; ultimo = Date.now(); if (ws.readyState === 1) ws.send(s); };
+  return { poner(m) { l.push(m); if (x) return; const falta = JUNTAR_MS - (Date.now() - ultimo); if (falta <= 0) salir(); else x = setTimeout(salir, falta); }, salir() { clearTimeout(x); salir(); } };
+}
+const PULSO_MS = 20000; // «sigo aquí»: el servidor da por ida a una línea callada
+function connPuente(id, enviar, cortar, pendiente) {
+  const datos = [], cierres = []; let abierta = true;
+  const c = {
+    id, puente: true,
+    send(m) { if (abierta) enviar(m); },
+    pendiente,
+    onData(f) { datos.push(f); }, onClose(f) { cierres.push(f); },
+    llega(m) { if (abierta) for (let i = 0; i < datos.length; i++) datos[i](m); },
+    soltar() { if (!abierta) return; abierta = false; cierres.forEach((f) => f()); },
+    close() { if (!abierta) return; cortar(); c.soltar(); },
+  };
+  return c;
+}
+/** Línea del anfitrión con el puente. Se mantiene sola; { lista: Promise<bool>, viva(), revisar(forzar), close() } */
+function puenteAnfitrion(code, onConn, onEstado) {
+  const llaveSala = llave(); const conns = new Map();
+  let w = null, pulso = 0, reloj = 0, fallas = 0, cerrado = false, lista = null, ok = false;
+  const primera = new Promise((r) => { lista = r; });
+  const soltarTodos = () => { for (const c of [...conns.values()]) c.soltar(); conns.clear(); };
+  function abrir() {
+    clearTimeout(reloj); if (cerrado) return;
+    let s; try { s = w = new WebSocket(urlPuente(code, '&rol=a&llave=' + llaveSala)); } catch (e) { lista(false); return; }
+    const tope = setTimeout(() => { try { s.close(); } catch (e) { /* nada */ } caida(); }, ESPERA_MS);
+    let ida = false; const sale = buzon(s);
+    const caida = (e) => {
+      if (ida || w !== s) return; ida = true;
+      clearTimeout(tope); clearInterval(pulso); if (ok) anotar('puente', 'se cortó'); ok = false; soltarTodos(); lista(false);
+      if (cerrado) return;
+      onEstado();
+      reloj = setTimeout(abrir, Math.min(T.volverMax * 2, T.volver * Math.pow(2, Math.min(7, fallas++))));
+    };
+    s.onclose = caida; s.onerror = () => caida();
+    s.onmessage = ({ data }) => { if (w === s && typeof data === 'string' && data !== 'p') for (const x of data.split('\n')) linea(x); };
+    const linea = (x) => {
+      if (x === 'ok') { clearTimeout(tope); ok = true; fallas = 0; anotar('puente', 'listo'); clearInterval(pulso); pulso = setInterval(() => { if (s.readyState === 1) s.send('p'); }, PULSO_MS); lista(true); onEstado(); return; }
+      const n = x.indexOf('|'), id = x[0] === 'm' ? x.slice(1, n) : x.slice(1);
+      if (x[0] === 'o') {
+        const c = connPuente(id, (m) => sale.poner('m' + id + '|' + m), () => { conns.delete(id); sale.poner('c' + id); sale.salir(); }, () => s.bufferedAmount || 0);
+        conns.set(id, c); anotar('un amigo se unió', 'por el puente'); onConn(c);
+      } else if (x[0] === 'm') { const c = conns.get(id); if (c) c.llega(x.slice(n + 1)); } else if (x[0] === 'c') { const c = conns.get(id); if (c) { conns.delete(id); c.soltar(); } }
+    };
+  }
+  abrir();
+  return {
+    lista: primera, viva: () => ok,
+    /** Al volver al juego: si estuvo fuera un rato, la línea pudo morir sin avisar. Solo si nadie juega por ella. */
+    revisar(forzar) {
+      if (cerrado) return;
+      if (!ok) { fallas = 0; if (!w || w.readyState > 1) abrir(); return; }
+      if (forzar && !conns.size) { const v = w; w = null; ok = false; clearInterval(pulso); try { v.close(); } catch (e) { /* nada */ } abrir(); }
+    },
+    close() { cerrado = true; clearTimeout(reloj); clearInterval(pulso); soltarTodos(); if (w) try { w.close(1000); } catch (e) { /* nada */ } },
+  };
+}
+/** Un invitado por el puente. Falla con la causa. */
+function puenteInvitado(code, espera) {
+  return new Promise((res, rej) => {
+    const id = Array.from(alAzar(12), (x) => (x % 36).toString(36)).join('');
+    let c = null, pulso = 0, listo = false;
+    const no = (cod) => { if (listo) return; listo = true; clearTimeout(t); try { s.close(); } catch (e) { /* nada */ } rej(fallo(cod)); };
+    let s; const t = setTimeout(() => no('sin-servidor'), espera);
+    try { s = new WebSocket(urlPuente(code, '&rol=i&id=' + id)); } catch (e) { no('sin-servidor'); return; }
+    const sale = buzon(s);
+    s.onmessage = ({ data: x }) => {
+      if (typeof x !== 'string' || x === 'p') return;
+      if (x === 'ok' && !listo) {
+        listo = true; clearTimeout(t); pulso = setInterval(() => { if (s.readyState === 1) s.send('p'); }, PULSO_MS);
+        c = connPuente('host', (m) => sale.poner('m' + m), () => { clearInterval(pulso); sale.salir(); try { s.close(1000); } catch (e) { /* nada */ } }, () => s.bufferedAmount || 0);
+        res(c);
+      } else if (c) for (const y of x.split('\n')) if (y[0] === 'm') c.llega(y.slice(1));
+    };
+    s.onclose = (e) => { clearInterval(pulso); if (c) c.soltar(); else no(e.code === 4404 || e.code === 4410 ? 'sala-no-existe' : e.code === 4429 ? 'sala-llena' : 'sin-servidor'); };
+    s.onerror = () => { if (!c) no('sin-servidor'); };
+  });
+}
+const DIRECTO_MS = 3500; // ventaja del camino directo; después se prueban los dos a la vez y gana el primero
+const porPuente = new Set(); // salas a las que ya se entró por el puente: al reconectar no se espera al directo
+/** Directo si se puede; si no, por el puente. Con los dos, basta que uno de los servidores de salas responda. */
+function conPuente(directo) {
+  return {
+    async listen(code, onConn, onError, onEstado) {
+      let d = null, dOk = true, antes = true, cerrada = false;
+      const estado = () => { const x = dOk || p.viva(); if (x !== antes) { antes = x; if (onEstado) onEstado(x); } };
+      // Si el puente está vivo, que PeerJS no responda o no haya ruta directa no es un problema del jugador.
+      const p = puenteAnfitrion(code, onConn, estado);
+      const alError = (e) => { if (!p.viva()) onError(e); };
+      let desde = 0;
+      const alVer = () => { if (oculto()) { desde = Date.now(); return; } const f = desde ? Date.now() - desde : 0; desde = 0; p.revisar(f >= T.ausencia); };
+      const alRed = () => { if (!oculto()) p.revisar(true); };
+      if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', alVer);
+      if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('online', alRed);
+      const cerrar = () => {
+        cerrada = true; p.close(); if (d) d.close();
+        if (typeof document !== 'undefined' && document.removeEventListener) document.removeEventListener('visibilitychange', alVer);
+        if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('online', alRed);
+      };
+      const abrirDirecto = () => directo.listen(code, onConn, alError, (x) => { dOk = x; estado(); }).then((x) => { if (cerrada) x.close(); else { d = x; dOk = true; estado(); } });
+      try { await abrirDirecto(); } catch (e) {
+        if (e.code === 'ocupado' || !(await p.lista)) { cerrar(); throw e; }
+        dOk = false; anotar('sala', 'solo por el puente');
+      }
+      return { close: cerrar };
+    },
+    connect(code, espera, alEstado) {
+      return new Promise((resolve, reject) => {
+        let gano = false, faltan = 2; const errores = {};
+        const bien = (via) => (c) => { if (gano) { c.close(); return; } gano = true; clearTimeout(t); if (via === 'puente') { porPuente.add(code); anotar('unido', 'por el puente'); } resolve(c); };
+        const mal = (via) => (e) => {
+          errores[via] = e;
+          if (gano) return;
+          if (via === 'directo') { clearTimeout(t); empezar(); }
+          if (--faltan) return;
+          gano = true;
+          const p = errores.puente.code, d = errores.directo.code; // el puente dice con certeza si hay anfitrión
+          reject(p === 'sala-llena' || (p === 'sala-no-existe' && d !== 'sin-ruta') ? errores.puente : errores.directo);
+        };
+        let ya = false;
+        const empezar = () => { if (ya || gano) return; ya = true; puenteInvitado(code, Math.min(espera, ESPERA_MS)).then(bien('puente'), mal('puente')); };
+        const t = setTimeout(empezar, porPuente.has(code) ? 0 : DIRECTO_MS);
+        directo.connect(code, espera, alEstado).then(bien('directo'), mal('directo'));
+      });
+    }
+  };
+}
+async function transporte() {
+  if (netMode() === 'local') return local;
+  const directo = peerNet(await cargarPeerJS());
+  return servidorPropio() && typeof WebSocket === 'function' ? conPuente(directo) : directo;
+}
+/** ¿Da paso el puente? { hay, ok } (red-prueba.js): abre una sala de prueba y entra a ella. */
+export async function probarPuente(ms = ESPERA_MS) {
+  if (!servidorPropio()) return { hay: false, ok: false };
+  const code = 'P' + makeCode().slice(1) + 'PRUEBA'; let a = null;
+  try {
+    const oido = new Promise((r) => { a = puenteAnfitrion(code, (c) => c.onData((m) => r(m === 'hola')), () => {}); });
+    if (!(await Promise.race([a.lista, new Promise((r) => setTimeout(r, ms, false))]))) return { hay: true, ok: false };
+    const c = await puenteInvitado(code, ms); c.send('hola');
+    const ok = await Promise.race([oido, new Promise((r) => setTimeout(r, ms, false))]); c.close();
+    return { hay: true, ok };
+  } catch (e) { return { hay: true, ok: false }; } finally { if (a) a.close(); }
+}
 
 // ---------- Sesiones ----------
 const abiertas = new Set();
@@ -723,6 +880,8 @@ export async function createRoom(opts = {}) {
       if (g) mandar(g, JSON.stringify({ t: 'd', f: yo.id, d: obj }));
     },
     players() { return Array.from(jugadores.values(), ficha); },
+    /** ¿Cómo está unido ese jugador conmigo? 'directo' | 'puente' | '' (yo, o se está reconectando) */
+    via(id) { const g = conexiones.get(id); return g && g.enlace ? (g.enlace.puente ? 'puente' : 'directo') : ''; },
     /** true: rechaza nuevos ingresos ('La partida ya empezó.'); false: vuelve a aceptar. */
     setLocked(v) { bloqueada = !!v; return bloqueada; },
     /** Cuánto se espera a quien cierra o recarga la página, o se le corta el canal. 0: sale de una vez (recarga) o a los 9 s (corte). */
@@ -914,6 +1073,7 @@ export async function joinRoom(rawCode, opts = {}) {
             send(obj) { if (anfitrion) mandar(JSON.stringify({ t: 'd', d: obj })); },
             sendTo(id, obj) { if (anfitrion && id !== yo.id) mandar(JSON.stringify({ t: 'd', to: id, d: obj })); },
             players() { return Array.from(jugadores.values(), ficha); },
+            via(id) { return id === ID_ANFITRION && l ? (l.puente ? 'puente' : 'directo') : ''; },
             setLocked() { return false; }, // solo el anfitrión decide
             llave: m.r ? tk : '', volvio: !!m.vu
           }, ev, (recarga) => {

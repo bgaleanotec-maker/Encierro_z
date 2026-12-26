@@ -11,9 +11,13 @@ ORIGENES = "https://encierro-z.onrender.com,https://localhost"
 name = "SALAS"
 class_name = "Salas"
 
+[[durable_objects.bindings]]
+name = "PUENTES"
+class_name = "Puentes"
+
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["Salas"]
+new_sqlite_classes = ["Salas", "Puentes"]
 
 # Claves del relevo por celular: 20 por minuto.
 [[ratelimits]]
@@ -21,4 +25,4 @@ name = "LIMITE"
 namespace_id = "1001"
 simple = { limit = 20, period = 60 }
 
-# TURN_ID y TURN_CLAVE NO van aquí ni en ningún archivo: son secretos del Worker (Settings > Variables and Secrets).
+# Opcional, para sumar el relevo TURN: TURN_ID y TURN_CLAVE NO van aquí ni en ningún archivo: son secretos del Worker (Settings > Variables and Secrets).

@@ -850,6 +850,8 @@ export default {
   'red.error.anfitrion-ausente': 'The person who invited you is not in the game. Ask them to open it and try again.',
   'red.error.sin-ruta': 'The room exists, but your two networks will not connect. Try with both phones on the same Wi-Fi.',
   'red.error.amigo-sin-ruta': 'A friend tried to join, but your two networks will not connect. Try with both phones on the same Wi-Fi.',
+  'lobby.viaDirecta': 'direct link',
+  'lobby.viaPuente': 'link through the server',
   'redp.abrir': 'Why won’t it connect?',
   'redp.abrirSala': 'Can’t a friend get in?',
   'redp.titulo': 'Connection test',

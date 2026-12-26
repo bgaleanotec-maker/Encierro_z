@@ -2,7 +2,7 @@
 // palabras del jugador, con una línea técnica debajo para copiar o fotografiar. Se carga solo al tocarlo (o con ?red=1).
 //
 // Qué mira, en orden: 1) si el navegador trae WebRTC; 2) si responde el servidor de salas (el que presenta a los celulares);
-// 3) si la red deja salir y con qué clase de puerta (STUN); 4) si el relevo (TURN) da paso.
+// 3) si la red deja salir y con qué clase de puerta (STUN); 4) si el relevo (TURN) o el puente propio dan paso.
 // Nada sale del celular: el resultado no lleva direcciones IP, códigos de sala ni nombres.
 import { CONFIG } from './config.js';
 import * as net from './net.js';
@@ -42,13 +42,14 @@ export function claseDeRed(lista) {
 /** Qué decirle al jugador: 'navegador' | 'servidor' | 'bien' | 'bloqueada' | 'estricta' | 'abierta'. */
 export function veredicto(r) {
   if (!r.webrtc) return 'navegador';
+  if (r.puente) return 'bien'; // también sirve de servidor de salas
   if (!r.servidor) return 'servidor';
   if (r.relevo) return 'bien';
   return r.red;
 }
 /** Hace todas las pruebas. avance(texto): para la pantalla. */
 export async function probar(avance = () => {}) {
-  const r = { webrtc: typeof RTCPeerConnection === 'function', servidor: false, servidorMs: 0, red: 'bloqueada', relevo: false, relevoPor: '', hayRelevo: false };
+  const r = { webrtc: typeof RTCPeerConnection === 'function', servidor: false, servidorMs: 0, red: 'bloqueada', relevo: false, relevoPor: '', hayRelevo: false, puente: false, hayPuente: false };
   if (!r.webrtc) return r;
   avance('servidor');
   const s = await net.probarServidor(ESPERA); r.servidor = s.ok; r.servidorMs = s.ms;
@@ -63,6 +64,8 @@ export async function probar(avance = () => {}) {
     const c = (await caminos(turn, 'relay')).find((x) => x.tipo === 'relay');
     r.relevo = !!c; r.relevoPor = c ? c.relevo : '';
   }
+  avance('relevo');
+  const p = await net.probarPuente(ESPERA); r.hayPuente = p.hay; r.puente = p.ok;
   return r;
 }
 
@@ -72,7 +75,7 @@ export function informe(r) {
   const n = globalThis.navigator || {}, u = String(n.userAgent || ''), c = n.connection || {};
   const eq = `${(/Android ([\d.]+)/.exec(u) || ['', '?'])[1]} · ${/; wv\)/.test(u) ? 'app' : 'web'} ${(/Chrome\/(\d+)/.exec(u) || ['', '?'])[1]} · ${c.type || c.effectiveType || 'red ?'}`;
   const l = [`${CONFIG.nombre} ${CONFIG.version} (${CONFIG.versionCode}) · Android ${eq}`,
-    `resultado: ${veredicto(r)} · salas: ${r.servidor ? 'sí ' + r.servidorMs + ' ms' : 'no'} · red: ${r.red} · relevo: ${r.hayRelevo ? (r.relevo ? 'sí ' + r.relevoPor : 'no responde') : 'no hay'}`];
+    `resultado: ${veredicto(r)} · salas: ${r.servidor ? 'sí ' + r.servidorMs + ' ms' : 'no'} · red: ${r.red} · relevo: ${r.hayRelevo ? (r.relevo ? 'sí ' + r.relevoPor : 'no responde') : 'no hay'} · puente: ${r.hayPuente ? (r.puente ? 'sí' : 'no responde') : 'no hay'}`];
   for (const p of net.bitacora().slice(-12)) l.push(`${hora(p.t)} ${p.que}${p.dato ? ': ' + p.dato : ''}`);
   return l.join('\n');
 }

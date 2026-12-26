@@ -852,6 +852,8 @@ export default {
   'red.error.anfitrion-ausente': 'Quien te invitó no está en el juego. Pídele que lo abra y vuelve a intentar.',
   'red.error.sin-ruta': 'La sala existe, pero sus dos redes no se dejan unir. Prueben los dos en el mismo wifi.',
   'red.error.amigo-sin-ruta': 'Un amigo intentó entrar, pero sus dos redes no se dejan unir. Prueben los dos en el mismo wifi.',
+  'lobby.viaDirecta': 'unión directa',
+  'lobby.viaPuente': 'unión por el servidor',
   'redp.abrir': '¿Por qué no conecta?',
   'redp.abrirSala': '¿Un amigo no puede entrar?',
   'redp.titulo': 'Prueba de conexión',

@@ -65,7 +65,7 @@ Solo el anfitrión empieza, cambia la sala, abre zonas y termina la partida. Los
 ## Qué datos viajan
 - **Entre cada invitado y el anfitrión (directo, cifrado por WebRTC):** el nombre del jugador y el estado del juego (posiciones, disparos, zombis).
 - **Servidor de señalización (PeerJS):** solo presenta a cada invitado con el anfitrión. Ve la IP de cada uno y el id aleatorio de la sala (`com-encierroz-juego-K7QXM4TB`). No ve la partida.
-- **Servidores STUN/TURN:** STUN (Google) solo le dice a cada celular su IP pública. Si la red no permite conexión directa (algunas redes móviles) y hay relevo (`CONFIG.relevo`), el tráfico pasa por él; sigue cifrado.
+- **Servidores STUN/TURN:** STUN (Google) solo le dice a cada celular su IP pública. Si la red no permite conexión directa (algunas redes móviles) y hay servidor propio (`CONFIG.servidor`), la partida pasa por él: cifrada en el camino, pero el servidor la retransmite. No la guarda.
 - **La cámara nunca sale del celular.** El video se usa solo en el propio teléfono; no se envía a nadie.
 
 ## Qué falla y cómo se dice
@@ -87,7 +87,8 @@ copiar o fotografiar, sin direcciones IP ni códigos.
 ## Servidores
 - **Salas:** `CONFIG.peer: null` usa el público de PeerJS (0.peerjs.com). Funciona, pero sin garantía de servicio.
 - **STUN** (cada celular aprende su dirección pública): Google y Cloudflare, gratis. Los dos ven la IP del jugador, igual que el de salas.
-- **Relevo (TURN):** `CONFIG.relevo`. Vacío = **no hay**. El que traía PeerJS ya no existe. `servidor-salas/README.md` dice cómo encender uno propio.
+- **Puente:** `CONFIG.servidor` (vacío = no hay). A los 3,5 s sin unión directa se prueba también por el servidor propio, y gana el primero que abra.
+  Al reconectar no se espera. En la lista de la sala cada quien ve «unión directa» o «unión por el servidor». `servidor-salas/README.md`.
 
 ## Cómo probar
 - **Varias pestañas, sin internet:** abre `.../?net=local` en varias pestañas del mismo navegador. Usa BroadcastChannel en vez de PeerJS.

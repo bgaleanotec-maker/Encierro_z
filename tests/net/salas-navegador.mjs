@@ -49,7 +49,7 @@ const SITIO = `http://localhost:${sitio.address().port}`;
 // ---------- servidor-salas/ en el mismo motor que usa Cloudflare
 const mf = new Miniflare({
   modules: true, script: readFileSync(join(RAIZ, 'servidor-salas/src/index.js'), 'utf8'), compatibilityDate: '2026-06-01',
-  durableObjects: { SALAS: { className: 'Salas', useSQLite: true } },
+  durableObjects: { SALAS: { className: 'Salas', useSQLite: true }, PUENTES: { className: 'Puentes', useSQLite: true } },
   bindings: { ORIGENES: SITIO, TURN_ID: 'id-prueba', TURN_CLAVE: 'secreto-prueba', TURN_API: `http://127.0.0.1:${api.address().port}` },
 });
 const salas = await mf.ready; // http://127.0.0.1:puerto/
@@ -71,12 +71,12 @@ async function navegador() {
   vivos.push(n); return n;
 }
 
-async function celular({ relevo = true, antes, puerto = +salas.port } = {}) {
+async function celular({ servidor = true, antes, puerto = +salas.port } = {}) {
   const nav = await navegador();
   const c = await nav.b.newContext({ viewport: { width: 412, height: 915 }, locale: 'es-CO', isMobile: true, hasTouch: true });
   await c.route('**/js/config.js', async (r) => {
     const t = readFileSync(join(WWW, 'js/config.js'), 'utf8').replace(/peer: null/, `peer: ${JSON.stringify({ host: '127.0.0.1', port: puerto, path: '/', secure: false })}`)
-      .replace(/relevo: ""/, `relevo: ${JSON.stringify(relevo ? new URL('/relevo', salas).href : '')}`);
+      .replace(/servidor: ""/, `servidor: ${JSON.stringify(servidor ? 'http://127.0.0.1:' + puerto : '')}`);
     await r.fulfill({ contentType: 'text/javascript', body: t });
   });
   await c.addInitScript(() => {
@@ -92,7 +92,7 @@ async function celular({ relevo = true, antes, puerto = +salas.port } = {}) {
 const visible = (p, id) => p.evaluate((i) => { const e = document.getElementById(i); return !!e && !e.hidden && e.getClientRects().length > 0; }, id);
 const hasta = async (f, ms) => { const t = Date.now(); for (;;) { if (await f()) return Date.now() - t; if (Date.now() - t > ms) return -1; await espera(100); } };
 const letras = (p, id) => p.evaluate((i) => (document.getElementById(i) || {}).textContent || '', id);
-async function mayor(p) { await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/tengo 18|Sí, soy|18 años o más|Jugar con destellos/i.test(b.textContent)) b.click(); }); await espera(250); await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/Jugar con destellos/i.test(b.textContent)) b.click(); }); }
+async function mayor(p) { await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/tengo 18|Sí, soy|18 años o más|Jugar con destellos/i.test(b.textContent)) b.click(); }); await espera(250); await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/Jugar con destellos|^Jugar sin cámara/i.test(b.textContent.trim())) b.click(); }); }
 const foto = async (p, n) => { if (!OUT) return; await p.bringToFront(); await p.screenshot({ path: join(OUT, n + '.png'), timeout: 15000 }).catch((e) => console.log('    sin captura: ' + e.message.split('\n')[0])); };
 async function anfitrion(op) {
   const p = await celular(Object.assign({ puerto: linea.address().port }, op));
@@ -111,12 +111,34 @@ async function invitado(codigo, op) {
 const cual = (process.argv[2] || '').split(',').filter(Boolean);
 async function caso(n, nombre, fn) { if (cual.length && !cual.includes(n)) return; console.log(`${n}. ${nombre}`); try { await fn(); } catch (e) { ok(false, String(e.stack || e).split('\n').slice(0, 3).join(' | ')); } for (const n of vivos.splice(0)) { try { n.seguir(); } catch (e) { /* ya cerrado */ } await n.srv.kill(); } }
 
-await caso('entrar', 'dos celulares se unen por el enlace', async () => {
+await caso('entrar', 'dos celulares se unen por el enlace, directo, aunque haya puente', async () => {
   const a = await anfitrion(); ok(a.ms >= 0 && /^[A-Z0-9]{8}$/.test(a.codigo), `la sala se crea en ${a.ms} ms`);
   const b = await invitado(a.codigo);
   const ms = await hasta(() => visible(b, 'pSala'), 15000); ok(ms >= 0, `el amigo entra en ${ms} ms`);
-  ok((await letras(a.p, 'mdSala')).includes('Beto'), 'el anfitrión lo ve en la lista');
+  ok(/Beto.*unión directa/s.test(await letras(a.p, 'mdSala')), 'el anfitrión lo ve en la lista, con unión directa');
   await mayor(a.p); await espera(300); await foto(a.p, 'sala-entro');
+});
+await caso('puente', 'una partida de Guerra completa con el camino directo bloqueado en los dos celulares', async () => {
+  const cuenta = () => { window.__solo = true; window.__envios = 0; const f = WebSocket.prototype.send; WebSocket.prototype.send = function (x) { if (/puente/.test(this.url)) window.__envios++; return f.call(this, x); }; };
+  const a = await anfitrion({ antes: cuenta }), b = await invitado(a.codigo, { antes: cuenta });
+  const ms = await hasta(() => visible(b, 'pSala'), 20000); ok(ms >= 0, `el amigo entra en ${ms} ms`);
+  const li = (p) => letras(p, 'mdSala'); ok(/por el servidor/.test(await li(a.p)) && /por el servidor/.test(await li(b)), 'los dos ven que van por el servidor');
+  await mayor(a.p); await mayor(b); 
+  const co = (p, f, x) => p.evaluate(`(async (x) => { const Co = await import('/js/coop.js'), { G } = await import('/js/game.js'), V = await import('/js/modos/versus.js'), L = await import('/js/lobby.js'); return (${f})({ Co, G, V, L }, x); })(${JSON.stringify(x || null)})`);
+  await co(a.p, '({ L }) => L.elegir({ modo: "todos", vidas: 1, tiempo: 180 })'); await co(b, '({ Co }) => Co.ponerListo(true)');
+  ok(await hasta(() => co(a.p, '({ Co }) => Co.lista().every((x) => x.listo)'), 5000) >= 0, 'el «listo» llega');
+  await co(a.p, '({ Co }) => Co.empezar()');
+  await espera(500); await mayor(a.p); await mayor(b); // sin cámara en esta máquina
+  ok(await hasta(async () => (await co(a.p, '({ G }) => G.estado')) === 'juego' && (await co(b, '({ G }) => G.estado')) === 'juego', 8000) >= 0, 'la partida empieza en los dos');
+  for (const p of [a.p, b]) if (process.env.VER) console.log('    ' + await co(p, '({ G, V }) => JSON.stringify([G.estado, document.hidden, V.v.vidas, V.v.fase, [...document.querySelectorAll(".pantalla")].filter((x) => !x.hidden).map((x) => x.id), document.body.innerText.slice(0, 300)])'));
+  const pos = (p) => co(p, '({ Co }) => { const f = Array.from(Co.coop.jugadores.values())[0]; return f && f.conPos; }');
+  ok(await hasta(async () => (await pos(a.p)) && (await pos(b)), 8000) >= 0, 'cada uno ve la posición del otro');
+  const e0 = (await a.p.evaluate(() => window.__envios)) + (await b.evaluate(() => window.__envios)), t0 = Date.now(); await espera(5000);
+  const porS = ((await a.p.evaluate(() => window.__envios)) + (await b.evaluate(() => window.__envios)) - e0) / ((Date.now() - t0) / 1000); console.log(`    ${porS.toFixed(0)} envíos por segundo en juego`);
+  // Impactos del anfitrión con su arma, a su cadencia, hasta que el otro cae
+  for (let i = 0; i < 30 && (await co(b, '({ G }) => G.estado')) === 'juego'; i++) { await co(a.p, '({ Co }) => Co.enviarA(Array.from(Co.coop.jugadores.keys())[0], { t: "hit", d: 27, h: 0, z: "cuerpo", w: "pistola" })'); await espera(450); }
+  ok(await hasta(async () => (await co(a.p, '({ G }) => G.estado')) === 'fin' && (await co(b, '({ G }) => G.estado')) === 'fin', 12000) >= 0, 'cae, y el resultado sale en los dos');
+  await espera(1500); ok((await letras(a.p, 'mdTabla')).includes('Beto') && (await letras(b, 'mdTabla')).includes('Ana'), 'con la misma tabla');
 });
 await caso('guerra', 'la sala de Guerra: dice primero que falta un amigo y no salen zombis detrás', async () => {
   const p = await celular(); await p.goto(`${SITIO}/?app=1`); await espera(700); await mayor(p);
@@ -131,11 +153,13 @@ await caso('guerra', 'la sala de Guerra: dice primero que falta un amigo y no sa
   ok(await p.evaluate(async () => (await import('/js/enemies.js')).enemigos.length) > 0, 'en el menú siguen los de adorno');
 });
 const queDice = async (p) => (await letras(p, 'nombreEstado')) + ' | ' + (await letras(p, 'nombreError')) + ' | ' + (await letras(p, 'presAviso'));
-for (const [n, nombre, corta] of [
-  ['whatsapp', 'el amigo toca el enlace con el juego del anfitrión congelado (está en WhatsApp)', false],
-  ['linea', 'lo mismo, y además Android le cortó la línea con el servidor (Android 14 en adelante)', true]]) await caso(n, nombre, async () => {
-  const a = await anfitrion(); a.p.nav.congelar(); if (corta) cortar(false);
-  const b = await invitado(a.codigo), t0 = Date.now();
+const SIN = { servidor: false }, SOLO = { antes: () => { window.__solo = true; } }; // sin servidor propio · con él y el camino directo bloqueado
+for (const [n, nombre, corta, op] of [
+  ['whatsapp', 'el amigo toca el enlace con el juego del anfitrión congelado (está en WhatsApp)', false, SIN],
+  ['linea', 'lo mismo, y además Android le cortó la línea con el servidor (Android 14 en adelante)', true, SIN],
+  ['puente-linea', 'el amigo que solo puede entrar por el puente, con el anfitrión congelado y sin línea', true, SOLO]]) await caso(n, nombre, async () => {
+  const a = await anfitrion(op); a.p.nav.congelar(); if (corta) cortar(false);
+  const b = await invitado(a.codigo, op), t0 = Date.now();
   const aviso = await hasta(async () => /no está en el juego/.test(await queDice(b)), 20000);
   ok(aviso >= 0, `le dice que quien invitó no está en el juego (a los ${aviso} ms)`); if (corta) { await mayor(b); await espera(300); await foto(b, 'invitado-esperando'); }
   await espera(3000); ok(!(await visible(b, 'pPresenta')), 'no se rinde ni pide otro enlace' + ((await visible(b, 'pPresenta')) ? ': ' + await queDice(b) : ''));
@@ -143,15 +167,15 @@ for (const [n, nombre, corta] of [
   const ms = await hasta(() => visible(b, 'pSala'), 20000); ok(ms >= 0, `al volver el anfitrión, entra solo en ${ms} ms (llevaba ${Math.round((Date.now() - t0 - Math.max(0, ms)) / 1000)} s)`);
 });
 await caso('muda', 'la línea del anfitrión murió sin que su celular se entere: al volver al juego, la sala se renueva', async () => {
-  const a = await anfitrion();
+  const a = await anfitrion(SIN);
   const ver = (h) => a.p.evaluate((v) => { Object.defineProperty(document, 'hidden', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, h);
   await ver(true); cortar(true); await espera(8500); await ver(false); await espera(1500);
-  const b = await invitado(a.codigo);
+  const b = await invitado(a.codigo, SIN);
   const ms = await hasta(() => visible(b, 'pSala'), 20000); ok(ms >= 0, `el amigo entra en ${ms} ms`);
 });
 await caso('ruta', 'las dos redes no se dejan unir: se dice esa causa, no «No encontramos esa sala»', async () => {
-  const a = await anfitrion({ relevo: false });
-  const b = await invitado(a.codigo, { relevo: false, antes: () => { window.__solo = true; } });
+  const a = await anfitrion({ servidor: false });
+  const b = await invitado(a.codigo, { servidor: false, antes: () => { window.__solo = true; } });
   const ms = await hasta(async () => /no se dejan unir/.test(await letras(b, 'nombreError')), 70000);
   ok(ms >= 0, `el amigo lee la causa a los ${Math.round(ms / 1000)} s`); ok(await visible(b, 'btnNombreRed'), 'y tiene el botón para ver por qué'); await foto(b, 'invitado-sin-ruta');
 });
@@ -178,7 +202,7 @@ await caso('cierre', 'Android cerró el juego del anfitrión: al abrirlo vuelve 
   ok(!(await visible(p, 'pSala')), 'si la canceló, no vuelve sola');
 });
 await caso('prueba', 'la pantalla «¿Por qué no conecta?»', async () => {
-  const p = await celular({ relevo: false }); await p.goto(`${SITIO}/?red=1`);
+  const p = await celular({ servidor: false }); await p.goto(`${SITIO}/?red=1`);
   ok(await hasta(() => p.evaluate(() => { const e = document.getElementById('redInforme'); return !!e && !e.hidden; }), 25000) >= 0, 'da un resultado'); await foto(p, 'prueba-conexion');
   const x = await letras(p, 'redInforme'); console.log(x.replace(/^/gm, '      ')); ok(/salas: sí/.test(x), 've el servidor de salas'); ok(!/\d+\.\d+\.\d+\.\d+/.test(x.replace(/Chrome\S*/g, '')), 'sin direcciones IP');
 });
