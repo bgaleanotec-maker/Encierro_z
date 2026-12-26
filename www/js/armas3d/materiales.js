@@ -86,6 +86,31 @@ void main() {
     fragmentShader: `uniform float uFuerza; varying vec3 vPiso; void main() { float d = length(vPiso); gl_FragColor = vec4(0.0, 0.0, 0.0, uFuerza * exp(-d * d * 4.5)); }` });
   return { m, u };
 }
+// Aspectos de la tienda sobre el arma: óxido, camuflaje y oro. Se calculan aquí, sin descargar nada, en metros del arma
+// (uPropia deshace la cuantización de cada pieza): el dibujo no se corta entre piezas ni se mueve al apuntar.
+export const PIELES = { aspecto_oxido: 1, aspecto_camuflaje: 2, aspecto_oro: 3 };
+const PIEL = `
+uniform float uPiel; varying vec3 vArma;
+float pz(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.17, 0.13)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float pn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(pz(i), pz(i + vec3(1, 0, 0)), f.x), mix(pz(i + vec3(0, 1, 0)), pz(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(pz(i + vec3(0, 0, 1)), pz(i + vec3(1, 0, 1)), f.x), mix(pz(i + vec3(0, 1, 1)), pz(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float pMet = -1.0, pRug = -1.0;
+void piel(inout vec3 c) {
+  float l = dot(c, vec3(0.3, 0.6, 0.1)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); if (sat > 0.30) return; // el vidrio de la mira se queda como es
+  vec3 p = vArma; float a = pn(p * 46.0), b = pn(p * 118.0 + 7.0);
+  if (uPiel < 1.5) { // óxido: manchas que se comen el pavón, con el metal pelado en medio
+    float m = a * 0.66 + b * 0.34 + 0.10 * pn(p * 420.0), k = smoothstep(0.44, 0.60, m); vec3 h = mix(vec3(0.16, 0.045, 0.014), vec3(0.56, 0.19, 0.045), smoothstep(0.50, 0.86, m + 0.25 * (pn(p * 300.0) - 0.5)));
+    c = mix(c * vec3(1.05, 0.92, 0.80) + 0.01, h * (0.75 + 0.9 * min(l, 0.5)), k * 0.95); pMet = mix(0.75, 0.05, k); pRug = mix(0.42, 0.92, k);
+  } else if (uPiel < 2.5) { // camuflaje: cuatro tonos de monte, en manchas
+    float m = pn(p * vec3(38.0, 44.0, 24.0)) * 0.78 + b * 0.22, n = pn(p * vec3(44.0, 34.0, 30.0) + 19.0) * 0.8 + pn(p * 140.0) * 0.2;
+    vec3 t = vec3(0.150, 0.185, 0.070); t = mix(t, vec3(0.330, 0.285, 0.150), smoothstep(0.53, 0.56, m)); t = mix(t, vec3(0.062, 0.088, 0.036), smoothstep(0.55, 0.58, n)); t = mix(t, vec3(0.030, 0.026, 0.020), smoothstep(0.66, 0.69, m * 0.5 + n * 0.5 + 0.06));
+    c = t * (0.62 + 2.1 * min(l, 0.55)); pMet = 0.0; pRug = 0.66;
+  } else { // oro: metal pulido con un grabado fino en las caras
+    vec2 q = vec2(p.z * 150.0, (p.y + p.x) * 150.0); float g = abs(sin(q.x + 1.3 * sin(q.y * 0.5)) * sin(q.y + 1.3 * sin(q.x * 0.5))), zona = smoothstep(0.42, 0.56, a);
+    c = vec3(0.98, 0.60, 0.16) * (0.60 + 0.9 * min(l, 0.5)); float s = (1.0 - smoothstep(0.02, 0.10, g)) * zona; c *= 1.0 - 0.72 * s; pMet = 1.0; pRug = 0.24 + 0.16 * b + 0.3 * s;
+  }
+}
+`;
 /**
  * m: MeshStandardMaterial con normalMap, aoMap y roughnessMap. o: { trama: repeticiones; fuerza, tono; capsulas }.
  * Devuelve sus valores (uniforms); capA, capB y sol solo con cápsulas.
@@ -93,12 +118,13 @@ void main() {
 export function vestir(T, m, o, comun) {
   const M = preparar(T), u = { uTrama: { value: M.trama }, uDet: { value: new T.Vector3(o.trama, o.fuerza, o.tono) }, uBorde: comun.borde };
   if (o.capsulas) { u.uCapA = { value: Array.from({ length: CAPSULAS }, () => new T.Vector4(0, -99, 0, 0.001)) }; u.uCapB = { value: Array.from({ length: CAPSULAS }, () => new T.Vector3()) }; u.uSol = comun.sol; u.uCerca = { value: 1 }; }
+  if (o.piel) { u.uPiel = { value: 0 }; u.uPropia = { value: new T.Matrix4() }; }
   if (o.heridas) u.uHer = { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 0)) };
   if (o.lugar) Object.assign(u, { uGiro: comun.giro, uLejos: comun.lejos, uTapa: comun.tapa, uNiebla: { value: new T.Vector4(0, 0, 0, 0) }, uLuzF: { value: new T.Vector3(1, 1, 1) } });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     const cambia = (a, b) => { if (!s.fragmentShader.includes(a)) throw new Error('material: falta ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); };
-    cambia('#include <common>', '#include <common>\n' + (o.capsulas ? `#define CAPSULAS ${CAPSULAS}\n` : '') + (o.lugar ? '#define LUGAR\n' : '') + (o.heridas ? '#define HERIDAS\n' : '') + CAB);
+    cambia('#include <common>', '#include <common>\n' + (o.capsulas ? `#define CAPSULAS ${CAPSULAS}\n` : '') + (o.lugar ? '#define LUGAR\n' : '') + (o.heridas ? '#define HERIDAS\n' : '') + CAB + (o.piel ? PIEL : ''));
     cambia('#include <roughnessmap_fragment>', 'orm = texture2D(roughnessMap, vRoughnessMapUv); float roughnessFactor = roughness * orm.g;');
     cambia('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * orm.b;');
     cambia('#include <normal_fragment_maps>', `
@@ -123,6 +149,11 @@ export function vestir(T, m, o, comun) {
       #endif
       outgoingLight += (diffuseColor.rgb * 0.75 + 0.025) * uBorde * bo * (0.25 + 0.75 * esTela) * oc;
       #include <opaque_fragment>`);
+    if (o.piel) {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uPropia; varying vec3 vArma;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvArma = (uPropia * vec4(position, 1.0)).xyz;');
+      cambia('#include <map_fragment>', '#include <map_fragment>\nif (uPiel > 0.5) piel(diffuseColor.rgb);');
+      cambia('float metalnessFactor = metalness * orm.b;', 'float metalnessFactor = metalness * orm.b; if (pMet >= 0.0) { metalnessFactor = pMet; roughnessFactor = pRug; }');
+    }
     if (o.heridas) { // balazos: un hueco oscuro y mojado con sangre alrededor, pegado al cuerpo aunque se mueva
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQuieto;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQuieto = (bindMatrix * vec4(position, 1.0)).xyz;');
       cambia('#include <map_fragment>', `#include <map_fragment>
@@ -136,6 +167,6 @@ export function vestir(T, m, o, comun) {
       cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a);');
     }
   };
-  const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : ''); m.customProgramCacheKey = () => clave;
+  const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : '') + (o.piel ? 'P' : ''); m.customProgramCacheKey = () => clave;
   return u;
 }
