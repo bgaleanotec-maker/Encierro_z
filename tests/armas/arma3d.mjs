@@ -97,10 +97,10 @@ ok(!hay.has('garras'), 'las manos del zombi no se descargan fuera de Infección'
   const z = izq.t[0]; e.lado = -1; e.k = 0.55; M.dibujar(x, e); ok(izq.cierra > 0.9 && izq.t[0] > z + 0.08 && der.cierra < 0.6, 'el zarpazo cruza y cierra los dedos de esa mano');
   G.capa3d.dibujar = () => { throw new Error('x'); }; M.dibujar(x, e); ok(G.capa3d.dibujar === null, 'si el 3D falla, se apaga y el cuadro sigue'); Object.assign(G.capa3d, c3);
 }
-await seg(1, 17); rend.escalon = 2; await seg(1, 22); fase('pausa', 'si la calidad baja dos escalones, vuelve al 2D'); ok(!G.capa3d.dibujar, 'sin 3D en pausa');
+await seg(1, 17); rend.escalon = 2; await seg(1, 32); fase('pausa', 'si la calidad baja dos escalones, vuelve al 2D'); ok(!G.capa3d.dibujar, 'sin 3D en pausa');
 rend.escalon = 1; await seg(15, 17); fase('lista', 'al recuperarse, vuelve');
 J.estado = 'titulo'; await seg(30, 17); fase('espera', 'tras 30 s en el menú suelta la memoria'); ok(suelta > 0, 'soltó');
-empezar(); await seg(E.MUESTRAS, 16.7); await seg(E.MUESTRAS + E.ASIENTO, 24); fase('no', 'si va más lento que el 2D, se apaga'); ok(!G.capa3d.dibujar && suelta > 0, 'y suelta la memoria');
+empezar(); await seg(E.MUESTRAS, 16.7); await seg(E.MUESTRAS + E.ASIENTO, 34); fase('no', 'si va más lento que el 2D, se apaga'); ok(!G.capa3d.dibujar && suelta > 0, 'y suelta la memoria');
 empezar(); fase('no', 'y lo recuerda la próxima vez');
 localStorage.setItem('sv.armas3d.v1', JSON.stringify({ v: CONFIG.versionCode + 1, no: 'lento' })); empezar(); fase('espera', 'con otra versión del juego se prueba de nuevo');
 empezar(); await seg(E.MUESTRAS, 30); await seg(E.MUESTRAS + E.ASIENTO, 31); fase('lista', 'un celular limitado a 30 cuadros no la pierde: no va peor que antes');
@@ -113,10 +113,16 @@ empezar(); await seg(E.MUESTRAS, 16.7); for (let i = 0; i < 2; i++) { visor.solt
   await seg(12, 16.7); ok(hay.has('magnum') === esNativa(), 'en la app trae las demás que lleva; en la web, solo la que saque');
   empezar(); J.inv = inv('pistola', 'rifle'); await seg(E.MUESTRAS * 2 + E.ASIENTO, 16.7); llega = false; hay.delete('rifle'); J.cur = 1; await seg(3, 16.7); fase('lista', 'si una no llega, solo esa queda en 2D'); llega = true; }
 empezar(); await seg(E.MUESTRAS, 16.7); G.capa3d.dibujar = null; await seg(1, 16.7); fase('no', 'si gun.js la apagó por un error, no insiste');
+// 26 dic: el celular de Brian quedaba plano. Con la calidad baja (escalón 2 o más) las armas esperaban sin fin, y las
+// figuras, que esperan a las armas, también. Y un tirón al encender (Three compila) apagaba el 3D por un día.
+localStorage.removeItem('sv.armas3d.v1'); empezar(); rend.escalon = 3; await seg(E.MUESTRAS, 19); fase('prueba', 'con la calidad baja igual se prueba');
+await seg(2, 45); fase('prueba', 'un tirón al encender no la apaga'); await seg(E.MUESTRAS + E.ASIENTO, 21); fase('lista', 'a 48 cuadros pasa aunque la calidad esté baja'); rend.escalon = 0;
+localStorage.removeItem('sv.armas3d.v1'); empezar(); await seg(E.MUESTRAS, 16.7); await seg(E.ASIENTO, 17); await seg(E.SEGUIDOS + 1, 50); fase('no', 'si va de verdad lento varios segundos seguidos, corta la prueba antes'); localStorage.removeItem('sv.armas3d.v1');
 puede = false; ok(!empezar() && E.estado.motivo === 'equipo', 'un equipo sin capacidad ni lo intenta'); puede = true;
 ok(!empezar({ modo: 'no' }), 'el interruptor general la apaga');
 const eq = (n) => V.equipoApto({ navigator: n, WebGL2RenderingContext: 1 });
-ok(eq({ deviceMemory: 4 }) && !eq({ deviceMemory: 2 }) && !eq({ connection: { saveData: true } }) && !eq({ connection: { effectiveType: '3g' } }), 'con 2 GB, ahorro de datos o 3G no se descarga');
+ok(eq({ deviceMemory: 4 }) && eq({ deviceMemory: 2 }) && !eq({ deviceMemory: 1 }) && !eq({ connection: { saveData: true } }) && !eq({ connection: { effectiveType: '3g' } }), 'con 1 GB, ahorro de datos o 3G no se descarga; con 2 GB se prueba');
+ok(V.equipoApto({ navigator: { connection: { saveData: true } }, WebGL2RenderingContext: 1, Capacitor: { isNativePlatform: () => true } }), 'en la app el ahorro de datos no cuenta: los modelos vienen adentro');
 ok(V.esLigero({ navigator: { deviceMemory: 4 } }) && !V.esLigero({ navigator: { deviceMemory: 8 } }), 'con 4 GB usa la versión liviana');
 // ---------------------------------------------------------------- figuras: respaldo, interruptor y encendido
 {
@@ -145,15 +151,15 @@ ok(V.esLigero({ navigator: { deviceMemory: 4 } }) && !V.esLigero({ navigator: { 
   await tic(E.MUESTRAS, 16.7); es('prueba', 'miden y cargan'); ok([...hayF].join() === 'zombi', 'figuras: solo lo que pide el modo'); await tic(E.MUESTRAS + E.ASIENTO, 17); es('lista', 'si va fluido, se quedan');
   Av.capaAvatar.n = 2; await tic(2, 17); ok(hayF.has('soldado') && Fe.estado.fase === 'lista', 'figuras: si aparece un rival, se suma'); 
   { hayF.delete('soldado'); let pide = 0, suelta; const de = fig.pedir; fig.pedir = (t) => { pide++; return new Promise((res) => { suelta = () => { hayF.add(t); res(true); }; }); }; await tic(4, 17); ok(pide === 1, 'figuras: mientras llega una, no la vuelve a pedir ' + pide); suelta(); await tic(2, 17); fig.pedir = de; ok(pide === 1 && hayF.has('soldado'), 'figuras: y llega'); }
-  rend.escalon = 2; await tic(1, 17, { calidad: false }); es('pausa', 'si baja la calidad, vuelve el dibujo de siempre'); rend.escalon = 0; await tic(15, 17); es('lista', 'y al recuperarse vuelven'); ok(log[log.length - 1] < 8, 'figuras: con menos a la vez');
+  rend.escalon = 2; await tic(1, 32, { calidad: false }); es('pausa', 'si baja la calidad, vuelve el dibujo de siempre'); rend.escalon = 0; await tic(15, 17); es('lista', 'y al recuperarse vuelven'); ok(log[log.length - 1] < 8, 'figuras: con menos a la vez');
   mem = {}; await tic(1, 17); es('espera', 'si se suelta la memoria gráfica, se vuelven a cargar');
   abre('auto'); await tic(2, 16.7); es('lista', 'la próxima vez arranca sin prueba, porque ya pasó'); localStorage.removeItem('sv.figuras3d.v1');
-  abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(E.MUESTRAS + E.ASIENTO, 24); es('prueba', 'si va lento, prueba con la mitad'); ok(log[log.length - 1] === 4, 'figuras: la mitad son 4'); await tic(E.MUESTRAS + 12, 24); es('no', 'si sigue lento, queda el dibujo de siempre'); abre('auto'); es('no', 'y lo recuerda');
+  abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(E.MUESTRAS + E.ASIENTO, 34); es('prueba', 'si va lento, prueba con la mitad'); ok(log[log.length - 1] === 4, 'figuras: la mitad son 4'); await tic(E.MUESTRAS + 12, 34); es('no', 'si sigue lento, queda el dibujo de siempre'); abre('auto'); es('no', 'y lo recuerda');
   // 24 dic: pasan si el juego sigue fluido (45 cuadros o más), aunque la calidad haya bajado un escalón (cámara en muchos celulares)
   localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(E.MUESTRAS + E.ASIENTO + 2, 20, { calidad: false }); es('lista', 'a 50 cuadros pasan aunque la calidad baje'); ok(log[log.length - 1] === 8, 'figuras: y con todas');
-  localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(1, 23, { calidad: false }); ok(log[log.length - 1] === 4, 'figuras: si baja la calidad y va lento en la prueba, la mitad'); await tic(8, 23, { calidad: false }); es('prueba', 'y se espera a que se recupere'); await tic(20, 17); es('lista', 'con la mitad pasa');
-  localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(24, 24, { calidad: false }); es('no', 'si sigue lento ni con la mitad, dibujo de siempre');
-  { const g = JSON.parse(localStorage.getItem('sv.figuras3d.v1')); ok(g && g.no && g.hasta > Date.now() + 864e5, 'figuras: el «no pudo» se recuerda con fecha'); g.hasta = Date.now() - 1; localStorage.setItem('sv.figuras3d.v1', JSON.stringify(g)); abre('auto'); es('espera', 'y pasados 2 días se vuelve a probar'); delete g.hasta; localStorage.setItem('sv.figuras3d.v1', JSON.stringify(g)); abre('auto'); es('espera', 'un «no» viejo, sin fecha, también se vuelve a probar'); }
+  localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(1, 33, { calidad: false }); ok(log[log.length - 1] === 4, 'figuras: si baja la calidad y va lento en la prueba, la mitad'); await tic(8, 33, { calidad: false }); es('prueba', 'y se espera a que se recupere'); await tic(20, 17); es('lista', 'con la mitad pasa');
+  localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); await tic(E.MUESTRAS, 16.7); await tic(24, 45, { calidad: false }); es('no', 'si sigue lento ni con la mitad, dibujo de siempre');
+  { const g = JSON.parse(localStorage.getItem('sv.figuras3d.v1')); ok(g && g.no && g.hasta > Date.now() + 864e5 - 60000, 'figuras: el «no pudo» se recuerda con fecha'); g.hasta = Date.now() - 1; localStorage.setItem('sv.figuras3d.v1', JSON.stringify(g)); abre('auto'); es('espera', 'y pasados 2 días se vuelve a probar'); delete g.hasta; localStorage.setItem('sv.figuras3d.v1', JSON.stringify(g)); abre('auto'); es('espera', 'un «no» viejo, sin fecha, también se vuelve a probar'); }
   localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); await tic(E.MUESTRAS, 16.7, { calidad: false }); es('espera', 'con la calidad baja, al principio esperan'); await tic(30, 18, { calidad: false }); ok(Fe.estado.fase !== 'espera' && log[log.length - 1] === 4, `figuras: tras 30 s con la calidad baja se prueban igual, con 4 (${Fe.estado.fase})`); await tic(E.MUESTRAS + E.ASIENTO + 2, 18, { calidad: false }); es('lista', 'y si va fluido se quedan');
   localStorage.removeItem('sv.figuras3d.v1'); abre('auto'); llegan = false; await tic(E.MUESTRAS, 16.7); es('no', 'si no se pueden descargar, queda el dibujo de siempre'); llegan = true;
   abre('auto'); await tic(E.MUESTRAS, 16.7); fig.apagar(); await tic(1, 16.7); es('no', 'si fallan al dibujar, no insisten'); Fe.iniciar(M); fig.apagar();
@@ -161,8 +167,8 @@ ok(V.esLigero({ navigator: { deviceMemory: 4 } }) && !V.esLigero({ navigator: { 
   localStorage.removeItem('sv.figuras3d.v1'); visor.interno = () => mem; hayF.clear(); fig.apagar(); empezar({ figuras: fig, figurasModo: 'auto' });
   const junto = async (k, ms) => { for (let i = 0; i < k; i++) { Zb.capaZombi.n = 3; await seg(1, ms); } };
   await junto(40, 16.7); ok(E.estado.fase === 'lista' && Fe.estado.fase === 'lista', `armas y figuras en 3D (${E.estado.fase} ${Fe.estado.fase})`);
-  rend.escalon = 2; await junto(3, 22); ok(E.estado.fase === 'lista' && Fe.estado.fase === 'pausa' && !!G.capa3d.dibujar, `si va lento, se apagan las figuras y siguen las armas (${E.estado.fase} ${Fe.estado.fase})`);
-  await junto(30, 22); ok(E.estado.fase === 'pausa', 'si sigue lento sin figuras, también las armas'); Fe.iniciar(M); fig.apagar(); visor.apagar();
+  rend.escalon = 2; await junto(3, 32); ok(E.estado.fase === 'lista' && Fe.estado.fase === 'pausa' && !!G.capa3d.dibujar, `si va lento, se apagan las figuras y siguen las armas (${E.estado.fase} ${Fe.estado.fase})`);
+  await junto(30, 32); ok(E.estado.fase === 'pausa', 'si sigue lento sin figuras, también las armas'); Fe.iniciar(M); fig.apagar(); visor.apagar();
   ok(Fi.TOPE === 8 && Fi.TOPE_LIGERA === 5, 'figuras: tope de 8, y 5 con 4 GB o menos');
 }
 console.log(`${n - mal}/${n} bien`); process.exit(mal ? 1 : 0);
