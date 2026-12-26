@@ -16,6 +16,10 @@ TIPOS = {
      (CARA + 'mouth-open', .7), (CARA + 'mouth-depression', .5), (CARA + 'eyebrows-left-inner-up', .5), (CARA + 'eyebrows-right-down', .7), (CARA + 'eye-right-opened-up', .6)], semilla=8),
  'bruto': dict(formas=[G('african-male-young', .7), G('caucasian-male-old', .3), G('universal-male-young-maxmuscle-maxweight', .8), G('universal-male-old-averagemuscle-maxweight', .2), ('head/head-square', .5), ('chin/chin-width-incr', .7), ('neck/neck-scale-horiz-incr', .6), ('forehead/forehead-nubian-incr', .4),
      (CARA + 'mouth-open', .5), (CARA + 'mouth-upward-retraction', .6), (CARA + 'eyebrows-left-down', 1.), (CARA + 'eyebrows-right-down', 1.)], semilla=5),
+ # quemado: sin pelo ni labios, media cabeza en carne viva, nariz comida
+ 'quemado': dict(formas=[G('caucasian-male-young', .8), G('caucasian-male-old', .2), G('universal-male-young-averagemuscle-minweight', .7), ('head/head-fat-decr', 1.), ('head/head-rectangular', .5), *lados('cheek/*-cheek-volume-decr', 1.), *lados('cheek/*-cheek-inner-decr', 1.), *lados('cheek/*-cheek-bones-incr', .6), *lados('eyes/*-eye-push1-in', .8), *lados('eyes/*-eye-bag-incr', .5),
+     *lados('ears/*-ear-scale-decr', .9), ('nose/nose-point-up', .8), ('nose/nose-volume-decr', 1.), ('nose/nose-scale-depth-decr', .8), ('mouth/mouth-upperlip-height-decr', 1.), ('mouth/mouth-lowerlip-height-decr', 1.), ('chin/chin-width-decr', .6), ('eyebrows/eyebrows-trans-down', .6),
+     (CARA + 'mouth-open', .75), (CARA + 'mouth-upward-retraction', 1.), (CARA + 'mouth-depression-retraction', 1.), (CARA + 'mouth-parling', .8), (CARA + 'eye-left-opened-up', 1.), (CARA + 'eye-right-opened-up', .7)], semilla=12),
 }
 def garra(s):
     """Dedos torcidos, cada uno distinto. s: 1 izquierda, -1 derecha."""
@@ -108,7 +112,7 @@ def grupos_peso(o, W, us):
         vg = o.vertex_groups.new(name=h); w = W[us, j]
         for i in np.where(w > .002)[0]: vg.add([int(i)], float(w[i]), 'REPLACE')
 def pesos_de(o):
-    n = len(o.data.vertices); W = np.zeros((n, 18)); nm = {g.index: C.ORDEN.index(g.name) for g in o.vertex_groups if g.name in C.ORDEN}
+    n = len(o.data.vertices); W = np.zeros((n, len(C.ORDEN))); nm = {g.index: C.ORDEN.index(g.name) for g in o.vertex_groups if g.name in C.ORDEN}
     for v in o.data.vertices:
         for g in v.groups:
             if g.group in nm: W[v.index, nm[g.group]] = g.weight
@@ -139,6 +143,8 @@ def armar(tipo='caminante', ropa='franela', rapido=False, cabeza=None):
     pu = [C.cubo(V, f'joint-{s}-finger-{i}-4') for s in 'lr' for i in range(1, 6)]; atr(cu, 'una', np.clip(1.5 - np.min([d(q) for q in pu], 0) / .010, 0, 1))
     # carne viva: media mejilla y un mordisco en el cuello
     mej = ojR + np.array([-.006, .022, -.052]); cuello = H['cuello'] + np.array([.052, -.012, .015]); atr(cu, 'carne', np.clip(1.45 - np.minimum(d(mej) / .020, d(cuello) / .034), 0, 1))
+    if cabeza == 'quemado': # la quemadura: del cráneo a la mandíbula por un lado, con bordes rotos
+        hz = H['cabeza'][2]; k = np.clip((B[:, 0] * -1 + .035) / .05, 0, 1) * 1.1 + np.clip((B[:, 2] - hz - .13) / .05, 0, 1) * .8 + .9 * ruido3(B, 24, 7) + .5 * ruido3(B, 60, 2); cu.data.attributes['carne'].data.foreach_set('value', np.maximum(np.clip((k - .55) * 1.8, 0, 1) * (B[:, 2] > H['cuello'][2] - .02), np.clip(1.45 - d(cuello) / .034, 0, 1)).astype(np.float32))
     subdiv(cu, 1 if rapido else 2); q = co(cu); n = nor(cu); a = np.empty(len(q), np.float32); cu.data.attributes['carne'].data.foreach_get('value', a); a = np.clip(a, 0, 1); q -= n * (a * .0055 + .0016 * a * ruido3(q, 160))[:, None]
     cab = q[:, 2] > H['cuello'][2]; q += n * (.0011 * ruido3(q, 75) * cab + .0018 * ruido3(q, 22))[:, None]; pon_co(cu, q)
     bc = (bo[0], bo[1] - .01, bo[2] - .012); F_c = [(*bc, .042), (bc[0], bc[1] + .015, bc[2] - .06, .055), (*mej, .020), (*cuello, .045), (H['manoD'][0] - .03, H['manoD'][1] - .06, H['manoD'][2] - .06, .10), (H['manoI'][0] + .02, H['manoI'][1] - .08, H['manoI'][2] - .08, .07)]
@@ -156,8 +162,8 @@ def cabello(P, V, f, g, W, H, tipo, r, rapido, n_=None, ancho=1., N_=5, nombre='
     """Mechones ralos y sucios: tiras que nacen del cuero cabelludo."""
     cu = P['cuerpo']; q, n = co(cu), nor(cu); hc = q[q[:, 2] > H['cuello'][2] + .03]; top = hc[:, 2].max(); oj = C.cubo(V, 'joint-l-eye'); orej = oj[1] + .085
     linea = top - .062 + np.clip((q[:, 1] - (oj[1] + .01)) / .10, 0, 1) * -.055; ok = (q[:, 2] > linea) & (q[:, 1] > oj[1] + .018 - .0 * q[:, 2]); cand = np.where(ok)[0]; k = ruido3(q[cand], 26, 5); cand = cand[k > (-.06 if tipo != 'vieja' else -.35)]
-    marca = np.zeros(len(q)); marca[ok] = np.clip((q[ok][:, 2] - linea[ok]) / .02, 0, 1) * (1 if tipo != 'bruto' else .45); atr(cu, 'cuero', marca * np.clip(1.25 + 2.2 * ruido3(q, 26, 5), .25, 1) if tipo != 'vieja' else marca)
-    if tipo == 'bruto': return
+    marca = np.zeros(len(q)); marca[ok] = np.clip((q[ok][:, 2] - linea[ok]) / .02, 0, 1) * {'bruto': .45, 'quemado': .12}.get(tipo, 1); atr(cu, 'cuero', marca * np.clip(1.25 + 2.2 * ruido3(q, 26, 5), .25, 1) if tipo != 'vieja' else marca)
+    if tipo in ('bruto', 'quemado'): return
     VV, FF = [], []; largo_ = .055 if tipo != 'vieja' else .17
     for i in r.choices(list(cand), k=n_ or (2300 if tipo != 'vieja' else 2800)):
         p = Vector(q[i]) - Vector(n[i]) * .001; nn = Vector(n[i]); t = Vector((r.gauss(0, .35) + p.x * 3, (.35 if p.y > oj[1] + .06 else -.25) + r.gauss(0, .25), -.75)); t = (t - nn * t.dot(nn)).normalized(); L = largo_ * r.uniform(.45, 1.25); w = r.uniform(.0007, .0019) * ancho; lat = nn.cross(t).normalized() * w; k0 = len(VV); d = (nn * .55 + t).normalized(); c = p.copy()
@@ -171,17 +177,26 @@ def chaleco():
     def d(m):
         z = m.eje(m.pos(), 2); x = m.op('ABSOLUTE', m.eje(m.pos(), 0)); ci = m.op('MAXIMUM', m.rampa(m.op('ABSOLUTE', m.op('SUBTRACT', z, 1.13)), .026, .030, True), m.op('MULTIPLY', m.rampa(m.op('ABSOLUTE', m.op('SUBTRACT', x, .095)), .022, .026, True), m.op('GREATER_THAN', z, 1.13))); br = m.op('GREATER_THAN', x, .215); c = m.mezcla(ci, (.36, .085, .012), (.42, .42, .34)); return m.mezcla(br, c, (.055, .060, .070))
     return d
+def uniforme():
+    """Uniforme de soldado con el chaleco puesto: cintas, bolsillos de cargadores y hombreras."""
+    def d(m):
+        p = m.pos(); z = m.eje(p, 2); x = m.eje(p, 0); ax = m.op('ABSOLUTE', x); E = lambda a, lo, hi: m.op('MULTIPLY', m.rampa(a, lo - .002, lo + .002), m.rampa(a, hi - .002, hi + .002, True)); M_ = lambda *k: k[0] if len(k) == 1 else m.op('MULTIPLY', k[0], M_(*k[1:]))
+        g = m.ruido(6, 6, .65); tela_ = m.mezcla(m.rampa(g, .35, .65), (.060, .066, .042), (.115, .118, .080)); placa = m.op('MAXIMUM', M_(E(ax, -1, .150), E(z, .985, 1.335)), M_(E(ax, .055, .115), E(z, 1.30, 1.52))); base = m.mezcla(m.ruido(30, 5), (.022, .023, .019), (.042, .042, .034)); c = m.mezcla(placa, tela_, base)
+        fr = lambda a, paso: m.op('FRACT', m.op('DIVIDE', a, paso)); cin = M_(E(fr(z, .038), .10, .55), E(ax, -1, .145), E(z, 1.16, 1.32)); c = m.mezcla(m.op('MULTIPLY', cin, .85), c, (.085, .082, .060))
+        bol = M_(E(fr(m.op('ADD', x, .52), .080), .07, .93), E(ax, -1, .120), E(z, 1.005, 1.130)); c = m.mezcla(bol, c, m.mezcla(m.ruido(40, 5), (.052, .050, .036), (.100, .094, .068))); tapa = M_(E(fr(m.op('ADD', x, .52), .080), .07, .93), E(ax, -1, .120), E(z, 1.092, 1.100)); return m.mezcla(tapa, c, (.012, .012, .010))
+    return d
 def sudadera(c, c2):
     def d(m): x = m.op('ABSOLUTE', m.eje(m.pos(), 0)); return m.mezcla(m.rampa(m.op('ABSOLUTE', m.op('SUBTRACT', m.eje(m.pos(), 2), 1.27)), .030, .034, True), m.mezcla(m.ruido(3, 6), tuple(k * .6 for k in c), c), c2)
     return d
 FCAM = [(0, -.13, 1.30, .13), (.05, -.12, 1.12, .10), (.10, -.10, 1.40, .07), (-.08, -.10, .98, .06)]
-TONOS = dict(franela=(.30, .27, .19), oficina=(.27, .26, .20), hospital=(.29, .28, .235), bruto=(.17, .135, .095), corredor=(.23, .185, .13), obrero=(.20, .155, .105))
+TONOS = dict(franela=(.30, .27, .19), oficina=(.27, .26, .20), hospital=(.29, .28, .235), bruto=(.17, .135, .095), corredor=(.23, .185, .13), obrero=(.20, .155, .105), militar=(.25, .22, .155))
 def telas_de(ropa, H):
     fc = FCAM + [(*(H['manoD'] + np.array([.02, 0, .05])), .10)]
     if ropa in ('oficina', 'corredor'): fc = [(.06, -.12, 1.36, .10), (-.09, -.11, 1.10, .13), (.02, -.12, 1.0, .06), (.20, .05, 1.35, .08)]
+    if ropa == 'militar': fc = [(-.10, -.12, 1.33, .07), (.09, -.12, 1.02, .07), (.0, .12, 1.25, .10)]
     if ropa in ('hospital', 'obrero'): fc = [(-.04, -.12, 1.20, .12), (.10, -.10, 1.36, .06), (.0, .12, 1.25, .13)]
     fp = [(-.10, -.12, .80, .09), (.12, -.10, .55, .08), (.05, -.12, .95, .08)] if ropa in ('franela', 'bruto') else [(.10, -.12, .74, .11), (-.12, -.06, .42, .08)]
-    d = {'franela': ((abotonada(franela()),), (jean(),)), 'oficina': ((abotonada(liso_((.40, .385, .33)), (.050, .012, .016)), 900), (liso_((.040, .040, .048)), 800)), 'hospital': ((liso_((.21, .32, .30)), 800), (liso_((.21, .32, .30)), 800)), 'bruto': ((liso_((.10, .105, .075)), 500), (liso_((.075, .062, .042)), 500)), 'corredor': ((sudadera((.030, .038, .060), (.26, .26, .24)), 600), (jean((.030, .032, .038)),)), 'obrero': ((chaleco(), 500), (jean((.060, .058, .050)),))}[ropa]
+    d = {'franela': ((abotonada(franela()),), (jean(),)), 'oficina': ((abotonada(liso_((.40, .385, .33)), (.050, .012, .016)), 900), (liso_((.040, .040, .048)), 800)), 'hospital': ((liso_((.21, .32, .30)), 800), (liso_((.21, .32, .30)), 800)), 'bruto': ((liso_((.10, .105, .075)), 500), (liso_((.075, .062, .042)), 500)), 'corredor': ((sudadera((.030, .038, .060), (.26, .26, .24)), 600), (jean((.030, .032, .038)),)), 'obrero': ((chaleco(), 500), (jean((.060, .058, .050)),)), 'militar': ((uniforme(), 500), (liso_((.066, .070, .046)), 500))}[ropa]
     return tela('camisa', d[0][0], fc, *d[0][1:]), tela('pantalon', d[1][0], fp, *d[1][1:])
 def vestir(P, V, f, W, H, tipo, ropa, r, rapido):
     I = C.ORDEN.index; tg = C.grupo('helper-tights'); w = W[tg]; x = V[tg]; cu = P['cuerpo']

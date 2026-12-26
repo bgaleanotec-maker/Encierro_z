@@ -17,7 +17,8 @@ export const TOPE = 8, TOPE_LIGERA = 5;   // figuras 3D a la vez; las más lejan
 const LADO = 1024;                        // lienzo compartido, en píxeles
 const LEJOS = [230, 95];                  // px de alto: por debajo, menos triángulos
 // Qué cabeza y qué ropa le toca a cada zombi: [cabeza, pintura]. Comparten la misma malla del cuerpo.
-export const VARIOS = 7; const CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabeza', 'obrero'], ['cabezaB', ''], ['cabeza', 'oficina'], ['cabezaB', 'corredor'], ['cabeza', 'corredor']];
+export const VARIOS = 7; const CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabezaD', 'militar'], ['cabezaC', 'obrero'], ['cabezaB', ''], ['cabeza', 'oficina'], ['cabezaC', 'militar'], ['cabezaB', 'corredor'], ['cabezaD', 'obrero'], ['cabezaC', 'corredor']];
+const CORREDORES = ['cabeza', 'cabezaC', 'cabezaB', 'cabezaC'];
 // Bruto: la misma malla, engordada por zonas al cargar (metros).
 const GORDO = { pecho: 0.055, vientre: 0.080, pelvis: 0.050, brazoD: 0.052, brazoI: 0.052, antebrazoD: 0.034, antebrazoI: 0.034, manoD: 0.010, manoI: 0.010, musloD: 0.045, musloI: 0.045, piernaD: 0.026, piernaI: 0.026, cuello: 0.040, cabeza: 0.004, quijada: 0.012 };
 
@@ -37,9 +38,9 @@ export async function pedir(tipo) {
     const t = { base: g.scene, parser: g.parser, mallas: {}, pinturas: new Map(), libres: [], uso: new Map(), texturas: new Set() };
     g.scene.traverse((o) => { if (o.isSkinnedMesh) { t.mallas[o.userData.malla] = { o, geo: versiones(o), gordo: null }; for (const k of ['map', 'normalMap', 'roughnessMap']) if (o.material[k]) t.texturas.add(o.material[k]); } });
     if (tipo === 'zombi') {
-      for (const n of ['cuerpo', 'cabeza']) t.mallas[n].gordo = versiones(t.mallas[n].o, engordar(t.mallas[n].o));
+      for (const n of ['cuerpo', 'cabezaD']) t.mallas[n].gordo = versiones(t.mallas[n].o, engordar(t.mallas[n].o));
       const j = g.parser.json.materials;
-      for (let i = 0; i < j.length; i++) if (/^(pintura|cabezaB)-/.test(j[i].name)) { const m = await g.parser.getDependency('material', i); t.pinturas.set(j[i].name, m.map); t.texturas.add(m.map); }
+      for (let i = 0; i < j.length; i++) if (/^(pintura|cabeza[B-D])-/.test(j[i].name)) { const m = await g.parser.getDependency('material', i); t.pinturas.set(j[i].name, m.map); t.texturas.add(m.map); }
     }
     await Visor.achicar(t.texturas); if (Visor.interno() !== mio) return false;
     t.libres.push(copia(t));
@@ -148,11 +149,11 @@ let Q0 = null, Q1, V0, S0, P0, MV, MM, M3, V1, SO = null;
 // hacia dónde cae la sombra, en el mundo: metros por metro de alto. No gira con el celular.
 const CORRE = [0.22, -0.16];
 function vestirZombi(t, u, e, lod) {
-  const id = e.T.id, par = id === 'runner' ? [numero(e.seed) < 0.5 ? 'cabeza' : 'cabezaB', 'corredor'] : id === 'brute' ? ['cabeza', 'bruto'] : e.bata ? ['cabeza', 'hospital'] : CAMINANTES[(numero(e.seed + 3) * CAMINANTES.length) | 0];
+  const id = e.T.id, par = id === 'runner' ? [CORREDORES[(numero(e.seed) * 4) | 0], numero(e.seed + 5) < 0.3 ? 'militar' : 'corredor'] : id === 'brute' ? ['cabezaD', 'bruto'] : e.bata ? ['cabeza', 'hospital'] : CAMINANTES[(numero(e.seed + 3) * CAMINANTES.length) | 0];
   const gordo = id === 'brute', [cab, pin] = par, f = e.flash > 0 ? 0.006 : 0;
   for (const n in u.m) {
     const o = u.m[n], q = t.mallas[n]; o.visible = n === 'cuerpo' || n === cab; if (!o.visible) continue;
-    const mapa = (pin && t.pinturas.get((n === 'cabezaB' ? 'cabezaB-' : 'pintura-') + pin)) || q.o.material.map;
+    const mapa = (pin && t.pinturas.get((n.length > 6 && n !== 'cuerpo' ? n + '-' : 'pintura-') + pin)) || q.o.material.map;
     if (o.material.map !== mapa) o.material.map = mapa;
     if (o.cap && o.cap.uHer) for (let i = 0; i < 4; i++) { const h = e.her && e.her[i], v = o.cap.uHer.value[i]; if (h) v.set(h[0] * (gordo ? 1.25 : 1), h[1], h[2] * (gordo ? 1.5 : 1), h[3]); else v.w = 0; }
     o.geometry = (gordo && q.gordo ? q.gordo : q.geo)[Math.min(lod, q.geo.length - 1)]; o.material.emissive.setRGB(f, f * 0.5, f * 0.4);
@@ -188,7 +189,12 @@ function posarSoldado(u, f) {
   const k = 1 - Math.exp(-dt * 8), v = Math.hypot(o.vx || 0, o.vz || 0);
   e.vx += ((o.vx || 0) - e.vx) * k; e.vz += ((o.vz || 0) - e.vz) * k; e.mov += (Math.min(1, v / 1.2) - e.mov) * k;
   const g = Math.sin(e.golpe * Math.PI) * e.golpe;
-  Poses.posarSoldado(u.z, { t: o.t + (f.wx || 0), paso: o.paso || 0, vx: e.vx, vz: e.vz, mov: e.mov, retro: e.retro, golpe: g, golpeLado: e.gl, muerto: o.muerto, tm: o.tm, lado: o.lado || 1, nace: Poses.suave(e.nace) });
+  // cada combatiente se para a su manera; baja el rifle al correr o al vigilar y lo sube para disparar o si le pegan
+  if (e.v === undefined || e.quien !== o.nombre) { let h = 7; for (const c of String(o.nombre || o.color || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; e.quien = o.nombre; e.v = h % 4; e.bajo = 0; e.apunta = 1.5; }
+  e.apunta = o.flash || e.golpe > 0.1 ? 1.8 : Math.max(0, e.apunta - dt);
+  const quiere = e.apunta > 0 || o.muerto ? 0 : e.mov > 0.35 ? 1 : e.v & 1 ? 0.9 : 0;
+  e.bajo += (quiere - e.bajo) * (1 - Math.exp(-dt * (quiere < e.bajo ? 16 : 4.5)));
+  Poses.posarSoldado(u.z, { t: o.t + (f.wx || 0), paso: o.paso || 0, vx: e.vx, vz: e.vz, mov: e.mov, retro: e.retro, golpe: g, golpeLado: e.gl, muerto: o.muerto, tm: o.tm, lado: o.lado || 1, nace: Poses.suave(e.nace), v: e.v, bajo: o.flash ? 0 : e.bajo, mira: Math.sin(o.t * 0.7 + e.v * 1.9) * Math.max(0, Math.sin(o.t * 0.23 + e.v)) });
 }
 function ubicarSoldado(u, f) {
   const o = f.o3; S0.setScalar(0.99); P0.set(f.wx, -OJO, -f.wz); const fr = Math.atan2(f.wx, -f.wz) - (o.rel || 0);
