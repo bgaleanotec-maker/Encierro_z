@@ -409,3 +409,6 @@ body.perm-abierta #pTutorial { visibility: hidden; }
 /* Ajustes del menú: fondo sólido y encima del resto, para que no se lean las tarjetas ni la versión a través. */
 .ajustes { z-index: 3; }
 .ajustes[open] .ajustes-cuerpo { background: #0c0e11; box-shadow: 0 12px 36px rgba(0,0,0,.55); }
+
+/* Versión y estado del 3D al final de Ajustes (para leerlo o fotografiarlo si algo se ve raro) */
+.ajustes-info { margin: 8px 0 4px; font-size: 12px; line-height: 1.4; color: var(--suave); text-align: left; user-select: text; -webkit-user-select: text; }

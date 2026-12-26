@@ -23,6 +23,7 @@ import * as Visor from './visor.js';
 import * as Fig from './encender-figuras.js';
 import { capaZombi } from '../enemies.js';
 import { capaAvatar } from '../avatares.js';
+import { t } from '../i18n.js';
 
 // 'auto' = si el celular puede · 'no' = nunca (interruptor general). En la web, ?armas3d=no | si (si: sin prueba de fluidez).
 // Ajustes > Calidad: Alta = siempre en 3D, sin prueba; Ahorro de batería = como siempre (la prueba decide).
@@ -157,4 +158,17 @@ export function iniciarArmas3d(o = {}) {
   if (reloj && reloj.unref) reloj.unref();
   if (globalThis.addEventListener) globalThis.addEventListener('pagehide', () => { if (estado.fase !== 'no') { turno++; Fig.cerrar(); V.soltarTodo(); ir('espera'); } }); // ar.html abre su propio WebGL
   return true;
+}
+
+/**
+ * Lo que Ajustes muestra del 3D, en palabras: «Armas en 3D: encendido · Zombis en 3D: apagado, el celular iba lento…».
+ * Sirve para que el jugador (o quien le ayuda) vea de una vez si el 3D está y, si no, por qué.
+ */
+export function resumen() {
+  const de = (f, m) => {
+    if (f !== 'no') return t('info3d.' + f);
+    const k = 'info3d.no.' + (m || 'error'), x = t(k);
+    return x === k ? t('info3d.no.error') : x;
+  };
+  return t('info3d.armas', { e: de(estado.fase, estado.motivo) }) + ' · ' + t('info3d.figuras', { e: de(Fig.estado.fase, Fig.estado.motivo) });
 }
