@@ -18,7 +18,7 @@ const malos = [null, undefined, '', 'hola', '<html>', '[]', [], {}, { versionMin
 ok(malos.every((m) => V.leerMinima(m) === null), `${malos.length} respuestas dañadas se ignoran (también exigir una versión que no existe)`);
 ok(V.leerMinima('{"versionCode":9,"versionMinima":5}') === 5, 'acepta el texto si el servidor no dice que es JSON');
 
-const nuevo = { status: 200, data: { versionCode: 7, version: '1.2.0', versionMinima: 7, url: 'https://malo.example/app.apk', playStoreUrl: 'https://malo.example' } };
+const nuevo = { status: 200, data: { versionCode: 99, version: '9.9.0', versionMinima: 99, url: 'https://malo.example/app.apk', playStoreUrl: 'https://malo.example' } };
 respuesta = () => nuevo; CONFIG.playStoreUrl = '';
 ok(await V.revisarVersion() === false && !V._capa(), 'sin dirección de Google Play en la app no bloquea');
 CONFIG.playStoreUrl = PLAY;
@@ -32,8 +32,8 @@ const ll = M.llamadas.filter((x) => x.p === 'CapacitorHttp').pop();
 ok(ll.m === 'request' && ll.x.url === CONFIG.webUrl + '/version.json' && ll.x.connectTimeout <= 4000 && ll.x.readTimeout <= 4000, `pide ${ll.x.url} con el HTTP nativo y tiempo límite`);
 
 respuesta = () => { throw new Error('sin internet'); };
-ok(await V.revisarVersion() === true && V.minimaGuardada() === 7, 'sin internet vale lo último que se supo');
-respuesta = () => ({ status: 200, data: { versionCode: 7, versionMinima: 1 } });
+ok(await V.revisarVersion() === true && V.minimaGuardada() === 99, 'sin internet vale lo último que se supo');
+respuesta = () => ({ status: 200, data: { versionCode: 99, versionMinima: 1 } });
 ok(await V.revisarVersion() === false && V._capa().hidden, 'si el sitio baja el mínimo, se desbloquea');
 for (const [n, r] of [['error 404', () => ({ status: 404, data: 'x' })], ['error 500', () => ({ status: 500, data: nuevo.data })], ['página HTML', () => ({ status: 200, data: '<html>' })], ['sin red', () => Promise.reject(new Error('UnknownHost'))]]) {
   respuesta = r; ok(await V.revisarVersion() === false, `${n}: se juega normal`);
