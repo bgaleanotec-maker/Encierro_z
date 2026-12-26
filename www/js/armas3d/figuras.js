@@ -174,7 +174,7 @@ function ubicarZombi(u, e) {
 const BLANCO = 0.12;
 function vestirSoldado(t, u, f, lod) {
   const o = f.o3; for (const n in u.m) { const m = u.m[n]; m.geometry = t.mallas[n].geo[Math.min(lod, t.mallas[n].geo.length - 1)]; }
-  u.m.cuerpo.material.color.setScalar(1 + 4 * I.luz.falta());
+  u.m.cuerpo.material.color.setScalar(0.65 + 1.8 * I.luz.falta());
   if (u.color !== o.color) { // el color del equipo, un poco más claro y con algo de luz propia para que se lea en la oscuridad
     u.color = o.color; const c = u.m.equipo.material.color.set(o.color); c.r += (1 - c.r) * BLANCO; c.g += (1 - c.g) * BLANCO; c.b += (1 - c.b) * BLANCO; u.m.equipo.material.emissive.copy(c).multiplyScalar(0.35);
   }
