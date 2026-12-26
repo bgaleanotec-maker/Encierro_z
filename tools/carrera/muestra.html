@@ -5,7 +5,7 @@
 const ver = new URLSearchParams(location.search).get('ver') || 'menu', raiz = new URL('../../www/', location.href).href;
 const mes = new Date().toISOString().slice(0, 7), ant = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 7), ant2 = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 7);
 localStorage.setItem('sv.ajustes.v1', JSON.stringify({ tutorialVisto: true, avisoLuz: true, nombre: 'Ana' }));
-localStorage.setItem('sv.origen.v1', JSON.stringify('app'));
+localStorage.removeItem('sv.salaAbierta.v1'); // la sala de mentira no se intenta recuperar
 const { misionesDe } = await import(raiz + 'js/carrera/calculo.js');
 const prog = {}; misionesDe(mes).forEach((m, i) => { prog[m.id] = i < (ver === 'medalla' ? 5 : 6) ? m.n : Math.floor(m.n * [0.6, 0.4, 0.8, 0, 0.3, 0.5][i % 6]); });
 localStorage.setItem('sv.carrera.v1', JSON.stringify({ m: ver === 'fin' ? 1150 : 2340, mes, prog, medallas: { [ant2]: 1, [ant]: 3, [mes]: ver === 'medalla' ? 1 : 2 }, luce: ant, ultima: new Date().toISOString().slice(0, 10), cumplidas: 21 }));

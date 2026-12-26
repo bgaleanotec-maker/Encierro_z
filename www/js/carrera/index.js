@@ -100,7 +100,7 @@ function filaMision(m, v) {
 }
 
 // ---------------------------------------------------------------- pantalla «Tu carrera»
-let capa = null, caja = null, alVerTienda = null, alCambiar = null, volverA = null;
+let capa = null, caja = null, alVerTienda = null, alCambiar = null, volverA = null, abrioEn = 0;
 export function abierta() { return !!capa && !capa.hidden; }
 
 function plegadas(id, clave, lista, prog) {
@@ -151,13 +151,14 @@ export function abrir() {
     document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && abierta()) cerrar(); });
     document.body.appendChild(capa);
   }
-  volverA = document.activeElement;
+  volverA = document.activeElement; abrioEn = Date.now();
   capa.hidden = false; pintar(); caja.scrollTop = 0;
   const x = capa.querySelector('.tnd-x'); if (x && x.focus) x.focus({ preventScroll: true });
 }
 export function cerrar() { if (capa) capa.hidden = true; if (volverA && volverA.focus) try { volverA.focus({ preventScroll: true }); } catch (e) { /* nada */ } }
 
 function alClic(ev) {
+  if (Date.now() - abrioEn < 350) return; // el segundo toque de un doble toque no la cierra ni abre otra cosa
   if (ev.target === capa) { cerrar(); return; }
   const b = ev.target.closest ? ev.target.closest('[data-carr],[data-luce]') : null;
   if (!b) return;
