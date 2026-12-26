@@ -2,10 +2,10 @@
 // del mismo soldado, de pie, caminando, golpeado y cayendo, en vez del muñeco dibujado. Solo cambia cómo se ve: dónde
 // está y dónde se le puede dar lo sigue diciendo avatares.js. Las fotos se hacen con tools/guerra/fotos-combate.mjs.
 import { capaAvatar } from '../avatares.js';
-import { tinte } from '../armas3d/fotos.js';
+import { tinte, alumbrar } from '../armas3d/fotos.js';
 
 const BASE = 'modelos/fotos/', GOLPE = 0.2, CABEN = 32; // s que dura el gesto al recibir un tiro; cuadros ya coloreados que se guardan
-const NOCHE = { k: 'noche', css: 'rgba(10,14,22,0.30)' }; // sin WebGL no se sabe la luz del lugar: todos son de noche
+const NOCHE = '0.7,0.72,0.78'; // sin WebGL no se sabe la luz del lugar: todos son de noche
 let D = null, hoja = null, marca = null, pide = null; const hechos = new Map(), B = { x: 0, y: 0, s: 0 };
 /** Trae las fotos (una vez) y las deja puestas. op: { imagen(url), texto(url) } para las pruebas sin navegador. */
 export function cargar(op = {}) {
@@ -23,13 +23,13 @@ export function cargar(op = {}) {
 
 /** Un cuadro de la hoja con el color del equipo y la luz del lugar. */
 function vestido(x, y, w, h, color) {
-  const l = tinte() || NOCHE, k = x + ',' + y + color + l.k; let c = hechos.get(k);
+  const l = tinte() || NOCHE, k = x + ',' + y + color + l; let c = hechos.get(k);
   if (c) { hechos.delete(k); hechos.set(k, c); return c; } // el usado de último se queda
   if (hechos.size >= CABEN) { const v = hechos.keys().next().value; c = hechos.get(v); hechos.delete(v); } else c = document.createElement('canvas');
   c.width = w; c.height = h; const g = c.getContext('2d'), m = marca.width / hoja.width;
   g.drawImage(marca, x * m, y * m, w * m, h * m, 0, 0, w, h); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, w, h);
   g.globalCompositeOperation = 'lighter'; g.drawImage(hoja, x, y, w, h, 0, 0, w, h);
-  g.globalCompositeOperation = 'source-atop'; g.fillStyle = l.css; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  alumbrar(g, l.split(',').map(Number), w, h); g.globalCompositeOperation = 'source-over';
   hechos.set(k, c); return c;
 }
 /** El lado que mejor calza con su rumbo. Cambia solo si el otro calza claramente mejor: así no parpadea entre dos. */
