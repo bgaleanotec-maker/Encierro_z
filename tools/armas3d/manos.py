@@ -78,7 +78,7 @@ class Dist:
     def __call__(self, p): return map_coordinates(self.g, ((p - self.lo) / PASO).T, order=1, mode='nearest')
 
 
-def cerrar(m, D, meta, x0, libre=(), pasos=60, pulgar=None):
+def cerrar(m, D, meta, x0, libre=(), pasos=60, pulgar=None, techo=None):
     """Acomoda la mano: no se mete en el arma, las yemas y la palma la tocan, y queda cerca de una pose cómoda. meta: [(vértices, punto, peso)]."""
     sub = np.unique(np.concatenate([np.arange(0, len(m.v), 3)] + [y[::2] for y in m.yema])); pen = np.isin(sub, np.where(m.v[:, 0] > -.01)[0])
     yem = [np.searchsorted(sub, y[::2]) for y in m.yema]; pal = np.searchsorted(sub, np.intersect1d(sub, m.palma)); met = [(np.unique(np.searchsorted(sub, np.intersect1d(sub, a))), np.array(p), w) for a, p, w in meta]
@@ -88,6 +88,7 @@ def cerrar(m, D, meta, x0, libre=(), pasos=60, pulgar=None):
     if pulgar: com[6:11] = pulgar; pes[6:11] = .6, .6, 1.2, 1., 1.; hi[8] = 1.6      # el pulgar da la vuelta y apoya toda la yema, como quien agarra
     def res(x):
         V, R, T = m.malla(x, sub); d = D(V); r = [np.minimum(d[pen] + .0006, 0) * 420]
+        if techo is not None: r.append(np.minimum(techo - V[:, 1], 0) * 260)                # la mano no tapa la línea de mira
         for j, y in enumerate(yem):
             if len(y) and j not in libre: r.append([np.sort(d[y])[:max(3, len(y) // 5)].mean() * (190 if j % 3 else 80)])
         if pulgar: r.append(d[yem[2]] * 420 / len(yem[2]) ** .5); r.append(d[yem[1]] * 160 / len(yem[1]) ** .5)
@@ -147,7 +148,7 @@ def main():
         if 'fija' in c: poses[n] = [0] * 6 + list(c['fija'])
         elif n in solo or n not in poses:
             print(n); x0 = np.array([0] * 6 + [.25, .45, .2, .35, .35] + [.05, .75, .9, .5] + [0, .85, 1., .55] + [-.04, .9, 1., .55] + [-.10, .95, .95, .5]); x0[6:] = np.where(np.isnan(q := np.array(c.get('pose', [np.nan] * 21), float)), x0[6:], q)
-            x = cerrar(m, D, [(m.yema[j - 1], q, w) for j, q, w in c.get('meta', ())], x0, [j - 1 for j in c.get('libre', ())], pulgar=c.get('pulgar')); poses[n] = x.tolist()
+            x = cerrar(m, D, [(m.yema[j - 1], q, w) for j, q, w in c.get('meta', ())], x0, [j - 1 for j in c.get('libre', ())], pulgar=c.get('pulgar'), techo=c.get('techo')); poses[n] = x.tolist()
         x = np.array(poses[n]); V, N = m.malla(x, nor=True); R, W = m.poner(x); W = R[0] @ m.h[0] + W[0]
         # el relieve grueso del guante también está en la silueta; la luz la pone la textura
         hechas[n] = (V, N); r = base + '/relieve.npy'; V = V + N * np.load(r)[:, None] if os.path.exists(r) else V
