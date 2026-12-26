@@ -31,7 +31,7 @@ function nueva(k, x, y, z, vida, tam) {
 export function sangre(x, y, z, n, nx, nz, cabeza) {
   const k = cabeza ? 1.5 : 1;
   for (let i = 0; i < n; i++) {
-    const p = nueva(GOTA, x, y, z, 0.35 + Math.random() * 0.45, 0.012 + Math.random() * 0.022);
+    const p = nueva(GOTA, x, y, z, 0.35 + Math.random() * 0.45, 0.0018 + 0.0065 * Math.random() ** 3);
     const sp = (1 + Math.random() * 2.6) * k;
     p.vx = nx * sp * 0.7 + (Math.random() - 0.5) * 2.4 * k;
     p.vz = nz * sp * 0.7 + (Math.random() - 0.5) * 2.4 * k;
@@ -39,7 +39,7 @@ export function sangre(x, y, z, n, nx, nz, cabeza) {
   }
   const nn = cabeza ? 4 : 2;
   for (let i = 0; i < nn; i++) {
-    const p = nueva(NIEBLA, x + (Math.random() - 0.5) * 0.1, y + (Math.random() - 0.5) * 0.1, z, 0.3 + Math.random() * 0.25, (0.14 + Math.random() * 0.1) * k);
+    const p = nueva(NIEBLA, x + (Math.random() - 0.5) * 0.1, y + (Math.random() - 0.5) * 0.1, z, 0.22 + Math.random() * 0.2, (0.10 + Math.random() * 0.09) * k);
     p.vx = nx * 0.6 + (Math.random() - 0.5) * 0.5; p.vz = nz * 0.6 + (Math.random() - 0.5) * 0.5; p.vy = 0.2 + Math.random() * 0.3;
   }
 }
@@ -110,10 +110,22 @@ function sprite(r, g, b, a0) {
   x.fillStyle = rg; x.fillRect(0, 0, 64, 64);
   return c;
 }
+// Salpicadura: un centro roto, gotas que salen disparadas unidas por hilos y una bruma fina. Tres distintas.
+function salpicon(semilla) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); let s = semilla; const az = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const rg = x.createRadialGradient(64, 64, 0, 64, 64, 60); rg.addColorStop(0, 'rgba(74,6,7,0.75)'); rg.addColorStop(0.4, 'rgba(62,5,6,0.28)'); rg.addColorStop(1, 'rgba(50,4,5,0)'); x.fillStyle = rg; x.fillRect(0, 0, 128, 128);
+  x.lineCap = 'round';
+  for (let i = 0; i < 90; i++) {
+    const a = az() * 6.2832, l = 6 + 54 * az() ** 1.6, r = (0.5 + 2.6 * az() ** 3) * (1.2 - l / 70), v = 52 + az() * 46, t = 0.35 + 0.6 * az(), X = 64 + Math.cos(a) * l, Y = 64 + Math.sin(a) * l;
+    x.fillStyle = x.strokeStyle = `rgba(${v | 0},${4 + az() * 6 | 0},${5 + az() * 6 | 0},${t})`; x.beginPath(); x.ellipse(X, Y, r * (1 + az() * 1.8), r, a, 0, 6.2832); x.fill();
+    if (az() < 0.35) { x.lineWidth = Math.max(0.4, r * 0.5); x.beginPath(); x.moveTo(X, Y); x.lineTo(64 + Math.cos(a + 0.05) * l * 0.55, 64 + Math.sin(a + 0.05) * l * 0.55); x.stroke(); }
+  }
+  return c;
+}
 /** La memoria gráfica pudo perderse (segundo plano): se rehacen los dibujos guardados. */
 export function rehacerDibujos() { sprNiebla = sprPolvo = sprVineta = sprFuego = sprHumo = sprEscudo = null; }
 function sprites() {
-  sprNiebla = sprite(120, 8, 12, 0.9);
+  sprNiebla = [salpicon(11), salpicon(37), salpicon(91)];
   sprPolvo = sprite(120, 112, 98, 0.75);
   sprFuego = sprite(255, 150, 50, 1);
   sprHumo = sprite(34, 32, 30, 0.85);
@@ -147,12 +159,12 @@ export function dibujarFx(ctx) {
       ctx.drawImage(sprHumo, tmp.x - r, tmp.y - r, r * 2, r * 2);
     } else if (p.k === NIEBLA || p.k === POLVO) {
       const r = Math.max(2, p.tam * tmp.s);
-      ctx.globalAlpha = (p.k === NIEBLA ? 0.55 : 0.4) * k;
-      ctx.drawImage(p.k === NIEBLA ? sprNiebla : sprPolvo, tmp.x - r, tmp.y - r, r * 2, r * 2);
+      ctx.globalAlpha = p.k === NIEBLA ? Math.min(1, k * 1.5) : 0.4 * k;
+      ctx.drawImage(p.k === NIEBLA ? sprNiebla[(p.c * 3) | 0] : sprPolvo, tmp.x - r, tmp.y - r, r * 2, r * 2);
     } else if (p.k === GOTA) {
-      const r = Math.max(1.1, p.tam * tmp.s);
+      const r = Math.max(0.6, p.tam * tmp.s);
       ctx.globalAlpha = Math.min(1, k * 1.6);
-      const col = p.c < 0.5 ? '#6a070b' : '#8c0d12';
+      const col = p.c < 0.5 ? '#3f0506' : '#5e080a';
       if (proyectar(p.x - p.vx * 0.025, p.y - p.vy * 0.025, p.z - p.vz * 0.025, tmp2, 0.3)) {
         ctx.strokeStyle = col; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(tmp2.x, tmp2.y); ctx.lineTo(tmp.x, tmp.y); ctx.stroke();

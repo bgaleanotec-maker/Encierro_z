@@ -294,7 +294,7 @@ function pistola() {
   P.push(caja(-0.0017, 0.0017, top - 0.001, 0.0018, 0.177, 0.1835, M.negro, { r: 0.0007, rb: 0, g: G_CORR, decals: [punto([0, -0.0001, 0.1769], [0, 0, -1], 0.00135, '#ff7a1a', true)] }));
   return {
     partes: P, boca: [0, -0.019, 0.192], puerto: [0.006, top, 0.085], pivote: [0, -0.07, 0.0],
-    cadera: [0.088, -0.03, 0.38], ads: [0, 0, 0.36], giro: -0.22, casquillo: 'p9',
+    cadera: [0.080, -0.036, 0.310], ads: [0, 0, 0.36], giro: -0.22, casquillo: 'p9',
     retro: { p: 3.6, z: 0.42, y: 0.06, r: 1.4 }, resorte: { k: 300, c: 21, lado: 0.25 }, flash: 1, mira: 'hierro',
   };
 }
@@ -327,7 +327,7 @@ function escopeta() {
   P.push(elipsoide([0, 0.0003, 0.708], [1, 0, 0], [0, 1, 0], 0.0026, 0.0026, 0.0026, M.laton, { ns: 4, n: 10 }));
   return {
     partes: P, boca: [0, -0.0105, 0.725], puerto: [0.015, -0.02, 0.12], pivote: [0, -0.06, -0.04],
-    cadera: [0.092, -0.06, 0.38], ads: [0, 0, 0.44], giro: -0.08, casquillo: 'esc',
+    cadera: [0.088, -0.062, 0.325], ads: [0, 0, 0.44], giro: -0.08, casquillo: 'esc',
     retro: { p: 6, z: 0.95, y: 0.1, r: 2.2 }, resorte: { k: 170, c: 17, lado: 0.4 }, flash: 1.7, mira: 'bola',
   };
 }
@@ -367,7 +367,7 @@ function rifle() {
   P.push(caja(0.016, 0.0215, -0.0045, 0.0045, 0.1, 0.125, M.pavon, { r: 0.002 }));
   return {
     partes: P, boca: [0, -0.036, 0.63], puerto: [0.0125, -0.036, 0.1], pivote: [0, -0.08, -0.02],
-    cadera: [0.105, -0.044, 0.42], ads: [0, 0, 0.3], giro: -0.06, casquillo: 'r556',
+    cadera: [0.098, -0.050, 0.350], ads: [0, 0, 0.3], giro: -0.06, casquillo: 'r556',
     retro: { p: 1.5, z: 0.36, y: 0.04, r: 1.0 }, resorte: { k: 340, c: 24, lado: 0.9, sube: 0.011 }, flash: 1.15, mira: 'punto', tuboMira: { z0: 0.075, z1: 0.16, r: 0.0142 },
   };
 }
@@ -419,7 +419,7 @@ function magnum() {
   P.push(...mano.palma, ...mano.frente);
   return {
     partes: P, boca: [0, -0.0125, 0.314], puerto: [0, -0.026, 0.04], pivote: [0, -0.07, -0.01],
-    cadera: [0.088, -0.035, 0.38], ads: [0, 0, 0.34], giro: -0.2, casquillo: null,
+    cadera: [0.080, -0.040, 0.310], ads: [0, 0, 0.34], giro: -0.2, casquillo: null,
     retro: { p: 8.8, z: 0.9, y: 0.16, r: 3 }, resorte: { k: 190, c: 15, lado: 0.5 }, flash: 1.9, mira: 'hierro',
   };
 }
@@ -948,20 +948,13 @@ function sprites() {
     const c = document.createElement('canvas');
     c.width = c.height = 256;
     const x = c.getContext('2d');
-    const r1 = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-    r1.addColorStop(0, 'rgba(255,255,240,1)'); r1.addColorStop(0.15, 'rgba(255,236,170,1)');
-    r1.addColorStop(0.42, 'rgba(255,160,50,0.85)'); r1.addColorStop(0.8, 'rgba(255,90,10,0.25)'); r1.addColorStop(1, 'rgba(255,60,0,0)');
-    x.fillStyle = r1;
-    const puntas = 5 + v;
-    x.beginPath();
-    for (let i = 0; i < puntas * 2; i++) {
-      const a = (i / (puntas * 2)) * Math.PI * 2 + v * 0.3;
-      const r = i % 2 ? 22 + ((i * 7 + v * 3) % 5) * 4 : 70 + ((i * 13 + v * 11) % 7) * 8;
-      x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r);
-    }
-    x.closePath(); x.fill();
-    x.globalCompositeOperation = 'lighter';
-    x.beginPath(); x.arc(128, 128, 38, 0, 6.2832); x.fill();
+    // gas encendido: lenguas suaves de distinto largo, nudos de fuego y un centro blanco; sin puntas de estrella
+    let z = v * 97 + 13; const az = () => (z = (z * 16807) % 2147483647) / 2147483647;
+    const lengua = (an, l, g, c0, al) => { x.save(); x.translate(128, 128); x.rotate(an); x.translate(l * 0.42, 0); x.scale(l * 0.58, g); const r = x.createRadialGradient(-0.35, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(${c0},${al})`); r.addColorStop(0.45, `rgba(${c0},${al * 0.42})`); r.addColorStop(1, `rgba(${c0},0)`); x.fillStyle = r; x.beginPath(); x.arc(0, 0, 1, 0, 6.2832); x.fill(); x.restore(); };
+    x.globalCompositeOperation = 'lighter'; const n = 5 + v;
+    for (let i = 0; i < n; i++) { const an = (i + 0.7 * (az() - 0.5)) / n * 6.2832 + v, l = 62 + 62 * az(); lengua(an, l, 9 + 13 * az(), '255,96,18', 0.55); lengua(an + 0.05, l * 0.72, 5 + 7 * az(), '255,178,72', 0.8); }
+    for (let i = 0; i < 26; i++) { const an = az() * 6.2832, d = 10 + 62 * az() ** 1.5, q = 4 + 12 * az(), r = x.createRadialGradient(128 + Math.cos(an) * d, 128 + Math.sin(an) * d, 0, 128 + Math.cos(an) * d, 128 + Math.sin(an) * d, q); r.addColorStop(0, `rgba(255,${120 + az() * 90 | 0},50,0.32)`); r.addColorStop(1, 'rgba(255,90,10,0)'); x.fillStyle = r; x.fillRect(0, 0, 256, 256); }
+    const r1 = x.createRadialGradient(128, 128, 0, 128, 128, 46); r1.addColorStop(0, 'rgba(255,252,238,1)'); r1.addColorStop(0.35, 'rgba(255,226,160,0.75)'); r1.addColorStop(1, 'rgba(255,150,50,0)'); x.fillStyle = r1; x.fillRect(0, 0, 256, 256);
     estrella.push(c);
   }
 }
