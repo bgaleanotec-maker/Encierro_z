@@ -15,6 +15,7 @@ import * as S from '../audio.js';
 import * as Cb from '../combate.js';
 import * as Av from '../avatares.js';
 import * as Duelo from './duelo.js';
+import { cargar as cargarFotos } from '../guerra/foto-rival.js';
 import { cub, reponer as reponerBarricada } from '../cubrirse.js';
 import { danoDesde, textoFlotante, marcaImpacto, sangre } from '../fx.js';
 import { vibrar, settings } from '../settings.js';
@@ -62,6 +63,7 @@ export function grabar() { empezar('graba', null); }
 export function jugar(reto) { empezar('juega', reto); }
 
 function empezar(papel, reto) {
+  cargarFotos(); // el rival, si el celular no puede con el 3D
   nuevaPartida(false);
   G.red = null; G.modo = modo;
   armasPara('guerra');

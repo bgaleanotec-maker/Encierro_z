@@ -23,11 +23,13 @@ export function poner() { if (armas && !capa3d.dibujar) Object.assign(capa3d, ar
 /** ¿El arma que se ve es una foto? */
 export function puestas() { return !!armas && capa3d.dibujar === arma.dibujar; }
 /** Color del lugar sobre las fotos (null = el de siempre). c: [r, g, b] de 0 a 1. */
+export function tinte() { return tono ? { k: tono, css: velo(tono.split(',').map(Number)) } : null; }
+const velo = (c) => { const n = Math.min(...c); return `rgba(${c.map((v) => Math.round(255 * Math.min(1, (v - n) / (1.02 - n)))).join()},${(1 - n).toFixed(2)})`; };
 export function tenir(c) {
   const k = c ? c.map((v) => Math.round(v * 20) / 20).join() : ''; if (k === tono || !D) return; tono = k; version++;
   const uno = (im) => {
     if (!c) return im; const l = document.createElement('canvas'); l.width = im.width; l.height = im.height; const g = l.getContext('2d'); g.drawImage(im, 0, 0);
-g.globalCompositeOperation = 'source-atop'; const n = Math.min(...c); g.fillStyle = `rgba(${c.map((v) => Math.round(255 * Math.min(1, (v - n) / (1.02 - n)))).join()},${(1 - n).toFixed(2)})`; g.fillRect(0, 0, l.width, l.height); return l;
+g.globalCompositeOperation = 'source-atop'; g.fillStyle = velo(c); g.fillRect(0, 0, l.width, l.height); return l;
   };
   try { hojaT = uno(hoja); armasT = uno(armas); } catch (e) { hojaT = hoja; armasT = armas; }
 }
