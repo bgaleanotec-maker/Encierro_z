@@ -7,7 +7,7 @@
 // «Quitar animaciones» puesto en el celular todo sale quieto.
 import { t } from '../i18n.js';
 import { cam, OJO } from '../world.js';
-import { maquetar } from '../avatares.js';
+import { maquetar, capaAvatar } from '../avatares.js';
 import { salidaAmbiente } from '../audio.js';
 import { vibrar } from '../settings.js';
 import { PRESENTA, CUENTA } from '../modos/duelo.js';
@@ -70,6 +70,30 @@ function repartir() {
   const filas = S.info.equipos ? [l.filter((j) => j.equipo === 0), l.filter((j) => j.equipo === 1)] : [yo.concat(otros)];
   if (S.info.equipos) filas.forEach((f, e) => f.forEach((j, i) => S.av.push(figura(j, (e ? 1 : -1) * (0.09 + 0.085 * (i % 2) + 0.02 * i), 3.4 + 0.75 * i, e ? 0.4 : -0.4))));
   else { S.av.push(figura(yo[0], 0, 2.9, 0)); otros.forEach((j, i) => { const lado = i % 2 ? 1 : -1, n = i >> 1; S.av.push(figura(j, lado * (0.125 + 0.055 * n), 4.2 + 0.85 * n, lado * 0.25)); }); }
+}
+
+// Sin 3D (el celular no puede o todavía carga): fotos del mismo soldado, no el dibujo plano. Una hoja con tres poses:
+// mirando a la derecha, a la izquierda y de frente (tools/guerra/fotos-soldado.mjs).
+const HOJA = { w: 496, h: 804, cx: 248, pies: 683.8, m: 391.7 };
+let hoja = null, pide = null; const tenidas = new Map();
+/** Trae las fotos (una vez). La pide la sala de espera. leer: para las pruebas sin navegador. */
+export function traerFotos(leer) {
+  return pide || (pide = (async () => { try { if (leer) hoja = await leer('modelos/fotos/soldados.webp'); else { const i = new Image(); i.src = 'modelos/fotos/soldados.webp'; await i.decode(); hoja = i; } } catch (e) { pide = null; } return hoja; })());
+}
+function tenida(pose, color) { // con la luz del color del jugador de un lado
+  const k = pose + color; let l = tenidas.get(k); if (l) return l;
+  l = document.createElement('canvas'); l.width = HOJA.w; l.height = HOJA.h; const g = l.getContext('2d'); g.drawImage(hoja, pose * HOJA.w, 0, HOJA.w, HOJA.h, 0, 0, HOJA.w, HOJA.h);
+  g.globalCompositeOperation = 'source-atop'; const d = g.createLinearGradient(pose === 1 ? HOJA.w : 0, 0, pose === 1 ? HOJA.w * 0.35 : HOJA.w * 0.65, 0); d.addColorStop(0, color); d.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = 0.5; g.fillStyle = d; g.fillRect(0, 0, HOJA.w, HOJA.h); g.globalAlpha = 0.22; g.fillStyle = '#05070a'; g.fillRect(0, 0, HOJA.w, HOJA.h);
+  if (tenidas.size > 16) tenidas.clear(); tenidas.set(k, l); return l;
+}
+/** Pinta un soldado de la escena si no hay 3D. true = ya quedó (o no hay con qué: mejor nada que el dibujo plano). */
+export function pintarFoto(c, f) {
+  if (capaAvatar.cuadro) return false;
+  if (!hoja || !hoja.width || f.o3.muerto) return true;
+  const k = f.u / HOJA.m, x = f.sx, y = f.sy;
+  c.fillStyle = 'rgba(0,0,0,0.42)'; c.beginPath(); c.ellipse(x, y, 0.42 * f.u, 0.10 * f.u, 0, 0, TAU); c.fill();
+  c.drawImage(tenida(f.o3.rel < -0.2 ? 0 : f.o3.rel > 0.2 ? 1 : 2, f.o3.color), x - HOJA.cx * k, y - HOJA.pies * k, HOJA.w * k, HOJA.h * k); return true;
 }
 
 // ------------------------------------------------------------ lo que cuenta versus.js

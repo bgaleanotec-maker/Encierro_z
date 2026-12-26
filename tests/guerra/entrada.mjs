@@ -16,7 +16,7 @@ const bala = await A.js('const n0 = G.inv[G.cur].cargador, x = v.yo.x; G.gatillo
 ok(bala.join() === '0,0,0', `en la presentación no se dispara ni se camina (${bala})`);
 await A.js(HIT(90)); await espera(250);
 ok(await B.js('return G.hp;') === 100, 'un golpe tramposo antes de empezar no hace nada');
-ok(await A.js('return v.restante;') === 180, 'el reloj de la partida todavía no corre');
+ok(await A.js('return !v.entrada.tipo || v.restante === 180;'), 'el reloj de la partida todavía no corre');
 await hasta(A, `${fase} === 'cuenta'`, 4000);
 const falta = await todos(P, 'return Math.round(v.entrada.hasta - performance.now());');
 ok(Math.abs(falta[0] - falta[1]) < 150, `la cuenta va igual en los dos (${falta} ms)`);

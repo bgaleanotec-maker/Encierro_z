@@ -49,7 +49,7 @@ export const entrada = { activa: true };
 const DURA_ENTRADA = { p: Duelo.PRESENTA + Duelo.CUENTA, c: Duelo.CUENTA };
 let T = null, trayendo = null;
 /** Baja la escena (una vez). La pide la sala de espera; si no alcanza a llegar, la partida sigue con sus letreros. */
-export function traerEscena() { return trayendo || (trayendo = import('../guerra/teatro.js').then((m) => (T = m), () => { trayendo = null; return null; })); }
+export function traerEscena() { return trayendo || (trayendo = import('../guerra/teatro.js').then((m) => { T = m; m.traerFotos(); return m; }, () => { trayendo = null; return null; })); }
 export function escena() { return T; } // para pruebas
 const enEntrada = () => v.entrada.tipo !== '' && !v.terminado && performance.now() < v.entrada.hasta;
 
@@ -410,7 +410,7 @@ function antesDeZombis(ctx) {
 }
 function pintarRival(ctx, f) { Av.dibujar(ctx, f, f.o3); }
 function dibujar(ctx) {
-  if (enEscena) { for (const f of orden) Av.dibujar(ctx, f, f.o3); return; }
+  if (enEscena) { for (const f of orden) if (!T || !T.pintarFoto(ctx, f)) Av.dibujar(ctx, f, f.o3); return; }
   if (v.cuarto) { Cuarto.dibujar(ctx); return; } // personas reales: solo marcas, sin avatares
   if (!preparado) prepararRivales(ctx);
   if (!Z.intercalar.hecho) for (const f of orden) Av.dibujar(ctx, f, f.o3);

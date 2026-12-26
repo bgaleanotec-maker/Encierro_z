@@ -44,3 +44,8 @@ Un sello nuevo se agrega como dice la primera parte de `www/js/modos/sello.js`.
 
 - Pruebas: `tests/guerra/entrada.mjs` (los dos celulares, de la entrada a la revancha) y `tests/tienda/oferta.mjs` (cuándo sale la tarjeta).
 - Fotos y video sin celular: `tools/guerra/escena.mjs` con `pelicula` o `aspectos`. Pantallas con botones: `tools/visor/demo.html?ver=final`, `derrota` o `tienda`.
+
+## Los soldados desde la primera partida
+
+- En la sala de espera de Guerra se adelanta la carga en 3D (`adelantar` en `armas3d/encender.js` y `encender-figuras.js`). La prueba de fluidez se hace igual en el combate: si va lento, primero se quitan los soldados y luego las armas.
+- Si el celular no puede con el 3D, la presentación y el final usan fotos del mismo soldado (`www/modelos/fotos/soldados.webp`, 86 KB, solo se pide en Guerra). Si cambia el modelo del soldado, se rehacen con `tools/guerra/fotos-soldado.mjs` y `fotos-soldado.py`.

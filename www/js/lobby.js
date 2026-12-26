@@ -9,6 +9,7 @@ import * as Esc from './escenarios.js';
 import { t, onLang } from './i18n.js';
 import { esc, estilos } from './modos/tarjeta.js';
 import { COLOR_EQUIPO, VIDAS, vidasValidas, TIEMPO, traerEscena } from './modos/versus.js';
+import { adelantar } from './armas3d/encender.js';
 import * as Qr from './modos/qr.js';
 import * as Det from './deteccion/personas.js';
 import * as Pen from './modos/penitencias.js';
@@ -284,7 +285,7 @@ export function estadoSala() {
 
 export function pintarSala() {
   if (!Co.coop.s) return;
-  if (Co.coop.modo !== 'zonas') traerEscena(); // la presentación y el final, mientras llega el otro
+  if (Co.coop.modo !== 'zonas') { traerEscena(); adelantar(() => !!Co.coop.s && Co.coop.modo !== 'zonas' && !Co.coop.enPartida); } // la presentación y el final, mientras llega el otro
   crearSala();
   const c = Co.coop, l = Co.lista();
   let h = '', opciones = '';
