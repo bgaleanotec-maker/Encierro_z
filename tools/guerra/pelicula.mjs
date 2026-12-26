@@ -19,5 +19,7 @@ export default async (E) => {
   cae(1); await dura(1.5, () => { G.apuntando = false; mirar(0.9, 0.05); }); vuelve(1.8); Cb.C.vidas = 1;
   await dura(2.0, (s) => { vx = -1.2; mirar(1.66, s < 0.7 ? 0.05 : 0.17); G.gatillo = s > 1.3; G.apuntando = s > 0.8; if (leo.hp < 12) leo.hp = 12; });
   cae(0); G.apuntando = false; await dura(1.3, () => mirar(0.9, 0.06));
-  await dura(+E.env.FIN || 5.5, () => {});
+  const Se = await E.imp('modos/sello.js'); let s0 = 0; // el sello con el que firmas, encima, como en el juego
+  E.encima = (c) => { if (s0 >= Se.DURA) return; c.save(); c.setTransform(E.Q, 0, 0, E.Q, 0, 0); Se.dibujar(c, E.W, E.H, s0, { id: E.env.SELLO || 'cerco', nombre: 'Brian', mio: true }); c.restore(); };
+  await dura(+E.env.FIN || 6.6, (s) => { s0 = s; });
 };

@@ -35,7 +35,7 @@ function estilos() {
   const s = document.createElement('style');
   s.id = 'tiendaEstilos';
   s.textContent = `
-.tnd-capa{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(4,5,6,.78);padding:calc(12px + var(--sa-t,0px)) calc(12px + var(--sa-r,0px)) calc(12px + var(--sa-b,0px)) calc(12px + var(--sa-l,0px));touch-action:pan-y}
+.tnd-capa{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(4,5,6,.93);padding:calc(12px + var(--sa-t,0px)) calc(12px + var(--sa-r,0px)) calc(12px + var(--sa-b,0px)) calc(12px + var(--sa-l,0px));touch-action:pan-y}
 .tnd-capa[hidden]{display:none}
 .tnd-capa .tarjeta{width:min(560px,96vw);max-height:94vh;text-align:left;gap:12px}
 .tnd-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -84,7 +84,7 @@ function locale() {
 }
 /** Lo que dura el Pase, en palabras: sale de plan.periodo en cobro-config.js. */
 function durPase() { return t('periodo.' + Cuenta.CATALOGO[Cuenta.ID_PASE].periodo); }
-function nombreProd(id) { return t('tienda.item.' + Cuenta.CATALOGO[id].clave + '.nombre', { dur: durPase() }); }
+function nombreProd(id) { return t('tienda.item.' + Cuenta.CATALOGO[id].clave + '.nombre', { dur: durPase().replace(' ', '\u00a0') }); }
 function textoDa(id) {
   const p = Cuenta.CATALOGO[id];
   return t('tienda.item.' + p.clave + '.da', p.contenido || null);
