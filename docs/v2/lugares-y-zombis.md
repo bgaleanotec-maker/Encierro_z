@@ -33,3 +33,15 @@ Cuerpo humano de licencia libre (CC0), ropa que cayó con física de tela, siete
 1. Sin WebGL: franja de la misma foto en 2D.
 2. Zombis y armas: fotos sacadas de los modelos 3D (`armas3d/fotos.js`). También se ven mientras el 3D carga o se pausa.
 3. Solo si nada de eso carga, el dibujo de siempre.
+
+## Peso y trabajo por cuadro (26 dic)
+
+| | Antes (e63a802) | Ahora |
+|---|---|---|
+| Zombi 3D | 721 KB | 663 KB |
+| Carpeta `www` completa | 5,6 MB | 8,1 MB |
+| Cada lugar, solo al elegirlo | no había | 0,3 a 0,75 MB |
+| Código por cuadro, 6 zombis sin cámara (simulación) | 0,57 ms | 0,74 ms |
+| Dibujos de WebGL por cuadro | 16 | 17 |
+
+La simulación no mide la tarjeta gráfica: los cuadros por segundo de un celular real están sin medir.

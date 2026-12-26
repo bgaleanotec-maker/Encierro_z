@@ -115,10 +115,11 @@ export function vestir(T, m, o, comun) {
       reflectedLight.directDiffuse *= sm; reflectedLight.directSpecular *= sm;
       reflectedLight.indirectDiffuse *= oc;
       reflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), oc, material.roughness);`);
+    // en un lugar en 3D la silueta la da su luz: con todo el brillo del borde, los dobladillos salían como hilos blancos
     cambia('#include <opaque_fragment>', `
       float bo = 1.0 - saturate(dot(normal, normalize(vViewPosition))); bo *= bo * bo;
       #ifdef LUGAR
-      bo *= 0.4; // en un lugar en 3D la silueta la da su luz; con todo el brillo, los dobladillos salían como hilos blancos
+      bo *= 0.4;
       #endif
       outgoingLight += (diffuseColor.rgb * 0.75 + 0.025) * uBorde * bo * (0.25 + 0.75 * esTela) * oc;
       #include <opaque_fragment>`);
