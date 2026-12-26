@@ -736,6 +736,7 @@ export default {
   'datos.enPartida': 'Sal de la partida o de la sala para borrar tus datos.',
   'datos.noPudo': 'No se pudieron borrar. Hazlo en los ajustes del celular: Apps, Encierro Z, Almacenamiento.',
   'info3d.version': "Versión {v} ({c})",
+  'info3d.nueva': "hay una versión más nueva ({c}): instálala",
   'info3d.armas': "Armas en 3D: {e}",
   'info3d.figuras': "Zombis en 3D: {e}",
   'info3d.espera': "se prueba al jugar",

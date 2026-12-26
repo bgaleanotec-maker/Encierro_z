@@ -47,4 +47,18 @@ ok(libre && V._capa().hidden, 'al abrir no espera la respuesta');
 // partida que termina con bloqueo pendiente
 respuesta = () => nuevo; G.estado = 'juego'; await V.revisarVersion(); ok(V._capa().hidden, 'llega durante la partida: espera');
 G.estado = 'titulo'; await espera(1200); ok(!V._capa().hidden, 'y sale al volver al menú');
+// web: el sitio guardado en el celular recibe la versión nueva sin borrar nada (26 dic: Brian veía una versión vieja)
+{
+  const pedidos = []; let recargas = 0; const ses = new Map(); const sesion = { getItem: (k) => ses.get(k) ?? null, setItem: (k, v) => ses.set(k, String(v)) };
+  const doc = { querySelectorAll: () => [{ getAttribute: (a) => (a === 'href' ? 'js/main.js' : null) }, { getAttribute: (a) => (a === 'href' ? 'css/style.css' : null) }] };
+  const sitio = (vc) => (u, op) => { pedidos.push([u, op && op.cache]); return Promise.resolve({ ok: true, json: () => Promise.resolve({ versionCode: vc, versionMinima: 1 }) }); };
+  const o = (vc) => ({ doc, loc: { pathname: '/' }, pedir: sitio(vc), recargar: () => recargas++, ses: sesion, limite: 300 });
+  ok(await V.refrescarWeb(o(CONFIG.versionCode)) === 'al-dia' && recargas === 0, 'web al día: no recarga');
+  pedidos.length = 0;
+  ok(await V.refrescarWeb(o(CONFIG.versionCode + 1)) === 'recarga' && recargas === 1, 'web con versión vieja: recarga una vez');
+  ok(pedidos.some(([u, c]) => u === 'js/main.js' && c === 'reload') && pedidos.some(([u, c]) => u === 'css/style.css' && c === 'reload') && pedidos.some(([u]) => u === '/'), 'y antes vuelve a pedir al sitio el código, los estilos y la página, sin lo guardado');
+  ok(await V.refrescarWeb(o(CONFIG.versionCode + 1)) === 'ya-intento' && recargas === 1, 'nunca en bucle: una sola vez por versión');
+  ok(await V.refrescarWeb({ ...o(0), pedir: () => Promise.reject(new Error('sin red')) }) === 'error' && recargas === 1, 'sin internet se juega con lo que hay');
+  ok(V.versionSitio === CONFIG.versionCode + 1, 'recuerda la versión del sitio para avisar en Ajustes');
+}
 process.exit();

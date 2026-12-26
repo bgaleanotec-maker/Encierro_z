@@ -1,6 +1,7 @@
 // Pantallas: título, tutorial, pausa, fin, sala con compañero y aviso de la app.
 import { CONFIG } from './config.js';
 import { resumen as resumen3d } from './armas3d/encender.js';
+import { versionSitio } from './version.js';
 import * as net from './net.js';
 import { G, nuevaPartida, iniciarOleada, pausar, seguir, salir, actualizarHud } from './game.js';
 import { aim, pedirPermisoSensores, iniciarPunteria } from './aim.js';
@@ -183,7 +184,8 @@ function pintarAjustes() {
 let infoReloj = null;
 /** Pinta «Versión 1.0.1 (2) · Armas en 3D: … · Zombis en 3D: …» y lo repite cada 2 s mientras haya un Ajustes abierto. */
 function pintarInfo3d() {
-  const txt = t('info3d.version', { v: CONFIG.version || '', c: CONFIG.versionCode || '' }) + ' · ' + resumen3d();
+  const nueva = versionSitio > (CONFIG.versionCode || 0) ? ' · ' + t('info3d.nueva', { c: versionSitio }) : '';
+  const txt = t('info3d.version', { v: CONFIG.version || '', c: CONFIG.versionCode || '' }) + nueva + ' · ' + resumen3d();
   for (const p of document.querySelectorAll('[data-info3d]')) p.textContent = txt;
   if (!infoReloj) {
     infoReloj = setInterval(() => { const abierto = [...document.querySelectorAll('details.ajustes')].some((d) => d.open) || ($('pPausa') && !$('pPausa').hidden); if (abierto) pintarInfo3d(); }, 2000);

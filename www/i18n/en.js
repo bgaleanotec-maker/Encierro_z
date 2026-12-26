@@ -734,6 +734,7 @@ export default {
   'datos.enPartida': 'Leave the match or the room to delete your data.',
   'datos.noPudo': 'We could not delete them. Use your phone settings: Apps, Encierro Z, Storage.',
   'info3d.version': "Version {v} ({c})",
+  'info3d.nueva': "a newer version ({c}) is out: install it",
   'info3d.armas': "3D weapons: {e}",
   'info3d.figuras': "3D zombies: {e}",
   'info3d.espera': "tested while you play",
