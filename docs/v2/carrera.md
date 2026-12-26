@@ -30,6 +30,8 @@ Lo que llega de otro celular se valida en `leerTarjeta()` y solo se dibuja.
 
 El saludo `{ t: 'crec', v: 1, id }` lleva ahora `r: [rango, 'AAAA-MM', metal]`. Las versiones anteriores lo ignoran.
 
+A quien saluda se le contesta con el mismo saludo y `re: 1`, que ya no pide respuesta. Hace falta porque el anfitrión saluda apenas alguien entra, cuando esa persona todavía no está escuchando. Prueba: `node tests/crecimiento/insignias-sala.mjs`.
+
 ## Sello del mes
 
 La medalla que luces firma tus victorias de Guerra (`modos/sello.js`). Su id trae el mes y el metal: `mes12.2` es diciembre, plata (`cuenta.js`: `esSelloMes`). Se pone solo al ganar la medalla, salvo que lleves uno comprado o te lo hayas quitado. Sale en la tienda junto a los que se venden, sin precio. Una versión anterior del juego lo ve como el sello de todos. En «Dejar un reto» el rival también ve el de todos, porque el enlace solo tiene cuatro bits para el sello.

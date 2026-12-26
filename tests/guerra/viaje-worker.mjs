@@ -35,6 +35,7 @@ const c = {
   escribe: (id, v) => { el(id).value = v; return 1; },
   dispara: (v) => { el('btnDisparar').dispatch(v ? 'pointerdown' : 'pointerup', { pointerId: 5 }); return 1; },
   arrastra: async (dx, dy) => { const q = el('toque'), n = 6; q.dispatch('pointerdown', { pointerId: 9, clientX: 80, clientY: 400 }); for (let i = 1; i <= n; i++) { await espera(16); q.dispatch('pointermove', { pointerId: 9, clientX: 80 + dx * i / n, clientY: 400 + dy * i / n }); } q.dispatch('pointerup', { pointerId: 9 }); return 1; },
+  dentro: (id) => { const e = creados.filter((x) => x.id === id).pop(); return e && !e.hidden ? String(e.innerHTML || '') : ''; }, // lo pintado en un panel que crea el juego
   donde: () => pose, enlace: () => abierto, vida: () => Number(el('vidaTexto').textContent),
   cierra: async () => { for (const f of globalThis._wl.pagehide || []) f({}); await espera(5); return { sesion: Object.fromEntries(globalThis._sesion), storage: guardado, url: String(location.href) }; },
 };
