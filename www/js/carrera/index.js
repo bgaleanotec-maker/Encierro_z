@@ -82,8 +82,9 @@ export function htmlFin(x = ultimo) {
   const r = x.r;
   if (!r || !(r.total || r.avances.length)) return h;
   const g = r.rango, subio = g.ahora.n > g.antes.n; // en Guerra el rango ya lo mostró guerra/resultado.js: aquí, lo que se suma aparte
+  const corto = r.guerra > 0 && !subio;
   if (r.total) {
-    h += `<div class="carr-fin${subio ? ' subio' : ''}">${D.rango(g.ahora.n, 46)}<div><b>${esc(subio ? t('fg.sube', { rango: nombreRango(g.ahora.n) }) : r.guerra ? t('carr.extra') : nombreRango(g.ahora.n))}<i>${esc(t('carr.meritos', { n: num(r.total) }))}</i></b>${avanceRango(g.ahora)}` +
+    h += `<div class="carr-fin${subio ? ' subio' : ''}">${corto ? '' : D.rango(g.ahora.n, 46)}<div><b>${esc(subio ? t('fg.sube', { rango: nombreRango(g.ahora.n) }) : r.guerra ? t('carr.extra') : nombreRango(g.ahora.n))}<i>${esc(t('carr.meritos', { n: num(r.total) }))}</i></b>${corto ? '' : avanceRango(g.ahora)}` +
       `<small class="carr-cuenta">${esc(r.renglones.map((l) => t('carr.por.' + l.k + (l.k === 'mision' && l.x > 1 ? 'es' : ''), { n: l.n, x: l.x || 0 })).join(' · '))}</small></div></div>`;
   }
   if (r.medalla) h += `<div class="carr-fin subio">${D.medalla(r.estado.mes, r.medalla, 46)}<div><b>${esc(t('carr.medallaGanada', { metal: t('carr.metal.' + r.medalla), mes: nombreMes(r.estado.mes) }))}</b><small>${esc(t('carr.medallaSala'))}</small></div></div>`;

@@ -939,7 +939,7 @@ export default {
   'carr.chip': 'Misiones del mes: {a} de {n}',
   'carr.faltan': 'Faltan {n} méritos para {rango}',
   'carr.alto': 'Es el rango más alto',
-  'carr.extra': 'Aparte de la partida',
+  'carr.extra': 'Suma extra',
   'carr.total': '{n} méritos',
   'carr.meritos': '+{n} méritos',
   'carr.por.partida': 'Partida {n}',

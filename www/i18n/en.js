@@ -937,7 +937,7 @@ export default {
   'carr.chip': 'Missions this month: {a} of {n}',
   'carr.faltan': '{n} merits to {rango}',
   'carr.alto': 'This is the highest rank',
-  'carr.extra': 'On top of the match',
+  'carr.extra': 'Bonus',
   'carr.total': '{n} merits',
   'carr.meritos': '+{n} merits',
   'carr.por.partida': 'Match {n}',
