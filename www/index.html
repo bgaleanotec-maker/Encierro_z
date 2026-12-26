@@ -231,8 +231,10 @@
     <p id="nombreTexto"></p>
     <label for="inNombre" data-i18n="nombre.label">Tu nombre</label>
     <input id="inNombre" maxlength="14" placeholder="Jugador" data-i18n-placeholder="nombre.defecto" enterkeyhint="go">
+    <p id="nombreEstado" class="estado" role="status" hidden></p>
     <p id="nombreError" class="error" role="alert"></p>
     <button id="btnNombreOk" type="submit" class="btn primario grande"></button>
+    <button id="btnNombreRed" type="button" class="btn texto" data-i18n="redp.abrir" hidden>¿Por qué no conecta?</button>
     <button id="btnNombreVolver" type="button" class="btn texto" data-i18n="nombre.volver">Volver</button>
   </form>
 </section>
@@ -240,12 +242,14 @@
 <section id="pSala" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="salaTitulo" hidden>
   <div class="tarjeta">
     <h2 id="salaTitulo" data-i18n="sala.titulo">Tu sala</h2>
-    <p class="codigo-label" data-i18n="sala.codigo">Código</p>
-    <p class="codigo" id="salaCodigo">····</p>
+    <!-- Lo primero: si falta alguien o ya entró, y qué hacer. Las opciones de la partida van después (lobby.js). -->
+    <p class="estado sala-falta" id="salaEstado" role="status"><span class="girando"></span></p>
+    <button id="btnEmpezar" class="btn primario grande" disabled data-i18n="sala.empezar">Empezar</button>
     <button id="btnWhatsapp" class="btn whatsapp grande" data-i18n="sala.whatsapp">Invitar por WhatsApp</button>
     <button id="btnCopiar" class="btn secundario" data-i18n="sala.copiar">Copiar enlace</button>
-    <p class="estado" id="salaEstado" role="status"><span class="girando"></span></p>
-    <button id="btnEmpezar" class="btn primario grande" disabled data-i18n="sala.empezar">Empezar</button>
+    <p class="codigo-label" id="salaCodigoTitulo" data-i18n="sala.codigo">Código</p>
+    <p class="codigo" id="salaCodigo">····</p>
+    <button id="btnSalaRed" type="button" class="btn texto" data-i18n="redp.abrirSala" hidden>¿Un amigo no puede entrar?</button>
     <button id="btnSalaCancelar" class="btn texto"></button>
   </div>
 </section>

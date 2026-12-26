@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>Prueba de STUN, TURN y salas</title>
+<!-- Mide desde este navegador qué servidores responden: STUN (dirección pública), TURN (relevo) y el de salas de PeerJS.
+     Sirve para revisar un relevo nuevo sin abrir el juego: relevo.html?u=<turn:…>&n=<usuario>&c=<clave> -->
+<pre id="s" style="font:14px/1.5 monospace;white-space:pre-wrap">Probando…
+</pre>
+<script>
+const s = document.getElementById('s'), q = new URLSearchParams(location.search);
+const p = (x) => { s.textContent += x + '\n'; };
+function juntar(ice, ms = 9000, solo = 'all') {
+  return new Promise((res) => {
+    const t0 = performance.now(), pc = new RTCPeerConnection({ iceServers: ice, iceTransportPolicy: solo }), l = [], err = [];
+    const fin = () => { try { pc.close(); } catch (e) {} res({ l, err, ms: Math.round(performance.now() - t0) }); };
+    const t = setTimeout(fin, ms);
+    pc.onicecandidate = (e) => { if (!e.candidate) { clearTimeout(t); return fin(); } if (e.candidate.candidate) l.push([e.candidate.type, e.candidate.protocol, e.candidate.relayProtocol || '', Math.round(performance.now() - t0) + 'ms'].join('/')); };
+    pc.onicecandidateerror = (e) => err.push(e.errorCode + ' ' + e.errorText + ' ' + (e.url || ''));
+    pc.createDataChannel('x'); pc.createOffer().then((o) => pc.setLocalDescription(o));
+  });
+}
+const JS = { username: 'peerjs', credential: 'peerjsp' };
+const casos = q.get('u') ? [['Propio', [{ urls: q.get('u'), username: q.get('n'), credential: q.get('c') }], 'relay']] : [
+  ['STUN Google', [{ urls: 'stun:stun.l.google.com:19302' }], 'all'],
+  ['STUN Cloudflare', [{ urls: 'stun:stun.cloudflare.com:3478' }], 'all'],
+  ['TURN PeerJS eu-0 (udp)', [{ urls: 'turn:eu-0.turn.peerjs.com:3478', ...JS }], 'relay'],
+  ['TURN PeerJS us-0 (udp)', [{ urls: 'turn:us-0.turn.peerjs.com:3478', ...JS }], 'relay'],
+  ['TURN PeerJS eu-0 (tcp)', [{ urls: 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', ...JS }], 'relay'],
+  ['TURN PeerJS us-0 (tcp)', [{ urls: 'turn:us-0.turn.peerjs.com:3478?transport=tcp', ...JS }], 'relay'],
+];
+(async () => {
+  for (const [n, ice, solo] of casos) { const r = await juntar(ice, 12000, solo); p(`${n}: ${r.l.join(' ') || 'NADA'} | errores: ${[...new Set(r.err)].join('; ') || 'ninguno'} | ${r.ms} ms`); }
+  if (!q.get('u')) {
+    const t0 = performance.now();
+    try { const r = await fetch('https://0.peerjs.com/peerjs/id?ts=' + Date.now()); const id = await r.text(); p(`Servidor de salas: ${r.status} id de ${id.length} letras | ${Math.round(performance.now() - t0)} ms`);
+      const t1 = performance.now(), w = new WebSocket(`wss://0.peerjs.com/peerjs?key=peerjs&id=${id}&token=${Math.random().toString(36).slice(2)}&version=1.5.5`);
+      await new Promise((ok) => { w.onmessage = (e) => { p(`WebSocket: ${e.data} | ${Math.round(performance.now() - t1)} ms`); ok(); }; w.onerror = () => { p('WebSocket: error'); ok(); }; setTimeout(ok, 10000); }); w.close();
+    } catch (e) { p('Servidor de salas: ' + e); }
+  }
+  p('FIN');
+})();
+</script>

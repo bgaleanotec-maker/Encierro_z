@@ -699,6 +699,11 @@ export function tiempoRecarga(w) { return w.def.recarga * Cb.factorRecarga(); }
 // Pantalla de título: zombis lejanos que deambulan (no atacan).
 function atraer(dt) {
   Z.mundo.frente = null; // en el título no hay frente fijo
+  if (G.sinAdorno && G.sinAdorno()) { // sala de Guerra (screens.js)
+    if (Z.enemigos.length) { Z.limpiar(); FJ.vaciar(); }
+    actualizarFx(dt);
+    return;
+  }
   if (!aim.giro) aim.dragYaw = wrap(aim.dragYaw + dt * 0.04);
   let n = 0;
   for (let i = 0; i < Z.enemigos.length; i++) {
