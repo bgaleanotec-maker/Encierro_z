@@ -7,7 +7,7 @@
 import { cam, proyectar } from '../world.js';
 import { rend } from '../rendimiento.js';
 import * as S from '../audio.js';
-import { disparoDesde } from '../fx.js';
+import { disparoDesde, Des } from '../fx.js';
 import { wrap } from '../aim.js';
 
 const ALTO_ARMA = 1.35, OJOS = 1.6, ALCANCE = 34;
@@ -44,14 +44,14 @@ function soltar(f, def, o) {
   const rx = f.x - o.yo.x, rz = f.z - o.yo.z, d = Math.hypot(rx, rz);
   const rumbo = wrap(Math.atan2(rx, rz) - o.off); // en el marco de la cámara
   const pan = Math.sin(wrap(rumbo - cam.yaw));
-  S.sfxDisparoLejos(def, pan, d);
+  S.sfxDisparoLejos(def, pan, d, S.vozDe(f.id));
   const b = B[bn]; bn = (bn + 1) % MAX;
   b.vivo = true; b.t = 0; b.color = o.amigo ? '150,205,255' : '255,214,140';
   // sale del cañón del soldado, no de su centro
   b.x = f.x + dx * 0.5; b.z = f.z + dz * 0.5; b.y = ALTO_ARMA; b.dx = dx; b.dy = dy; b.dz = dz;
   if (o.amigo || !o.vivo) return;
   const cerca = distanciaARayo(b.x, b.y, b.z, dx, dy, dz, o.yo.x, OJOS - 0.4, o.yo.z);
-  if (cerca < CERCA) { S.sfxSilbido(pan, cerca / CERCA); disparoDesde(rumbo); }
+  if (cerca < CERCA) { S.sfxSilbido(pan, cerca / CERCA); disparoDesde(rumbo); if (Des.m) Des.m.tiroAjeno(rumbo); }
 }
 
 /** Cada cuadro. o: como en disparoAjeno; amigo(id) dice si es de mi equipo. */

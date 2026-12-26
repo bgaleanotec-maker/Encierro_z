@@ -37,16 +37,16 @@ function chocaCasquillo(b, fuerza) {
   S.sfxCasquillo(b.datos.tipo === 'esc' ? 'escopeta' : 'metal', 0, panDe(b), Math.min(1, fuerza / 3) * Math.max(0.25, 1 - d / 6) * (b.datos.sonidos === 1 ? 1 : 0.5));
 }
 
-/** Casquillo expulsado por el arma (tipo 'p9' | 'r556' | 'esc' | 'm357'). caer: cae a los pies (revólver). */
-export function casquillo(tipo, caer) {
+/** Casquillo expulsado por el arma (tipo 'p9' | 'r556' | 'esc' | 'm357'). caer: cae a los pies (revólver). lado: 1 derecha, -1 izquierda. */
+export function casquillo(tipo, caer, lado = 1) {
   const max = Math.round(24 * factorParticulas());
   if (contar('casquillo') >= max) { // recicla el más viejo
     let viejo = null;
     for (const b of mundo.cuerpos) if (b.tipo === 'casquillo' && (!viejo || b.t > viejo.t)) viejo = b;
     if (viejo) mundo.quitar(viejo);
   }
-  // sale por la derecha del arma, a la altura del pecho, un poco adelante
-  const rx = cam.rx, rz = cam.rz, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
+  // sale de un costado del arma, a la altura del pecho, un poco adelante
+  const rx = cam.rx * lado, rz = cam.rz * lado, fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
   const x = rx * 0.12 + fx * 0.35, z = rz * 0.12 + fz * 0.35, y = -0.22;
   const v = caer ? 0.3 : 1.6 + Math.random() * 0.9;
   const b = mundo.cuerpo({

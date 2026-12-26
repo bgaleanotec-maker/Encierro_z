@@ -2,7 +2,7 @@
 import { aim, actualizarPunteria, centrarArrastre, wrap } from './aim.js';
 import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
-import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
+import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, Des, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
 import { dibujarArma, forzarCalidadArma, luzEscena, capa3d, rehacerDibujos as dibujosArma } from './gun.js';
 import { dibujarFondo, esconderLugar, hayLugar, rehacerDibujos as dibujosFondo } from './bg.js';
 import { camara, zoomCamara } from './camera.js';
@@ -32,6 +32,14 @@ const FOV_HIP = 70 * D2R, FOV_ADS = 48 * D2R;
 // La mira con aumento (mira.js) se descarga al empezar a jugar; mientras llega se apunta con la mira del arma.
 let Mira = null, miraPedida = false;
 function traerMira() { if (miraPedida) return Promise.resolve(Mira); miraPedida = true; return import('./mira.js').then((m) => { Mira = m; }).catch(() => { miraPedida = false; }); }
+// La destrucción y la sensación del disparo (destruccion/): igual que la mira, llegan ya empezada la primera partida.
+// ?destruccion=no la deja apagada, para comparar.
+let desPedida = false;
+function traerDestruccion() {
+  if (desPedida || /[?&]destruccion=no\b/.test(location.search)) return Promise.resolve();
+  desPedida = true;
+  return import('./destruccion/index.js').then((m) => { m.enganchar(); if (G.oleada > 0 && G.estado === 'juego') m.capa.oleada(G.oleada); if (G.modo && G.modo.alLlegarDestruccion) G.modo.alLlegarDestruccion(); }).catch(() => { desPedida = false; });
+}
 /** Cuánto se acerca lo que se ve ahora mismo (1 = nada): el arrastre con el dedo se frena igual. */
 export function acercado() { return Mira ? Mira.mira.aum : 1; }
 export function cambiarAumento() { const w = armaActual(); if (!Mira || !w || !Mira.tiene(w.def.id)) return 0; S.sfxMecanica('selector'); haptico('recarga'); return Mira.alternar(w.def.id); }
@@ -98,7 +106,7 @@ export function nuevaPartida(coop) {
   G.combo = 0; G.comboT = 0; G.mult = 1;
   armasPara('zombis');
   G.inv = crearInventario(); G.cur = 0; G.cambioK = 0; G.recargaT = -1; G.fuegoCd = 0;
-  G.gatillo = false; G.latch = false; G.apuntando = false; G.ads = 0; if (Mira) Mira.cerrar(); G.listaMira = traerMira();
+  G.gatillo = false; G.latch = false; G.apuntando = false; G.ads = 0; if (Mira) Mira.cerrar(); G.listaMira = traerMira(); G.listaDestruccion = traerDestruccion();
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
   G.municionLibre = false;
@@ -107,7 +115,7 @@ export function nuevaPartida(coop) {
   Z.mundo.frente = null; Z.mundo.arco = Comodo.arcoAjuste(settings.giro);
   Comodo.reiniciar(); G.descansoPendiente = false;
   Guia.cancelar();
-  Z.limpiar(); limpiarFx(); FJ.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos(); Cub.reiniciar();
+  Z.limpiar(); limpiarFx(); FJ.vaciar(); if (Des.m) Des.m.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos(); Cub.reiniciar();
   Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
   G.estado = 'juego';
   H.resetHud();
@@ -132,6 +140,7 @@ export function iniciarOleada(n) {
   const prev = G.oleada;
   G.oleada = n;
   prepararZombis(n, !!(G.modo && G.modo.sinFin));
+  if (Des.m && !Guia.guia.activa) Des.m.oleada(n);
   if (n > 1) {
     reponerMunicion(G.inv);
     G.hp = Math.min(G.max, G.hp + 15);
@@ -242,7 +251,7 @@ export function salir() {
   G.coop = false;
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
   G.modo = null; G.sinFin = false;
-  Z.limpiar(); limpiarFx(); FJ.vaciar();
+  Z.limpiar(); limpiarFx(); FJ.vaciar(); if (Des.m) Des.m.vaciar();
   Niv.guardarYa();
 }
 
@@ -391,6 +400,7 @@ function disparar() {
     const ax = gauss() * spread, ay = gauss() * spread;
     // brazo herido: la mira se mece y la bala sale por donde está la mira
     const px = cam.cx + G.retX + Cb.C.swayX + Math.tan(ax) * f, py = cam.cy + G.retY + Cb.C.swayY + Math.tan(ay) * f;
+    if (Des.m && !(md && md.sinCapa) && Des.m.tapa(px, py, def)) continue; // lo paró un barril, una caja o un muro
     if (md && md.disparo(px, py, def)) continue; // el perdigón dio en otro jugador
     Z.disparo(px, py, def.perfora, def.dano, def.empuje, cbImpacto);
   }
@@ -482,7 +492,7 @@ function precalentar() {
   libre(uno);
 }
 
-export function rehacerDibujos() { if (Mira) Mira.soltar(); dibujosFx(); dibujosArma(); dibujosFondo(); Z.rehacerDibujos(); Gr.rehacerDibujos(); }
+export function rehacerDibujos() { if (Mira) Mira.soltar(); if (Des.m) Des.m.soltarDibujos(); dibujosFx(); dibujosArma(); dibujosFondo(); Z.rehacerDibujos(); Gr.rehacerDibujos(); }
 
 // Calidad: el gobernador baja / sube la resolución, partículas, sombreado del arma y sombras.
 Rend.alCambiar((q) => { forzarCalidadArma(q.arma); if (G.canvas) redimensionar(); });
@@ -655,7 +665,7 @@ function actualizar(dt) {
   S.tick3D(Z.enemigos, dt);
   revisarFinOleada(dt);
   if (G.modo && G.modo.actualizar) G.modo.actualizar(dt);
-  actualizarFx(dt);
+  actualizarFx(dt); if (Des.m) Des.m.actualizar(dt);
   S.latidoSalud(G.caido ? 0 : G.hp, G.max);
 
   hudT -= dt;
@@ -759,10 +769,12 @@ function dibujar(dt) {
   const giro = Esc.verCamara() ? aim.roll : 0;
   if (giro) { ctx.save(); ctx.translate(cam.cx, cam.cy); ctx.rotate(giro); ctx.translate(-cam.cx, -cam.cy); }
   Esc.dibujarMundo(ctx); // malla del piso al calibrar
-  if (jugando0 || G.estado === 'fin') { dibujarSuelo(ctx, dt); Gr.dibujarLuces(ctx); }
+  if (jugando0 || G.estado === 'fin') { dibujarSuelo(ctx, dt); if (Des.m) Des.m.dibujarSuelo(ctx, dt); Gr.dibujarLuces(ctx); }
   if (jugando0 || G.estado === 'fin') FJ.dibujar(ctx); // casquillos y escombros en el piso
   if (G.modo && G.modo.antesDeZombis && (jugando0 || G.estado === 'fin')) G.modo.antesDeZombis(ctx); // rivales intercalados con los zombis
+  if (Des.m) Des.m.intercalar(dt);
   Z.dibujar(ctx);
+  if (Des.m) Des.m.despues(ctx);
   if (jugando0) Guia.dibujar(ctx); // blanco de práctica de la primera partida
   const jugando = G.estado === 'juego' || G.estado === 'pausa';
   if (G.modo && G.modo.dibujar && (jugando || G.estado === 'fin')) G.modo.dibujar(ctx, dt);

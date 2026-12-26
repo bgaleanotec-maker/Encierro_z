@@ -13,7 +13,7 @@ import { cam } from '../world.js';
 import * as Z from '../enemies.js';
 import * as H from '../hud.js';
 import * as S from '../audio.js';
-import { danoDesde, textoFlotante, marcaImpacto, sangre } from '../fx.js';
+import { danoDesde, textoFlotante, marcaImpacto, sangre, Des } from '../fx.js';
 import { vibrar, settings } from '../settings.js';
 import * as Cb from '../combate.js';
 import * as Gr from '../granadas.js';
@@ -57,6 +57,7 @@ export const v = {
   marcador: null,   // equipos: bajas [azul, rojo] que mandó el anfitrión al terminar
   cierre: 0, cierreRazon: '', // la partida ya se decidió: termina en este momento (performance.now; lo lleva el anfitrión)
   partida: 0,       // número de esta partida (lo pone el anfitrión)
+  rotas: 0,         // cosas de la arena ya rotas, un bit por cada una
   ultimaZona: '',   // dónde me dieron el último golpe
 };
 
@@ -116,6 +117,7 @@ const modo = {
     return true;
   },
   granadaLanzada, explosion,
+  alLlegarDestruccion() { ponerCosas(0); }, // el módulo terminó de bajar con la partida ya empezada
   // En pausa los demás siguen: la cuenta para reaparecer también, y al cumplirse reapareces aunque no toques Seguir.
   // Si no, pausar estando caído servía para que nadie te pudiera eliminar.
   enPausa(dt) {
@@ -212,6 +214,7 @@ export function empezar(m) {
   Object.assign(marco, { x: yo.x, z: yo.z, off: yo.off });
   G.oleada = 5; // armas disponibles desde el inicio (las de la app siguen pidiendo la app)
   if (!v.cuarto) { mirarAlCentro(); marco.off = yo.off; }
+  v.rotas = 0; ponerCosas(0);
   if (v.mixto) prepararZombis(3, true);
   else { G.porGenerar = 0; G.oleadaActiva = false; G.sinFin = true; }
   S.sfxOleada();
@@ -238,7 +241,7 @@ export function estadoPara(id) {
   if (v.terminado || v.cierre || !f) return null;
   const cuentas = { [coop.myId]: [v.yo.frags, v.yo.muertes, Cb.C.ilimitadas ? -1 : Cb.C.vidas, v.yo.zombi ? v.yo.turnoZ : 0] };
   for (const x of coop.jugadores.values()) cuentas[x.id] = [x.frags, x.muertes, x.vidas === undefined ? -1 : x.vidas, x.zombi ? x.turnoZ : 0];
-  return { s: Math.round(v.restante), hp: f.vivo ? f.hpReal : 0, eq: v.modo === 'equipos' ? totales() : undefined, pos: f.conPos ? [r2(f.tx), r2(f.tz)] : null, cuentas };
+  return { rz: Des.m ? Des.m.rotas() : 0, s: Math.round(v.restante), hp: f.vivo ? f.hpReal : 0, eq: v.modo === 'equipos' ? totales() : undefined, pos: f.conPos ? [r2(f.tx), r2(f.tz)] : null, cuentas };
 }
 /** Lo que llevo encima, para la nota de volver. */
 export function equipaje() { return { g: Gr.inv.granadas, b: Gr.inv.bengalas, c: G.inv.map((w) => w.cargador) }; }
@@ -262,6 +265,7 @@ function retomar(e) {
   if (Array.isArray(e.pos)) { yo.x = numero(e.pos[0], -ARENA, ARENA, yo.x); yo.z = numero(e.pos[1], -ARENA, ARENA, yo.z); mirarAlCentro(); Object.assign(marco, { x: yo.x, z: yo.z, off: yo.off }); }
   if (v.vidas > 0) Cb.C.vidas = n(mio[2], v.vidas);
   if (v.modo === 'equipos' && Array.isArray(e.eq)) { const t = totales(); v.base = [n(e.eq[0], 999) - t[0], n(e.eq[1], 999) - t[1]].map((x) => Math.max(0, x)); }
+  ponerCosas(e.rz | 0);
   // recargar no cura, no protege ni repone: la vida que vio el anfitrión y lo que llevaba encima
   G.hp = numero(e.hp, 0, G.max, G.max); yo.invulT = 0;
   const q = e.equipaje || {};
@@ -271,6 +275,14 @@ function retomar(e) {
   else if (G.hp <= 0) { yo.vivo = false; yo.respawnT = REAPARECER; yo.vuelveEn = performance.now() + REAPARECER * 1000; G.caido = true; }
   H.hudAviso(t('vs.retomaste'), 2600);
   actualizarHud();
+}
+
+// Barriles, cajas y muros de la arena (destruccion/): salen del número de la partida, así que por la red solo viaja
+// { t: 'rz', i } cuando alguien rompe uno. El daño del barril lo decide quien lo reventó, como en una granada.
+function ponerCosas(rotas) {
+  if (v.cuarto) return;
+  v.rotas |= rotas;
+  if (Des.m) { Des.m.arena(v.partida, v.rotas, (i) => { v.rotas |= 1 << i; enviar({ t: 'rz', i }); }); Des.m.ponerMarco(v.yo.x, v.yo.z, v.yo.off); }
 }
 
 /** Gira el mundo para que, al salir, el jugador mire hacia el centro de la arena. */
@@ -349,7 +361,7 @@ function antesDeZombis(ctx) {
   if (v.cuarto) return;
   prepararRivales(ctx);
   preparado = true;
-  if (v.mixto || v.infeccion) { Z.intercalar.lista = orden; Z.intercalar.pintar = pintarRival; }
+  if (v.mixto || v.infeccion || Des.m) { Z.intercalar.lista = orden; Z.intercalar.pintar = pintarRival; }
 }
 function pintarRival(ctx, f) { Av.dibujar(ctx, f, f.o3); }
 function dibujar(ctx) {
@@ -417,8 +429,11 @@ function disparo(px, py, def) {
   if (settings.numerosDano) textoFlotante(px, py - 20, String(Math.round(dano)), cabeza ? '#ffcf4a' : '#ffffff');
   const hy = cabeza ? -1.6 + 1.63 : -1.6 + 1.1;
   const kk = (mejor.d - 0.25) / mejor.d;
-  sangre(mejor.wx * kk, hy, mejor.wz * kk, cabeza ? 8 : 4, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza);
-  S.sfxImpacto(cabeza, Math.sin(wrap(mejor.ca - cam.yaw)));
+  const pan = Math.sin(wrap(mejor.ca - cam.yaw));
+  // contra una persona no hay sangre: salta el polvo del chaleco, y en la cabeza suena el casco
+  const quien = !mejor.zombi && Des.m && Des.m.chaleco(mejor.wx * kk, hy, mejor.wz * kk, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza);
+  if (!quien) sangre(mejor.wx * kk, hy, mejor.wz * kk, cabeza ? 8 : 4, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza);
+  if (quien === 'casco') S.sfxCasco(pan, mejor.d); else S.sfxImpacto(cabeza, pan);
   return true;
 }
 
@@ -578,6 +593,12 @@ export function recibir(m, from, f) {
       const y = numero(m.y, -3, 5), vy = numero(m.vy, -40, 40), mecha = numero(m.f, 0.1, 12);
       if (![p[0], p[1], q[0], q[1], y, vy, mecha].every(isFinite)) break;
       Gr.agregarRemota(m.k === 'bengala' ? 'bengala' : 'granada', p[0], y, p[1], q[0], vy, q[1], mecha);
+      break;
+    }
+    case 'rz': { // rompió un barril, una caja o un muro
+      const i = numero(m.i, 0, 15);
+      if (i === undefined || v.cuarto || !permitido(f, 'rz', 10, 400)) break;
+      v.rotas |= 1 << (i | 0); granadasEnSuSitio(); if (Des.m) Des.m.rompieron(i | 0);
       break;
     }
     case 'hit':
@@ -872,6 +893,7 @@ function granadasEnSuSitio() {
   if (yo.x === marco.x && yo.z === marco.z && yo.off === marco.off) return;
   if (Gr.activas()) { const t = aLocalVec(marco.x - yo.x, marco.z - yo.z); Gr.reubicar(marco.off - yo.off, t[0], t[1]); }
   marco.x = yo.x; marco.z = yo.z; marco.off = yo.off;
+  if (Des.m) Des.m.ponerMarco(yo.x, yo.z, yo.off);
 }
 const TARDE_MS = 1500; // si la app estuvo dormida, una granada que ya nadie ve no hiere
 
