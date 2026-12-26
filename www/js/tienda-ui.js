@@ -174,7 +174,7 @@ function botonCompra(id) {
 
 function htmlItem(id) {
   const pr = precioDe(id);
-  const ref = pr.fuente === 'referencia' ? `<small class="tnd-ref">${esc(t('tienda.referencia'))}</small>` : '';
+  const ref = pr.fuente === 'referencia' ? `<small class="tnd-ref">${esc(t('tienda.referenciaCorta'))}</small>` : '';
   const pg = pr.pruebaGratis ? `<small>${esc(t('tienda.pruebaPlay'))}</small>` : '';
   const ver = Cuenta.CATALOGO[id].sello ? `<button class="btn texto" data-acc="ver-sello" data-id="${id}">${esc(t('tienda.selloVer'))}</button>` : '';
   return `<li class="tnd-item${enfoque === id ? ' enfoque' : ''}${id === Cuenta.ID_PASE ? ' tnd-pase' : ''}" data-item="${id}">` + vista(id) +
@@ -206,6 +206,7 @@ function pintar() {
     `<p class="tnd-msg" role="status" aria-live="polite">${esc(mensaje)}</p>` +
     htmlAviso() +
     `<p class="tnd-estado">${esc(textoEstado())}</p>` +
+    ([...precios.values()].some((x) => x.fuente === 'referencia') ? `<p class="tnd-legal">${esc(t('tienda.referencia'))}</p>` : '') +
     `<ul class="tnd-activos" aria-live="off">${htmlActivos()}</ul>` +
     secciones() +
     `<p class="tnd-legal">${esc(t('tienda.ventajasNota'))}</p>` +
@@ -365,7 +366,8 @@ export function ofertaGuerra(st) {
   const mios = Cuenta.aspectos().comprados, se = Cuenta.ORDEN_TIENDA.filter((id) => Cuenta.CATALOGO[id].cosmetico && !mios.includes(id));
   const sellos = se.filter((id) => Cuenta.CATALOGO[id].sello), pieles = se.filter((id) => !Cuenta.CATALOGO[id].sello);
   const suyo = st.sello && !st.sello.mio ? sellos.find((id) => Cuenta.CATALOGO[id].sello === st.sello.id) : null; // me acaban de firmar con este
-  const turno = [sellos[o.n % (sellos.length || 1)], pieles[o.n % (pieles.length || 1)], Cuenta.isPremium() || Cuenta.sinCobro() ? null : Cuenta.ID_PASE].filter(Boolean);
+  const v3 = Math.floor(o.n / 3), turno = [sellos[v3 % (sellos.length || 1)], pieles[(v3 + 2) % (pieles.length || 1)], // el oro primero
+    Cuenta.isPremium() || Cuenta.sinCobro() ? null : Cuenta.ID_PASE].filter(Boolean);
   const id = suyo || turno[o.n % (turno.length || 1)], pr = id && precioDe(id);
   if (!id || !pr || pr.fuente === null) return null;
   o.n++; guardarOferta(o);

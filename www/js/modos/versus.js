@@ -51,6 +51,7 @@ const DURA_ENTRADA = { p: Duelo.PRESENTA + Duelo.CUENTA, c: Duelo.CUENTA };
 let T = null, trayendo = null;
 /** Baja la escena (una vez). La pide la sala de espera; si no alcanza a llegar, la partida sigue con sus letreros. */
 export function traerEscena() { return trayendo || (trayendo = import('../guerra/teatro.js').then((m) => (T = m), () => { trayendo = null; return null; })); }
+export function escena() { return T; } // para pruebas
 const enEntrada = () => v.entrada.tipo !== '' && !v.terminado && performance.now() < v.entrada.hasta;
 
 export const v = {
