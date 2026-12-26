@@ -39,7 +39,7 @@ function lineaRango(e) {
 
 // ---------------------------------------------------------------- insignia junto al nombre (sala y tabla del final)
 /** r: lo que devuelve leerTarjeta. */
-export function insigniaDe(r, px = 22) {
+export function insigniaDe(r, px = 21) {
   if (!r) return '';
   const nombre = nombreRango(r);
   return `<span class="carr-junto" role="img" aria-label="${esc(nombre)}" title="${esc(nombre)}">${D.rango(r.i, px)}${r.metal ? D.medalla(r.mes, r.metal, px) : ''}</span>`;
@@ -184,7 +184,7 @@ function estilos() {
   s.textContent = `
 .carr-ins{display:block;flex:none}
 .carr-junto{display:inline-flex;gap:2px;vertical-align:middle;margin-right:5px}
-.md-lista li b .carr-junto{margin:-3px 5px -3px 0}
+.md-lista li b .carr-junto{margin-right:6px}
 .crec-reto-chip.carr-chip{flex-direction:row;align-items:center;gap:10px;min-height:52px;border-style:solid;border-color:rgba(255,181,46,.4)}
 .carr-chip>span{flex:1;min-width:0;display:grid}
 .carr-chip b{font-size:16px;line-height:1.2}
