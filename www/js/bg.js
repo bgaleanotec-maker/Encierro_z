@@ -1,5 +1,17 @@
-// Fondo de respaldo cuando no hay cámara: un lugar oscuro con niebla.
+// Fondo cuando no hay cámara: el lugar en 360 grados del escenario elegido (mundo3d/vista.js), que se descarga al usarlo.
+// Mientras llega, una franja de la misma foto; y si nada de eso se puede, el fondo dibujado de siempre.
 import { cam, proyectar, OJO, horizonteY } from './world.js';
+import { idActual } from './escenarios.js';
+
+export let vista = null; let pedida = false;
+function traerVista() { if (pedida) return; pedida = true; import('./mundo3d/vista.js').then((m) => { vista = m; }).catch(() => { setTimeout(() => { pedida = false; }, 8000); }); }
+/** Con la cámara a la vista, el lugar se esconde. */
+export function esconderLugar() { if (vista) vista.esconder(); }
+export function dibujarFondo(ctx, t) {
+  if (!vista) traerVista();
+  else { const id = idActual(); if (vista.dibujar(id, t)) { ctx.clearRect(0, 0, cam.W, cam.H); return; } if (vista.dibujarPlana(ctx, id)) return; }
+  dibujado(ctx, t);
+}
 
 const tmp = { x: 0, y: 0, d: 0, s: 0 };
 const tmp2 = { x: 0, y: 0, d: 0, s: 0 };
@@ -25,7 +37,7 @@ function crearNiebla() {
   niebla = c;
 }
 
-export function dibujarFondo(ctx, t) {
+function dibujado(ctx, t) {
   const W = cam.W, H = cam.H;
   const hy = horizonteY(); // horizonte (misma proyección que el mundo)
   // cielo
