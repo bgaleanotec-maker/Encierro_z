@@ -324,8 +324,11 @@ export function pintarSala() {
 }
 
 // ------------------------------------------------------------ fin de partida
-let tabla = null;
+let tabla = null, ultimoFin = null;
+/** Vuelve a pintar la tabla del final (llegó el rango nuevo de alguien). */
+export function repintarFin() { if (tabla && !tabla.hidden && ultimoFin) fin(ultimoFin); }
 export function fin(st) {
+  ultimoFin = st;
   const card = $('pFin');
   if (!tabla) {
     estilos();

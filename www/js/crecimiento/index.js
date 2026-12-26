@@ -38,7 +38,7 @@ const partida = { activa: false, inicio: 0, esc: '', bajasPorArma: {}, ultBajas:
 const miId = idParaAmigos;
 
 // ---------------------------------------------------------------- carrera (rango, misiones y medallas)
-function repintarSala() { if (G.estado === 'titulo') try { Lobby.pintarSala(); } catch (e) { /* sin sala en pantalla */ } }
+function repintarSala() { try { if (G.estado === 'titulo') Lobby.pintarSala(); else if (G.estado === 'fin') Lobby.repintarFin(); } catch (e) { /* sin sala en pantalla */ } }
 /** Baja la carrera con el menú ya pintado. Sin internet o con un fallo, el juego sigue igual sin ella. */
 export function cargarCarrera() {
   return import('../carrera/index.js').then((m) => {
@@ -90,16 +90,27 @@ function alMensaje(m, from) {
   if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { return; } }
   if (!m || m.t !== 'crec' || typeof m.id !== 'string' || !from) return;
   ids.set(String(from), m.id.slice(0, 64));
+  // Se le contesta a quien saluda. El anfitrión saluda apenas alguien entra, y en ese instante el que entra todavía no
+  // está escuchando (vigilarSesion mira cada 250 ms): sin la respuesta, no veía la insignia del anfitrión.
+  if (!m.re) contestar(String(from));
   if (!m.r) return;
   crudas.set(String(from), m.r);
   if (Carr) { tarjetas.set(String(from), Carr.leerTarjeta(m.r)); repintarSala(); }
 }
-function saludar() { if (sesion) try { sesion.send({ t: 'crec', v: 1, id: miId(), r: (Carr && Carr.miTarjeta()) || undefined }); } catch (e) { /* nada */ } }
+const saludo = (re) => ({ t: 'crec', v: 1, id: miId(), r: (Carr && Carr.miTarjeta()) || undefined, re });
+function saludar() { if (sesion) try { sesion.send(saludo()); } catch (e) { /* nada */ } }
+const contestados = new Map(); // id de red -> cuándo: a nadie se le contesta más de una vez por segundo
+function contestar(id) {
+  const ya = performance.now(), antes = contestados.get(id);
+  if (!sesion || !sesion.sendTo || (antes !== undefined && ya - antes < 1000)) return;
+  contestados.set(id, ya);
+  try { sesion.sendTo(id, saludo(1)); } catch (e) { /* nada */ }
+}
 function vigilarSesion() {
   const s = Co.coop.s || null;
   if (s === sesion) return;
   if (sesion && sesion.off) { try { sesion.off('message', alMensaje); sesion.off('peer-join', saludar); } catch (e) { /* nada */ } }
-  sesion = s; ids.clear(); tarjetas.clear(); crudas.clear(); salaAnterior = null;
+  sesion = s; ids.clear(); tarjetas.clear(); crudas.clear(); contestados.clear(); salaAnterior = null;
   if (!s || !s.on) return;
   s.on('message', alMensaje);
   s.on('peer-join', saludar);
