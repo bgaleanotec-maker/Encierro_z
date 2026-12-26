@@ -38,7 +38,7 @@ const api = createServer((q, s) => {
 });
 await new Promise((r) => api.listen(0, '127.0.0.1', r));
 // ---------- el sitio
-const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/json' };
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/json' };
 const sitio = createServer((q, s) => {
   const p = join(WWW, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
   if (!p.startsWith(WWW) || !existsSync(p) || !statSync(p).isFile()) { s.writeHead(404); s.end(); return; }
@@ -93,7 +93,7 @@ const visible = (p, id) => p.evaluate((i) => { const e = document.getElementById
 const hasta = async (f, ms) => { const t = Date.now(); for (;;) { if (await f()) return Date.now() - t; if (Date.now() - t > ms) return -1; await espera(100); } };
 const letras = (p, id) => p.evaluate((i) => (document.getElementById(i) || {}).textContent || '', id);
 async function mayor(p) { await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/tengo 18|Sí, soy|18 años o más|Jugar con destellos/i.test(b.textContent)) b.click(); }); await espera(250); await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/Jugar con destellos|^Jugar sin cámara/i.test(b.textContent.trim())) b.click(); }); }
-const foto = async (p, n) => { if (!OUT) return; await p.bringToFront(); await p.screenshot({ path: join(OUT, n + '.png'), timeout: 15000 }).catch((e) => console.log('    sin captura: ' + e.message.split('\n')[0])); };
+const foto = async (p, n) => { if (!OUT) return; await p.bringToFront(); await p.evaluate(() => { window.requestAnimationFrame = () => 0; }); await espera(400); /* quieto: sin chip gráfico, el juego no deja tomar la foto */ await p.screenshot({ path: join(OUT, n + '.png'), timeout: 15000 }).catch((e) => console.log('    sin captura: ' + e.message.split('\n')[0])); };
 async function anfitrion(op) {
   const p = await celular(Object.assign({ puerto: linea.address().port }, op));
   await p.goto(`${SITIO}/?app=1`); await espera(700); await mayor(p);
@@ -148,9 +148,16 @@ await caso('guerra', 'la sala de Guerra: dice primero que falta un amigo y no sa
   ok(await p.evaluate(async () => (await import('/js/enemies.js')).enemigos.length) === 0, 'sin zombis detrás');
   const y = await p.evaluate(() => ['salaEstado', 'btnWhatsapp', 'salaCodigo', 'mdSala'].map((i) => document.getElementById(i).getBoundingClientRect().top));
   ok(y.every((v, i) => !i || v > y[i - 1]), 'orden: qué falta, invitar, código, opciones'); ok(!(await visible(p, 'btnEmpezar')), 'Empezar aparece solo cuando hay con quién');
-  await mayor(p); await espera(300); await foto(p, 'sala-guerra');
   await p.evaluate(() => document.getElementById('btnSalaCancelar').click()); await espera(1500);
   ok(await p.evaluate(async () => (await import('/js/enemies.js')).enemigos.length) > 0, 'en el menú siguen los de adorno');
+});
+await caso('fotos', 'imágenes de la sala de Guerra', async () => {
+  if (!OUT) return;
+  const p = await celular(); await p.goto(`${SITIO}/?app=1`); await espera(700); await mayor(p);
+  await p.evaluate(async () => { (await import('/js/lobby.js')).elegir({ modo: 'cuarto' }); document.getElementById('btnCoop').click(); }); await espera(300);
+  await p.evaluate(() => document.getElementById('formNombre').requestSubmit()); await hasta(() => visible(p, 'pSala'), 12000); await espera(600); await mayor(p); await espera(600);
+  const codigo = await letras(p, 'salaCodigo'); await foto(p, 'sala-falta');
+  const b = await invitado(codigo); await hasta(() => visible(b, 'pSala'), 15000); await espera(500); await foto(p, 'sala-entro');
 });
 const queDice = async (p) => (await letras(p, 'nombreEstado')) + ' | ' + (await letras(p, 'nombreError')) + ' | ' + (await letras(p, 'presAviso'));
 const SIN = { servidor: false }, SOLO = { antes: () => { window.__solo = true; } }; // sin servidor propio · con él y el camino directo bloqueado
