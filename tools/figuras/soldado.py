@@ -37,8 +37,8 @@ def manos_listas(V):
 # ---------------------------------------------------------------- formas del equipo, por distancias
 class Cuerpo:
     """Distancia al cuerpo ya vestido, alisada: el equipo se apoya encima y sigue la forma."""
-    def __init__(self, obs, h=.007, suav=1.6):
-        P = np.concatenate([co(o) for o in obs]); N = np.concatenate([nor(o) for o in obs]); self.lo = P.min(0) - .12; self.h = h; n = np.ceil((P.max(0) + .12 - self.lo) / h).astype(int)
+    def __init__(self, obs, h=.007, suav=1.6, desde=-9):
+        P = np.concatenate([co(o) for o in obs]); N = np.concatenate([nor(o) for o in obs]); i = P[:, 2] > desde; P, N = P[i], N[i]; self.lo = P.min(0) - .12; self.h = h; n = np.ceil((P.max(0) + .12 - self.lo) / h).astype(int)
         g = np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing='ij'), -1).reshape(-1, 3) * h + self.lo; d, i = cKDTree(P).query(g, workers=4, distance_upper_bound=.13); le = i == len(P); i[le] = 0; s = ((g - P[i]) * N[i]).sum(1); d = np.where(le, .13, np.where(s < 0, -d, d)); self.g = gaussian_filter(d.reshape(n).astype(F), suav)
     def __call__(self, p): return map_coordinates(self.g, ((p - self.lo) / self.h).T, order=1, mode='nearest').astype(F)
 
@@ -169,7 +169,7 @@ def armar_soldado(rapido=False, tmp='/tmp/sold'):
     # guantes: la mano, con refuerzos y dedos listos para agarrar
     for l, s in (('D', -1), ('I', 1)):
         i = np.where((V[:13380, 0] * s > 0) & (W[:13380, I_('mano' + l)] > .02) & (np.abs(V[:13380, 0]) > mn - .035))[0]; o, u = objeto('guante' + l, V, f, i); grupos_peso(o, W, u); subdiv(o, 2); q = co(o); nn = nor(o); q += nn * .0026; pon_co(o, q); o.data.materials.append(tejido('guante' + l, (.024, .025, .026), (.058, .058, .056))); P['guante' + l] = o
-    D = Cuerpo([P['camisa'], P['pantalon'], P['zapatos']]); Dc = Cuerpo([P['cuerpo']], .004, 1.2); mat = pintado(); livianas = {}
+    D = Cuerpo([P['camisa'], P['pantalon'], P['zapatos']]); Dc = Cuerpo([P['cuerpo']], .005, 1.2, hc); mat = pintado(); livianas = {}
     for n, (fn, (lo, hi), hu, tri, paso) in equipo(H, D, (c0, r0), dict(ojo=ojo_, cab=Dc)).items():
         v, t = mallar(fn, lo, hi, paso * (1.6 if rapido else 1)); o = malla(n, v, t, mat, True); m = fn(v.astype(F))[1]; nn = nor(o); fr = fn((v + nn * .004).astype(F))[0]; bor = np.clip((fr - .0030) / .0010, -1, 1) if len(v) else 0      # 1 en lo que sobresale
         n1, n2, n3 = (K.fbm(v.astype(F), *a) for a in ((60, 4), (300, 3), (14, 4))); d1 = fn((v - nn * .004).astype(F))[0]; con = np.clip((d1 + .004) / .0016 - .15, 0, 1); fil = np.clip(con + (n2 - .5) * 1.2 + (n1 - .5) * 1.2 - .25, 0, 1); c = COL[m] * (1 + (n1 - .5) * .7)[:, None] * (1 + (n2 - .5) * .3)[:, None]; cl = COL[m] * 1.4 + .040; c += (cl - c) * (fil * np.where(m == LENTE, 0, .55))[:, None]; c += (np.array([.19, .155, .105]) - c) * (np.clip((n3 - .47) * 3.2, 0, 1) * np.where(m == LENTE, .10, np.where(m == BLANCO, .10, .20)))[:, None]

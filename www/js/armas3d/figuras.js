@@ -20,7 +20,7 @@ const LEJOS = [230, 95];                  // px de alto: por debajo, menos triá
 export const VARIOS = 7; const CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabezaD', 'militar'], ['cabezaC', 'obrero'], ['cabezaB', ''], ['cabeza', 'oficina'], ['cabezaC', 'militar'], ['cabezaB', 'corredor'], ['cabezaD', 'obrero'], ['cabezaC', 'corredor']];
 const CORREDORES = ['cabeza', 'cabezaC', 'cabezaB', 'cabezaC'];
 // Bruto: la misma malla, engordada por zonas al cargar (metros).
-const GORDO = { pecho: 0.055, vientre: 0.080, pelvis: 0.050, brazoD: 0.052, brazoI: 0.052, antebrazoD: 0.034, antebrazoI: 0.034, manoD: 0.010, manoI: 0.010, musloD: 0.045, musloI: 0.045, piernaD: 0.026, piernaI: 0.026, cuello: 0.040, cabeza: 0.004, quijada: 0.012 };
+const GORDO = { pecho: 0.055, vientre: 0.070, pelvis: 0.062, brazoD: 0.052, brazoI: 0.052, antebrazoD: 0.034, antebrazoI: 0.034, manoD: 0.010, manoI: 0.010, musloD: 0.045, musloI: 0.045, piernaD: 0.026, piernaI: 0.026, cuello: 0.040, cabeza: 0.004, quijada: 0.012 };
 
 let I = null, T = null, Mat = null, tope = TOPE;
 const tipos = {};                          // zombi / soldado: { base, mallas, libres, uso }
