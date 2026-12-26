@@ -10,6 +10,7 @@ import { t, getLang } from '../i18n.js';
 import { esInvitadoWeb } from '../acceso.js';
 import * as C from './calculo.js';
 import * as D from './insignias.js';
+import * as Avisos from './avisos.js';
 import * as Rango from '../modos/rango.js';
 export * as Ayuda from './ayuda-zombis.js';
 import * as Cuenta from '../cuenta.js';
@@ -95,6 +96,24 @@ function bloqueFinde(e, f) {
     (f.activo ? `<button type="button" class="btn primario" data-carr="finde">${esc(t('finde.crear'))}</button>` : '') + `<button type="button" class="btn secundario" data-carr="invitar">${esc(t('finde.invitar'))}</button></div></div>`;
 }
 
+// ---------------------------------------------------------------- aviso de misiones nuevas (solo en la app; avisos.js)
+const hora = (d) => d.toLocaleTimeString(locale(), { hour: 'numeric', hour12: true }).replace(/\u202f/g, ' ');
+const listaAvisos = () => Avisos.fechas(fechaLocal());
+const textosAviso = {
+  aviso(d) {
+    const fin = t('aviso.texto', { fin: dia(C.ultimoDia(d)) });
+    return { title: t('aviso.titulo'), body: fin, largeBody: Avisos.misiones(d).map((m) => '• ' + textoMision(m)).join('\n') + '\n' + fin };
+  },
+  canal: () => ({ nombre: t('aviso.canal'), detalle: t('aviso.canalDetalle') }),
+};
+function bloqueAvisos() {
+  if (!Avisos.estado.hay) return '';
+  const on = Avisos.activos(), sig = listaAvisos()[0], h = hora(Avisos.momento(sig));
+  return `<button type="button" class="carr-avisos" role="switch" aria-checked="${on}" data-carr="avisos"><span><b>${esc(t('aviso.interruptor'))}</b><small>${esc(on ? t('aviso.activo', { fecha: dia(sig), hora: h }) : t('aviso.apagado', { hora: h }))}</small></span><i aria-hidden="true"></i></button>` +
+    (Avisos.estado.bloqueado && !on ? `<div class="carr-sello" role="status"><small>${esc(t('aviso.bloqueado'))}</small><div class="tnd-acciones"><button type="button" class="btn secundario" data-carr="avisos-ajustes">${esc(t('crec.perm.abrirAjustes'))}</button></div></div>` : '');
+}
+export function idioma() { if (abierta()) pintar(); Avisos.revisar(); }
+
 // ---------------------------------------------------------------- menú
 export function chip() {
   const e = cargar(), hoy = fechaLocal(), n = Rango.mio().n, l = C.abiertas(hoy);
@@ -179,7 +198,7 @@ export function pintar() {
   else h += `<p>${esc(t('carr.todasListas'))}</p>`;
   h += plegadas('listas', 'carr.cumplidas', listas, prog);
   const sig = C.proximas(hoy);
-  h += `<p class="carr-nota">${esc(sig.slice(0, 7) === mes ? t('carr.sinAfan', { fin: dia(C.ultimoDia(hoy)), sig: dia(sig) }) : t('carr.sinAfanUltimas', { fin: dia(C.ultimoDia(hoy)) }))}</p>` + (f.cerca ? '' : bloqueFinde(e, f)) +
+  h += `<p class="carr-nota">${esc(sig.slice(0, 7) === mes ? t('carr.sinAfan', { fin: dia(C.ultimoDia(hoy)), sig: dia(sig) }) : t('carr.sinAfanUltimas', { fin: dia(C.ultimoDia(hoy)) }))}</p>` + bloqueAvisos() + (f.cerca ? '' : bloqueFinde(e, f)) +
     `<h3>${esc(t('crec.reto.titulo'))}</h3><div class="carr-mision${pr.hecho ? ' ok' : ''}"><span>${esc(Reto.textoReto(pr.reto, t))}</span><b>${pr.hecho ? esc(t('carr.cumplida')) : `${pr.valor} / ${pr.reto.n}`}</b>${pr.hecho ? '' : barra(pr.valor, pr.reto.n)}</div>`;
   const ganadas = Object.keys(e.medallas).sort().reverse();
   if (ganadas.length) {
@@ -191,8 +210,9 @@ export function pintar() {
   }
   h += `<p class="carr-nota">${esc(t('carr.reglas'))}</p><div class="tnd-acciones">` + (alVerTienda ? `<button type="button" class="btn secundario" data-carr="tienda">${esc(t('carr.aspectos'))}</button>` : '') +
     `<button type="button" class="btn secundario" data-carr="cerrar">${esc(t('tienda.cerrar'))}</button></div>`;
-  const y = caja.scrollTop;
+  const y = caja.scrollTop, a = document.activeElement, foco = a && a.getAttribute ? a.getAttribute('data-carr') : '';
   caja.innerHTML = h; caja.scrollTop = y;
+  if (foco === 'avisos') { const b = caja.querySelector('[data-carr="avisos"]'); if (b) b.focus({ preventScroll: true }); } // el lector de pantalla dice cómo quedó
 }
 
 export function abrir() {
@@ -235,15 +255,18 @@ function accion(acc, b) {
   if (acc === 'sello-ver') verSello(id);
   else if (acc === 'sello-poner') Cuenta.ponerSelloMes(id);
   else if (acc === 'sello-quitar') Cuenta.ponerSelloMes('');
+  else if (acc === 'avisos') Avisos.cambiar();
+  else if (acc === 'avisos-ajustes') Avisos.abrirAjustes();
   else if (acc === 'invitar') { const f = proximoFinde(); abrirFuera(urlWhatsappTexto(mayus(t('finde.texto', { fechas: fechasFinde(f), regla: t('finde.regla.' + f.regla).toLowerCase(), enlace: enlaceJuego() })))); }
   else return false;
   return true;
 }
 
-/** o: { tienda(): abre los aspectos, cambio(): la insignia que ven los demás cambió, finde(reglas): crea la sala del fin de semana, trasTienda(): repinta la tienda } */
+/** o: { tienda(): abre los aspectos, cambio(): la insignia que ven los demás cambió, finde(reglas): crea la sala del fin de semana, trasTienda(): repinta la tienda, enMenu(): no hay partida en curso } */
 export function preparar(o = {}) {
   alVerTienda = o.tienda || null; alCambiar = o.cambio || null; alFinde = o.finde || null;
   estilos();
+  if (lleva()) Avisos.preparar(Object.assign({ cambio: () => { if (abierta()) pintar(); }, tocar: () => { if (!abierta() && (!o.enMenu || o.enMenu())) abrir(); } }, textosAviso));
   document.addEventListener('click', (ev) => { // «Terminar por hoy» en la pantalla de fin
     const b = ev.target && ev.target.closest ? ev.target.closest('[data-carr="terminar"]') : null;
     if (b && $('btnMenuFin')) $('btnMenuFin').click();
@@ -293,6 +316,12 @@ function estilos() {
 .carr-sello{background:rgba(255,255,255,.06);border-color:transparent}
 .carr-evento p{margin:0}.carr-evento small,.carr-sello small{font-size:13px;color:var(--suave)}
 .carr .tnd-acciones .btn{flex:1;min-height:44px;white-space:normal}
+.carr-avisos{display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.carr-avisos span{flex:1;min-width:0;display:grid;gap:3px}
+.carr-avisos b{font-size:15px;line-height:1.25}.carr-avisos small{font-size:13px;line-height:1.35;color:var(--suave)}
+.carr-avisos i{flex:none;width:46px;height:28px;border-radius:14px;background:#5b636b;position:relative;transition:background .15s}
+.carr-avisos i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.carr-avisos[aria-checked="true"] i{background:#2e9e55}.carr-avisos[aria-checked="true"] i::after{transform:translateX(18px)}
 .ms-esc.carr-finde{border-color:rgba(255,80,90,.6);background:rgba(200,16,46,.2)}
 .ms-esc.carr-finde span{flex:1;min-width:0;display:grid;opacity:1}
 .ms-esc.carr-finde b{white-space:normal}.ms-esc.carr-finde small{font-size:13px;opacity:.85}

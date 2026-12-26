@@ -44,6 +44,27 @@ Uno al mes, de viernes a domingo, desde el primer viernes a partir del 15. Las r
 
 Después de dos partidas seguidas en solitario que terminan en la oleada 3 o antes, la siguiente arranca con zombis 20 % más lentos y más espaciados. Se avisa al empezar. Baja a la mitad en la oleada 4 y desaparece desde la 5. No aplica en cooperativo, Guerra ni Polígono. Por qué: en un experimento con más de 300.000 jugadores, bajar la dificultad a quien estaba por irse lo hizo volver más ([Columbia](https://business.columbia.edu/research-brief/digital-future/easier-games-more-revenue)). El porcentaje es una elección nuestra y no se ha probado con jugadores.
 
-## Aviso de misiones nuevas: pendiente
+## Aviso de misiones nuevas
 
-Con el juego cerrado, un aviso sin servidor necesita una pieza nueva en la app de Android (notificaciones locales de Capacitor) y el permiso de notificaciones. No está instalada. Si se hace: apagado de entrada, se pide desde «Tu carrera» y como mucho uno por semana.
+Brian lo aprobó el 26 dic 2026. Código en `www/js/carrera/avisos.js`; la pieza es `@capacitor/local-notifications` (versión fija). Prueba: `node tests/crecimiento/avisos.mjs`.
+
+- **Solo en la app de Android.** En el sitio el interruptor no sale, porque la pieza no existe ahí. Una app compilada antes tampoco lo tiene.
+- **Apagado de entrada.** Se activa en «Tu carrera», debajo de las misiones. El permiso de Android se pide en ese toque, nunca antes. Si Android lo bloquea, ofrece abrir los ajustes.
+- **Cuándo llega:** hacia las 6 de la tarde del día en que se abren tres misiones (1, 8, 15 y 22). Máximo cuatro al mes, sin sonido desde Android 8.
+- **Cuándo no llega:** si ese día ya abrió el juego. Si deja de abrirlo, se callan después de tres.
+- **La hora es aproximada.** No se pide el permiso de alarmas exactas, que Google limita a relojes y calendarios. Con el celular quieto puede llegar más tarde.
+- Tocar el aviso abre «Tu carrera».
+
+Lo programa el propio celular. No hay servidor, no usa Firebase y no sale ningún dato.
+
+### Lo que cambia para Google Play
+
+La pieza agrega tres permisos al paquete: `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` (volver a programar los avisos cuando se reinicia el celular) y `WAKE_LOCK`. Ninguno pide formulario especial. **Seguridad de los datos no cambia**, porque no se recoge nada.
+
+Para la política de privacidad, en «Permisos en Android»:
+
+> **Notificaciones (opcional):** si activas los avisos, para decirte cuándo llegan misiones nuevas. Los programa tu propio celular y no nos envía nada. Los apagas en «Tu carrera» o en los ajustes del celular.
+
+> **Notifications (optional):** if you turn them on, to tell you when new missions arrive. Your own phone schedules them and nothing is sent to us. You can turn them off in “Your career” or in your phone’s settings.
+
+Y en la tabla de datos, dentro de «Ajustes, récord y opciones de sala», sumar «si activaste los avisos».

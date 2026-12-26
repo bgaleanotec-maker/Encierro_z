@@ -22,6 +22,7 @@
     "@capacitor/android": "^7.6.11",
     "@capacitor/cli": "^7.6.11",
     "@capacitor/core": "^7.6.11",
+    "@capacitor/local-notifications": "7.0.7",
     "peerjs": "^1.5.5"
   },
   "devDependencies": {
