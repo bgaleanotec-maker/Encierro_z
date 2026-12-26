@@ -849,7 +849,7 @@ export async function createRoom(opts = {}) {
       if (bloqueada) return rechazar({ t: 'lock' });
       if (jugadores.size >= max) { // si alguien se cortó en la sala de espera, su puesto es para quien llega
         for (const c of conexiones.values()) if (!c.enlace) { sacar(c); break; }
-        if (jugadores.size >= max) return rechazar({ t: 'full', max });
+        if (jugadores.size >= max) return (ev.emit('peer-full', { name: limpiarNombre(m.name), max }), rechazar({ t: 'full', max }));
       }
       g = { id: 'j' + (siguiente++), name: limpiarNombre(m.name), isHost: false, enlace: e, reloj: 0, tk, reg: registro(), pu: !!m.pu, epoca: 0, regresos: 0, saludo: 0 };
       enPuerta.delete(e);

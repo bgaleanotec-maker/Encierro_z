@@ -112,9 +112,9 @@ await prueba('sin proveedor: no-configurado y sin red', async () => {
   } finally { globalThis.fetch = fetchOriginal; }
 });
 
-await prueba('catálogo: Pase de 3 meses, paquetes, kit y aspectos, sin precios en el código', () => {
+await prueba('catálogo: Pase de 1 año, paquetes, kit y aspectos, sin precios en el código', () => {
   assert.deepEqual(C.ORDEN_TIENDA.slice(), ['pase_encierro', 'municion_ilimitada', 'kit_supervivencia', 'aspecto_oxido', 'aspecto_camuflaje', 'aspecto_oro', 'sello_sirena', 'sello_cuarentena', 'sello_garra']);
-  assert.equal(C.CATALOGO.pase_encierro.periodo, 'P3M');
+  assert.equal(C.CATALOGO.pase_encierro.periodo, 'P1Y');
   assert.equal(C.CATALOGO.pase_encierro.tipo, 'suscripcion');
   assert.equal(C.CATALOGO.municion_ilimitada.duracionMs, 24 * 3600e3);
   assert.ok(Object.isFrozen(C.CATALOGO.kit_supervivencia));
@@ -212,14 +212,17 @@ await prueba('bloqueos: antes y durante la prueba todo abierto; después, pistol
   assert.equal(C.bloqueoArma(escopeta, 'zombis', fin, true), null, 'en la sala de un amigo, lo mismo que el invitado de la web');
   assert.equal(C.bloqueoArma(rifle, 'zombis', fin, true), 'pase');
   assert.equal(C.modoPermitido('poligono', fin), true);
-  assert.equal(C.modoPermitido('guerra', fin), false);
-  assert.equal(C.salaPermitida(fin, 'guerra'), false, 'sala de Guerra tras la prueba: con el Pase');
-  assert.equal(C.REGLAS.guerraGratis, false, 'Guerra gratis: sin decidir (false)');
+  assert.equal(C.REGLAS.guerraGratisHasta, 2, 'el duelo de 2 es gratis siempre');
+  assert.equal(C.modoPermitido('guerra', fin), true, 'Guerra: el duelo sigue tras la prueba');
+  assert.equal(C.salaPermitida(fin, 'guerra'), true, 'crea la sala de su duelo');
+  assert.equal(C.salaPermitida(fin, 'guerra', 3), false, 'de 3 en adelante: con el Pase');
+  assert.deepEqual([C.maximoSala('guerra', T0), C.maximoSala('guerra', fin), C.maximoSala('zombis', T0), C.maximoSala('zombis', fin)], [8, 2, 8, 0]);
   // con Pase vuelve todo
   C.otorgar('pase_encierro', { expira: fin + 90 * DIA, fuente: 'play' }, fin);
   assert.equal(C.bloqueoArma(rifle, 'zombis', fin + DIA), null);
   assert.equal(C.modoPermitido('guerra', fin + DIA), true);
   assert.equal(C.salaPermitida(fin + DIA), true);
+  assert.equal(C.maximoSala('guerra', fin + DIA), 8);
   assert.equal(C.escenarioPermitido('hospital', fin + DIA), true);
 });
 
@@ -235,10 +238,10 @@ await prueba('proveedor simulado: confirma, entrega; cancelar no entrega nada', 
   assert.deepEqual(await C.purchase('pase_encierro'), { ok: true, id: 'pase_encierro' });
   const p = C.getPase();
   assert.equal(p.fuente, 'simulado');
-  assert.equal(p.expira, Date.parse('2027-04-10T12:00:00Z'), '3 meses de calendario');
+  assert.equal(p.expira, Date.parse('2028-01-10T12:00:00Z'), 'un año de calendario');
   assert.equal(C.isPremium(T0 + DIA), true);
   assert.equal((await C.purchase('pase_encierro')).ok, true);
-  assert.equal(C.getPase().expira, Date.parse('2027-07-10T12:00:00Z'), 'prepago: comprarlo otra vez suma 3 meses');
+  assert.equal(C.getPase().expira, Date.parse('2029-01-10T12:00:00Z'), 'prepago: comprarlo otra vez suma otro año');
   // sin diálogo de confirmación no compra
   C.usarProveedorPagos(C.crearProveedorSimulado({}));
   assert.deepEqual(await C.purchase('aspecto_oro'), { ok: false, reason: 'cancelado' });
@@ -377,24 +380,27 @@ await prueba('atrasar el reloj no alarga los paquetes; un reloj dañado no le qu
   assert.equal(P.horaSegura(T0 - 400 * DIA), T0 - 400 * DIA, 'salto enorme: el reloj estaba dañado');
 });
 
-// Un solo valor decide si Guerra queda gratis: copia de www/js con guerraGratis: true.
-{
+// Un solo valor decide hasta cuántos jugadores es gratis Guerra: copias de www/js con 0 (todo con el Pase) y 8 (todo gratis).
+for (const [hasta, duelo, grande] of [[0, false, false], [8, true, true]]) {
   const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guerra-gratis-'));
-  fs.cpSync(new URL('../../www', import.meta.url), dir, { recursive: true });
-  const cfg = path.join(dir, 'js', 'cobro-config.js');
-  fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace('guerraGratis: false', 'guerraGratis: true'));
+  fs.cpSync(new URL('../../www/js', import.meta.url), path.join(dir, 'js'), { recursive: true });
+  fs.cpSync(new URL('../../www/i18n', import.meta.url), path.join(dir, 'i18n'), { recursive: true });
+  const cfg = path.join(dir, 'js', 'cobro-config.js'), antes = fs.readFileSync(cfg, 'utf8');
+  assert.ok(antes.includes('guerraGratisHasta: 2,'));
+  fs.writeFileSync(cfg, antes.replace('guerraGratisHasta: 2,', `guerraGratisHasta: ${hasta},`));
   datos.clear();
   const C2 = await import(new URL('file://' + path.join(dir, 'js', 'cuenta.js')).href);
   pruebaDesde(T0);
   C2._reiniciarParaPruebas(); C2._sinCobroParaPruebas(false);
   const fin = T0 + 3 * DIA;
   assert.equal(C2.todoDesbloqueado(fin), false, 'la prueba ya terminó');
-  assert.equal(C2.modoPermitido('guerra', fin), true, 'guerraGratis: Guerra gratis tras la prueba');
-  assert.equal(C2.salaPermitida(fin, 'guerra'), true, 'guerraGratis: crea salas de Guerra');
-  assert.equal(C2.salaPermitida(fin), false, 'guerraGratis no regala las salas de Zombis');
+  assert.equal(C2.modoPermitido('guerra', fin), duelo);
+  assert.equal(C2.salaPermitida(fin, 'guerra'), duelo);
+  assert.equal(C2.salaPermitida(fin, 'guerra', 8), grande);
+  assert.equal(C2.salaPermitida(fin), false, 'no regala las salas de Zombis');
   fs.rmSync(dir, { recursive: true, force: true });
-  pasadas++; console.log('ok - guerraGratis: un solo valor abre Guerra y sus salas, y nada más');
+  pasadas++; console.log(`ok - guerraGratisHasta ${hasta}: un solo valor decide Guerra, y nada más`);
 }
 // Mientras el cobro es simulado (abiertoSinCobro): todo abierto tras los 3 días, sin tocar la regla del invitado.
 await prueba('abiertoSinCobro: con el cobro simulado, nada pide el Pase', () => {

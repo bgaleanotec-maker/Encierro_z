@@ -1,0 +1,285 @@
+// Guerra, lo que se ve alrededor del combate: la presentación de los rivales, la cuenta para salir, el sello de cada
+// eliminación, la tensión de la última vida, la baja final y la escena del ganador. Se descarga aparte, al entrar a una
+// sala de Guerra; sin él, versus.js sigue con sus letreros de siempre. Aquí no se decide nada de la partida.
+//
+// La figura que se repite es «el cerco»: los cuatro arcos de la mira que se cierran sobre alguien.
+// Cuidado con la luz y el mareo: sin destellos repetidos, la cámara no gira sola más de lo que tarda un parpadeo y con
+// «Quitar animaciones» puesto en el celular todo sale quieto.
+import { t } from '../i18n.js';
+import { cam, OJO } from '../world.js';
+import { maquetar, capaAvatar } from '../avatares.js';
+import { salidaAmbiente } from '../audio.js';
+import { vibrar } from '../settings.js';
+import { PRESENTA, CUENTA } from '../modos/duelo.js';
+import * as Rango from '../modos/rango.js';
+const { insignia, nombreRango } = Rango;
+export { Rango };
+
+const TAU = Math.PI * 2, HUESO = '#f1ebdd', AMBAR = '#ffb52e', ROJO = '#e02f24', NEGRO = '#07090a';
+const FUENTE = '"sans-serif-condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif';
+const lim = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+const suave = (x) => { x = lim(x); return x * x * (3 - 2 * x); };
+const golpe = (x) => { const k = 1 - lim(x); return 1 - k * k * k * k; }; // llega rápido y frena
+const quieto = () => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
+
+const S = { fase: '', s: 0, info: null, av: [], yaw: 0, baja: null, ultima: 0, cierre: null, ganador: null, dicho: -1, sinMover: false };
+/** Para pruebas y para las imágenes de muestra. */
+export const estado = S;
+
+// ------------------------------------------------------------ sonido (sintetizado: no se descarga nada)
+function sonido() {
+  const A = salidaAmbiente(); if (!A) return null;
+  const { ctx, salida, ruido } = A, t0 = ctx.currentTime + 0.01;
+  return {
+    tono(en, dura, tipo, f0, f1, vol) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = tipo; o.frequency.setValueAtTime(f0, t0 + en); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + en + dura); g.gain.setValueAtTime(0.0001, t0 + en); g.gain.exponentialRampToValueAtTime(vol, t0 + en + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + en + dura); o.connect(g); g.connect(salida); o.start(t0 + en); o.stop(t0 + en + dura + 0.02); },
+    soplo(en, dura, f0, f1, q, vol, sube) { if (!ruido) return; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = ruido; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t0 + en); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t0 + en + dura); g.gain.setValueAtTime(0.0001, t0 + en); g.gain.exponentialRampToValueAtTime(vol, t0 + en + (sube ? dura * 0.9 : 0.006)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + en + dura); s.connect(f); f.connect(g); g.connect(salida); s.start(t0 + en); s.stop(t0 + en + dura + 0.02); },
+  };
+}
+const SON = {
+  placa(a) { a.tono(0, 0.5, 'sine', 110, 38, 0.6); a.soplo(0, 0.12, 1800, 500, 1.2, 0.5); },
+  choque(a) { a.tono(0, 0.9, 'sine', 90, 30, 0.9); a.tono(0, 0.35, 'triangle', 220, 70, 0.4); a.soplo(0, 0.25, 3000, 400, 0.8, 0.7); },
+  tic(a) { a.tono(0, 0.09, 'triangle', 620, 560, 0.25); a.tono(0, 0.22, 'sine', 130, 70, 0.5); },
+  ya(a) { a.tono(0, 0.7, 'sine', 120, 40, 0.9); a.tono(0, 0.4, 'sawtooth', 196, 196, 0.12); a.tono(0, 0.4, 'sawtooth', 294, 294, 0.1); a.soplo(0, 0.4, 700, 3200, 0.9, 0.5); },
+  cierra(a) { a.tono(0, 0.05, 'square', 300, 180, 0.12); a.tono(0.05, 0.28, 'sine', 170, 62, 0.6); a.tono(0.05, 0.16, 'triangle', 1320, 1760, 0.1); },
+  cabeza(a) { SON.cierra(a); a.tono(0.05, 0.5, 'sine', 2093, 2080, 0.09); a.tono(0.05, 0.36, 'sine', 3140, 3120, 0.05); },
+  racha(a) { a.tono(0.14, 0.16, 'triangle', 660, 660, 0.12); a.tono(0.26, 0.3, 'triangle', 990, 990, 0.12); },
+  final(a) { a.soplo(0, 0.7, 300, 2400, 0.8, 0.35, true); a.tono(0.1, 1.4, 'sine', 70, 28, 0.9); },
+  gana(a) { [[0, 294], [0.14, 370], [0.28, 440], [0.46, 587]].forEach(([e, f]) => { a.tono(e, 0.5, 'triangle', f, f, 0.16); a.tono(e, 0.5, 'sawtooth', f / 2, f / 2, 0.05); }); a.tono(0.46, 1.1, 'sine', 73, 73, 0.4); },
+  pierde(a) { [[0, 220], [0.22, 196], [0.44, 147]].forEach(([e, f]) => a.tono(e, 0.6, 'triangle', f, f * 0.98, 0.14)); },
+};
+function suena(id) { try { const a = sonido(); if (a) SON[id](a); } catch (e) { /* sin sonido */ } }
+function una(clave, id, vib) { if (S.dicho === clave) return; S.dicho = clave; suena(id); if (vib) vibrar(vib); }
+
+// ------------------------------------------------------------ figuras en escena
+function figura(j, a, d, rel, extra) {
+  const f = { id: 'esc-' + j.id, ca: 0, d, vis: false, j, a, dist: d };
+  f.o3 = Object.assign({ color: j.color, nombre: '', hp: 100, frente: true, rel, vx: 0, vz: 0, lado: 1, flash: false, muerto: false, tm: 0, inv: false, t: 0, paso: 0, golpe: false, senal: '', cub: 0 }, extra);
+  return f;
+}
+/** Las figuras de la escena de este momento, ya ubicadas (versus.js las pinta con sus rivales de siempre), o null. */
+export function elenco(tiempo) {
+  if (S.fase !== 'presenta' && S.fase !== 'ganador') return null;
+  for (const f of S.av) { f.o3.t = tiempo; maquetar(f, S.yaw + f.a, f.dist); }
+  return S.av.slice().sort((p, q) => q.prof - p.prof);
+}
+function repartir() {
+  const l = S.info.jugadores, yo = l.filter((j) => j.yo), otros = l.filter((j) => !j.yo);
+  S.av = [];
+  if (l.length === 2) { S.av.push(figura(yo[0], -0.145, 2.12, -0.42), figura(otros[0], 0.145, 2.5, 0.42)); return; }
+  // tres o más: yo adelante y los demás en abanico; en equipos, cada uno de su lado
+  const filas = S.info.equipos ? [l.filter((j) => j.equipo === 0), l.filter((j) => j.equipo === 1)] : [yo.concat(otros)];
+  if (S.info.equipos) filas.forEach((f, e) => f.forEach((j, i) => S.av.push(figura(j, (e ? 1 : -1) * (0.09 + 0.085 * (i % 2) + 0.02 * i), 3.4 + 0.75 * i, e ? 0.4 : -0.4))));
+  else { S.av.push(figura(yo[0], 0, 2.9, 0)); otros.forEach((j, i) => { const lado = i % 2 ? 1 : -1, n = i >> 1; S.av.push(figura(j, lado * (0.125 + 0.055 * n), 4.2 + 0.85 * n, lado * 0.25)); }); }
+}
+
+// Sin 3D (el celular no puede o todavía carga): fotos del mismo soldado, no el dibujo plano. Una hoja con tres poses:
+// mirando a la derecha, a la izquierda y de frente (tools/guerra/fotos-soldado.mjs).
+const HOJA = { w: 496, h: 804, cx: 248, pies: 683.8, m: 391.7 };
+let hoja = null, pide = null; const tenidas = new Map();
+/** Trae las fotos (una vez). La pide la sala de espera. leer: para las pruebas sin navegador. */
+export function traerFotos(leer) {
+  return pide || (pide = (async () => { try { if (leer) hoja = await leer('modelos/fotos/soldados.webp'); else { const i = new Image(); i.src = 'modelos/fotos/soldados.webp'; await i.decode(); hoja = i; } } catch (e) { pide = null; } return hoja; })());
+}
+function tenida(pose, color) { // con la luz del color del jugador de un lado
+  const k = pose + color; let l = tenidas.get(k); if (l) return l;
+  l = document.createElement('canvas'); l.width = HOJA.w; l.height = HOJA.h; const g = l.getContext('2d'); g.drawImage(hoja, pose * HOJA.w, 0, HOJA.w, HOJA.h, 0, 0, HOJA.w, HOJA.h);
+  g.globalCompositeOperation = 'source-atop'; const d = g.createLinearGradient(pose === 1 ? HOJA.w : 0, 0, pose === 1 ? HOJA.w * 0.35 : HOJA.w * 0.65, 0); d.addColorStop(0, color); d.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = 0.5; g.fillStyle = d; g.fillRect(0, 0, HOJA.w, HOJA.h); g.globalAlpha = 0.22; g.fillStyle = '#05070a'; g.fillRect(0, 0, HOJA.w, HOJA.h);
+  if (tenidas.size > 16) tenidas.clear(); tenidas.set(k, l); return l;
+}
+/** Pinta un soldado de la escena si no hay 3D. true = ya quedó (o no hay con qué: mejor nada que el dibujo plano). */
+export function pintarFoto(c, f) {
+  if (capaAvatar.cuadro) return false;
+  if (!hoja || !hoja.width || f.o3.muerto) return true;
+  const k = f.u / HOJA.m, x = f.sx, y = f.sy;
+  c.fillStyle = 'rgba(0,0,0,0.42)'; c.beginPath(); c.ellipse(x, y, 0.42 * f.u, 0.10 * f.u, 0, 0, TAU); c.fill();
+  c.drawImage(tenida(f.o3.rel < -0.2 ? 0 : f.o3.rel > 0.2 ? 1 : 2, f.o3.color), x - HOJA.cx * k, y - HOJA.pies * k, HOJA.w * k, HOJA.h * k); return true;
+}
+
+// ------------------------------------------------------------ lo que cuenta versus.js
+/**
+ * Empieza la partida. info: { tipo: 'p' presentación y cuenta | 'c' solo la cuenta, jugadores: [{ id, nombre, color, equipo,
+ * yo, rango }], equipos, titulo, sub, serie: texto o '', yaw: hacia dónde miro }. Los jugadores se leen en vivo (el rango llega después).
+ */
+export function presentar(info) {
+  S.info = info; S.yaw = info.yaw; S.baja = null; S.ultima = 0; S.cierre = null; S.ganador = null; S.dicho = -1; S.sinMover = quieto();
+  S.fase = info.tipo === 'p' ? 'presenta' : info.tipo ? 'cuenta' : ''; S.s = 0;
+  if (S.fase === 'presenta') repartir();
+}
+/** Segundos que faltan para salir; al cumplirse, ¡a pelear! (el reloj lo lleva versus.js) */
+export function faltan(s) {
+  if (S.fase === 'presenta' && s <= CUENTA) { S.fase = 'cuenta'; S.s = 0; }
+  if (S.fase === 'presenta') S.s = PRESENTA + CUENTA - s; else if (S.fase === 'cuenta') S.s = CUENTA - s;
+  if (S.fase === 'cuenta' && s <= 0) { S.fase = 'ya'; S.s = 0; una('ya', 'ya', [30, 40, 90]); }
+}
+/** Eliminé a alguien. o: { nombre, color, cabeza, d (m), arma, extra (texto de racha…), fuera } */
+export function baja(o) { S.baja = Object.assign({ s: 0 }, o); suena(o.cabeza ? 'cabeza' : 'cierra'); if (o.extra) suena('racha'); }
+/** Me queda una sola vida (o la partida entró en sus últimos segundos). */
+export function ultimaVida(si) { if (si && !S.ultima) S.ultima = 0.001; else if (!si) S.ultima = 0; }
+/** Cayó el que decidía. a: hacia dónde cayó (rumbo en el marco de la cámara) o null. */
+export function bajaFinal(a) { if (S.cierre) return; S.cierre = { s: 0, a }; suena('final'); vibrar([40, 60, 160]); }
+/** Escena del final. o: { ganador: { id, nombre, color }, caido: { … } | null, mio, empate } */
+export function final(o) {
+  S.fase = 'ganador'; S.s = 0; S.baja = null; S.ultima = 0; S.cierre = null; S.info = S.info || {}; S.ganador = o; S.yaw = o.yaw; S.sinMover = quieto();
+  S.av = o.ganador ? [figura(o.ganador, 0, 2.35, 0.12)] : [];
+  if (o.caido) S.av.push(figura(o.caido, 0.17, 3.5, 0.9, { muerto: true, tm: 0.6, lado: 1 }));
+  suena(o.empate ? 'final' : o.mio ? 'gana' : 'pierde');
+}
+export function terminar() { S.fase = ''; S.av = []; S.baja = null; S.ultima = 0; S.cierre = null; S.ganador = null; }
+
+/** Cámara de la escena, o null si manda el jugador: { yaw, pitch, fov, sola }. sola: sin arma ni mira en la mano. */
+const C = { yaw: 0, pitch: 0, fov: 1, sola: true };
+export function camara(fov, yaw, pitch, W, H) {
+  if (S.fase === 'presenta' || S.fase === 'ganador') {
+    const g = S.fase === 'ganador', k = S.sinMover ? 1 : golpe(S.s / (g ? 1.6 : PRESENTA)), focal = (Math.max(W, H) / 2) / Math.tan(fov / 2);
+    // el pecho del soldado queda a la altura que deja libre el panel o los nombres
+    const alto = g ? 1.42 : 1.30, y = W > H ? 0.50 : g ? 0.235 : S.av.length > 2 ? 0.36 : 0.345, d = g ? 2.35 : 2.3;
+    C.yaw = S.yaw + (g && W > H ? 0.30 : 0) + (1 - k) * (g ? 0 : 0.05); C.pitch = Math.atan((alto - OJO) / d) - Math.atan((0.5 - y) * H / focal);
+    C.fov = fov * (1 + 0.10 * (1 - k)); C.sola = true; return C;
+  }
+  if (S.cierre && S.cierre.a !== null && !S.sinMover) { C.yaw = yaw; C.pitch = pitch; C.fov = fov * (1 - 0.22 * suave(S.cierre.s / 0.9)); C.sola = false; return C; }
+  return null;
+}
+
+// ------------------------------------------------------------ dibujo
+const ancho = (c, txt) => { const m = c.measureText(txt); return (m && m.width) || txt.length * 8 || 1; };
+function letra(c, px, peso) { c.font = `${peso || 900} ${Math.round(px)}px ${FUENTE}`; }
+/** Texto con borde negro que cabe en 'max'. Devuelve el tamaño que usó. */
+function rotulo(c, txt, x, y, px, max, color, alinea) {
+  letra(c, px); const w = ancho(c, txt); if (w > max) { px *= max / w; letra(c, px); }
+  c.textAlign = alinea || 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = Math.max(2, px * 0.14); c.strokeStyle = 'rgba(0,0,0,0.72)'; c.strokeText(txt, x, y); c.fillStyle = color; c.fillText(txt, x, y);
+  return px;
+}
+/** El cerco: cuatro arcos de radio r; g = abertura entre uno y otro (0 cerrado, 1 muy abierto). */
+export function cerco(c, x, y, r, g, giro, ancho, color) {
+  c.lineCap = 'butt';
+  for (const [a, k] of [[ancho * 1.7, 'rgba(0,0,0,0.55)'], [ancho, color]]) {
+    c.lineWidth = a; c.strokeStyle = k; const m = Math.PI / 4 * (1 - 0.82 * g) - 0.04;
+    for (let i = 0; i < 4; i++) { const q = giro + Math.PI / 4 + i * Math.PI / 2; c.beginPath(); c.arc(x, y, r, q - m, q + m); c.stroke(); }
+  }
+}
+function franjas(c, W, H, k) { const h = H * 0.085 * k; c.fillStyle = NEGRO; c.fillRect(0, 0, W, h); c.fillRect(0, H - h, W, h); }
+function vineta(c, W, H, a) {
+  const g = c.createRadialGradient(W / 2, H * 0.42, Math.min(W, H) * 0.3, W / 2, H * 0.5, Math.hypot(W, H) * 0.62);
+  g.addColorStop(0, 'rgba(5,7,8,0)'); g.addColorStop(1, `rgba(5,7,8,${a})`); c.fillStyle = g; c.fillRect(0, 0, W, H);
+}
+/** Placa inclinada con el nombre: entra desde su lado. dir -1 izquierda, 1 derecha. */
+function placa(c, W, j, y, h, k, dir) {
+  if (k <= 0) return;
+  const w = Math.min(W * 0.80, 460), incl = h * 0.42, x0 = dir < 0 ? -incl - (1 - k) * w : W - w + incl + (1 - k) * w;
+  c.save(); c.globalAlpha *= lim(k * 2);
+  c.beginPath(); c.moveTo(x0, y); c.lineTo(x0 + w + (dir < 0 ? incl : 0), y); c.lineTo(x0 + w - (dir < 0 ? 0 : 0), y + h); c.lineTo(x0 - (dir < 0 ? 0 : incl), y + h); c.closePath();
+  c.fillStyle = 'rgba(8,10,11,0.86)'; c.fill();
+  const g = c.createLinearGradient(dir < 0 ? 0 : W, 0, dir < 0 ? w : W - w, 0); g.addColorStop(0, j.color); g.addColorStop(1, 'rgba(0,0,0,0)'); c.globalAlpha *= 0.42; c.fillStyle = g; c.fill(); c.globalAlpha /= 0.42;
+  c.fillStyle = j.color; c.fillRect(dir < 0 ? x0 : x0 - incl, y + h - 3, w + incl, 3);
+  const m = 16, r = h * 0.30, xi = dir < 0 ? m + r : W - m - r, xt = dir < 0 ? xi + r + 12 : xi - r - 12, al = dir < 0 ? 'left' : 'right';
+  insignia(c, j.rango | 0, xi, y + h * 0.5, r);
+  rotulo(c, String(j.nombre || '').toUpperCase(), xt, y + h * 0.40, h * 0.50, w - r * 2 - 50, HUESO, al);
+  c.textBaseline = 'middle'; letra(c, Math.max(11, h * 0.19), 700); c.fillStyle = AMBAR; c.fillText((j.yo ? t('gt.tu') + ' · ' : '') + nombreRango(j.rango | 0).toUpperCase(), xt, y + h * 0.80);
+  c.restore();
+}
+function dibujarPresenta(c, W, H) {
+  const s = S.sinMover ? Math.max(S.s, 1.5) : S.s, l = S.info.jugadores, acostado = W > H, u = Math.min(W, H);
+  vineta(c, W, H, 0.82); franjas(c, W, H, golpe(s / 0.4));
+  c.fillStyle = `rgba(5,7,8,${0.92 * (1 - suave(s / 0.35))})`; c.fillRect(0, 0, W, H); // abre desde negro
+  const arriba = H * (acostado ? 0.10 : 0.125), kt = suave((s - 0.1) / 0.3);
+  c.globalAlpha = kt; rotulo(c, S.info.titulo.toUpperCase(), W / 2, arriba + u * 0.03, u * 0.062, W * 0.8, AMBAR);
+  if (S.info.sub) { letra(c, u * 0.036, 700); c.textAlign = 'center'; c.fillStyle = HUESO; c.fillText(S.info.sub, W / 2, arriba + u * 0.085, W * 0.9); }
+  c.globalAlpha = 1;
+  if (l.length === 2) {
+    const yo = l.find((j) => j.yo) || l[0], el = l.find((j) => j !== yo), h = acostado ? H * 0.17 : Math.min(84, H * 0.092), y1 = H * (acostado ? 0.62 : 0.655), y2 = acostado ? y1 : y1 + h * 1.62;
+    if (s > 0.35) una('a', 'placa', [18]); if (s > 0.75) una('b', 'placa', [18]); if (s > 1.25) una('c', 'choque', [40, 30, 60]);
+    if (acostado) { c.save(); c.beginPath(); c.rect(0, 0, W * 0.44, H); c.clip(); } placa(c, W, yo, y1, h, golpe((s - 0.35) / 0.35), -1); if (acostado) c.restore();
+    if (acostado) { c.save(); c.beginPath(); c.rect(W * 0.56, 0, W * 0.44, H); c.clip(); } placa(c, W, el, y2, h, golpe((s - 0.75) / 0.35), 1); if (acostado) c.restore();
+    const k = lim((s - 1.18) / 0.16); // el choque: entra grande y se asienta
+    if (k > 0) {
+      const yv = acostado ? y1 + h / 2 : (y1 + h + y2) / 2, r = u * 0.085, e = S.sinMover ? 1 : 1 + 1.6 * (1 - suave(k));
+      c.save(); c.globalAlpha = k; c.translate(W / 2, yv); c.scale(e, e);
+      c.fillStyle = 'rgba(7,9,10,0.92)'; c.beginPath(); c.arc(0, 0, r * 1.1, 0, TAU); c.fill(); cerco(c, 0, 0, r, 0.45 * (1 - suave((s - 1.35) / 0.4)), 0, u * 0.014, AMBAR); rotulo(c, 'VS', 0, r * 0.05, r * 1.05, r * 1.7, HUESO); c.restore();
+      const o = 1 - lim((s - 1.25) / 0.45); if (o > 0 && !S.sinMover) { c.strokeStyle = `rgba(255,181,46,${0.6 * o})`; c.lineWidth = 2 + 6 * o; c.beginPath(); c.arc(W / 2, yv, r * (1.1 + 4 * (1 - o)), 0, TAU); c.stroke(); }
+    }
+    if (S.info.serie) { c.globalAlpha = suave((s - 1.5) / 0.3); rotulo(c, S.info.serie, W / 2, acostado ? H * 0.86 : y2 + h * 1.42, u * 0.044, W * 0.86, HUESO); c.globalAlpha = 1; }
+  } else dibujarLista(c, W, H, s, l, u, acostado);
+  // al terminar, el cerco se cierra y al abrir ya estás en tu puesto
+  const z = suave((s - (PRESENTA - 0.32)) / 0.3); if (z > 0) { c.fillStyle = `rgba(5,7,8,${z})`; c.fillRect(0, 0, W, H); }
+}
+function dibujarLista(c, W, H, s, l, u, acostado) {
+  if (s > 0.35) una('a', 'placa', [18]); if (s > 1.0) una('c', 'choque', [40, 30, 60]);
+  const col = S.info.equipos ? [l.filter((j) => j.equipo === 0), l.filter((j) => j.equipo === 1)] : [l.filter((x, i) => i % 2 === 0), l.filter((x, i) => i % 2 === 1)];
+  const h = Math.min(46, H * 0.056), y0 = H * (acostado ? 0.58 : 0.63), w = Math.min(W * 0.46, 300);
+  col.forEach((g, e) => {
+    if (S.info.equipos && g.length) { c.globalAlpha = suave((s - 0.3) / 0.3); rotulo(c, t('vs.equipo' + e).toUpperCase(), e ? W - 14 : 14, y0 - h * 0.45, h * 0.62, w, g[0].color, e ? 'right' : 'left'); c.globalAlpha = 1; }
+    g.forEach((j, i) => {
+      const k = golpe((s - 0.35 - 0.12 * (i * 2 + e)) / 0.3); if (k <= 0) return;
+      const x = e ? W - w + (1 - k) * w : -(1 - k) * w, y = y0 + i * (h + 6);
+      c.save(); c.globalAlpha = lim(k * 2); c.fillStyle = 'rgba(8,10,11,0.84)'; c.fillRect(x, y, w, h); c.fillStyle = j.color; c.fillRect(e ? x + w - 4 : x, y, 4, h);
+      const r = h * 0.32, xi = e ? x + w - 16 - r : x + 16 + r; insignia(c, j.rango | 0, xi, y + h / 2, r);
+      rotulo(c, String(j.nombre || '').toUpperCase(), e ? xi - r - 8 : xi + r + 8, y + h * 0.53, h * 0.46, w - r * 2 - 40, j.yo ? AMBAR : HUESO, e ? 'right' : 'left'); c.restore();
+    });
+  });
+}
+function dibujarCuenta(c, W, H) {
+  const paso = CUENTA / 3, i = Math.min(2, Math.max(0, Math.floor(S.s / paso))), f = lim(S.s / paso - i), n = 3 - i, u = Math.min(W, H), x = W / 2, y = H * 0.5;
+  una('n' + n, 'tic', [25]);
+  const abre = 1 - suave(S.s / 0.3); if (abre > 0 && S.info.tipo === 'p') { c.fillStyle = `rgba(5,7,8,${abre})`; c.fillRect(0, 0, W, H); }
+  // en cada número el cerco se cierra un paso más alrededor de tu mira
+  const r = u * (0.36 - 0.075 * (i + golpe(f / 0.4))), k = S.sinMover ? 1 : golpe(f / 0.28), a = 1 - 0.55 * suave((f - 0.6) / 0.4);
+  c.save(); c.globalAlpha = 0.95; cerco(c, x, y, r, 0.75 - 0.25 * (i + golpe(f / 0.4)), S.sinMover ? 0 : (1 - golpe(f / 0.5)) * 0.5, u * 0.016, i === 2 ? ROJO : AMBAR); c.restore();
+  c.save(); c.globalAlpha = a; c.translate(x, y - u * 0.60); c.scale(1.7 - 0.7 * k, 1.7 - 0.7 * k); rotulo(c, String(n), 0, 0, u * 0.30, W, HUESO); c.restore();
+  letra(c, u * 0.046, 800); c.textAlign = 'center'; c.textBaseline = 'middle'; c.globalAlpha = 0.95; rotulo(c, t('gt.apunta'), x, y + u * 0.56, u * 0.05, W * 0.86, HUESO);
+  if (S.info.serie && S.info.tipo === 'c') rotulo(c, S.info.serie, x, y + u * 0.64, u * 0.05, W * 0.86, AMBAR); c.globalAlpha = 1;
+}
+function dibujarYa(c, W, H) {
+  const u = Math.min(W, H), k = golpe(S.s / 0.2), o = 1 - suave((S.s - 0.55) / 0.35); if (o <= 0) { S.fase = ''; return; }
+  c.save(); c.globalAlpha = o; if (!S.sinMover) cerco(c, W / 2, H / 2, u * (0.14 + 1.1 * golpe(S.s / 0.7)), 0.5, 0, u * 0.02 * o, AMBAR);
+  c.translate(W / 2, H * 0.5 - u * 0.52); c.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k); rotulo(c, t('gt.ya').toUpperCase(), 0, 0, u * 0.19, W * 0.92, AMBAR); c.restore();
+}
+const DURA_BAJA = 1.55;
+function dibujarBaja(c, W, H, dt) {
+  const b = S.baja; b.s += dt; if (b.s > DURA_BAJA) { S.baja = null; return; }
+  const u = Math.min(W, H), s = b.s, o = 1 - suave((s - (DURA_BAJA - 0.3)) / 0.3), k = S.sinMover ? 1 : golpe(s / 0.16), color = b.cabeza ? AMBAR : HUESO;
+  // el cerco se cierra sobre la mira y se queda un instante cerrado
+  c.save(); c.globalAlpha = o * (1 - suave((s - 0.45) / 0.25)); if (c.globalAlpha > 0.01) cerco(c, W / 2, H / 2, u * (0.30 - 0.185 * k), 0.85 * (1 - k), (1 - k) * 0.9, u * (b.cabeza ? 0.017 : 0.013), b.cabeza ? AMBAR : ROJO); c.restore();
+  const y = H / 2 - u * (W > H ? 0.30 : 0.44), e = S.sinMover ? 1 : 1.35 - 0.35 * golpe((s - 0.05) / 0.18);
+  c.save(); c.globalAlpha = o * lim((s - 0.04) / 0.08); c.translate(W / 2, y); c.scale(e, e);
+  letra(c, u * 0.036, 800); c.textAlign = 'center'; c.textBaseline = 'middle';
+  rotulo(c, t(b.fuera ? 'gt.fuera' : b.cabeza ? 'gt.cabeza' : 'gt.eliminado').toUpperCase(), 0, -u * 0.072, u * 0.044, W * 0.8, b.cabeza ? AMBAR : '#ff8a7d');
+  const px = rotulo(c, String(b.nombre || '').toUpperCase(), 0, 0, u * 0.115, W * 0.84, color);
+  const sub = [b.arma, b.d ? t('gt.metros', { n: Math.round(b.d) }) : ''].filter(Boolean).join(' · '); rotulo(c, sub, 0, px * 0.62 + u * 0.018, u * 0.040, W * 0.8, HUESO);
+  if (b.extra) { const w = Math.min(W * 0.8, 40 + (letra(c, u * 0.05), ancho(c, b.extra))), yb = px * 0.62 + u * 0.085, q = golpe((s - 0.16) / 0.2); if (q > 0) { c.globalAlpha *= q; c.fillStyle = AMBAR; c.beginPath(); c.moveTo(-w / 2 + 8, yb - u * 0.036); c.lineTo(w / 2 + 8, yb - u * 0.036); c.lineTo(w / 2 - 8, yb + u * 0.036); c.lineTo(-w / 2 - 8, yb + u * 0.036); c.closePath(); c.fill(); c.fillStyle = '#14100a'; letra(c, u * 0.05); c.fillText(b.extra.toUpperCase(), 0, yb + 1, w - 20); } }
+  c.restore();
+}
+function dibujarUltima(c, W, H, dt) { // las cuatro esquinas laten: no tapan nada y se ven de reojo
+  S.ultima += dt; const m = 7, l = Math.min(W, H) * 0.17, a = S.sinMover ? 0.7 : 0.48 + 0.34 * Math.sin(S.ultima * 4.4);
+  c.save(); c.strokeStyle = `rgba(224,47,36,${a})`; c.lineWidth = 5; c.lineCap = 'butt'; c.beginPath();
+  for (const [x, y, p, q] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) { c.moveTo(x + p * l, y); c.lineTo(x, y); c.lineTo(x, y + q * l); } c.stroke();
+  const o = 1 - suave((S.ultima - 1.7) / 0.4); if (o > 0) { const u = Math.min(W, H); c.globalAlpha = o * suave(S.ultima / 0.15); rotulo(c, t('gt.ultimaVida').toUpperCase(), W / 2, H * 0.5 + u * 0.46, u * 0.085, W * 0.86, '#ff6a5c'); }
+  c.restore();
+}
+function dibujarCierre(c, W, H, dt) {
+  S.cierre.s += dt; const s = S.cierre.s, u = Math.min(W, H); franjas(c, W, H, 1.25 * golpe(s / 0.3)); vineta(c, W, H, 0.55 * suave(s / 0.4));
+  const k = S.sinMover ? 1 : golpe(s / 0.22); c.save(); c.globalAlpha = lim(s / 0.1); c.translate(W / 2, H * (W > H ? 0.76 : 0.72)); c.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k); rotulo(c, t('vs.bajaFinal').toUpperCase(), 0, 0, u * 0.15, W * 0.9, AMBAR); c.restore();
+}
+function dibujarGanador(c, W, H, dt) {
+  const s = S.s, g = S.ganador, u = Math.min(W, H), acostado = W > H; if (!g) return;
+  // contraluz del color del ganador, y el piso se pierde detrás del panel
+  c.save(); c.globalCompositeOperation = 'lighter'; const x = acostado ? W * 0.28 : W / 2, y = H * (acostado ? 0.45 : 0.24), l = c.createRadialGradient(x, y, 0, x, y, u * 0.75);
+  c.globalAlpha = 0.20 * suave(s / 0.6); l.addColorStop(0, g.mio ? AMBAR : (g.ganador && g.ganador.color) || AMBAR); l.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = l; c.fillRect(0, 0, W, H); c.restore();
+  vineta(c, W, H, 0.75);
+  const f = acostado ? c.createLinearGradient(W * 0.40, 0, W * 0.62, 0) : c.createLinearGradient(0, H * 0.34, 0, H * 0.54); f.addColorStop(0, 'rgba(7,9,10,0)'); f.addColorStop(1, 'rgba(7,9,10,0.94)'); c.fillStyle = f; c.fillRect(0, 0, W, H);
+  const z = 1 - suave(s / 0.4); if (z > 0) { c.fillStyle = `rgba(5,7,8,${z})`; c.fillRect(0, 0, W, H); }
+}
+/** Un cuadro, encima de todo lo del juego. */
+export function encima(c, dt, W, H) {
+  c.save();
+  if (S.fase === 'presenta') dibujarPresenta(c, W, H);
+  else {
+    if (S.fase === 'cuenta') dibujarCuenta(c, W, H);
+    else if (S.fase === 'ya') { S.s += dt; dibujarYa(c, W, H); }
+    else if (S.fase === 'ganador') { S.s += dt; dibujarGanador(c, W, H, dt); }
+    if (S.fase !== 'ganador') { if (S.ultima && !S.cierre) dibujarUltima(c, W, H, dt); if (S.baja) dibujarBaja(c, W, H, dt); if (S.cierre) dibujarCierre(c, W, H, dt); }
+  }
+  c.restore();
+}
+/** ¿Se esconden los botones y barras del juego? */
+export function sinHud() { return S.fase === 'presenta' || S.fase === 'ganador'; }

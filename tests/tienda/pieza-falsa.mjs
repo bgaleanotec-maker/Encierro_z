@@ -16,7 +16,7 @@ export function crearPieza(op = {}) {
     async isBillingSupported() { if (g.activa === null) throw new Error('Billing unavailable'); return { isBillingSupported: g.activa }; },
     async getProducts({ productIdentifiers, productType }) {
       return { products: productIdentifiers.map((id) => (productType === 'subs'
-        ? { identifier: 'prepago-3m', planIdentifier: id, priceString: 'S/ 12.90', price: 12.9, currencyCode: 'PEN' }
+        ? { identifier: 'prepago-1a', planIdentifier: id, priceString: 'S/ 12.90', price: 12.9, currencyCode: 'PEN' }
         : { identifier: id, priceString: 'S/ 6.90', price: 6.9, currencyCode: 'PEN' })) };
     },
     async purchaseProduct(o) {

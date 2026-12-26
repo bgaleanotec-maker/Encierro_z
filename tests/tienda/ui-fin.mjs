@@ -50,7 +50,7 @@ ok(W.disponibilidad(rifle.def, 9, false) === 'app' && W.disponibilidad(rifle.def
 el('barraArmas').dispatch('click', { target: { closest: () => ({ dataset: { i: String(G.inv.indexOf(esc)) } }) } });
 for (let i = 0; i < 5; i++) paso(1 / 60);
 ok(G.cur === 0, 'no cambia a la escopeta');
-ok(capa.hidden === false && /tnd-item enfoque" data-item="pase_encierro"/.test(cuerpo.innerHTML), 'tocarla abre la tienda con el Pase resaltado');
+ok(capa.hidden === false && /tnd-item[^"]* enfoque" data-item="pase_encierro"/.test(cuerpo.innerHTML), 'tocarla abre la tienda con el Pase resaltado');
 ok(/viene con el Pase/.test(cuerpo.innerHTML) && /Muy pronto en Google Play/.test(cuerpo.innerHTML) && !/play\.google\.com\/store\/apps/.test(cuerpo.innerHTML), 'explica y, sin ficha publicada, dice "Muy pronto en Google Play" sin enlace roto');
 ok(!/data-acc="comprar"/.test(cuerpo.innerHTML), 'en la web no hay botón de compra');
 ok(G.estado === 'pausa', 'la partida queda en pausa');
@@ -64,21 +64,37 @@ G.modo = { id: 'versus' };
 ok(W.disponibilidad(esc.def, 9, G.app) === 'ok', 'Guerra: mismo arsenal para todos');
 G.modo = null;
 
-// --- selector de modos: Guerra con candado; Zombis libre
+// --- selector de modos: el duelo de Guerra libre para siempre; Zombis solo, libre
 const MU = await import(pathToFileURL(base + '/js/modos-ui.js').href);
 const sel = MU.html();
 const bloqueGuerra = sel.slice(sel.indexOf('data-modo="guerra"'), sel.indexOf('data-modo="zombis"'));
-ok(/Con el Pase/.test(bloqueGuerra.slice(0, 400)), 'Guerra muestra "Con el Pase"');
+ok(!/Con el Pase/.test(bloqueGuerra), 'Guerra: sin candado, el duelo es gratis siempre');
 const iz = sel.indexOf('data-modo="zombis"'), fz = sel.indexOf('class="ms-modo', iz + 1); // Guerra va primero, Zombis segundo
 const bz = sel.slice(iz, fz > 0 ? fz : undefined);
 ok(!/Con el Pase/.test(bz.slice(0, bz.indexOf('data-con="amigos"'))), 'Zombis solo: sin candado');
 ok(/Con el Pase/.test(bz.slice(bz.indexOf('data-con="amigos"'))), 'crear sala con amigos: "Con el Pase"');
 MU.jugar('zombis', 'amigos');
-ok(TU._estado().abierta && /Crear salas viene con el Pase/.test(TU._estado().mensaje), 'tocarlo abre la tienda y explica cómo entrar gratis');
+ok(TU._estado().abierta && /Crear esa sala viene con el Pase/.test(TU._estado().mensaje), 'tocarlo abre la tienda y explica cómo entrar gratis');
 TU.cerrar();
-MU.jugar('guerra');
-ok(TU._estado().abierta && /Guerra viene con el Pase/.test(TU._estado().mensaje), 'tocar Guerra abre la tienda con el Pase');
+ok(!TU.salaBloqueada('guerra') && !TU._estado().abierta, 'crear el duelo de Guerra: libre');
+ok(TU.salaBloqueada('guerra', 3) && /de 3 a 8 jugadores vienen con el Pase/.test(TU._estado().mensaje), 'de 3 a 8: abre el Pase y dice que el duelo es gratis');
 TU.cerrar();
+
+// --- opciones de la sala: con la cuenta gratis, el máximo queda en 2 y lo demás ofrece el Pase sin cambiar lo elegido
+const L = await import(pathToFileURL(base + '/js/lobby.js').href);
+L.formulario('crear');
+L.elegir({ modo: 'guerra', lugar: 'remoto', reglas: 'todos' }); L.elegir({ max: 2 });
+L.permisos.maximo = (m) => TU.maximoSala(m);
+L.permisos.pedirPase = (m, n) => TU.salaBloqueada(m, n);
+ok(L.opciones().max === 2 && L.opciones().modo === 'todos', 'duelo de 2');
+L.elegir({ max: 5 });
+ok(TU._estado().abierta && L.opciones().max === 2, 'pedir 5 abre el Pase; la sala sigue de 2'); TU.cerrar();
+L.elegir({ reglas: 'infeccion' });
+ok(TU._estado().abierta && L.opciones().modo === 'todos', 'Infección (3 o más) también'); TU.cerrar();
+L.elegir({ modo: 'zonas' });
+ok(TU._estado().abierta && L.opciones().modo === 'todos', 'cambiar la sala a Zombis también'); TU.cerrar();
+L.elegir({ lugar: 'cuarto' });
+ok(!TU._estado().abierta && L.opciones().modo === 'cuarto', 'el duelo en el mismo cuarto: libre');
 
 // --- elegir un escenario con Pase en el título
 Esc.elegir('cuarentena');

@@ -12,6 +12,7 @@ import { wrap } from '../aim.js';
 
 const ALTO_ARMA = 1.35, OJOS = 1.6, ALCANCE = 34;
 const ESTELA = 7, VELOCIDAD = 190; // m y m/s de la trazadora: se alcanza a ver y no parece un láser
+export const PRESENTA = 2.8, CUENTA = 2.4; // s: presentación de los rivales y cuenta para salir (guerra/teatro.js)
 export const CERCA = 1.4;          // m: un tiro que pasa a menos de esto silba
 
 // ------------------------------------------------------------ trazadoras (reserva fija, sin basura)
@@ -126,7 +127,22 @@ export function miBaja(id) {
 }
 export function cai(by) { racha.n = 0; racha.meElimino = by || ''; }
 
+// Lo que hice en la partida, para las medallas del final.
+export const hechos = { tiros: 0, aciertos: 0, cabezas: 0, racha: 0, lejos: 0, dano: 0 };
+const ultimoTiro = new Map(); // id -> cómo le di la última vez { cabeza, arma, d }
+export function acerte(id, a, d) { hechos.aciertos++; hechos.dano += a.dano; ultimoTiro.set(id, { cabeza: !!a.cabeza, arma: a.arma, d }); }
+/** Eliminé a alguien con esa arma: cómo fue. */
+export function remate(id, arma) {
+  const u = ultimoTiro.get(id), mio = u && u.arma === arma ? u : { cabeza: false, arma, d: 0 };
+  if (mio.cabeza) hechos.cabezas++;
+  hechos.lejos = Math.max(hechos.lejos, mio.d); hechos.racha = Math.max(hechos.racha, racha.n);
+  return mio;
+}
+/** ¿Ya se jugó otra partida en esta sala? (revancha: entrada corta) */
+export function hayAnterior(sala) { return !!sala && serie.sala === sala && serie.partidas > 0; }
+
 export function reiniciar() {
+  for (const k in hechos) hechos[k] = 0; ultimoTiro.clear();
   cuentas.clear(); espera.length = 0; racha.n = 0; racha.meElimino = '';
   for (const b of B) b.vivo = false;
 }
@@ -142,6 +158,8 @@ export function anotar(sala, ids, gano) {
 }
 /** Partidas ganadas por id, o null si es la primera de la sala. */
 export function serieDe(sala) { return serie.sala === sala && serie.partidas > 1 ? serie.ganadas : null; }
+/** Lo mismo, también desde la primera revancha. */
+export function ganadasDe(sala) { return hayAnterior(sala) ? serie.ganadas : null; }
 /** Para mandar en 'vfin': { p: partidas, g: { id: ganadas } }. */
 export function exportarSerie(sala) { return serie.sala === sala ? { p: serie.partidas, g: Object.fromEntries(serie.ganadas) } : undefined; }
 export function ponerSerie(sala, s) {

@@ -51,6 +51,7 @@ export const coop = {
   alUnirse: null, alSalir: null, alError: null, alEmpezar: null, alSala: null, alAnfitrionSalio: null,
   anfitrionCallado: false, // invitado: el anfitrión lleva unos segundos sin dar señales (net.js 'host-silent')
   alAnfitrionCallado: null, // fn(true|false)
+  alLlena: null,           // fn({name, max}): anfitrión, un amigo no cupo en la sala
   alRed: null,              // fn(ok): anfitrión, ¿pueden encontrar la sala los que lleguen?
   salaALaVista: true,
   anfitrionEnSala: false,   // invitado en la pantalla final: el anfitrión ya volvió a la sala
@@ -263,6 +264,7 @@ function cablear() {
     if (coop.alSala) coop.alSala();
   });
   // Recargó la página en plena partida: se le cuenta cómo va y sigue con sus vidas y sus bajas.
+  s.on('peer-full', (p) => { if (coop.s === s && coop.alLlena) coop.alLlena(p); }); // un amigo no cupo (solo lo sabe el anfitrión)
   s.on('peer-back', (p) => {
     const f = p && coop.jugadores.get(p.id);
     if (!f || !coop.host) return;

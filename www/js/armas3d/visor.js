@@ -134,7 +134,9 @@ function armar(raiz) {
     nodos.push({ o, propia, caja: [c.min.x, c.min.y, c.min.z, c.max.x, c.max.y, c.max.z], grupo: GRUPO[o.userData.mueve] || 0, mejora: o.userData.mejora || '', sin: o.userData.sin || '', apoyo: !!o.userData.apoyo, tela: o.material.name === 'mano' });
     o.matrixAutoUpdate = false; o.frustumCulled = false;
     const mt = o.material;
-    if (!mt.vestido) { mt.vestido = true; Mat.vestir(T, mt, mt.name === 'mano' ? { trama: 15, fuerza: 0.42, tono: 0.13 } : mt.name === 'garra' ? { trama: 15, fuerza: 0.30, tono: 0.10 } : { trama: 36, fuerza: 0.16, tono: 0.05 }, luz); }
+    const arma = mt.name !== 'mano' && mt.name !== 'garra';
+    if (!mt.vestido) { mt.vestido = true; mt.piel = Mat.vestir(T, mt, mt.name === 'mano' ? { trama: 15, fuerza: 0.42, tono: 0.13 } : mt.name === 'garra' ? { trama: 15, fuerza: 0.30, tono: 0.10 } : { trama: 36, fuerza: 0.16, tono: 0.05, piel: true }, luz); }
+    if (arma) o.onBeforeRender = () => { if (mt.piel.uPiel.value) { mt.piel.uPropia.value.copy(propia); mt.uniformsNeedUpdate = true; } }; // solo con un aspecto de la tienda
     if (mt.map) mt.map.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
     for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (mt[k]) texturas.add(mt[k]);
   });
@@ -207,9 +209,15 @@ export function dibujar(ctx, d, escala) {
     if (n.o.visible && n.o.morphTargetInfluences) n.o.morphTargetInfluences[0] = g.cierra || 0; // dedos: 0 abiertos, 1 cerrados
     if (n.o.visible) n.o.matrix.copy(pasar(B, g.m, g.p[0], g.p[1], g.p[2], g.t[0], g.t[1], g.t[2])).multiply(n.propia);
   }
-  // nivel 5: acero bronceado. Aspecto comprado en la tienda: su color sobre la pintura clara del arma
+  // nivel 5: acero bronceado. Aspecto comprado en la tienda: óxido, camuflaje u oro (materiales.js)
   const ac = d.mejoras && d.mejoras.acabado, tono = ac && ac.cuerpo ? ac.cuerpo : ac === 'veterano' ? '#ffd9a0' : '#ffffff';
-  if (m.tono !== tono) { m.tono = tono; for (const n of m.nodos) if (!n.tela) { const c = n.o.material.color.set(tono); if (ac && ac.cuerpo) c.setRGB(Math.min(2, c.r / 0.56), Math.min(2, c.g / 0.515), Math.min(2, c.b / 0.425)); } }
+  if (m.tono !== tono) {
+    m.tono = tono; const piel = (ac && Mat.PIELES[ac.id]) || 0;
+    for (const n of m.nodos) if (!n.tela) {
+      const c = n.o.material.color.set(piel ? '#ffffff' : tono), u = n.o.material.piel; if (u && u.uPiel) { u.uPiel.value = piel; n.o.material.uniformsNeedUpdate = true; }
+      if (ac && ac.cuerpo && !piel) c.setRGB(Math.min(2, c.r / 0.56), Math.min(2, c.g / 0.515), Math.min(2, c.b / 0.425)); // un aspecto sin dibujo propio: solo su color
+    }
+  }
   luz.fogonazo(d.flash, d.flX, d.flY, -d.flZ);
   r.render(escena, cam3);
   // WebGL cuenta desde abajo: el rectángulo pintado queda al pie del lienzo
