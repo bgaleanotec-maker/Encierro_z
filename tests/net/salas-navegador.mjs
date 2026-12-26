@@ -92,7 +92,7 @@ async function celular({ relevo = true, antes, puerto = +salas.port } = {}) {
 const visible = (p, id) => p.evaluate((i) => { const e = document.getElementById(i); return !!e && !e.hidden && e.getClientRects().length > 0; }, id);
 const hasta = async (f, ms) => { const t = Date.now(); for (;;) { if (await f()) return Date.now() - t; if (Date.now() - t > ms) return -1; await espera(100); } };
 const letras = (p, id) => p.evaluate((i) => (document.getElementById(i) || {}).textContent || '', id);
-async function mayor(p) { await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/tengo 18|Sí, soy|18 años o más/i.test(b.textContent)) b.click(); }); }
+async function mayor(p) { await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/tengo 18|Sí, soy|18 años o más|Jugar con destellos/i.test(b.textContent)) b.click(); }); await espera(250); await p.evaluate(() => { for (const b of document.querySelectorAll('button')) if (/Jugar con destellos/i.test(b.textContent)) b.click(); }); }
 const foto = async (p, n) => { if (!OUT) return; await p.bringToFront(); await p.screenshot({ path: join(OUT, n + '.png'), timeout: 15000 }).catch((e) => console.log('    sin captura: ' + e.message.split('\n')[0])); };
 async function anfitrion(op) {
   const p = await celular(Object.assign({ puerto: linea.address().port }, op));
@@ -116,7 +116,7 @@ await caso('entrar', 'dos celulares se unen por el enlace', async () => {
   const b = await invitado(a.codigo);
   const ms = await hasta(() => visible(b, 'pSala'), 15000); ok(ms >= 0, `el amigo entra en ${ms} ms`);
   ok((await letras(a.p, 'mdSala')).includes('Beto'), 'el anfitrión lo ve en la lista');
-  await foto(a.p, 'sala-entro');
+  await mayor(a.p); await espera(300); await foto(a.p, 'sala-entro');
 });
 await caso('guerra', 'la sala de Guerra: dice primero que falta un amigo y no salen zombis detrás', async () => {
   const p = await celular(); await p.goto(`${SITIO}/?app=1`); await espera(700); await mayor(p);
@@ -126,7 +126,7 @@ await caso('guerra', 'la sala de Guerra: dice primero que falta un amigo y no sa
   ok(await p.evaluate(async () => (await import('/js/enemies.js')).enemigos.length) === 0, 'sin zombis detrás');
   const y = await p.evaluate(() => ['salaEstado', 'btnWhatsapp', 'salaCodigo', 'mdSala'].map((i) => document.getElementById(i).getBoundingClientRect().top));
   ok(y.every((v, i) => !i || v > y[i - 1]), 'orden: qué falta, invitar, código, opciones'); ok(!(await visible(p, 'btnEmpezar')), 'Empezar aparece solo cuando hay con quién');
-  await foto(p, 'sala-guerra');
+  await mayor(p); await espera(300); await foto(p, 'sala-guerra');
   await p.evaluate(() => document.getElementById('btnSalaCancelar').click()); await espera(1500);
   ok(await p.evaluate(async () => (await import('/js/enemies.js')).enemigos.length) > 0, 'en el menú siguen los de adorno');
 });
@@ -137,7 +137,7 @@ for (const [n, nombre, corta] of [
   const a = await anfitrion(); a.p.nav.congelar(); if (corta) cortar(false);
   const b = await invitado(a.codigo), t0 = Date.now();
   const aviso = await hasta(async () => /no está en el juego/.test(await queDice(b)), 20000);
-  ok(aviso >= 0, `le dice que quien invitó no está en el juego (a los ${aviso} ms)`); if (corta) await foto(b, 'invitado-esperando');
+  ok(aviso >= 0, `le dice que quien invitó no está en el juego (a los ${aviso} ms)`); if (corta) { await mayor(b); await espera(300); await foto(b, 'invitado-esperando'); }
   await espera(3000); ok(!(await visible(b, 'pPresenta')), 'no se rinde ni pide otro enlace' + ((await visible(b, 'pPresenta')) ? ': ' + await queDice(b) : ''));
   a.p.nav.seguir();
   const ms = await hasta(() => visible(b, 'pSala'), 20000); ok(ms >= 0, `al volver el anfitrión, entra solo en ${ms} ms (llevaba ${Math.round((Date.now() - t0 - Math.max(0, ms)) / 1000)} s)`);
