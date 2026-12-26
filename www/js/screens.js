@@ -188,6 +188,8 @@ function pintarInfo3d() {
   const txt = t('info3d.version', { v: CONFIG.version || '', c: CONFIG.versionCode || '' }) + nueva + ' · ' + resumen3d();
   for (const p of document.querySelectorAll('[data-info3d]')) p.textContent = txt;
   if (!infoReloj) {
+    // al abrir Ajustes se pinta enseguida: el texto de cuando se armó el panel puede ser de antes de arrancar el 3D
+    for (const d of document.querySelectorAll('details.ajustes')) d.addEventListener('toggle', () => { if (d.open) pintarInfo3d(); });
     infoReloj = setInterval(() => { const abierto = [...document.querySelectorAll('details.ajustes')].some((d) => d.open) || ($('pPausa') && !$('pPausa').hidden); if (abierto) pintarInfo3d(); }, 2000);
     if (infoReloj.unref) infoReloj.unref();
   }
@@ -495,6 +497,7 @@ function pedirConfirmarSalida(on) {
   if (on && confirmaSalir && confirmaSalir._no.focus) try { confirmaSalir._no.focus({ preventScroll: true }); } catch (e) { /* nada */ }
 }
 function pintarPausa() {
+  pintarInfo3d();
   pedirConfirmarSalida(false);
   if (btnMareo) { const ya = settings.giro === '90' && settings.temblor === false && settings.comodo !== false; texto(btnMareo, ya ? 'pausa.mareoListo' : 'pausa.meMareo'); btnMareo.disabled = ya; }
   if (!btnCamPausa) return;

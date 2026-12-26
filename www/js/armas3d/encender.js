@@ -140,8 +140,10 @@ function revisarArmas() {
   }
 }
 
+let iniciado = false; // resumen(): antes de arrancar, nada que contar todavía
 /** Se llama una vez al arrancar. o: para las pruebas (modo, visor y opciones de preparar()). */
 export function iniciarArmas3d(o = {}) {
+  iniciado = true;
   opciones = o; V = o.visor || Visor; modo = ARMAS_3D;
   deQuery = false;
   try { const q = /[?&]armas3d=(no|si)\b/.exec(location.search || ''); if (q) { modo = q[1]; deQuery = true; } } catch (e) { /* Node */ }
@@ -170,5 +172,6 @@ export function resumen() {
     const k = 'info3d.no.' + (m || 'error'), x = t(k);
     return x === k ? t('info3d.no.error') : x;
   };
+  if (!iniciado) return t('info3d.armas', { e: t('info3d.espera') }) + ' · ' + t('info3d.figuras', { e: t('info3d.espera') }); // aún no arranca
   return t('info3d.armas', { e: de(estado.fase, estado.motivo) }) + ' · ' + t('info3d.figuras', { e: de(Fig.estado.fase, Fig.estado.motivo) });
 }
