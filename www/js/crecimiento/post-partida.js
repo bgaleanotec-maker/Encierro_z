@@ -17,7 +17,9 @@ import * as Inv from './invitaciones.js';
 import * as Pen from '../modos/penitencias.js';
 
 const $ = (id) => document.getElementById(id);
-export function textoRacha(n) { return n === 1 ? t('crec.reto.racha1') : t('crec.reto.racha', { n }); }
+export function textoCumplidos(n) { return n === 1 ? t('crec.reto.cumplidos1') : t('crec.reto.cumplidos', { n }); }
+/** Lo que agrega la carrera cuando termina de bajar: { fin(): html, titulo(): { html, aria }, alTocar(), idioma() }. */
+export const extra = { fin: null, titulo: null, alTocar: null, idioma: null };
 let panel = null, ultimo = null;
 
 function asegurarPanel() {
@@ -59,7 +61,7 @@ export function pintarFin(r) {
   const p = asegurarPanel();
   botones(r.enSala);
   if (!p) return;
-  let h = '';
+  let h = extra.fin ? extra.fin() : '';
   if (r.premio && r.premio.dias > 0) {
     const amigos = r.premio.nombres.join(', ');
     const linea = Inv.premioConectado()
@@ -69,10 +71,11 @@ export function pintarFin(r) {
   }
   const pr = Reto.progresoHoy(r.reto.estado);
   const pct = Math.round((pr.valor / pr.reto.n) * 100);
-  h += `<div class="crec-reto${pr.hecho ? ' hecho' : ''}"><small>${esc(t(pr.hecho ? 'crec.reto.cumplido' : 'crec.reto.titulo'))}</small>` +
+  // Después de una Guerra no se muestra un reto de Zombis que no se movió: la pantalla de fin se lee de un vistazo.
+  if (!extra.fin || r.reto.recienCumplido || !(r.st.versus)) h += `<div class="crec-reto${pr.hecho ? ' hecho' : ''}"><small>${esc(t(pr.hecho ? 'crec.reto.cumplido' : 'crec.reto.titulo'))}</small>` +
     `<b>${esc(Reto.textoReto(pr.reto, t))}</b>` +
     `<div class="crec-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${pr.reto.n}" aria-valuenow="${pr.valor}"><i style="width:${pct}%"></i></div>` +
-    `<div class="crec-linea"><span>${pr.valor} / ${pr.reto.n}</span><span>${esc(pr.racha > 0 ? textoRacha(pr.racha) : t('crec.reto.sinRacha'))}</span></div></div>`;
+    `<div class="crec-linea"><span>${pr.valor} / ${pr.reto.n}</span><span>${esc(pr.total > 0 ? textoCumplidos(pr.total) : '')}</span></div></div>`;
   if (r.amigos) {
     const filas = Amigos.tabla(r.amigos, settings.nombre || t('crec.tu'), 5);
     if (filas.length) {
@@ -119,7 +122,7 @@ export function datosTarjeta(r) {
     valor: versus ? bajas : puntos,
     etiqueta: t(versus ? 'crec.compartir.bajas' : (st.coop ? 'crec.compartir.equipo' : 'crec.compartir.puntos')),
     oleada: versus ? '' : t('crec.compartir.oleada', { n: st.oleada | 0 }),
-    reto: pr.racha > 0 ? textoRacha(pr.racha) : '',
+    reto: pr.total > 0 ? textoCumplidos(pr.total) : '',
     pie: String(CONFIG.webUrl || '').replace(/^https?:\/\//, '').replace(/\/+$/, ''),
   };
 }
@@ -171,11 +174,16 @@ export function pintarTitulo() {
     chip.type = 'button';
     chip.className = 'crec-reto-chip';
     ancla.before(chip);
-    chip.addEventListener('click', elegirEscenarioReto);
+    chip.addEventListener('click', () => (extra.alTocar ? extra.alTocar() : elegirEscenarioReto()));
+  }
+  if (extra.titulo) { // con la carrera, el botón la abre; el reto de hoy está adentro
+    const x = extra.titulo();
+    chip.className = 'crec-reto-chip carr-chip';
+    chip.innerHTML = x.html; chip.setAttribute('aria-label', x.aria);
+    return;
   }
   const pr = Reto.progresoHoy(Reto.cargar());
-  const linea = Reto.textoReto(pr.reto, t) + (pr.hecho ? ' ✓' : ` · ${pr.valor}/${pr.reto.n}`) +
-    (pr.racha > 0 ? ' · ' + textoRacha(pr.racha) : '');
+  const linea = Reto.textoReto(pr.reto, t) + (pr.hecho ? ' ✓' : ` · ${pr.valor}/${pr.reto.n}`);
   chip.innerHTML = `<small>${esc(t('crec.reto.titulo'))}</small><span>${esc(linea)}</span>`;
   chip.setAttribute('aria-label', t('crec.reto.titulo') + ': ' + linea);
 }
@@ -189,5 +197,5 @@ function elegirEscenarioReto() {
   else avisoGlobal(t('crec.reto.tocaSolo'), 2600);
 }
 
-onLang(() => { if (chip) pintarTitulo(); if (ultimo && panel) pintarFin(ultimo); });
+onLang(() => { if (extra.idioma) extra.idioma(); if (chip) pintarTitulo(); if (ultimo && panel) pintarFin(ultimo); });
 export function _panel() { return panel; }

@@ -280,6 +280,9 @@ export function estadoSala() {
   };
 }
 
+/** Lo que va junto al nombre de cada jugador: la insignia de rango (lo pone crecimiento/index.js). Devuelve HTML ya escapado. */
+export const adornos = { jugador: null };
+function adorno(p) { try { return adornos.jugador ? adornos.jugador(p) : ''; } catch (e) { return ''; } }
 export function pintarSala() {
   if (!Co.coop.s) return;
   crearSala();
@@ -298,7 +301,7 @@ export function pintarSala() {
     const color = c.modo === 'equipos' ? COLOR_EQUIPO[p.equipo] : (p.listo ? '#35c46a' : '#777');
     const extra = p.host ? t('lobby.anfitrion') : (p.listo ? t('lobby.listo') : t('lobby.esperando'));
     h += `<li class="${p.listo ? 'ok' : ''}"><span class="md-eq" style="background:${color}"></span>` +
-      `<b>${esc(p.nombre)}${p.yo ? ' ' + esc(t('lobby.tu')) : ''}</b><small>${esc(extra)}${p.via ? ' · ' + esc(t(p.via === 'puente' ? 'lobby.viaPuente' : 'lobby.viaDirecta')) : ''}</small></li>`;
+      `<b>${adorno(p)}${esc(p.nombre)}${p.yo ? ' ' + esc(t('lobby.tu')) : ''}</b><small>${esc(extra)}${p.via ? ' · ' + esc(t(p.via === 'puente' ? 'lobby.viaPuente' : 'lobby.viaDirecta')) : ''}</small></li>`;
   }
   h += '</ul>';
   if (c.modo === 'equipos') h += `<p class="md-cuenta">${esc(t('lobby.equiposAuto'))}</p>`;
@@ -339,7 +342,7 @@ export function fin(st) {
     (conVidas ? `<th>${esc(t('vs.vidasCol'))}</th>` : inf ? '<th></th>' : '') + '</tr></thead><tbody>';
   for (const r of st.tabla || []) {
     const color = st.equipos ? ` style="color:${COLOR_EQUIPO[r.equipo | 0]}"` : '';
-    h += `<tr class="${r.id === st.yo ? 'yo' : ''}"><td${color}>${esc(r.nombre)}</td><td>${r.frags | 0}</td><td>${r.muertes | 0}</td><td>${kd(r.frags, r.muertes)}</td>` +
+    h += `<tr class="${r.id === st.yo ? 'yo' : ''}"><td${color}>${adorno({ id: r.id, yo: r.id === st.yo })}${esc(r.nombre)}</td><td>${r.frags | 0}</td><td>${r.muertes | 0}</td><td>${kd(r.frags, r.muertes)}</td>` +
       (conVidas ? `<td>${r.vidas > 0 ? r.vidas : '✝'}</td>` : inf ? `<td>${esc(t(r.z ? 'inf.zombi' : 'inf.enPie'))}</td>` : '') + '</tr>';
   }
   h += '</tbody></table>';

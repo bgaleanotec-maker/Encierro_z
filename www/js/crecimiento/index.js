@@ -1,4 +1,4 @@
-// Crecimiento: premios por invitar, reto diario con racha, tabla con amigos, compartir resultado,
+// Crecimiento: premios por invitar, reto diario, carrera (rangos y misiones, en ../carrera), tabla con amigos, compartir resultado,
 // permisos explicados y medición del tiempo hasta el primer disparo. Todo local, sin servidor.
 // Se engancha sin tocar el núcleo del juego: envuelve G.ui.fin, mira el estado del juego cada 250 ms
 // (barato) y agrega un oyente propio a la sesión de red para saludar con el id anónimo.
@@ -7,9 +7,13 @@ import * as Co from '../coop.js';
 import * as net from '../net.js';
 import * as Esc from '../escenarios.js';
 import * as H from '../hud.js';
+import { avisoGlobal } from '../hud.js';
 import { settings } from '../settings.js';
 import { idParaAmigos } from './almacen.js';
 import { t } from '../i18n.js';
+import { esInvitadoWeb } from '../acceso.js';
+import * as Lobby from '../lobby.js';
+import * as TiendaUI from '../tienda-ui.js';
 import { estilos } from './estilos.js';
 import * as Reto from './reto-diario.js';
 import * as Inv from './invitaciones.js';
@@ -21,6 +25,9 @@ import * as Met from './metricas.js';
 export { Permisos };
 
 const ids = new Map(); // id de red -> id anónimo de instalación (de quien saludó en la sala)
+const crudas = new Map(); // lo que llegó antes de que bajara la carrera
+const tarjetas = new Map(); // id de red -> rango y medalla que luce (carrera/)
+let Carr = null, salaAnterior = null; // carrera/index.js, cuando termina de bajar
 let sesion = null;
 let porEnlace = false, primerDisparo = false, estadoPrevio = '';
 const partida = { activa: false, inicio: 0, esc: '', bajasPorArma: {}, ultBajas: 0, jugadores: 1, sala: false, peers: new Set(), nombres: new Map(), avisado: false, oleada: 0 };
@@ -28,18 +35,50 @@ const partida = { activa: false, inicio: 0, esc: '', bajasPorArma: {}, ultBajas:
 // Uno propio, no el de cuenta.js: ese acompaña las compras y no tiene por qué llegar a los celulares de otros.
 const miId = idParaAmigos;
 
+// ---------------------------------------------------------------- carrera (rango, misiones y medallas)
+function repintarSala() { if (G.estado === 'titulo') try { Lobby.pintarSala(); } catch (e) { /* sin sala en pantalla */ } }
+/** Baja la carrera con el menú ya pintado. Sin internet o con un fallo, el juego sigue igual sin ella. */
+export function cargarCarrera() {
+  return import('../carrera/index.js').then((m) => {
+    Carr = m;
+    m.preparar({ tienda: esInvitadoWeb() ? null : () => TiendaUI.abrir(), cambio: () => { saludar(); repintarSala(); } });
+    for (const [k, r] of crudas) tarjetas.set(k, m.leerTarjeta(r));
+    Lobby.adornos.jugador = (p) => m.insigniaDe(p.yo ? m.leerTarjeta(m.miTarjeta()) : tarjetas.get(String(p.id)));
+    if (m.lleva()) Post.extra.titulo = m.chip, Post.extra.alTocar = m.abrir;
+    Post.extra.fin = () => m.htmlFin();
+    Post.extra.idioma = () => { if (m.abierta()) m.pintar(); };
+    Post.pintarTitulo(); saludar(); repintarSala();
+    return m;
+  }).catch((e) => { console.error(e); return null; });
+}
+
+/** Lo que la carrera necesita saber de una partida (ver aporte() en carrera/calculo.js). */
+export function datosCarrera(st, res, retoDelDia) {
+  const d = { modo: 'zombis', completa: res.duracion >= 45, gano: false, bajas: res.bajas, porArma: res.bajasPorArma, oleada: res.oleada, esc: res.esc, seguida: false, duracion: res.duracion, retoDelDia };
+  if (st && st.reto) return Object.assign(d, { modo: st.papel === 'graba' ? 'graba' : 'reto', gano: !!st.gane, bajas: st.yo | 0, porArma: st.porArma || {} });
+  if (!st || !st.versus) return d;
+  const mio = (st.tabla || []).find((x) => x.id === st.yo) || {}, decidida = ['ultimo', 'limite', 'tiempo'].includes(st.razon);
+  Object.assign(d, { modo: 'guerra', completa: d.completa || decidida, gano: decidida && (st.titulo === 'vs.ganaste' || st.titulo === 'vs.ganoTuEquipo'), bajas: mio.frags | 0 });
+  d.seguida = d.completa && salaAnterior === sesion && !!sesion;
+  if (d.completa) salaAnterior = sesion;
+  return d;
+}
+
 // ---------------------------------------------------------------- saludo en la sala
 function alMensaje(m, from) {
   if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { return; } }
   if (!m || m.t !== 'crec' || typeof m.id !== 'string' || !from) return;
   ids.set(String(from), m.id.slice(0, 64));
+  if (!m.r) return;
+  crudas.set(String(from), m.r);
+  if (Carr) { tarjetas.set(String(from), Carr.leerTarjeta(m.r)); repintarSala(); }
 }
-function saludar() { if (sesion) try { sesion.send({ t: 'crec', v: 1, id: miId() }); } catch (e) { /* nada */ } }
+function saludar() { if (sesion) try { sesion.send({ t: 'crec', v: 1, id: miId(), r: (Carr && Carr.miTarjeta()) || undefined }); } catch (e) { /* nada */ } }
 function vigilarSesion() {
   const s = Co.coop.s || null;
   if (s === sesion) return;
   if (sesion && sesion.off) { try { sesion.off('message', alMensaje); sesion.off('peer-join', saludar); } catch (e) { /* nada */ } }
-  sesion = s; ids.clear();
+  sesion = s; ids.clear(); tarjetas.clear(); crudas.clear(); salaAnterior = null;
   if (!s || !s.on) return;
   s.on('message', alMensaje);
   s.on('peer-join', saludar);
@@ -139,6 +178,11 @@ export function alFin(st) {
     const mio = st && st.versus && Array.isArray(st.tabla) ? (st.tabla.find((x) => x.id === st.yo) || {}) : null;
     amigos = Amigos.registrar({ puntos: mio ? 0 : (st ? st.puntos | 0 : 0), bajas: mio ? mio.frags | 0 : (st ? st.bajas | 0 : 0) }, otros);
   }
+  if (Carr) {
+    Carr.sumar(datosCarrera(st, res, reto.recienCumplido));
+    saludar(); // si subió de rango, la sala lo ve
+    if (st && st.reto) { const f = Carr.fraseFin(); if (f) setTimeout(() => avisoGlobal(f, 4500), 1200); }
+  }
   const r = { st: st || {}, reto, premio, amigos, enSala: Co.conectado(), modoTexto: textoModo(st), escTexto: t('esc.' + partida.esc) };
   try { Post.pintarFin(r); } catch (e) { console.error(e); }
   return r;
@@ -162,6 +206,7 @@ export function iniciarCrecimiento() {
     if (b && b.addEventListener) b.addEventListener('click', () => Met.sumar('invitaciones'));
   }
   Post.pintarTitulo();
+  cargarCarrera();
   const h = setInterval(tic, 250);
   if (h && h.unref) h.unref(); // en Node (pruebas) no mantiene vivo el proceso
 }
