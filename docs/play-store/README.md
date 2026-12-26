@@ -14,7 +14,7 @@ Empieza por `checklist-publicacion.md`. Revisado con la ayuda oficial el 22 de d
 | `clasificacion.md` | Respuestas propuestas de edad, clasificación y anuncios |
 | `pendientes-del-juego.md` | Lo que el código debe corregir para pasar la revisión |
 
-**Contra qué versión están escritos:** la publicada el 25 de diciembre de 2026 (`main` e63a802), con todo abierto y sin ventas. Sirven igual para la prueba cerrada y para el lanzamiento. Si el juego cambia lo que envía, lo que vende o lo que muestra, hay que revisarlos otra vez.
+**Contra qué versión están escritos:** la 1.0.9, publicada el 26 de diciembre de 2026 (`main` d272df8), con todo abierto y sin ventas. Sirven igual para la prueba cerrada y para el lanzamiento. Si el juego cambia lo que envía, lo que vende o lo que muestra, hay que revisarlos otra vez.
 
 **Al activar el cobro** (`proveedor: 'play'`): la política sale de `privacidad-lanzamiento.html`, la ficha suma el párrafo del punto 3 y «Compras digitales» pasa a Sí en la clasificación. Seguridad de los datos no cambia, porque la app cobra sin servidor propio.
 

@@ -1,6 +1,6 @@
 # Edad, clasificación y anuncios: respuestas propuestas
 
-Son declaraciones de Brian: las revisa y las envía él. Están escritas para la versión del 25 de diciembre de 2026 (`main` e63a802), con las figuras 3D, las cinco ideas y la pregunta de 18 años. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
+Son declaraciones de Brian: las revisa y las envía él. Están escritas para la versión 1.0.9, del 26 de diciembre de 2026 (`main` d272df8), con los soldados, zombis y lugares nuevos en 3D y la pregunta de 18 años. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
 
 ## Edad mínima: 18 años
 
@@ -35,7 +35,8 @@ Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
 | Contra seres con apariencia humana | **Sí** | En Guerra a distancia los rivales se ven como soldados y **se eliminan entre sí**. Los zombis tienen forma humana. En el Polígono hay siluetas y rehenes dibujados. |
 | Apuntar a personas reales | **Sí** | En Guerra en el mismo cuarto la cámara muestra a quien juega contigo y le «disparas». Solo cuenta quien aceptó y se sincronizó. |
 | Estilo | **Realista, animado por computador** | Soldados, zombis y armas en 3D con textura, luz y sombra. Ya no son figuras planas: no respondas «caricatura» ni «fantasía sin parecido humano». |
-| Sangre | **Sí** | Salpica al acertar, también al rival humano. Ropa y piel manchadas, gotas en el borde de la pantalla y sangre que escurre en el sello Garra. |
+| Sangre | **Sí** | Salpica al darle a un zombi. En Guerra, el rival ya no sangra al recibir un tiro: le salta polvo del chaleco. Quedan la ropa y la piel manchadas de los zombis, gotas en el borde de la pantalla y la sangre que escurre en el sello Garra. |
+| Destruye el entorno | **Sí** | Los disparos dejan huecos en las paredes y rompen cajas, barriles y muros. No parte cuerpos. |
 | Desmembramiento | No | Ningún cuerpo se parte y nadie pierde un miembro al recibir un golpe o una granada. |
 | Heridas abiertas o vísceras (*gore*) | **Sí**, heridas abiertas | Los zombis muestran costillas, carne y hueso; las manos del zombi en Infección, también. No hay vísceras. Si solo existe la casilla de *gore*, márcala. |
 | Heridas del jugador | **Sí** | Brazo, pierna y sangrado, con vendas y botiquín. |
@@ -45,14 +46,14 @@ Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
 | Armas de fuego y explosivos | **Sí** | Pistola, escopeta, rifle, magnum y granadas. No enseña a usar armas reales. |
 | Violencia sexual o tortura | No | |
 | Sexo, desnudez, groserías, drogas, alcohol | No | Los nombres de jugador los escribe cada persona. Las penitencias son una lista cerrada, sin texto libre, dinero, alcohol ni retos peligrosos. |
-| Apuestas o azar pagado | No | No hay cajas sorpresa ni monedas. «El que pierde» no apuesta nada de valor. |
+| Apuestas o azar pagado | No | No hay cajas sorpresa ni monedas. Las misiones del mes dan medallas y un sello, sin pagar ni sortear. «El que pierde» no apuesta nada de valor. |
 | Las personas interactúan | **Sí** | Salas de 2 a 8 por enlace y retos grabados que se mandan por mensaje. Ven los nombres de los demás. |
 | Chat, voz, fotos o video entre personas | No, dentro del juego | Las penitencias invitan a mandar una nota de voz o un video corto, pero eso pasa en WhatsApp y el juego no lo recibe ni lo muestra. |
 | Comparte la ubicación con otros | No | No la usa. |
 | Compartir imágenes hacia afuera | **Sí**, si la persona quiere | La tarjeta de resultado puede llevar una foto del cuarto. No se publica dentro del juego. |
 | Compras digitales | **No** por ahora | Hoy no vende nada. Cambia a **Sí** antes de subir la versión que cobre. |
 
-**Qué cambió con la versión nueva.** Lo que más pesa son las figuras 3D realistas y las heridas abiertas de los zombis. Infección suma un ataque con garras contra rivales humanos. Las penitencias, los sellos, cubrirse y el reto grabado no mueven la clasificación por sí solos.
+**Qué cambió con la versión nueva.** Lo que más pesa son las figuras 3D realistas y las heridas abiertas de los zombis. Infección suma un ataque con garras contra rivales humanos. Que el rival humano ya no sangre en Guerra ayuda un poco. Las misiones, las penitencias, los sellos, cubrirse y el reto grabado no mueven la clasificación por sí solos.
 
 **Lo que puede salir**, como estimación mía y no como promesa:
 
@@ -83,8 +84,8 @@ Ante la duda, responde lo más estricto. Google puede retirar una app por respue
 
 **Nota para el revisor**, con los nombres de los botones de la versión publicada:
 
-> No sign-in needed. On first launch the game asks if you are 18 or older; choose Yes to continue. To play alone: Zombies > Solo, Shooting range > Enter, or War > Leave a challenge (you fight a practice soldier). To see War: War > Remote > type a name > Create room > Copy link, open that link in the browser of a second phone, type a name and join, then tap Start on the first phone. The camera is optional: choose the Foggy night scenario to play without it.
+> No sign-in needed. On first launch the game asks if you are 18 or older; choose Yes to continue. To play alone: Zombies > Solo, Shooting range > Enter, or War > Leave a challenge (you fight a practice soldier). To see War: War > Remote > type a name > Create room > Copy link, open that link in the browser of a second phone, type a name and join, then tap Start on the first phone. The camera is optional: choose the Foggy night scenario, or decline the permission, to play without it.
 
-> En español: Sin inicio de sesión. Al abrirlo por primera vez pregunta si tienes 18 años o más; elige Sí para seguir. Para jugar solo: Zombis > Solo, Polígono > Entrar, o Guerra > Dejar un reto (peleas contra un soldado de práctica). Para ver Guerra: Guerra > A distancia > escribe un nombre > Crear sala > Copiar enlace; abre ese enlace en el navegador de otro celular, escribe un nombre y entra; luego toca Empezar en el primero. La cámara es opcional: con el escenario Noche de niebla se juega sin ella.
+> En español: Sin inicio de sesión. Al abrirlo por primera vez pregunta si tienes 18 años o más; elige Sí para seguir. Para jugar solo: Zombis > Solo, Polígono > Entrar, o Guerra > Dejar un reto (peleas contra un soldado de práctica). Para ver Guerra: Guerra > A distancia > escribe un nombre > Crear sala > Copiar enlace; abre ese enlace en el navegador de otro celular, escribe un nombre y entra; luego toca Empezar en el primero. La cámara es opcional: con el escenario Noche de niebla, o si niegas el permiso, se juega sin ella.
 
 Fuentes, leídas el 22 y 23 de diciembre de 2026: [política de Familias](https://support.google.com/googleplay/android-developer/answer/9893335), [protecciones por país](https://developer.android.com/distribute/age-appropriate-experiences/regional-protections), [clasificación](https://support.google.com/googleplay/android-developer/answer/9859655), [definiciones por edad](https://globalratings.com/ratings-definitions/), [público objetivo](https://support.google.com/googleplay/android-developer/answer/9867159).

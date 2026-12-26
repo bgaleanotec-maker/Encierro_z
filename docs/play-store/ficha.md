@@ -1,6 +1,6 @@
 # Ficha de Google Play de Encierro Z
 
-Escrita para la versión publicada el 25 de diciembre de 2026 (`main` e63a802). **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
+Escrita para la versión 1.0.9, publicada el 26 de diciembre de 2026 (`main` d272df8). **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
 
 Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Estados Unidos), `en-US`. En Play Console: *Grow users > Store presence > Store listings*.
 
@@ -59,10 +59,13 @@ INVITAR ES FÁCIL
 Crea la sala y manda el enlace por WhatsApp. Quien no tenga la app juega en esa sala desde su navegador.
 
 ¿SIN RIVAL? LLEGAN LOS ZOMBIS
-Aguanta las oleadas solo o libera zonas en equipo. Escoge entre cinco escenarios: Tu casa, Apagón, Cuarentena, Hospital tomado y Noche de niebla.
+Aguanta las oleadas solo o libera zonas en equipo. Escoge entre cinco escenarios: Tu casa, Apagón, Cuarentena, Hospital tomado y Noche de niebla. Sin cámara, cada uno es un lugar en 3D.
 
 ARMAS QUE SE SIENTEN DISTINTAS
-Pistola, escopeta, rifle y magnum, cada una con su recarga, su sonido y su vibración. Suben de nivel al usarlas. Suma granadas y bengalas.
+Pistola, escopeta, rifle y magnum, cada una con su recarga, su sonido y su vibración. Suben de nivel al usarlas. Suma granadas y bengalas. Los tiros rompen lo que hay alrededor.
+
+ALGO NUEVO CADA MES
+Misiones, medallas y un sello para firmar tus victorias en Guerra.
 
 POLÍGONO
 Tres niveles para aprender y mejorar la puntería.
@@ -70,7 +73,7 @@ Tres niveles para aprender y mejorar la puntería.
 A TU MANERA
 • Vertical u horizontal, para diestros y zurdos.
 • Los zombis llegan de frente, para no marear. Si quieres, los pones alrededor.
-• Se puede jugar sin cámara, en la Noche de niebla.
+• Se puede jugar sin cámara.
 • En español y en inglés. Sin anuncios.
 
 TU CÁMARA ES TUYA
@@ -119,10 +122,13 @@ INVITING IS EASY
 Create the room and send the link on WhatsApp. Anyone without the app plays in that room from their browser.
 
 NO RIVAL? HERE COME THE ZOMBIES
-Hold off the waves on your own or free zones as a team. Pick one of five scenarios: Your home, Blackout, Quarantine, Overrun hospital and Foggy night.
+Hold off the waves on your own or free zones as a team. Pick one of five scenarios: Your home, Blackout, Quarantine, Overrun hospital and Foggy night. Without the camera, each one is a 3D place.
 
 WEAPONS THAT FEEL DIFFERENT
-Pistol, shotgun, rifle and magnum, each with its own reload, sound and vibration. They level up as you use them. Add grenades and flares.
+Pistol, shotgun, rifle and magnum, each with its own reload, sound and vibration. They level up as you use them. Add grenades and flares. Your shots break what's around you.
+
+SOMETHING NEW EVERY MONTH
+Missions, medals and a seal to sign your War victories.
 
 SHOOTING RANGE
 Three levels to learn and sharpen your aim.
@@ -130,7 +136,7 @@ Three levels to learn and sharpen your aim.
 YOUR WAY
 • Portrait or landscape, right or left handed.
 • Zombies come from the front, so you don't get dizzy. Want them all around? You choose.
-• You can play without the camera, in Foggy night.
+• You can play without the camera.
 • In English and Spanish. No ads.
 
 YOUR CAMERA IS YOURS
@@ -161,16 +167,16 @@ Hoy todo el juego está abierto y no vende nada, así que la ficha no habla de p
 Español
 <!-- campo:compras_es -->
 GRATIS PARA EMPEZAR
-Juegas 3 días con todo abierto. Después sigues gratis en el modo básico y en las salas a las que te inviten. El Pase es un solo pago por 3 meses y no se renueva solo. En Guerra nadie compra ventaja: solo se venden aspectos.
+Juegas 3 días con todo abierto. Después siguen gratis el duelo de Guerra de 2, el Polígono, Zombis básico y las salas a las que te inviten. El Pase abre todo lo demás: es un solo pago por un año y no se renueva solo. En Guerra nadie compra ventaja: solo se venden aspectos y sellos.
 <!-- /campo -->
 
 English
 <!-- campo:compras_en -->
 FREE TO START
-Play for 3 days with everything open. After that, the basic mode and any room you're invited to stay free. The Pass is a single payment for 3 months and doesn't renew by itself. In War nobody buys an advantage: only looks are sold.
+Play for 3 days with everything open. After that, 2-player War duels, the shooting range, basic Zombies and any room you're invited to stay free. The Pass opens everything else: a single payment for one year that doesn't renew by itself. In War nobody buys an advantage: only looks and seals are sold.
 <!-- /campo -->
 
-Falta decidir si el duelo de Guerra de 2 personas queda gratis para siempre. Si dices que sí, este párrafo cambia.
+Ya sigue lo que decidió Brian el 26 de diciembre: Pase de un año y duelo de Guerra de 2 gratis siempre. Falta decidir si crear salas de Zombis también queda gratis; si dices que sí, este párrafo cambia.
 
 ## 4. Palabras de búsqueda
 
@@ -194,11 +200,11 @@ Todas están en `graficos/`. No llevan precios, «gratis», «nuevo» ni medalla
 
 Google pide mínimo 2 capturas para publicar y, en juegos, 3 de 1080 × 1920 para poder recomendarlos. Las de tableta son otro grupo (mínimo 4) y no son obligatorias para celular.
 
-**De dónde salen.** Son el dibujo real del juego en la versión publicada, con jugadores simulados y sin los botones encima. Muestran las armas y las figuras 3D, como las ve un celular que puede con ellas; en uno más modesto el juego usa dibujos planos. El cuarto del fondo es inventado y hecho por computador: no hay fotos de la casa de nadie. Cuando pruebes en tu celular conviene cambiar la 01 y la 05 por capturas con los botones a la vista, porque Google pide mostrar la app tal como se ve.
+**De dónde salen.** Son el dibujo real del juego en la versión publicada, con jugadores simulados y sin los botones encima. Muestran las armas y las figuras 3D, como las ve un celular que puede con ellas; en uno más modesto el juego usa dibujos planos. La 01, la 04 y la 05 muestran el juego con cámara, sobre un cuarto inventado y hecho por computador: no hay fotos de la casa de nadie. La 02, la 03 y la 06 son los lugares en 3D que salen al jugar sin cámara. Cuando pruebes en tu celular conviene cambiar la 01 y la 05 por capturas con los botones a la vista, porque Google pide mostrar la app tal como se ve.
 
 Cómo tomarlas: escoge un cuarto sin fotos, documentos, pantallas ni personas; pon el celular en No molestar; juega en vertical y oprime Encendido + Bajar volumen.
 
-**Sin violencia gráfica.** Google pide que la ficha sirva para todo público aunque el juego sea para mayores. Por eso los zombis de la 05 y la 06 van lejos, con ropa oscura y sin sangre saltando. Si cambias una captura por otra tuya, evita heridas en primer plano.
+**Sin violencia gráfica.** Google pide que la ficha sirva para todo público aunque el juego sea para mayores. Por eso los zombis de la 05 y la 06 van a varios metros, con ropa oscura, sin sangre saltando y sin las variantes de heridas más fuertes. Si cambias una captura por otra tuya, evita heridas en primer plano.
 
 **Las piezas de mercadeo no van aquí.** Son ilustraciones para redes y Google pide imágenes del juego.
 
@@ -208,11 +214,11 @@ Cómo tomarlas: escoge un cuarto sin fotos, documentos, pantallas ni personas; p
 |---|---|---|
 | Destacado | Dos rivales vestidos de soldados en una sala, junto al nombre Encierro Z | Two rivals dressed as soldiers in a living room, next to the name Encierro Z |
 | 01 | Guerra: dos rivales aparecen como soldados en una sala y uno dispara | War: two rivals show up as soldiers in a living room and one fires |
-| 02 | Guerra por equipos: un compañero azul y dos rivales rojos entre la niebla | Team War: a blue teammate and two red rivals in the fog |
-| 03 | Guerra: una granada estalla entre dos rivales en un pasillo | War: a grenade goes off between two rivals in a hallway |
+| 02 | Guerra por equipos: un compañero azul y dos rivales rojos frente a una capilla en la niebla | Team War: a blue teammate and two red rivals by a chapel in the fog |
+| 03 | Guerra: una granada estalla entre dos rivales en un hospital abandonado | War: a grenade goes off between two rivals in an abandoned hospital |
 | 04 | Duelo a distancia: la mira del rifle acerca a un rival que dispara al fondo de un pasillo | Remote duel: the rifle scope zooms in on a rival firing at the end of a hallway |
 | 05 | Zombis: dos zombis entran a una sala y la pistola los espera | Zombies: two zombies come into a living room as the pistol waits |
-| 06 | Escenario Cuarentena: tres zombis bajo una luz roja de emergencia | Quarantine scenario: three zombies under a red emergency light |
+| 06 | Escenario Cuarentena: tres zombis en una calle cerrada con barreras | Quarantine scenario: three zombies on a street closed off with barriers |
 | 07 | Polígono: siluetas de tiro y un rehén que no se debe tocar | Shooting range: target silhouettes and a hostage you must not hit |
 
 ## 6. Conteo de caracteres
@@ -221,13 +227,13 @@ Cómo tomarlas: escoge un cuarto sin fotos, documentos, pantallas ni personas; p
 |---|---|---|
 | titulo_es | 30 | 27 |
 | breve_es | 80 | 76 |
-| completa_es | 4000 | 1832 |
+| completa_es | 4000 | 1976 |
 | novedades_es | 500 | 272 |
 | titulo_en | 30 | 27 |
 | breve_en | 80 | 78 |
-| completa_en | 4000 | 1756 |
+| completa_en | 4000 | 1903 |
 | novedades_en | 500 | 270 |
-| compras_es | 500 | 243 |
-| compras_en | 500 | 245 |
+| compras_es | 500 | 302 |
+| compras_en | 500 | 315 |
 
 Fuentes, leídas el 22 de diciembre de 2026: [imágenes](https://support.google.com/googleplay/android-developer/answer/9866151), [reglas de la ficha](https://support.google.com/googleplay/android-developer/answer/9898842), [límites de texto](https://support.google.com/googleplay/android-developer/answer/9859152).

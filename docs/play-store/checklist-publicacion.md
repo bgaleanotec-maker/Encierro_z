@@ -1,6 +1,6 @@
 # De cero a publicado: guía de Play Console para Encierro Z
 
-Revisada en la ayuda oficial de Google el 22 de diciembre de 2026 y puesta al día con el juego del 25 de diciembre. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
+Revisada en la ayuda oficial de Google el 22 de diciembre de 2026 y puesta al día con la versión 1.0.9 del juego, del 26 de diciembre. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
 
 Lo que solo puedes hacer tú: aceptar términos, firmar las declaraciones, aprobar la política y publicar.
 
@@ -56,11 +56,44 @@ Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin e
 2. Define los cuatro datos públicos: nombre completo, dirección, teléfono y correo de soporte. La norma colombiana los pide. Usa un correo solo para el juego. La edad ya está: 18 años en adelante.
 3. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
 
+## Qué haces desde el celular y qué puede esperar
+
+Todo esto se hace en Chrome, en tu celular. Donde un menú no se vea completo, abre los tres puntos y marca **Sitio de escritorio**.
+
+| Paso | ¿Desde el celular? | Para cuándo |
+|---|---|---|
+| Confirmar tu nombre y aprobar la política | Sí, leyéndola aquí | Ya: sin ella no hay prueba |
+| Confirmar el identificador `com.encierroz.juego` | Sí | Ya |
+| Reunir los Gmail de los probadores | Sí, por WhatsApp | Antes del 5 de enero |
+| Poner privado el repositorio Encierro_z | Sí, en GitHub: *Settings > General > Danger Zone* | Cuando quieras |
+| Crear la llave de firma y compilar con ella | Mejor en tu computador. Desde el celular se puede, abajo está cómo | Decide el **2 de enero** |
+| Subir el paquete y llenar los formularios | Los formularios sí. Subir el archivo desde el celular no lo pude confirmar en la ayuda de Google | A más tardar el 5 de enero |
+
+**La llave: tres caminos**
+
+| Camino | A favor | En contra |
+|---|---|---|
+| **Tu computador** (sugerido) | Los comandos ya están listos y la llave nunca sale de tus manos | Hay que esperar a tenerlo |
+| **Google Cloud Shell**, una terminal gratis dentro de Chrome | No instalas nada y ya trae la herramienta | Aceptas los términos de Google Cloud. Escribir comandos en el celular es incómodo y Google no dice que esté hecho para eso. La llave queda un tiempo en ese servidor |
+| **Termux**, una terminal en Android | No depende de un servidor | Hay que instalar la app y los programas, y es más fácil perder la llave |
+
+**Mi sugerencia:** espera tu computador. Si el **sábado 2 de enero** todavía no lo tienes, usa Cloud Shell. Así quedan tres días antes del 5. Si se pasa el 5, no se pierde nada: la prueba se corre los mismos días.
+
+**Con Cloud Shell, si toca**
+
+1. En Chrome abre shell.cloud.google.com con tu cuenta. Lee los términos y decide si los aceptas. Si pide una tarjeta o activar la facturación, no la des: para esto no hace falta.
+2. Pega los comandos 1 y 2 de la sección siguiente, los de Git Bash. Sirven igual.
+3. Descarga la llave: `cloudshell download ~/llaves-android/encierro-z.jks`. Guárdala como archivo adjunto en tu gestor de contraseñas y deja otra copia en un lugar distinto.
+4. Saca el texto para GitHub: `base64 -w0 ~/llaves-android/encierro-z.jks > ~/llave.txt` y luego `cloudshell download ~/llave.txt`. Ábrelo, copia todo y sigue desde el paso 5 de la sección siguiente.
+5. Cuando la compilación salga bien y tengas las dos copias, borra lo que quedó: `rm ~/llave.txt ~/llaves-android/encierro-z.jks`, y borra también `llave.txt` de las descargas del celular.
+
+No lo he probado en un celular: los pasos salen de la documentación de Google.
+
 ## Antes de crear la app: crea la llave de firma nueva
 
 La llave es el archivo que firma cada paquete que subes. La que hiciste antes lleva escrito el nombre de tu sociedad, y se ve al revisar el paquete. Como todavía no has subido nada a Google, cambiarla ahora no cuesta nada.
 
-Todo esto lo haces tú, en tu computador. **No mandes la contraseña ni el archivo por ningún chat, tampoco aquí.**
+Todo esto lo haces tú. Los pasos están escritos para tu computador. **No mandes la contraseña ni el archivo por ningún chat, tampoco aquí.**
 
 1. **Crea la llave.** Abre Git Bash y pega esto. Te pide una contraseña nueva: escríbela dos veces. No se ve mientras la escribes.
 
@@ -233,4 +266,5 @@ No es obligatorio: el juego puede seguir en tu cuenta personal. En una cuenta de
 [Requisitos por país](https://support.google.com/googleplay/android-developer/answer/6223646) ·
 [Protecciones por edad](https://developer.android.com/distribute/age-appropriate-experiences/regional-protections) ·
 [Transferir apps](https://support.google.com/googleplay/android-developer/answer/6230247) ·
+[Cloud Shell](https://cloud.google.com/shell/docs/how-cloud-shell-works) ·
 [Fechas de políticas](https://support.google.com/googleplay/android-developer/table/12921780)

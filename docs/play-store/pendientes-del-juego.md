@@ -2,7 +2,7 @@
 
 Para quien trabaja en `www/` y `android/`. Esta carpeta no cambia código.
 
-Revisado contra `main` e63a802, 25 de diciembre de 2026.
+Revisado contra `main` d272df8 (1.0.9), 26 de diciembre de 2026.
 
 ## Antes de la prueba cerrada
 
@@ -16,7 +16,7 @@ Revisado contra `main` e63a802, 25 de diciembre de 2026.
 
 ## Antes del lanzamiento
 
-8. **Servidor propio para las salas.** Hoy dependen del servidor gratuito de PeerJS, sin garantía. Si cambia, hay que actualizar la sección 3 de la política.
+8. **Cupo del servidor de salas.** Ya hay uno propio en Cloudflare, en el plan gratis, y la política lo explica. Aguanta unas 280 partidas de dos al día por ese camino; antes de abrir al público hay que mirar el uso y decidir si se paga un plan. Que siga sin guardar registros: la política lo promete.
 9. **Expulsar a alguien de la sala.** Los nombres los escribe la gente. Con salas por invitación el riesgo es bajo, pero quien crea la sala debería poder sacar a otro.
 10. **Señales de edad de Google** antes de abrir Brasil y Estados Unidos. Con 18+ y el acceso a menores restringido, revisar si aún aplican; Texas ya las exige y Brasil y California desde enero de 2027.
 11. **Memoria:** desde el 15 de febrero de 2027 Google limita el consumo. Medir en *Android vitals* durante la prueba, sobre todo con las figuras 3D.

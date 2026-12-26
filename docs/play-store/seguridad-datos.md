@@ -2,14 +2,14 @@
 
 *Policy and programs > App content > Data safety*. Google pide este formulario desde la prueba cerrada. Es una declaración de Brian: la revisa y la envía él.
 
-Revisado contra la versión del 25 de diciembre de 2026 (`main` e63a802): pregunta de 18 años, «Borrar mis datos», códigos de sala de 8 caracteres y copia de seguridad solo cifrada. **Las respuestas no cambian.** Si el juego cambia lo que envía, hay que revisarlo otra vez.
+Revisado contra la versión 1.0.9, del 26 de diciembre de 2026 (`main` d272df8), con el servidor de salas propio y la carrera. **Las respuestas no cambian**: siguen siendo tres tipos de datos. Si el juego cambia lo que envía, hay que revisarlo otra vez.
 
 ## Lo que marcas
 
 | Pregunta | Respuesta |
 |---|---|
 | ¿Recopila o comparte datos? | **Sí** |
-| ¿Van cifrados en tránsito? | **Sí** (DTLS entre celulares, HTTPS y WSS con los servidores) |
+| ¿Van cifrados en tránsito? | **Sí** (DTLS entre celulares, HTTPS y WSS con los servidores, incluido el de salas) |
 | ¿Se pueden crear cuentas? | **No** |
 | ¿Se puede pedir que borren los datos? | **Sí**, por el correo de soporte. Marca Sí solo si alguien lo va a responder. Además, casi todo se borra en el juego: Ajustes > Borrar mis datos. |
 
@@ -18,7 +18,7 @@ Tipos de datos, tres y ninguno más. **Las ideas nuevas no agregan ninguno**: el
 | Tipo en el formulario | Qué es en el juego |
 |---|---|
 | Información personal > **Nombre** | El nombre de jugador, que puede ser un apodo |
-| Actividad en la app > **Otras acciones** | Vida, puntos, disparos y posición en el juego. Google pone ahí las acciones de juego |
+| Actividad en la app > **Otras acciones** | Vida, puntos, disparos, posición en el juego, rango y medalla. Google pone ahí las acciones de juego |
 | **Identificadores del dispositivo u otros** | Un identificador al azar de la instalación, para contar una sola vez a cada amigo invitado |
 
 Para cada uno de los tres:
@@ -41,7 +41,7 @@ No marques ubicación, fotos y videos, audio, contactos, archivos, información 
 | Giroscopio y acelerómetro | No | `aim.js`, `input.js` | No |
 | Medidas del cuarto | No | `calibracion.js` | No |
 | Ajustes, récord, reto, niveles, contadores | No | Almacenamiento del celular | No |
-| Informe de fallos | No sale solo. La persona lo copia y lo manda si quiere | `errores.js` | No |
+| Informes de fallos y de conexión | No salen solos. La persona los copia y los manda si quiere | `errores.js` | No |
 | Foto en la tarjeta de resultado | Solo si la persona marca la casilla y la comparte | `crecimiento/compartir.js` | No: la envía ella, a quien ella elige |
 | Reto grabado (`#reto=`): nombre, movimientos, disparos, momentos cubierto, escenario, penitencia y sello | **Sí**, en el enlace que la persona envía | `modos/reto-codigo.js`, `modos/reto-ui.js`. Se empaca sin cifrar: quien tenga el enlace puede leerlo. Va después de `#`, así que el navegador no lo manda a Render | **Sí**, en Nombre y Otras acciones. Lo comparte ella a propósito; declararlo es lo prudente |
 | Mensaje e imagen del resultado: nombres, marcador, penitencia | Solo si la persona los comparte | `modos/reto-ui.js`, `crecimiento/compartir.js` | No: los envía ella, a quien ella elige |
@@ -49,18 +49,21 @@ No marques ubicación, fotos y videos, audio, contactos, archivos, información 
 | Respuesta «tengo 18 años o más» | No | `armas/aviso.js`: solo guarda que respondió que sí. No pide fecha de nacimiento | No |
 | Copia de seguridad de Android | A la cuenta de Google del propio jugador, si la tiene activa | `copia_reglas.xml` y `copia_reglas_11.xml`: solo cifrada y desde Android 9 | No: no la recibimos ni podemos leerla. Va explicada en la política |
 | Color y luz del cuarto para iluminar las armas | No | `armas3d/luz.js`, con la misma muestra de 32 × 18 puntos | No |
-| Nombre, estado de la partida | **Sí**, a los celulares de la sala | `net.js`, `coop.js`, `modos/` | **Sí** |
+| Nombre, estado de la partida | **Sí**, a los celulares de la sala. Si no se unen directo, pasa por el servidor de salas de Brian en Cloudflare, que lo reenvía sin guardarlo | `net.js`, `puente.js`, `coop.js`, `modos/`, `servidor-salas/` | **Sí** |
+| Rango y medalla que se lucen | **Sí**, a los celulares de la sala | `carrera/insignias.js` | **Sí**, en Otras acciones |
+| Misiones, medallas, sello del mes | No | `carrera/`, en el celular | No |
+| Código de la sala y nombre, para reabrirla si Android cierra el juego | No: quedan en el celular y sirven 10 minutos | `net.js` | No |
 | Posición dentro del cuarto (Guerra en el mismo cuarto) | **Sí**, a los celulares de la sala | `guerra-cuarto.js` | Sí, en Otras acciones. No es ubicación geográfica: se mide desde una marca en el piso |
 | Identificador al azar de la instalación | **Sí**, a los celulares de la sala | `crecimiento/almacen.js`. Es uno propio, distinto del que usa la tienda | **Sí** |
-| Dirección IP | **Sí.** La ven PeerJS, Google (STUN) y Render, que la app consulta al abrirse para saber si hay que actualizar. Otro jugador también puede verla | `net.js`, `version.js` | Google no tiene casilla para la IP. Solo pide declararla si se usa para ubicar a la persona, y no se usa. Va explicada en la política |
+| Dirección IP | **Sí.** La ven el servidor de salas en Cloudflare, PeerJS, Google y Cloudflare (STUN) y Render, que la app consulta al abrirse para saber si hay que actualizar. Otro jugador también puede verla | `net.js`, `version.js` | Google no tiene casilla para la IP. Solo pide declararla si se usa para ubicar a la persona, y no se usa. Va explicada en la política |
 
 **Borrado.** El botón de Ajustes limpia el celular del jugador (`datos.js`), menos el idioma, las compras y la fecha de la prueba. Lo que ya salió en un enlace no se puede retirar, porque el juego no guarda copia. Si alguien pide borrarlo, respóndele eso y dile que borre el mensaje del chat.
 
-**Por qué declarar lo que viaja entre celulares.** Va cifrado, pero pasa por el celular de quien creó la sala y a veces por un servidor de retransmisión ajeno. No se puede asegurar que nadie intermedio pueda leerlo, que es lo que exige la excepción de Google. Declararlo es lo prudente.
+**Por qué declarar lo que viaja entre celulares.** Va cifrado en cada tramo, pero pasa por el celular de quien creó la sala y, si no hay conexión directa, por el servidor de salas, que lo abre un instante para reenviarlo. La excepción de Google exige que nadie intermedio pueda leerlo, así que no aplica. Declararlo es lo prudente.
 
 ## Al activar los cobros
 
-Hoy la app no vende nada. Cuando venda, la app de Android cobra con Google Play **desde el celular, sin servidor propio** (`tienda-app.js`): la compra queda en el celular y en Google. **No agrega nada a este formulario**, porque los pagos los procesa Google. Los datos de tarjeta nunca pasan por el juego.
+Hoy la app no vende nada. Cuando venda, la app de Android cobra con Google Play **desde el celular, sin pasar por un servidor nuestro** (`tienda-app.js`): la compra queda en el celular y en Google. **No agrega nada a este formulario**, porque los pagos los procesa Google. Los datos de tarjeta nunca pasan por el juego.
 
 Solo cambiaría si más adelante se monta un servidor que compruebe las compras (`verificarUrl` en `cobro-config.js`). Entonces se agrega, **antes** de subir esa versión, Información financiera > **Historial de compras**: recopilado, no efímero, para funcionalidad y prevención de fraude.
 
