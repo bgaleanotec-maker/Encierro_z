@@ -43,7 +43,7 @@ function asegurarPanel() {
 function botones(enSala, guerra) {
   const inv = $('btnInvitarFin'), otra = $('btnOtraVez');
   if (!inv || !otra) return;
-  if (otra.before && inv.before) { if (enSala && guerra) inv.before(otra); else otra.before(inv); }
+  if (otra.before && otra.after) { if (enSala && guerra) otra.after(inv); else otra.before(inv); } // el aviso «Beto quiere revancha» queda pegado al botón
   if (enSala && guerra) { // la revancha es lo que más se quiere después de una Guerra: va primero
     otra.className = 'btn primario grande';
     inv.className = 'btn secundario';
