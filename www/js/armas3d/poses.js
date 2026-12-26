@@ -45,6 +45,15 @@ const s1 = (x) => Math.max(0, Math.min(1, x)), suave = (x) => { x = s1(x); retur
 export { suave };
 
 // ================================================================ zombis
+// Cada caminante tiene su manera de andar: dob encorvado, lad ladeado, cab cabeza caída a un lado, gira torso torcido,
+// s y m cuánto sube cada brazo (el bueno y el otro), ab brazos abiertos, codo doblado contra el pecho, gr largo del paso, mece bamboleo.
+const ANDAR = [
+  { dob: 0, lad: 0, cab: 0, gira: 0, s: 0.62, m: 0.30, ab: 0, codo: 0, gr: 1, mece: 1 },          // estira los brazos
+  { dob: 0.10, lad: 0.13, cab: 0.34, gira: 0.22, s: 0.16, m: 0.02, ab: 0.10, codo: 0, gr: 0.8, mece: 1.7 },   // arrastra un lado, cabeza sobre el hombro
+  { dob: 0.26, lad: -0.04, cab: -0.10, gira: -0.10, s: 0.14, m: 0.20, ab: 0.16, codo: 0.1, gr: 1.15, mece: 1.2 }, // encorvado, brazos colgando adelante
+  { dob: -0.10, lad: -0.09, cab: -0.26, gira: -0.24, s: 0.46, m: 0.40, ab: -0.08, codo: 0.75, gr: 0.75, mece: 0.7 }, // tieso, garras contra el pecho
+  { dob: 0.12, lad: 0.05, cab: 0.12, gira: 0.12, s: 0.86, m: 0.05, ab: 0.05, codo: 0, gr: 1.25, mece: 2.0 },   // un brazo al frente, a tumbos
+];
 /** o: datos de enemies.js. Tres maneras de moverse: caminante, corredor y bruto. */
 export function posarZombi(z, e) {
   const id = e.T.id, corre = id === 'runner', bruto = id === 'brute';
@@ -53,13 +62,15 @@ export function posarZombi(z, e) {
   const go = e.golpe > 0 && !e.muerto ? Math.sin((1 - e.golpe / 0.22) * Math.PI) * (e.golpe / 0.22) : 0;
   const at = e.lunge > 0 ? Math.sin(s1(e.lunge / 0.35) * Math.PI) : 0;
   const cerca = suave((3.2 - e.d) / 2), cojo = e.pierna ? 1.5 : 1;
-  const dob = corre ? 0.62 : bruto ? -0.02 : 0; // cuánto va encorvado
+  const A = corre || bruto ? ANDAR[0] : ANDAR[Math.floor(((e.seed * 17.31 + 0.13) % 1) * ANDAR.length)], es = e.seed > 0.5 ? -1 : 1, q = vivo * (1 - 0.7 * cerca); // de cerca se endereza y ataca
+  const dob = corre ? 0.62 : bruto ? -0.02 : A.dob * (1 - 0.5 * cae), lad = A.lad * es * q; // cuánto va encorvado
   h.pelvis.position.set(0.022 * sn * (bruto ? 2.2 : 1), 0.960 - (corre ? 0.11 - 0.035 * Math.cos(ph * 2) : 0.028 + 0.016 * Math.cos(ph * 2)) - (e.pierna ? 0.03 : 0) - at * 0.04 - cae * 0.10 - (bruto ? 0.03 : 0), corre ? 0.10 : 0);
-  girar(z, 'pelvis', (-0.05 - dob * 0.45) * vivo, (corre ? 0.22 : 0.10) * cs, 0.045 * sn * cojo * (bruto ? 1.8 : 1));
-  girar(z, 'vientre', -0.17 - dob * 0.35 - 0.10 * at + 0.18 * go, -(corre ? 0.18 : 0.08) * cs, -0.05 * sn + 0.05 * e.tilt);
-  girar(z, 'pecho', -0.27 - dob * 0.45 - 0.03 * Math.sin(ph * 2 + 0.6) - 0.24 * at + (e.golpeCab ? 0.1 : 0.3) * go, -(corre ? 0.26 : 0.14) * cs + go * 0.3 * e.golpeLado, 0.05 * sn + 0.25 * e.tilt);
-  girar(z, 'cuello', -0.06 + dob * 0.55 + (bruto ? -0.12 : 0) + (corre ? 0.05 : 0.10) * Math.sin(ph * 0.5 + sm), 0.06 * Math.sin(ph * 0.31 + sm), 0.5 * e.tilt + (e.golpeCab ? go * 0.4 * e.golpeLado : 0));
-  girar(z, 'cabeza', 0.46 + dob * 0.75 + 0.05 * Math.sin(ph + 1) + (e.golpeCab ? go * 0.7 : -go * 0.2) + cae * (e.muerteCab ? 0.7 : 0.35) - cae * 0.3, 0.10 * Math.sin(ph * 0.43 + sm), 0.8 * e.tilt + 0.07 * Math.sin(ph * 0.7) + cae * 0.3 * e.lado);
+  girar(z, 'pelvis', (-0.05 - dob * 0.45) * vivo, (corre ? 0.22 : 0.10) * cs, 0.045 * sn * cojo * (bruto ? 1.8 : A.mece) - lad * 0.5);
+  girar(z, 'vientre', -0.17 - dob * 0.35 - 0.10 * at + 0.18 * go, -(corre ? 0.18 : 0.08) * cs + A.gira * es * q * 0.5, -0.05 * sn * A.mece + 0.05 * e.tilt + lad * 1.4);
+  girar(z, 'pecho', -0.27 - dob * 0.45 - 0.03 * Math.sin(ph * 2 + 0.6) - 0.24 * at + (e.golpeCab ? 0.1 : 0.3) * go, -(corre ? 0.26 : 0.14) * cs + go * 0.3 * e.golpeLado + A.gira * es * q * 0.7, 0.05 * sn + 0.25 * e.tilt + lad);
+  girar(z, 'cuello', -0.06 + dob * 0.55 + (bruto ? -0.12 : 0) + (corre ? 0.05 : 0.10) * Math.sin(ph * 0.5 + sm), 0.06 * Math.sin(ph * 0.31 + sm) - A.gira * es * q * 0.7, 0.5 * e.tilt - lad * 1.2 + A.cab * es * q * 0.35 + (e.golpeCab ? go * 0.4 * e.golpeLado : 0));
+  girar(z, 'cabeza', 0.46 + dob * 0.75 + 0.05 * Math.sin(ph + 1) + (e.golpeCab ? go * 0.7 : -go * 0.2) + cae * (e.muerteCab ? 0.7 : 0.35) - cae * 0.3, 0.10 * Math.sin(ph * 0.43 + sm) - A.gira * es * q * 0.4, 0.8 * e.tilt + A.cab * es * q * 0.65 + 0.07 * Math.sin(ph * 0.7) + cae * 0.3 * e.lado);
+  if (!corre && !bruto) { const c = sitio(z, 'cabeza').x; h.pelvis.position.x -= c * 0.8 * vivo; } // equilibra el peso; así la cabeza queda donde el juego cuenta el tiro
   // ninguna cara es igual a la otra: ancho, alto y fondo del cráneo, y largo de la mandíbula
   const r1 = (e.seed * 7.13) % 1, r2 = (e.seed * 13.37 + 0.31) % 1, r3 = (e.seed * 29.7 + 0.67) % 1;
   h.cabeza.scale.set(0.91 + 0.17 * r1 + (bruto ? 0.05 : 0), 1.07 - 0.13 * r2, 0.95 + 0.10 * r3); h.quijada.scale.set(0.92 + 0.2 * r3, 0.86 + 0.32 * r2, 0.94 + 0.16 * r1);
@@ -77,16 +88,16 @@ export function posarZombi(z, e) {
       apuntar(z, 'antebrazo' + l, s * (0.06 - 0.12 * a), -0.35 + 0.35 * a + 0.35 * Math.max(0, b), -0.9 - 0.2 * b, -s * 0.9);
       apuntar(z, 'mano' + l, s * 0.02, -0.55 - 0.3 * at, -0.8, -s * 1.0);
     } else {
-      const b = Math.sin(ph * 0.6 + (s > 0 ? 0 : 1.5) + sm) * 0.10, k = e.seed > 0.5 ? -s : s, sube = k > 0 ? 0.62 + 0.3 * cerca : 0.30 + 0.55 * cerca;
+      const b = Math.sin(ph * 0.6 + (s > 0 ? 0 : 1.5) + sm) * 0.10, k = e.seed > 0.5 ? -s : s, sube = k > 0 ? A.s + (0.92 - A.s) * cerca : A.m + (0.85 - A.m) * cerca, cd = A.codo * q;
       const u = (roto ? 0.15 : sube) * vivo + at * 0.35 + 0.05 * s * sn;
-      apuntar(z, 'brazo' + l, s * (0.30 + 0.12 * go + 0.4 * cae), -1 + u * 0.85 + b * 0.5, -(0.25 + u * 0.75) + go * 0.4, -s * 0.5 * u);
-      apuntar(z, 'antebrazo' + l, s * (0.02 - 0.10 * at + 0.2 * cae), -0.55 + u * 0.72 + b, -(0.45 + u * 0.65), -s * (0.4 + 0.9 * u));
-      apuntar(z, 'mano' + l, s * (0.05 + 0.15 * b), -0.62 + u * 0.35 - b - at * 0.4, -0.7, -s * (0.4 + 0.9 * u));
+      apuntar(z, 'brazo' + l, s * (0.30 + A.ab * q + 0.12 * go + 0.4 * cae), -1 + u * 0.85 * (1 - 0.6 * cd) + b * 0.5 * A.mece, -(0.25 + u * 0.75) * (1 - 0.5 * cd) + go * 0.4, -s * 0.5 * u);
+      apuntar(z, 'antebrazo' + l, s * (0.02 - 0.10 * at + 0.2 * cae - 0.42 * cd), -0.55 + u * 0.72 + b + 0.75 * cd, -(0.45 + u * 0.65), -s * (0.4 + 0.9 * u));
+      apuntar(z, 'mano' + l, s * (0.05 + 0.15 * b - 0.3 * cd), -0.62 + u * 0.35 - b - at * 0.4 - 0.3 * cd, -0.7, -s * (0.4 + 0.9 * u));
     }
   }
   // piernas: el caminante arrastra una, el corredor da zancadas y el bruto pisa ancho
   for (let s = 1; s >= -1; s -= 2) {
-    const l = s > 0 ? 'D' : 'I', p = ph + (s > 0 ? Math.PI : 0), arr = corre || bruto ? 1 : s > 0 ? 0.55 : 1, gr = corre ? 0.62 : bruto ? 0.26 : 0.30;
+    const l = s > 0 ? 'D' : 'I', p = ph + (s > 0 ? Math.PI : 0), arr = corre || bruto ? 1 : s > 0 ? 0.55 : 1, gr = corre ? 0.62 : bruto ? 0.26 : 0.30 * A.gr;
     const av = -Math.cos(p) * gr * (0.7 + 0.3 * arr) * vivo, lev = Math.max(0, Math.sin(p)) * arr * vivo * (corre ? 1.7 : bruto ? 0.8 : 1);
     const a1 = av + 0.35 * lev + 0.45 * cae + (corre ? 0.42 : 0), do1 = 0.10 + 0.55 * lev + 0.7 * cae * (s === e.lado ? 1 : 0.5) + (corre ? 0.62 : 0), a2 = a1 - do1 - 0.10;
     const ab = bruto ? 0.16 : 0.075;
@@ -108,20 +119,31 @@ function mano(z, l, ax, ay, az, nx, ny, nz) {
 }
 /**
  * o: { t, paso 0..1, vx, vz (m/s, a su derecha y hacia su frente), mov 0..1, retro 0..1 (retroceso), golpe 0..1, golpeLado,
- *      muerto, tm, lado, nace 0..1 (recién reaparecido) }
+ *      muerto, tm, lado, nace 0..1 (recién reaparecido), bajo 0..1 (rifle abajo, listo), v 0..3 (cómo se para cada uno), mira -1..1 (hacia dónde vigila) }
  */
+// peso del cuerpo: agacha, inclina al frente, perfil del tronco, abre los pies, ladeo de la cabeza sobre la culata
+const PARADA = [
+  { baja: 0.012, inc: 0.05, gira: -0.34, ab: 0.030, cab: -0.13, ade: 0 },
+  { baja: 0.032, inc: 0.10, gira: -0.16, ab: 0.070, cab: -0.09, ade: 0.05 },
+  { baja: 0.020, inc: 0.02, gira: -0.52, ab: 0.010, cab: -0.17, ade: -0.03 },
+  { baja: 0.040, inc: 0.12, gira: -0.40, ab: 0.050, cab: -0.11, ade: 0.09 },
+];
 export function posarSoldado(z, o) {
-  const h = z.h, t = o.t, m = o.mov, cae = o.muerto ? suave(o.tm / 0.42) : 0, vivo = 1 - cae, re = o.retro, go = o.golpe, baja = 0.045 + 0.30 * o.nace + 0.02 * Math.sin(t * 1.7) * 0.3;
+  const S = PARADA[o.v | 0], bj = (o.bajo || 0) * (o.muerto ? 0 : 1), mi = (o.mira || 0) * bj;
+  const h = z.h, t = o.t, m = o.mov, cae = o.muerto ? suave(o.tm / 0.42) : 0, vivo = 1 - cae, re = o.retro, go = o.golpe, baja = 0.015 + S.baja + 0.02 * m + 0.30 * o.nace + 0.006 * Math.sin(t * 1.7);
   const ph = o.paso * 6.2832, resp = Math.sin(t * 1.9);
-  h.pelvis.position.set(0.01 * Math.sin(ph) * m, 0.960 - baja - 0.022 * m * Math.abs(Math.cos(ph)) - 0.36 * cae, 0.115 + 0.03 * go);
-  girar(z, 'pelvis', -0.06 + 0.05 * go, -0.34 * vivo, 0.03 * Math.sin(ph) * m);
-  girar(z, 'vientre', -0.05 - 0.10 * o.nace + 0.20 * go - 0.15 * cae, -0.10 * vivo, 0);
-  girar(z, 'pecho', -0.07 + 0.012 * resp + 0.05 * re + 0.22 * go - 0.25 * cae, -0.12 * vivo + 0.30 * go * o.golpeLado, 0.02 * Math.sin(ph) * m);
-  fijar(z, 'cuello', -0.16 + 0.30 * go - 0.3 * cae, -0.10, -0.10);
-  fijar(z, 'cabeza', -0.05 + 0.03 * re + 0.35 * go - 0.4 * cae, 0.02 + 0.25 * go * o.golpeLado, -0.13 + 0.3 * cae * o.lado);
+  h.pelvis.position.set(0.018 * Math.sin(ph) * m + 0.012 * Math.sin(t * 0.55 + S.gira * 9) * (1 - m), 0.960 - baja - 0.022 * m * Math.abs(Math.cos(ph)) - 0.36 * cae, 0.115 + 0.03 * go);
+  const inc = (S.inc + 0.06 * m) * vivo;
+  girar(z, 'pelvis', -0.02 - inc * 0.4 + 0.05 * go, S.gira * vivo, 0.03 * Math.sin(ph) * m);
+  girar(z, 'vientre', -0.02 - inc * 0.5 - 0.10 * o.nace + 0.20 * go - 0.15 * cae, -(0.44 + S.gira) * 0.5 * vivo + 0.10 * mi, 0.04 * Math.sin(ph + 0.6) * m);
+  girar(z, 'pecho', -0.03 - inc * 0.4 + 0.014 * resp + 0.05 * re + 0.22 * go - 0.25 * cae, -(0.68 + S.gira) * 0.35 * vivo + 0.30 * go * o.golpeLado + 0.16 * mi, 0.02 * Math.sin(ph) * m);
+  fijar(z, 'cuello', -0.16 + 0.30 * go - 0.3 * cae, -0.10 * (1 - bj) + 0.25 * mi, -0.10 * (1 - bj));
+  fijar(z, 'cabeza', -0.05 + 0.03 * re + 0.35 * go - 0.4 * cae, 0.02 * (1 - bj) + 0.55 * mi + 0.25 * go * o.golpeLado, S.cab * (1 - bj) + 0.3 * cae * o.lado);
+  h.pelvis.position.x -= sitio(z, 'cabeza').x * 0.85 * vivo; // la cabeza sobre los pies, donde el juego cuenta el tiro
   // el rifle apoyado en el hombro derecho, mirando al frente del cuerpo
-  const hd = sitio(z, 'brazoD'), suel = cae * cae, ax = hd.x - 0.050, ay = hd.y + 0.040 + 0.004 * resp - 0.25 * suel, az = hd.z - 0.400 + 0.030 * re;
-  z.q.arma.setFromEuler(E0.set(0.012 * resp + 0.05 * re + 0.25 * go - 0.7 * suel, 0.06 * go * o.golpeLado + 0.5 * suel, 0.4 * suel, 'YXZ')); poner(z, 'arma');
+  // bajo: la culata sigue en el hombro y el cañón apunta al piso, cruzado frente al cuerpo
+  const hd = sitio(z, 'brazoD'), suel = cae * cae, vai = 0.020 * Math.sin(ph) * m, ax = hd.x - 0.050 - 0.105 * bj + vai, ay = hd.y + 0.040 + 0.004 * resp - 0.25 * suel - 0.215 * bj + 0.012 * Math.abs(Math.cos(ph)) * m, az = hd.z - 0.400 + 0.030 * re + 0.110 * bj;
+  z.q.arma.setFromEuler(E0.set(0.012 * resp + 0.05 * re + 0.25 * go - 0.7 * suel - (0.62 + 0.10 * S.ade) * bj, 0.06 * go * o.golpeLado + 0.5 * suel + (0.42 + S.gira * 0.2) * bj + 0.2 * mi, 0.4 * suel - 0.16 * bj, 'YXZ')); poner(z, 'arma');
   h.arma.position.copy(V0.set(ax, ay, az).sub(sitio(z, 'pecho')).applyQuaternion(Q0.copy(z.q.pecho).invert()));
   // manos: la derecha en la empuñadura, la izquierda bajo el guardamanos
   const qa = z.q.arma, gd = V0.set(0.004, -0.052, 0.108).applyQuaternion(qa), dx = ax + gd.x, dy = ay + gd.y, dz = az + gd.z;
@@ -134,7 +156,7 @@ export function posarSoldado(z, o) {
   const vx = o.vx, vz = o.vz, v = Math.hypot(vx, vz) || 1;
   for (let s = 1; s >= -1; s -= 2) {
     const l = s > 0 ? 'D' : 'I', p = (o.paso + (s > 0 ? 0.5 : 0)) % 1, apoyo = p < 0.55, k = apoyo ? 1 - 2 * p / 0.55 : -1 + 2 * suave((p - 0.55) / 0.45), lev = apoyo ? 0 : Math.sin((p - 0.55) / 0.45 * Math.PI);
-    const x = s * 0.125 + (s > 0 ? 0.03 : 0) + k * 0.24 * m * vx / v, zz = (s > 0 ? 0.24 : -0.13) * (1 - 0.35 * m) - k * 0.27 * m * vz / v - 0.16 * cae * s;
+    const x = s * (0.125 + S.ab) + (s > 0 ? 0.03 : 0) + k * 0.24 * m * vx / v, zz = (s > 0 ? 0.24 + S.ade : -0.13 - S.ade) * (1 - 0.35 * m) - k * 0.27 * m * vz / v - 0.16 * cae * s;
     const y = 0.092 + 0.10 * lev * m + (s > 0 ? 0.035 * o.nace : 0);
     alcanzar(z, 'muslo' + l, 'pierna' + l, z.pierna, x + s * 0.10 * cae, y, zz, s * 0.28, 0, -1, -s * 0.2, -s * 0.2);
     fijar(z, 'pie' + l, -0.28 * lev * m - (s > 0 ? 0.10 + 0.25 * o.nace : 0), -s * (s > 0 ? 0.55 : 0.12), 0);

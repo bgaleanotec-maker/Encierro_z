@@ -148,12 +148,10 @@ def tono(p, m, conv, oc, z):
     i = pon(CUERO, (.175, .112, .060), .58)
     w = gasta(i, .20, .75) * .7
     col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * 1.0) + v3(.085, .070, .050) * w[:, None]
-    i = pon(MANGA, (.165, .160, .108), .93)
-    if i.any():                                                                              # tres tonos, como el uniforme de Guerra
-        q = p[i] + v3(.008, .008, .008) * (fbm(p[i], 90, 2) - .5)[:, None] * 2
-        for k, (es, c, lim) in enumerate((((1, 1, 1.8), (.082, .092, .060), .505), ((1.2, 1, 1.6), (.118, .092, .058), .555), ((1, 1.3, 2.2), (.034, .038, .030), .620))):
-            t = np.clip((fbm(q * v3(*es) + v3(k * 3.7, 0, k), (26, 34, 50)[k], 2) - lim) * 40, 0, 1)[:, None]; col[i] = col[i] * (1 - t) + v3(*c) * t
-        col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .5) * (1 + (r2[i] - .5)[:, None] * .3) + v3(.050, .046, .034) * (gasta(i, .20, .7) * .8)[:, None]
+    i = pon(MANGA, (.082, .086, .062), .93)                                                    # la misma tela lisa de las mangas (guante.py)
+    if i.any():
+        pv = np.clip((fbm(p[i], 16, 4) - .45) * 3.2, 0, 1)
+        col[i] = col[i] * (1 + (r1[i] - .5)[:, None] * .7) * (1 + (r2[i] - .5)[:, None] * .3) + v3(.075, .072, .056) * (gasta(i, .20, .7) * .8)[:, None]; col[i] = col[i] + (v3(.19, .155, .105) - col[i]) * (pv * .34)[:, None]
     i = pon(INOX, (.34, .335, .325), .34, 1.0)
     if i.any():                                                                              # acero sin pavón, viejo: opaco en los planos, pulido en los filos, negro de pólvora en los rincones
         q = p[i]; w = np.clip(np.maximum(gasta(i, .15, .38, .25), rayas(q) * .55), 0, 1); gr = np.clip((fbm(q * v3(1, 1, .6), 55, 5) - .44) * 3.4, 0, 1); hu = np.clip((fbm(q * v3(1, .7, .5), 150, 3) - .48) * 4, 0, 1); ox = np.clip((fbm(q, 260, 3) - .63) * 9, 0, 1) * gr * (1 - w); pol = np.clip((.80 - oc[i]) * 2.2, 0, 1)
@@ -231,6 +229,7 @@ def main():
         if SOLO and atlas != SOLO: continue
         t0 = time.time()
         noms = [n for n in PZ if PZ[n].atlas == atlas]
+        if not noms: continue
         mall = [leer(n) for n in noms]
         co, po = xatlas.ChartOptions(), xatlas.PackOptions()
         co.max_iterations = 4; co.normal_deviation_weight = 1.2; co.roundness_weight = .05; co.max_cost = 3.2

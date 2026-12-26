@@ -1,5 +1,5 @@
 // Personaje con huesos, en un solo archivo: mallas, dos versiones con menos triángulos para lejos y otras pinturas.
-// node empacar-personaje.mjs salida.glb trabajo [cabezaB=otro_trabajo]
+// node empacar-personaje.mjs salida.glb trabajo [cabezaB=otro_trabajo cabezaC=... cabezaD=...]
 //
 // Cada malla lleva en sus índices las tres versiones seguidas; extras.lod dice dónde empieza y cuánto mide cada una.
 // Las otras pinturas van como materiales sin usar ("pintura-oficina", "cabezaB-oficina"): el juego carga la que necesite.
@@ -8,7 +8,7 @@ import { EXTMeshoptCompression, EXTTextureAVIF, KHRMeshQuantization } from '@glt
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier as S } from 'meshoptimizer';
 import { quantize, prune } from '@gltf-transform/functions';
 import fs from 'node:fs';
-const [, , sal, T, extra] = process.argv;
+const [, , sal, T, ...extras] = process.argv;
 await MeshoptEncoder.ready; await MeshoptDecoder.ready; await S.ready;
 const LOD = [[0.34, 0.012], [0.12, 0.03]]; // parte de los triángulos y error máximo (de la malla)
 const d = new Document(), buf = d.createBuffer(), esc = d.createScene('personaje');
@@ -62,7 +62,7 @@ function sumar(dir, prefijo) {
   }
 }
 sumar(T, '');
-if (extra) sumar(extra.split('=')[1], extra.split('=')[0]);
+for (const extra of extras) sumar(extra.split('=')[1], extra.split('=')[0]);
 await d.transform(quantize({ quantizePosition: 12, quantizeNormal: 8, quantizeTexcoord: 12, pattern: /^(POSITION|NORMAL|TEXCOORD)(_\d+)?$/, quantizationVolume: 'scene', cleanup: false }), prune({ propertyTypes: ['Accessor'], keepAttributes: true, keepSolidTextures: true }));
 d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureAVIF, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });

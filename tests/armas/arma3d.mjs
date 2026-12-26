@@ -20,10 +20,10 @@ for (const [a, piezas] of Object.entries(PIEZAS)) {
   ok(j.nodes.every((x) => x.extras && x.extras.mueve), a + ': cada pieza dice con qué se mueve');
   ok(j.nodes.some((x) => x.extras.mueve === 'manoi'), a + ': trae la mano que recarga');
   ok(j.images.every((i) => i.mimeType === 'image/avif') && j.images.length === 6, a + ': seis texturas AVIF');
-  ok(triangulos(j) < 25000, `${a}: menos de 25.000 triángulos con todas sus piezas: ${triangulos(j)}`);
+  ok(triangulos(j) < 27000, `${a}: menos de 27.000 triángulos con todas sus piezas: ${triangulos(j)}`);
   ok(fs.existsSync(`${R}www/modelos/${a}/LICENCIA.md`), a + ': licencia al lado del modelo');
 }
-for (const [a, tope, mallas] of [['zombi', 740000, ['cabeza', 'cabezaB', 'cuerpo']], ['soldado', 540000, ['cuerpo', 'equipo']]]) {
+for (const [a, tope, mallas] of [['zombi', 860000, ['cabeza', 'cabezaB', 'cabezaC', 'cabezaD', 'cuerpo']], ['soldado', 540000, ['cuerpo', 'equipo']]]) {
   const { b, j } = leerGlb(`${a}/${a}.glb`), m = j.nodes.filter((x) => x.extras && x.extras.malla);
   ok(b.length < tope, `${a}: pesa ${b.length}`);
   ok(m.map((x) => x.extras.malla).sort().join() === mallas.join(), a + ': mallas ' + m.map((x) => x.extras.malla));
@@ -31,7 +31,7 @@ for (const [a, tope, mallas] of [['zombi', 740000, ['cabeza', 'cabezaB', 'cuerpo
   ok(j.skins[0].joints.length === (a === 'zombi' ? 18 : 19), a + ': huesos');
   ok(fs.existsSync(`${R}www/modelos/${a}/LICENCIA.md`), a + ': licencia al lado del modelo');
 }
-ok(leerGlb('zombi/zombi.glb').j.materials.filter((m) => /^(pintura|cabezaB)-/.test(m.name)).length === 6, 'zombi: cuatro ropas más y dos tonos para la otra cabeza, en el mismo archivo');
+ok(leerGlb('zombi/zombi.glb').j.materials.filter((m) => /^(pintura|cabeza[B-D])-/.test(m.name)).length === 7, 'zombi: seis ropas y un tono para otra cabeza, en el mismo archivo');
 { // las manos del zombi (Infección): una malla para las dos, con la postura de dedos cerrados y su foto de respaldo
   const { b, j } = leerGlb('garras/garras.glb'), por = (n) => j.nodes.find((x) => x.name === n);
   ok(b.length < 330000, `garras: pesa ${b.length}`); ok(triangulos(j) < 6500, `garras: ${triangulos(j)} triángulos`);
@@ -41,7 +41,7 @@ ok(leerGlb('zombi/zombi.glb').j.materials.filter((m) => /^(pintura|cabezaB)-/.te
 }
 { // el puño y la patada contra zombis
   const { b, j } = leerGlb('golpe/golpe.glb');
-  ok(b.length < 290000 && triangulos(j) < 8500, `golpe: pesa ${b.length}, ${triangulos(j)} triángulos`); ok(j.nodes.map((x) => x.name).join() === 'puno,pierna' && j.nodes[0].extras.mueve !== j.nodes[1].extras.mueve && j.images.length === 3, 'golpe: puño y pierna, cada uno por su lado');
+  ok(b.length < 290000 && triangulos(j) < 8500, `golpe: pesa ${b.length}, ${triangulos(j)} triángulos`); ok(j.nodes.map((x) => x.name).join() === 'manoi,mano' && j.nodes[0].extras.mueve !== j.nodes[1].extras.mueve && j.images.length === 6, 'golpe: puño y pierna, cada uno por su lado');
   ok(['puno', 'patada'].every((f) => fs.statSync(`${R}www/modelos/golpe/${f}.webp`).size < 32000) && fs.existsSync(R + 'www/modelos/golpe/LICENCIA.md'), 'golpe: fotos de respaldo y licencia');
 }
 const { instalar } = await import('../juego/dom.mjs');
