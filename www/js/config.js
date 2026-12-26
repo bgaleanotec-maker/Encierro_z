@@ -16,5 +16,5 @@ export const CONFIG = {
   // Servidor de señalización PeerJS. null = servidor público gratuito de PeerJS.
   peer: null,
   // Servidor propio (servidor-salas/): el puente para cuando los celulares no se unen directo. Vacío = sin puente.
-  servidor: ""
+  servidor: "https://encierro-z-salas.encierroandz.workers.dev"
 };
