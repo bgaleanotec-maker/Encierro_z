@@ -1,5 +1,7 @@
 // Pantallas: título, tutorial, pausa, fin, sala con compañero y aviso de la app.
 import { CONFIG } from './config.js';
+import { resumen as resumen3d } from './armas3d/encender.js';
+import { versionSitio } from './version.js';
 import * as net from './net.js';
 import { G, nuevaPartida, iniciarOleada, pausar, seguir, salir, actualizarHud } from './game.js';
 import { aim, pedirPermisoSensores, iniciarPunteria } from './aim.js';
@@ -171,7 +173,26 @@ function pintarAjustes() {
     datos.addEventListener('click', () => import('./datos.js').then((m) => m.tocar(datos), () => H.avisoGlobal(t('datos.noPudo'), 4000)));
     fila.appendChild(como); fila.appendChild(fallos); fila.appendChild(datos); if (CONFIG.politicaPublicada) fila.appendChild(priv);
     cont.appendChild(fila);
+    // Versión y estado del 3D, para leer o fotografiar si algo se ve raro
+    const info = document.createElement('p');
+    info.className = 'ajustes-info'; info.setAttribute('data-info3d', '');
+    cont.appendChild(info);
+    pintarInfo3d();
   });
+}
+
+let infoReloj = null;
+/** Pinta «Versión 1.0.1 (2) · Armas en 3D: … · Zombis en 3D: …» y lo repite cada 2 s mientras haya un Ajustes abierto. */
+function pintarInfo3d() {
+  const nueva = versionSitio > (CONFIG.versionCode || 0) ? ' · ' + t('info3d.nueva', { c: versionSitio }) : '';
+  const txt = t('info3d.version', { v: CONFIG.version || '', c: CONFIG.versionCode || '' }) + nueva + ' · ' + resumen3d();
+  for (const p of document.querySelectorAll('[data-info3d]')) p.textContent = txt;
+  if (!infoReloj) {
+    // al abrir Ajustes se pinta enseguida: el texto de cuando se armó el panel puede ser de antes de arrancar el 3D
+    for (const d of document.querySelectorAll('details.ajustes')) d.addEventListener('toggle', () => { if (d.open) pintarInfo3d(); });
+    infoReloj = setInterval(() => { const abierto = [...document.querySelectorAll('details.ajustes')].some((d) => d.open) || ($('pPausa') && !$('pPausa').hidden); if (abierto) pintarInfo3d(); }, 2000);
+    if (infoReloj.unref) infoReloj.unref();
+  }
 }
 
 /** ES | EN en la esquina de la pantalla de título (y de la presentación del invitado): cambia al instante. */
@@ -476,6 +497,7 @@ function pedirConfirmarSalida(on) {
   if (on && confirmaSalir && confirmaSalir._no.focus) try { confirmaSalir._no.focus({ preventScroll: true }); } catch (e) { /* nada */ }
 }
 function pintarPausa() {
+  pintarInfo3d();
   pedirConfirmarSalida(false);
   if (btnMareo) { const ya = settings.giro === '90' && settings.temblor === false && settings.comodo !== false; texto(btnMareo, ya ? 'pausa.mareoListo' : 'pausa.meMareo'); btnMareo.disabled = ya; }
   if (!btnCamPausa) return;
