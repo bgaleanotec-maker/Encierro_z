@@ -102,7 +102,7 @@ def cerrar(m, D, meta, x0, libre=(), pasos=60):
 
 
 # ---------------------------------------------------------------- manga
-LV, NR = 40, 22
+LV, NR = 30, 18
 def manga_base(base):
     """La tela simulada, repartida en pocos anillos; el detalle fino queda para la textura."""
     b = np.load(base + '/manga.npz'); q, S = b['q'].astype(float), b['S']; q = np.concatenate([q[:, -8:], q, q[:, :8]], 1); q = gaussian_filter1d(gaussian_filter1d(q, 1.3, axis=0), .9, axis=1)[:, 8:-8]
