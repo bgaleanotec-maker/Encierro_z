@@ -37,7 +37,7 @@ los tamaños y que el golpe del arma sea sobre todo hacia atrás. Se ajustaron a
 | Situación | Sirve | No sirve, y qué se hizo |
 |---|---|---|
 | Con la cámara | Huecos con el color de tu pared, ladrillo a la vista tras varios tiros juntos, polvo, pedazos que caen al piso | La casa de verdad no se puede romper: todo se dibuja encima, y se borra al salir |
-| Lugares 3D sin cámara | Lo mismo, contra las paredes del lugar | El fondo todavía no dice dónde están sus paredes: hoy solo el piso recibe balas. `Sitio.ponerSuperficies(f)` es el enganche para el mundo 3D nuevo |
+| Lugares 3D sin cámara | Lo mismo, contra las paredes del lugar | `lugar3d.js` saca de la foto de distancias dónde pega la bala y para dónde mira esa superficie, y de su luz el color del polvo. A más de 28 m no hay huella |
 | Guerra | 8 cosas iguales para todos: barriles, cajas y muros. Tapan balas de verdad | Mandar cada hueco y cada pedazo llenaría la red. Solo viaja un mensaje cuando algo se rompe; los huecos, el polvo y las balas que te pasan cerca los inventa cada celular |
 | Todos | Fogonazo, casquillos, retroceso, recarga de cerca, sonido | La cámara no tiembla (marea): el golpe es solo del arma. Los destellos grandes siguen en máximo 3 por segundo |
 

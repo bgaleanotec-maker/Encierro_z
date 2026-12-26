@@ -1,5 +1,6 @@
 // El juego corriendo, con su imagen y su sonido, sin navegador. Cada escena guarda cuadros .jpg (30 por segundo) y un .wav.
 //   GL=/carpeta/x.js FONDO=cuarto.png ESC=0.5 xvfb-run -a node --expose-gc tools/destruccion/video.mjs carpeta pared|barril|zombis|comparar
+// LUGAR=casa|hospital|cuarentena|niebla|apagon graba en un lugar sin cámara, en vez de FONDO. ARRANQUE=rad gira la escena.
 // R=/otra/copia usa el juego de otra carpeta (para el antes). FONDO es la imagen que haría de cámara; ESC, su escala con la focal del juego; CENTRO, a qué altura de la foto queda el horizonte.
 import { createRequire } from 'node:module'; import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { AudioNode } from './audio-node.mjs';
@@ -17,9 +18,18 @@ el('btnSolo').click(); for (let i = 0; i < 30 && G.estado !== 'juego'; i++) awai
 if (G.listaMira) await G.listaMira; if (G.listaDestruccion) await G.listaDestruccion;
 G.porGenerar = 0; G.oleadaActiva = false; Z.limpiar(); G.oleada = 6; Niv.ponerXp('rifle', 0);
 await V.preparar({ ...g3, leer: g3.leer(R + '/www'), pixeles: 1.6e6 }); for (const a of ['rifle', 'escopeta', 'magnum', 'pistola']) if (!env.ARMAS || env.ARMAS.includes(a)) await V.pedir(a); for (const x of ['zombi', 'soldado']) await Fi.pedir(x);
-const foto = await loadImage(env.FONDO), esc = +env.ESC; { const C = await J('camera.js'); C.camara.activa = true; const m = createCanvas(32, 18), x = m.getContext('2d'); x.drawImage(foto, 0, foto.height * 0.3, foto.width, foto.height * 0.4, 0, 0, 32, 18); const l = { d: x.getImageData(0, 0, 32, 18).data, w: 32, h: 18, n: 1 }; V.ponerLuz(l); C.muestraColor.d = l.d; }
+const foto = env.LUGAR ? null : await loadImage(env.FONDO), esc = +env.ESC; let lug = null;
+if (env.LUGAR) { // un lugar sin cámara (casa, hospital, cuarentena, niebla, apagon): lo pinta fondo-lugar.mjs; aquí solo se usan sus distancias y su luz
+  (await J('escenarios.js')).elegir(env.LUGAR); (await J('camera.js')).camara.activa = false; const { fork } = await import('node:child_process'), De = await J('armas/destello.js'), Lu = await J('mundo3d/vista.js');
+  const nada = new Proxy({}, { get: (_, k) => (/^[A-Z_0-9]+$/.test(String(k)) ? 1 : () => (/^get.*Parameter/.test(String(k)) ? true : /^create|^getUni/.test(String(k)) ? {} : undefined)) });
+  Lu.preparar({ contexto: nada, lienzo: { style: {}, width: 1, height: 1 }, leer: g3.leer(R + '/www') }); const ce = document.createElement, cb = globalThis.createImageBitmap; document.createElement = (t) => { const c = t === 'canvas' ? createCanvas(1, 1) : ce.call(document, t); c.toBuffer = undefined; return c; };
+  globalThis.createImageBitmap = async (b) => { const i = await loadImage(Buffer.from(await b.arrayBuffer())), c = createCanvas(i.width, i.height); c.getContext('2d').drawImage(i, 0, 0); c.toBuffer = undefined; return c; };
+  await Lu.pedir(env.LUGAR); document.createElement = ce; globalThis.createImageBitmap = cb; if (!Lu.lista(env.LUGAR)) throw new Error('no cargó ' + env.LUGAR);
+  const h = fork(AQUI + '/tools/destruccion/fondo-lugar.mjs', [R, env.GL, env.LUGAR, W, H, Q], { serialization: 'advanced' }), llega = () => new Promise((r, no) => { h.once('message', r); h.once('exit', no); }); await llega();
+  lug = async () => { const { cam } = Wd, m = { t: n / 60, tiro: De.luzDisparo(), deltaYaw: aim.deltaYaw, deltaPitch: aim.deltaPitch, cam: {} }; for (const q of Object.keys(cam)) if (typeof cam[q] === 'number') m.cam[q] = cam[q]; h.send(m); const { w, h: a, p } = await llega(), c = createCanvas(w, a), x = c.getContext('2d'), d = x.createImageData(w, a); for (let j = 0; j < a; j++) d.data.set(p.subarray((a - 1 - j) * w * 4, (a - j) * w * 4), j * w * 4); x.putImageData(d, 0, 0); lug.c = c; };
+} else { const C = await J('camera.js'); C.camara.activa = true; const m = createCanvas(32, 18), x = m.getContext('2d'); x.drawImage(foto, 0, foto.height * 0.3, foto.width, foto.height * 0.4, 0, 0, 32, 18); const l = { d: x.getImageData(0, 0, 32, 18).data, w: 32, h: 18, n: 1 }; V.ponerLuz(l); C.muestraColor.d = l.d; }
 V.prender(); Fi.prender();
-const CY = +env.CENTRO || foto.height / 2, k = () => esc * Wd.cam.focal / 653.4, fondo = (x) => { const e = k(); x.drawImage(foto, W / 2 - foto.width * e / 2 - aim.dragYaw * Wd.cam.focal, H / 2 - CY * e + aim.dragPitch * Wd.cam.focal, foto.width * e, foto.height * e); const y = H / 2 + (foto.height - CY) * e + aim.dragPitch * Wd.cam.focal; if (y < H) { x.save(); x.translate(0, 2 * y - 1); x.scale(1, -1); x.drawImage(foto, W / 2 - foto.width * e / 2 - aim.dragYaw * Wd.cam.focal, y - foto.height * e, foto.width * e, foto.height * e); x.restore(); } }; // si mira más abajo que la foto, el piso sigue en espejo
+const CY = +env.CENTRO || (foto ? foto.height / 2 : 0), k = () => esc * Wd.cam.focal / 653.4, fondo = (x) => { if (lug) { if (lug.c) x.drawImage(lug.c, 0, 0, W, H); return; } const e = k(); x.drawImage(foto, W / 2 - foto.width * e / 2 - aim.dragYaw * Wd.cam.focal, H / 2 - CY * e + aim.dragPitch * Wd.cam.focal, foto.width * e, foto.height * e); const y = H / 2 + (foto.height - CY) * e + aim.dragPitch * Wd.cam.focal; if (y < H) { x.save(); x.translate(0, 2 * y - 1); x.scale(1, -1); x.drawImage(foto, W / 2 - foto.width * e / 2 - aim.dragYaw * Wd.cam.focal, y - foto.height * e, foto.width * e, foto.height * e); x.restore(); } }; // si mira más abajo que la foto, el piso sigue en espejo
 let D = null; if (existsSync(R + '/www/js/destruccion/index.js') && !env.SIN) { D = await J('destruccion/index.js'); for (const h of ['efectos', 'cosas']) D.Arte.poner(h, await loadImage(`${R}/www/modelos/destruccion/${h}.webp`)); D.enganchar(); const c = createCanvas(W, H), x = c.getContext('2d'); D.Tiro.ponerFuente(() => { fondo(x); return { img: c, w: W, h: H }; }); D.capa.vaciar(); }
 (await J('rendimiento.js')).ponerModo('alta'); (await J('gun.js')).forzarCalidadArma(1);
 S.initAudio(); await new Promise((r) => setTimeout(r, 2800)); // los sonidos se hacen de a uno
@@ -55,6 +65,6 @@ for (let f = 0; f < E.dura * 30; f++) {
     for (const r of gente) { r.o3.t = t; if (r.o3.muerto) r.o3.tm = Math.min(1, r.o3.tm + 1 / 44); }
     paso(1 / 60); n++; T = n / 60; if (son) son.hasta(T0 + T);
   }
-  x.fillStyle = '#000'; x.fillRect(0, 0, W, H); fondo(x); x.drawImage(view, 0, 0, view.width, view.height, 0, 0, W, H); writeFileSync(`${SAL}/${String(f).padStart(4, '0')}.jpg`, c.toBuffer('image/jpeg', 93)); if (f % 3 === 2) { if (globalThis.gc) globalThis.gc(); await new Promise((r) => setTimeout(r, 0)); }
+  if (lug) await lug(); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); fondo(x); x.drawImage(view, 0, 0, view.width, view.height, 0, 0, W, H); writeFileSync(`${SAL}/${String(f).padStart(4, '0')}.jpg`, c.toBuffer('image/jpeg', 93)); if (f % 3 === 2) { if (globalThis.gc) globalThis.gc(); await new Promise((r) => setTimeout(r, 0)); }
 }
 if (son) writeFileSync(`${SAL}/sonido.wav`, son.wav(T0)); console.log('listo', ESCENA, n, 'pasos; error GL', g3.gl.getError()); process.exit(0);

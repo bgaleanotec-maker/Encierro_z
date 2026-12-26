@@ -104,7 +104,14 @@ export function pedazos(x, y, z, dx, dy, dz, v, n, mat, talla, l, abre = 1) {
       r: Math.max(0.006, t * 0.28), masa: 0.3, rest: mat === 'lata' ? 0.42 : 0.24, fric: 0.7, rod: 2.4, aire: 0.12, vgiro: az(-22, 22), giro: Math.random() * 6.28, tipo: 'pedazo', datos: { n: F[0] + uno(F[1]), t, l, blanco: mat === 'yeso', s: 0, mat } });
   }
 }
+// en un cuarto oscuro los pedazos también se ven oscuros: cuatro tonos, que se tiñen una sola vez
+let oscuro = 4; const oscuros = {};
+function pedazo(ctx, n, w, h) {
+  if (oscuro > 3) { Arte.pieza(ctx, n, w, h); return; }
+  const v = 40 + oscuro * 52, k = n + oscuro; ctx.drawImage(oscuros[k] = oscuros[k] || Arte.tenida(n, v, v, v), -w / 2, -h / 2, w, h);
+}
 function dibujarPedazos(ctx, quietos) {
+  if (fis.cuerpos.length && quietos) oscuro = Math.max(1, Math.min(4, Math.round(Sitio.luz() * 4 + 0.3)));
   for (const b of fis.cuerpos) {
     if (b.dormido !== quietos) continue;
     const D = b.datos; let x = b.x, z = b.z; if (!D.l) { const q = Sitio.aqui(b.x, b.z); x = q.x; z = q.z; }
@@ -112,7 +119,7 @@ function dibujarPedazos(ctx, quietos) {
     const w = D.t * p.s * 1.5; if (w < 1.2) continue;
     const palo = D.n[0] === 'a';
     ctx.globalAlpha = Math.min(1, (VIDA - b.t) / 1.2); if (ctx.globalAlpha <= 0) continue;
-    ctx.save(); ctx.translate(p.x, p.y); if (quietos) ctx.scale(1, 0.62); ctx.rotate(b.giro); Arte.pieza(ctx, D.n, palo ? w * 1.5 : w, palo ? w * 0.75 : w);
+    ctx.save(); ctx.translate(p.x, p.y); if (quietos) ctx.scale(1, 0.62); ctx.rotate(b.giro); pedazo(ctx, D.n, palo ? w * 1.5 : w, palo ? w * 0.75 : w);
     ctx.restore();
   }
   ctx.globalAlpha = 1;

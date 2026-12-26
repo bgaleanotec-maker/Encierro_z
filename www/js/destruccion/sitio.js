@@ -7,6 +7,8 @@ import { cam, OJO } from '../world.js';
 import { verCamara } from '../escenarios.js';
 import { limite, calibrado } from '../calibracion.js';
 import { muestraColor } from '../camera.js';
+import { superficie3d, color3d } from './lugar3d.js';
+import { lugarActual } from '../mundo3d/vista.js';
 
 export const marco = { x: 0, z: 0, s: 0, c: 1 };
 export function ponerMarco(x, z, off) { marco.x = x; marco.z = z; marco.s = Math.sin(off || 0); marco.c = Math.cos(off || 0); }
@@ -22,12 +24,6 @@ export const enCasa = () => verCamara();
 // ---------------------------------------------------------------- contra qué pega
 const PARED = 4.2, TECHO = 2.45;   // sin medir: una pared a esta distancia y un techo de esta altura
 const g = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, d: 0, mat: 'concreto', l: false };
-let mundo3d = null;
-/**
- * Para los lugares 3D sin cámara: f(dx, dy, dz) con la dirección unitaria desde el ojo devuelve
- * { d (metros), nx, ny, nz, mat: 'concreto'|'yeso'|'madera'|'lata' } o null si es cielo. Sin esto solo el piso recibe balas.
- */
-export function ponerSuperficies(f) { mundo3d = f; }
 const u = { x: 0, y: 0, z: 0 };
 export function direccion(px, py) {
   const a = (px - cam.cx) / cam.focal, b = -(py - cam.cy) / cam.focal;
@@ -38,8 +34,8 @@ export function direccion(px, py) {
 export function superficie(dx, dy, dz) {
   const casa = enCasa(), h = Math.hypot(dx, dz) || 1e-6;
   g.l = casa;
-  if (!casa && mundo3d) {
-    const m = mundo3d(dx, dy, dz); if (!m) return null;
+  if (!casa && lugarActual()) {
+    const m = superficie3d(dx, dy, dz); if (!m) return null;
     Object.assign(g, m); g.x = dx * m.d; g.y = dy * m.d; g.z = dz * m.d; return g;
   }
   let t = Infinity;
@@ -64,7 +60,8 @@ export function superficie(dx, dy, dz) {
 // ---------------------------------------------------------------- el color de su pared, de la cámara
 /** Color [r, g, b] de lo que muestra la cámara en ese punto de la pantalla, o null. No lee el video: usa la muestra que ya toma camera.js. */
 export function colorEn(px, py) {
-  const m = muestraColor; if (!m.d || !enCasa()) return null;
+  if (!enCasa()) { const e = direccion(px, py); return color3d(e.x, e.y, e.z); }
+  const m = muestraColor; if (!m.d) return null;
   const v = typeof document !== 'undefined' ? document.getElementById('cam') : null, vw = v && v.videoWidth || cam.W, vh = v && v.videoHeight || cam.H;
   const e = Math.max(cam.W / vw, cam.H / vh), fx = ((px - cam.W / 2) / e + vw / 2) / vw, fy = ((py - cam.H / 2) / e + vh / 2) / vh;
   const cx = Math.max(1, Math.min(m.w - 2, Math.floor(fx * m.w))), cy = Math.max(1, Math.min(m.h - 2, Math.floor(fy * m.h)));
@@ -74,7 +71,8 @@ export function colorEn(px, py) {
 }
 /** Cuánta luz hay (0,35 a 1): los barriles y las cajas se oscurecen con el cuarto. */
 export function luz() {
-  const m = muestraColor; if (!m.d || !enCasa()) return 0.8;
+  if (!enCasa()) { const c = color3d(cam.fx, -0.35, cam.fz); return c ? Math.max(0.3, Math.min(1, 0.2 + (c[0] + c[1] + c[2]) / 3 / 190)) : 0.8; }
+  const m = muestraColor; if (!m.d) return 0.8;
   let s = 0; for (let i = 0; i < m.d.length; i += 16) s += m.d[i] + m.d[i + 1] + m.d[i + 2];
   return Math.max(0.35, Math.min(1, 0.3 + s / (m.d.length / 16) / 3 / 150));
 }
