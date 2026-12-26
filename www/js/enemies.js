@@ -1,7 +1,7 @@
 // Zombis: tipos, generación, movimiento, impacto y dibujo procedimental.
 import { cam, proyectar, direccionPantalla, OJO, luzAmbiente } from './world.js';
 import { wrap, aim } from './aim.js';
-import { sangre, impactoSuelo, marcaImpacto, danoDesde } from './fx.js';
+import { sangre, impactoSuelo, marcaImpacto, danoDesde, Des } from './fx.js';
 import { haptico } from './fx-haptics.js';
 import { sfxPisada } from './audio.js';
 import { settings } from './settings.js';
@@ -293,7 +293,7 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     if (zona === 'pierna') e.pierna = true; else if (zona === 'brazo') e.brazo = true;
     const d = dano * (cabeza ? 2.2 : zona === 'pierna' ? 0.75 : zona === 'brazo' ? 0.8 : 1);
     e.hp -= d;
-    e.flash = 0.07;
+    e.flash = Des.m ? 0.03 : 0.07; // con la destrucción, el golpe se ve en la sangre y el polvo, no en el blanco
     const ux = Math.sin(e.a), uz = Math.cos(e.a);
     empujon(e, ux * empuje * e.T.empujeRes * 8, uz * empuje * e.T.empujeRes * 8);
     e.aturdido = Math.max(e.aturdido, 0.12 * e.T.empujeRes + (cabeza ? 0.1 : 0));
@@ -307,19 +307,20 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     if (e.hp <= 0) {
       e.muerto = true; e.tm = 0; murio = true; e.muerteCab = cabeza; e.lado = e.golpeLado;
       // cae hacia atrás (más con armas pesadas) y hacia el lado del golpe
-      const v = (cabeza ? 1.5 : 1.0) + empuje * 4;
+      const v = (cabeza ? 1.5 : 1.0) + empuje * (Des.m ? 7 : 4); // con la destrucción, la escopeta y la magnum los mandan más lejos
       e.kx = ux * v - uz * 0.5 * e.golpeLado; e.kz = uz * v + ux * 0.5 * e.golpeLado;
     }
     marcaImpacto(cabeza, murio);
     if (cabeza) haptico('cabeza'); else if (murio) haptico('baja');
     cb.impacto(e, cabeza, murio, d, zona);
   }
-  if (hits === 0) fallo(px, py);
+  if (hits === 0) fallo(px, py, Math.max(0.6, Math.min(2.2, dano / 34)));
   return hits;
 }
 
 // Bala perdida: polvo y chispas donde el rayo toca el suelo.
-function fallo(px, py) {
+function fallo(px, py, fuerza) {
+  if (Des.m && Des.m.fallo(px, py, fuerza)) return;
   const a = (px - cam.cx) / cam.focal, b = -(py - cam.cy) / cam.focal;
   const dx = cam.fx + cam.rx * a + cam.ux * b;
   const dy = cam.fy + cam.uy * b;
