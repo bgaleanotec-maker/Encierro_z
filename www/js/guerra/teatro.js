@@ -8,6 +8,7 @@
 import { t } from '../i18n.js';
 import { cam, OJO } from '../world.js';
 import { maquetar, capaAvatar } from '../avatares.js';
+import * as Rival from './foto-rival.js';
 import { salidaAmbiente } from '../audio.js';
 import { vibrar } from '../settings.js';
 import { PRESENTA, CUENTA } from '../modos/duelo.js';
@@ -77,7 +78,8 @@ function repartir() {
 const HOJA = { w: 496, h: 804, cx: 248, pies: 683.8, m: 391.7 };
 let hoja = null, pide = null; const tenidas = new Map();
 /** Trae las fotos (una vez). La pide la sala de espera. leer: para las pruebas sin navegador. */
-export function traerFotos(leer) {
+export function traerFotos(leer, texto) {
+  Rival.cargar(leer ? { imagen: leer, texto } : {}); // y las del combate
   return pide || (pide = (async () => { try { if (leer) hoja = await leer('modelos/fotos/soldados.webp'); else { const i = new Image(); i.src = 'modelos/fotos/soldados.webp'; await i.decode(); hoja = i; } } catch (e) { pide = null; } return hoja; })());
 }
 function tenida(pose, color) { // con la luz del color del jugador de un lado
