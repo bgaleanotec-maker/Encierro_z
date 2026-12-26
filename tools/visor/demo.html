@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Solo para revisar pantallas: abre el juego con la tienda de demostración (no cobra) y va directo a una pantalla.
-     ?origen=app&ver=tienda|final|derrota|sala &fondo=000000 (color detrás del panel, para recortarlo) &oferta=id del producto -->
+     ?ver=tienda|final|derrota|sala &fondo=000000 (color detrás del panel, para recortarlo) &oferta=id del producto -->
 <html lang="es"><head><meta charset="utf-8"><base href="../../www/"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Demostración</title></head>
 <body><script type="module">
 const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id), R = new URL('../../www/', location.href.split('?')[0]).href;
@@ -14,6 +14,7 @@ const C = await imp('cuenta.js'); C._sinCobroParaPruebas(false);
 await imp('main.js');
 const TU = await imp('tienda-ui.js'), S = await imp('screens.js'), F = await imp('guerra/resultado.js'), L = await imp('lobby.js');
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+if (!TU._capas().capa) await TU.iniciar(); // sin ?origen=app el juego se cree invitado y no la abre
 for (let i = 0; i < 100 && !TU._estado().precios.size; i++) await espera(50);
 await espera(400);
 const ver = q.get('ver');
