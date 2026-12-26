@@ -1,5 +1,6 @@
-// Carrera del jugador: méritos, rangos, misiones del mes y medallas. Aquí solo hay cuentas (sin pantalla ni guardado),
-// para poder probarlas solas. La pantalla está en index.js y los dibujos en insignias.js.
+// Carrera del jugador: misiones del mes, medallas y los méritos que dan. Aquí solo hay cuentas (sin pantalla ni guardado),
+// para poder probarlas solas. La pantalla está en index.js y las medallas en insignias.js. El rango y sus puntos son de
+// modos/rango.js, que suma cada Guerra por su cuenta; de aquí salen los méritos de lo demás.
 //
 // Reglas que no se cambian sin pensarlo (docs/v2/carrera.md explica por qué):
 //   - nada se pierde por no entrar: no hay rachas que se rompan y las misiones quedan abiertas hasta fin de mes;
@@ -8,25 +9,11 @@
 //   - la medalla de oro pide 9 de 12 misiones: siempre sobran tres.
 import { hash, sumarDias } from '../crecimiento/almacen.js';
 
-/** Méritos para llegar a cada rango. El primero llega con la primera partida; después se van espaciando. */
-export const RANGOS = [0, 100, 300, 650, 1200, 2000, 3200, 5000, 7500, 11000, 16000, 23000];
-export const PASO_GENERAL = 8000; // después del último rango, un nivel más cada tantos méritos
 export const MIN_S = 45;          // una partida más corta no suma
 export const BLOQUES = [1, 8, 15, 22]; // día del mes en que se abre cada grupo de tres misiones
 export const MEDALLAS = [3, 6, 9]; // misiones cumplidas en el mes para bronce, plata y oro
-export const PREMIO_MISION = 100, PREMIO_RETO = 40, DIAS_VUELTA = 4;
+export const PREMIO_MISION = 60, PREMIO_RETO = 20, DIAS_VUELTA = 4;
 export const ESC_GRATIS = ['casa', 'apagon', 'niebla']; // los mismos de cobro-config.js (escenariosGratis); lo revisa la prueba
-
-/** { i, desde, hasta, nivel }: rango por méritos. hasta = méritos del siguiente. nivel: 1, y sube después del último. */
-export function rangoDe(m) {
-  const x = Math.max(0, Math.floor(Number(m) || 0)), u = RANGOS.length - 1;
-  if (x >= RANGOS[u]) {
-    const n = Math.min(98, Math.floor((x - RANGOS[u]) / PASO_GENERAL));
-    return { i: u, desde: RANGOS[u] + n * PASO_GENERAL, hasta: RANGOS[u] + (n + 1) * PASO_GENERAL, nivel: n + 1 };
-  }
-  let i = 0; while (x >= RANGOS[i + 1]) i++;
-  return { i, desde: RANGOS[i], hasta: RANGOS[i + 1], nivel: 1 };
-}
 
 // ---------------------------------------------------------------- misiones
 // De cada grupo, dos son de Guerra y una de Zombis. Las cuatro de cada lista salen una vez al mes, en otro orden.
@@ -84,35 +71,29 @@ export function aporte(m, d) {
   }
 }
 
-/** Méritos de una partida, renglón por renglón: [{ k, n, x? }]. Guerra da más que Zombis. */
+/** Méritos de una partida que no fue Guerra: [{ k, n, x? }]. Dan menos: una Guerra ganada da 100 y más (modos/rango.js). */
 export function meritos(d) {
   const l = [], b = d.bajas | 0;
-  if (d.modo === 'guerra') {
-    if (!d.completa) return l;
-    l.push({ k: 'partida', n: 60 });
-    if (b) l.push({ k: 'bajas', n: 10 * Math.min(10, b), x: b });
-    if (d.gano) l.push({ k: 'victoria', n: 40 });
-  } else if (d.modo === 'reto' || d.modo === 'graba') {
-    l.push({ k: 'partida', n: 40 });
-    if (b) l.push({ k: 'bajas', n: 5 * Math.min(10, b), x: b });
-    if (d.gano && d.modo === 'reto') l.push({ k: 'victoria', n: 20 });
-  } else {
-    if (!d.completa) return l;
+  if (d.modo === 'reto' || d.modo === 'graba') {
     l.push({ k: 'partida', n: 20 });
-    const o = Math.min(12, d.oleada | 0);
-    if (o) l.push({ k: 'oleadas', n: 6 * o, x: d.oleada | 0 });
+    if (b) l.push({ k: 'bajas', n: 5 * Math.min(8, b), x: b });
+    if (d.gano && d.modo === 'reto') l.push({ k: 'victoria', n: 20 });
+  } else if (d.modo === 'zombis' && d.completa) {
+    l.push({ k: 'partida', n: 10 });
+    const o = Math.min(10, d.oleada | 0);
+    if (o) l.push({ k: 'oleadas', n: 3 * o, x: d.oleada | 0 });
   }
   return l;
 }
 
 // ---------------------------------------------------------------- estado
-export function estadoInicial() { return { m: 0, mes: '', prog: {}, medallas: {}, luce: '', ultima: '', cumplidas: 0 }; }
+export function estadoInicial() { return { mes: '', prog: {}, medallas: {}, luce: '', ultima: '', cumplidas: 0 }; }
 
 /** Limpia lo guardado (dañado, de otra versión o tocado a mano): nunca rompe la pantalla. */
 export function sanear(x) {
   const e = estadoInicial(), o = x && typeof x === 'object' ? x : {};
   const n = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(max, Math.floor(v)) : 0);
-  e.m = n(o.m, 9999999); e.cumplidas = n(o.cumplidas, 99999);
+  e.cumplidas = n(o.cumplidas, 99999);
   if (/^\d{4}-\d\d$/.test(o.mes)) e.mes = o.mes;
   if (/^\d{4}-\d\d-\d\d$/.test(o.ultima)) e.ultima = o.ultima;
   if (o.prog && typeof o.prog === 'object') for (const k of Object.keys(o.prog)) if (/^[0-3]\.[0-2]$/.test(k)) e.prog[k] = n(o.prog[k], 9999);
@@ -125,14 +106,14 @@ export function hechas(e, mes) { return e.mes === mes ? misionesDe(mes).filter((
 export function medallaPor(n) { return MEDALLAS.filter((x) => n >= x).length; } // 0 ninguna, 1 bronce, 2 plata, 3 oro
 export function diasEntre(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
 
-/** Suma una partida. No cambia el estado recibido. Devuelve lo que hay que contar en la pantalla de fin. */
+/** Suma una partida. No cambia el estado recibido. d.guerra: méritos que modos/rango.js ya sumó por esta Guerra.
+ *  Devuelve lo que falta sumar al rango (total) y lo que hay que contar en la pantalla de fin. */
 export function aplicar(estado, d, hoy) {
   const e = sanear(estado), mes = hoy.slice(0, 7);
   if (e.mes !== mes) { e.mes = mes; e.prog = {}; }
-  const antes = rangoDe(e.m), renglones = meritos(d);
+  const renglones = meritos(d), base = renglones.reduce((s, x) => s + x.n, 0) + (d.guerra | 0);
   // Volver después de unos días se premia; no volver no quita nada.
-  const vuelve = renglones.length > 0 && !!e.ultima && diasEntre(e.ultima, hoy) >= DIAS_VUELTA;
-  if (vuelve) renglones.push({ k: 'vuelta', n: renglones.reduce((s, x) => s + x.n, 0) });
+  if (base && e.ultima && diasEntre(e.ultima, hoy) >= DIAS_VUELTA) renglones.push({ k: 'vuelta', n: base });
   const avances = []; let premios = 0;
   for (const m of abiertas(hoy)) {
     const v = e.prog[m.id] | 0;
@@ -147,26 +128,23 @@ export function aplicar(estado, d, hoy) {
   if (premios) renglones.push({ k: 'mision', n: premios * PREMIO_MISION, x: premios });
   if (d.retoDelDia) renglones.push({ k: 'reto', n: PREMIO_RETO });
   const total = renglones.reduce((s, x) => s + x.n, 0);
-  e.m += total;
-  if (total) e.ultima = hoy;
+  if (total || base) e.ultima = hoy;
   const medalla = medallaPor(hechas(e, mes)), nueva = medalla > (e.medallas[mes] | 0) ? medalla : 0;
   if (nueva) { e.medallas[mes] = nueva; e.luce = mes; } // la recién ganada se luce sola
-  const rango = rangoDe(e.m);
   avances.sort((a, b) => b.lista - a.lista || b.valor / b.mision.n - a.valor / a.mision.n);
-  return { estado: e, renglones, total, avances, antes, rango, subio: rango.i > antes.i || rango.nivel > antes.nivel, medalla: nueva };
+  return { estado: e, renglones, total, avances, medalla: nueva };
 }
 
 // ---------------------------------------------------------------- lo que ven los demás en la sala
-/** [rango, nivel, 'AAAA-MM' de la medalla que luce o '', metal]. */
-export function tarjeta(e) { const r = rangoDe(e.m); return [r.i, r.nivel, e.luce, e.luce ? e.medallas[e.luce] | 0 : 0]; }
+/** [rango, 'AAAA-MM' de la medalla que luce o '', metal]. */
+export function tarjeta(e, rango) { return [rango, e.luce, e.luce ? e.medallas[e.luce] | 0 : 0]; }
 /** Lo que llega de otro celular se valida: solo sirve para dibujar, nunca para decidir algo de la partida. */
 export function leerTarjeta(x) {
   if (!Array.isArray(x)) return null;
-  const ent = (v, a, b) => (Number.isInteger(v) && v >= a && v <= b ? v : null);
-  const i = ent(x[0], 0, RANGOS.length - 1), nivel = ent(x[1], 1, 99);
-  if (i === null || nivel === null) return null;
-  const mes = typeof x[2] === 'string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(x[2]) ? x[2] : '', metal = mes ? ent(x[3], 1, 3) : 0;
-  return { i, nivel, mes: metal ? mes : '', metal: metal || 0 };
+  const ent = (v, a, b) => (Number.isInteger(v) && v >= a && v <= b ? v : null), n = ent(x[0], 0, 7);
+  if (n === null) return null;
+  const mes = typeof x[1] === 'string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(x[1]) ? x[1] : '', metal = mes ? ent(x[2], 1, 3) : 0;
+  return { n, mes: metal ? mes : '', metal: metal || 0 };
 }
 
 // ---------------------------------------------------------------- descanso

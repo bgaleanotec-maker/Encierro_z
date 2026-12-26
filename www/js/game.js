@@ -78,7 +78,9 @@ try { onEntitlementChange(leerSkin); } catch (e) { /* nada */ }
 
 /** Infección, siendo zombi: sin armas ni granadas; DISPARAR ataca con las garras. */
 export function sinArma() { const m = G.modo; return !!(m && m.sinArma && m.sinArma()); }
-export function sinGranadas() { return !!(G.modo && G.modo.sinGranadas) || sinArma(); }
+export function sinGranadas() { return !!(G.modo && G.modo.sinGranadas) || sinArma() || enEspera(); }
+/** ¿La partida aún no arranca (presentación y cuenta de Guerra)? Se puede apuntar, no disparar. */
+function enEspera() { return !!(G.modo && G.modo.espera && G.modo.espera()); }
 const armaPermitida = (id) => !(G.modo && G.modo.armas && !G.modo.armas.includes(id));
 
 // ------------------------------------------------------------ partida
@@ -608,6 +610,7 @@ function actualizar(dt) {
   if (Mira) { Mira.actualizar(dt, w.def.id, G.ads, objetivo === 1 && G.cambioK >= 1); if (Mira.mira.abierta && G.ads < 0.8) G.ads = 0.8; } // el arma baja cuando la compuerta ya cerró
   if (G.cambioK < 1) G.cambioK = Math.min(1, G.cambioK + dt / 0.32);
   if (G.fuegoCd > 0) G.fuegoCd -= dt;
+  if (enEspera()) { G.latch = true; G.fuegoCd = 0.05; }
   if (!G.gatillo || !w.def.automatica) w.bloom = Math.max(0, w.bloom - dt * 0.12);
 
   // recarga
@@ -746,10 +749,12 @@ function dibujar(dt) {
   H.hudDolor(Math.max(G.dolor * 0.9, lowHp));
 
   const porMira = Mira && Mira.mira.abierta && (G.estado === 'juego' || G.estado === 'pausa') && !G.caido;
-  const fov = porMira ? 2 * Math.atan(Math.tan(FOV_HIP / 2) / Mira.mira.aum) : FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
+  let fov = porMira ? 2 * Math.atan(Math.tan(FOV_HIP / 2) / Mira.mira.aum) : FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
+  const escena = G.modo && G.modo.camara ? G.modo.camara(fov, aim.yaw, aim.pitch, W, Hh) : null; // presentación y final de Guerra: la cámara la lleva la escena
+  if (escena) fov = escena.fov;
   // Contra el mareo (comodo.js): el retroceso y la sacudida ya no mueven el mundo, que con cámara se
   // despegaba de la imagen real. El retroceso sube la mira (la bala sale por ahí) y la sacudida va al arma, al 30 %.
-  ponerCamara(aim.yaw, aim.pitch, W, Hh, fov, 0, 0);
+  ponerCamara(escena ? escena.yaw : aim.yaw, escena ? escena.pitch : aim.pitch, W, Hh, fov, 0, 0);
   Esc.alinearVideo(fov, FOV_HIP, 0, 0, zoomCamara.puesto); // el video hace el mismo zoom que el mundo
   H.hudMira(porMira ? Mira.mira.aum : 0);
   retrocesoEnPantalla();
@@ -766,7 +771,7 @@ function dibujar(dt) {
   // Con cámara, el mundo se gira como la imagen real cuando el celular se inclina
   // (horizonte nivelado con la gravedad, en vertical u horizontal). Gira alrededor de la
   // mira, así lo que se ve bajo la mira sigue siendo lo que se le dispara.
-  const giro = Esc.verCamara() ? aim.roll : 0;
+  const giro = Esc.verCamara() && !(escena && escena.sola) ? aim.roll : 0;
   if (giro) { ctx.save(); ctx.translate(cam.cx, cam.cy); ctx.rotate(giro); ctx.translate(-cam.cx, -cam.cy); }
   Esc.dibujarMundo(ctx); // malla del piso al calibrar
   if (jugando0 || G.estado === 'fin') { dibujarSuelo(ctx, dt); if (Des.m) Des.m.dibujarSuelo(ctx, dt); Gr.dibujarLuces(ctx); }
@@ -785,7 +790,7 @@ function dibujar(dt) {
   if (jugando0) Comodo.dibujar(ctx, W, Hh); // viñeta al girar rápido (contra el mareo)
   luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
 
-  if (jugando) {
+  if (jugando && !(escena && escena.sola)) {
     Z.indicadores(ctx);
     if (G.modo && G.modo.indicadores) G.modo.indicadores(ctx);
     if (!G.caido && sinArma()) G.modo.dibujarManos(ctx, W, Hh);
@@ -812,6 +817,7 @@ function dibujar(dt) {
     ponerEscudo(!G.caido && (Cb.invulnerable() || (G.modo && G.modo.invulnerable && G.modo.invulnerable())) ? 1 : 0);
     dibujarTextos(ctx, G.estado === 'juego' ? dt : 0, Math.max(0.8, Math.min(W, Hh) / 600));
   }
+  if (G.modo && G.modo.encima) G.modo.encima(ctx, dt, W, Hh);
 }
 
 // Dónde queda en pantalla la dirección del retroceso (mira + retroceso), con el mundo quieto.

@@ -1,7 +1,7 @@
 // Carrera en pantalla: insignia y misiones en el menú, resumen al final de cada partida, insignia de cada quien en la
 // sala y aviso de descanso. Se descarga aparte, con el menú ya pintado (crecimiento/index.js), para no hacer más lenta
 // la entrada. Las cuentas están en calculo.js.
-// Todo se guarda solo en este celular (sv.carrera.v1). Por eso no hay tabla mundial ni premios que valgan plata: quien
+// Todo se guarda solo en este celular (sv.carrera.v1 y sv.rango.v1). Por eso no hay tabla mundial ni premios que valgan plata: quien
 // sepa cambiar lo guardado solo se cambia un dibujo.
 import { leer, escribir, fechaLocal, escHtml as esc } from '../crecimiento/almacen.js';
 import * as Reto from '../crecimiento/reto-diario.js';
@@ -10,6 +10,7 @@ import { t, getLang } from '../i18n.js';
 import { esInvitadoWeb } from '../acceso.js';
 import * as C from './calculo.js';
 import * as D from './insignias.js';
+import * as Rango from '../modos/rango.js';
 
 const KEY = 'sv.carrera.v1', KEY_D = 'sv.carrera.descanso.v1';
 const $ = (id) => document.getElementById(id);
@@ -27,32 +28,32 @@ const enFecha = (iso, o) => new Date(iso + 'T12:00:00Z').toLocaleDateString(loca
 const nombreMes = (mes) => enFecha(mes + '-01', { month: 'long' });
 const dia = (iso) => enFecha(iso, { day: 'numeric', month: 'long' });
 const num = (n) => n.toLocaleString(locale());
-export function nombreRango(r) { const n = t('carr.rango.' + r.i); return r.nivel > 1 ? t('carr.nivel', { rango: n, n: r.nivel }) : n; }
+const nombreRango = Rango.nombreRango;
 export function textoMision(m) {
   return t(m.n === 1 ? `carr.mision.${m.k}1` : 'carr.mision.' + m.k, { n: m.n, arma: m.arma ? t('arma.' + m.arma) : '', esc: m.esc ? t('esc.' + m.esc) : '' });
 }
 const barra = (v, n, clase = '') => `<div class="crec-barra ${clase}" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${v}"><i style="width:${Math.round(100 * v / n)}%"></i></div>`;
-function lineaRango(e) {
-  const r = C.rangoDe(e.m), sig = C.rangoDe(r.hasta);
-  return { r, html: barra(e.m - r.desde, r.hasta - r.desde, 'carr-oro') + `<small>${esc(t('carr.faltan', { n: num(r.hasta - e.m), rango: nombreRango(sig) }))}</small>` };
+function avanceRango(r = Rango.mio()) {
+  if (!r.a) return `<small>${esc(t('carr.alto'))}</small>`;
+  return barra(r.x - r.de, r.a - r.de, 'carr-oro') + `<small>${esc(t('carr.faltan', { n: num(r.a - r.x), rango: nombreRango(r.n + 1) }))}</small>`;
 }
 
 // ---------------------------------------------------------------- insignia junto al nombre (sala y tabla del final)
 /** r: lo que devuelve leerTarjeta. */
 export function insigniaDe(r, px = 21) {
   if (!r) return '';
-  const nombre = nombreRango(r);
-  return `<span class="carr-junto" role="img" aria-label="${esc(nombre)}" title="${esc(nombre)}">${D.rango(r.i, px)}${r.metal ? D.medalla(r.mes, r.metal, px) : ''}</span>`;
+  const nombre = nombreRango(r.n);
+  return `<span class="carr-junto" role="img" aria-label="${esc(nombre)}" title="${esc(nombre)}">${D.rango(r.n, px)}${r.metal ? D.medalla(r.mes, r.metal, px) : ''}</span>`;
 }
 export const leerTarjeta = C.leerTarjeta;
-export function miTarjeta() { return lleva() ? C.tarjeta(cargar()) : null; }
+export function miTarjeta() { return lleva() ? C.tarjeta(cargar(), Rango.mio().n) : null; }
 
 // ---------------------------------------------------------------- menú
 export function chip() {
-  const e = cargar(), hoy = fechaLocal(), r = C.rangoDe(e.m), l = C.abiertas(hoy);
+  const e = cargar(), hoy = fechaLocal(), n = Rango.mio().n, l = C.abiertas(hoy);
   const listas = e.mes === hoy.slice(0, 7) ? l.filter((m) => (e.prog[m.id] | 0) >= m.n).length : 0;
   const linea = t('carr.chip', { a: listas, n: l.length });
-  return { html: `${D.rango(r.i, 34)}<span><b>${esc(nombreRango(r))}</b><small>${esc(linea)}</small></span><em>${esc(t('carr.ver'))}</em>`, aria: `${t('carr.titulo')}: ${nombreRango(r)}. ${linea}` };
+  return { html: `${D.rango(n, 34)}<span><b>${esc(nombreRango(n))}</b><small>${esc(linea)}</small></span><em>${esc(t('carr.ver'))}</em>`, aria: `${t('carr.titulo')}: ${nombreRango(n)}. ${linea}` };
 }
 
 // ---------------------------------------------------------------- fin de partida
@@ -62,7 +63,7 @@ let ultimo = null; // lo que se contó de la última partida, para repintar al c
 /** d: ver aporte() en calculo.js. Guarda y devuelve lo que se va a contar. */
 export function sumar(d, hoy = fechaLocal(), ahoraS = Date.now() / 1000) {
   const r = lleva() ? C.aplicar(cargar(), d, hoy) : null;
-  if (r && r.total) guardar(r.estado);
+  if (r) { guardar(r.estado); r.rango = Rango.premiar(r.total); r.guerra = d.guerra | 0; }
   Object.assign(reposo, leer(KEY_D, null) || {});
   const cansado = C.descanso(reposo, ahoraS, d.duracion || 0);
   escribir(KEY_D, reposo);
@@ -79,10 +80,12 @@ export function htmlFin(x = ultimo) {
       (lleva() ? `<button type="button" class="btn secundario" data-carr="terminar">${esc(t('carr.descanso.boton'))}</button>` : '') + '</div>';
   }
   const r = x.r;
-  if (!r || !r.total) return h;
-  const { r: rg, html } = lineaRango(r.estado);
-  h += `<div class="carr-fin${r.subio ? ' subio' : ''}">${D.rango(rg.i, 46)}<div><b>${esc(r.subio ? t('carr.subiste', { rango: nombreRango(rg) }) : nombreRango(rg))}<i>${esc(t('carr.meritos', { n: num(r.total) }))}</i></b>${html}` +
-    `<small class="carr-cuenta">${esc(r.renglones.map((l) => t('carr.por.' + l.k + (l.k === 'mision' && l.x > 1 ? 'es' : ''), { n: l.n, x: l.x || 0 })).join(' · '))}</small></div></div>`;
+  if (!r || !(r.total || r.avances.length)) return h;
+  const g = r.rango, subio = g.ahora.n > g.antes.n; // en Guerra el rango ya lo mostró guerra/resultado.js: aquí, lo que se suma aparte
+  if (r.total) {
+    h += `<div class="carr-fin${subio ? ' subio' : ''}">${D.rango(g.ahora.n, 46)}<div><b>${esc(subio ? t('fg.sube', { rango: nombreRango(g.ahora.n) }) : r.guerra ? t('carr.extra') : nombreRango(g.ahora.n))}<i>${esc(t('carr.meritos', { n: num(r.total) }))}</i></b>${avanceRango(g.ahora)}` +
+      `<small class="carr-cuenta">${esc(r.renglones.map((l) => t('carr.por.' + l.k + (l.k === 'mision' && l.x > 1 ? 'es' : ''), { n: l.n, x: l.x || 0 })).join(' · '))}</small></div></div>`;
+  }
   if (r.medalla) h += `<div class="carr-fin subio">${D.medalla(r.estado.mes, r.medalla, 46)}<div><b>${esc(t('carr.medallaGanada', { metal: t('carr.metal.' + r.medalla), mes: nombreMes(r.estado.mes) }))}</b><small>${esc(t('carr.medallaSala'))}</small></div></div>`;
   for (const a of r.avances.slice(0, MIN_VISTAS)) h += filaMision(a.mision, a.valor);
   return h;
@@ -90,8 +93,8 @@ export function htmlFin(x = ultimo) {
 /** Frase corta para la pantalla del duelo que espera, que tiene su propio final. */
 export function fraseFin(x = ultimo) {
   if (!x || !x.r || !x.r.total) return '';
-  const r = x.r, lista = r.avances.find((a) => a.lista);
-  return t('carr.meritos', { n: num(r.total) }) + (r.subio ? ' · ' + t('carr.subiste', { rango: nombreRango(r.rango) }) : lista ? ' · ' + t('carr.misionLista') : '');
+  const r = x.r, lista = r.avances.find((a) => a.lista), n = r.rango.ahora.n;
+  return t('carr.meritos', { n: num(r.total) }) + (n > r.rango.antes.n ? ' · ' + t('fg.sube', { rango: nombreRango(n) }) : lista ? ' · ' + t('carr.misionLista') : '');
 }
 
 function filaMision(m, v) {
@@ -111,13 +114,13 @@ function plegadas(id, clave, lista, prog) {
 
 export function pintar() {
   if (!capa) return;
-  const e = cargar(), hoy = fechaLocal(), mes = hoy.slice(0, 7), { r, html } = lineaRango(e);
+  const e = cargar(), hoy = fechaLocal(), mes = hoy.slice(0, 7), r = Rango.mio();
   const prog = (m) => (e.mes === mes ? Math.min(m.n, e.prog[m.id] | 0) : 0);
   const l = C.abiertas(hoy), listas = l.filter((m) => prog(m) >= m.n), faltan = l.filter((m) => prog(m) < m.n);
   faltan.sort((a, b) => prog(b) / b.n - prog(a) / a.n || b.bloque - a.bloque); // las más avanzadas primero; si van igual, las nuevas
   const pr = Reto.progresoHoy(Reto.cargar(), hoy), n = listas.length;
   let h = `<div class="tnd-cab"><h2 id="carrT">${esc(t('carr.titulo'))}</h2><button type="button" class="tnd-x" data-carr="cerrar" aria-label="${esc(t('tienda.cerrar'))}">✕</button></div>` +
-    `<div class="carr-fin">${D.rango(r.i, 58)}<div><b>${esc(nombreRango(r))}<i>${esc(t('carr.total', { n: num(e.m) }))}</i></b>${html}</div></div>` +
+    `<div class="carr-fin">${D.rango(r.n, 58)}<div><b>${esc(nombreRango(r.n))}<i>${esc(t('carr.total', { n: num(r.x) }))}</i></b>${avanceRango(r)}</div></div>` +
     `<h3>${esc(t('carr.temporada', { mes: nombreMes(mes) }))}</h3><div class="carr-camino">`;
   C.MEDALLAS.forEach((x, i) => { const ya = n >= x; h += `<div class="${ya ? 'ya' : ''}">${D.medalla(mes, ya ? i + 1 : 0, 44)}<b>${esc(t('carr.metal.' + (i + 1)))}</b><small>${esc(ya ? t('carr.ganada') : t('carr.deMisiones', { a: n, n: x }))}</small></div>`; });
   h += '</div>';

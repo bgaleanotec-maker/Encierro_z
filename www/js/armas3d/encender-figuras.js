@@ -52,6 +52,13 @@ async function cargar(tipo, sigue, otra) {
   estado.tope = estado.tope || F.maximo(); F.limitar(estado.tope); F.prender(); salta = medir.ASIENTO; ir(sigue);
 }
 
+/** En la sala de Guerra: trae ya a los soldados. La prueba de fluidez se hace igual, en el combate. */
+export function adelantar(base) {
+  if (estado.fase !== 'espera' || trae || modoActual() === 'no') return;
+  const g = leer(), sabe = modoActual() === 'si' || (g && g.v === CONFIG.versionCode && g.si);
+  estado.base = Math.max(base, rend.media); estado.tope = (g && g.si) || 0; cargar('soldado', sabe ? 'lista' : 'prueba');
+}
+
 /** Una vez por segundo, desde encender.js. o: { armas: ¿ya están las armas en 3D?, jugando, calidad: ¿la calidad está alta? } */
 export function revisar(o) {
   if (!deQuery && ajuste() !== deAjuste) { deAjuste = ajuste(); arrancar(); } // cambió Ajustes > Calidad a mitad de la sesión

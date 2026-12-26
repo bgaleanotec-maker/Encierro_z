@@ -38,6 +38,7 @@ export const LENTO = 22;          // ...y por debajo de 45 cuadros por segundo: 
                                   // (antes 45, y antes 54: celulares que juegan bien quedaban planos)
 export const SEGUIDOS = 4;        // segundos casi seguidos así de lento para cortar la prueba antes de tiempo (un tirón suelto no cuenta)
 const OLVIDA = 864e5;             // un «no pudo» se recuerda un día
+const BASE_SALA = 20;             // ms: base que se supone cuando se carga en la sala, sin haber medido una partida en 2D
 const MENU_SUELTA = 30;           // segundos en el menú para soltar la memoria gráfica
 const ENTRE = 4;                  // segundos entre un arma y la siguiente
 const RECUPERA = 15, PAUSAS = 2, PERDIDAS = 2, GRACIA = 20; // GRACIA: segundos para recuperarse sin las figuras antes de tocar las armas
@@ -74,7 +75,7 @@ function calidadDa() { return settings.calidad !== 'ahorro' && rend.escalon <= 1
 function promedio() { suma += rend.media; n++; return n >= MUESTRAS ? suma / n : null; }
 
 async function cargar() {
-  const mio = ++turno, id = enMano();
+  const mio = ++turno, id = enMano() || 'pistola';
   ir('cargando'); fallidas.clear(); descanso = ENTRE;
   const ok = await V.preparar(Object.assign({ alPerder: perdida }, opciones)) && await V.pedir(id);
   if (mio !== turno) { if (estado.fase !== 'cargando') V.soltarTodo(); return; } // se canceló mientras llegaba
@@ -85,6 +86,17 @@ async function cargar() {
 // Android se llevó la memoria gráfica (segundo plano): se vuelve a cargar, un par de veces como mucho.
 function perdida() { turno++; estado.perdidas++; if (estado.perdidas > PERDIDAS) no('memoria'); else ir('espera'); }
 
+// En la sala de espera de Guerra se adelanta la carga (armas y soldados) para que la presentación ya salga en 3D. No se salta
+// la prueba: si en el combate va lento, primero se quitan los soldados y luego las armas, como siempre.
+let sigue = null, adelantado = false;
+const enSala = () => !!sigue && G.estado === 'titulo' && sigue();
+/** sala: fn() -> ¿sigue abierta la sala de Guerra? */
+export function adelantar(sala) {
+  sigue = sala;
+  if (!iniciado || estado.fase !== 'espera' || settings.calidad === 'ahorro' || G.estado !== 'titulo') return false;
+  adelantado = true; estado.base = Math.max(BASE_SALA, rend.media); cargar(); return true;
+}
+
 /** Una vez por segundo. Exportado para las pruebas. */
 export function revisar() {
   if (typeof document !== 'undefined' && document.hidden) return;
@@ -92,7 +104,9 @@ export function revisar() {
   // si va lento, primero se apagan las figuras: son lo que más pesa. Las armas solo se juzgan si sigue lento sin ellas
   if (Fig.pesan()) gracia = GRACIA; else if (gracia > 0) gracia--;
   revisarArmas();
-  Fig.revisar({ armas: estado.fase === 'lista', jugando: G.estado === 'juego', calidad: calidadDa() });
+  if (adelantado && enSala() && (estado.fase === 'prueba' || estado.fase === 'lista')) Fig.adelantar(BASE_SALA);
+  if (estado.fase === 'lista' || estado.fase === 'no') adelantado = false;
+  Fig.revisar({ armas: estado.fase === 'lista' || (adelantado && estado.fase === 'prueba'), jugando: G.estado === 'juego', calidad: calidadDa() });
   capaZombi.n = capaAvatar.n = 0; // cada cuadro los vuelve a contar: al cambiar de modo no queda la cuenta vieja
 }
 function revisarArmas() {
@@ -100,6 +114,7 @@ function revisarArmas() {
   if (estado.fase === 'no' && forzada() && /^(lento|calidad)$/.test(estado.motivo)) ir('espera');
   const f = estado.fase;
   if (f === 'no') return;
+  if (enSala()) { menu = 0; return; } // esperando al rival: lo que se cargó se queda
   if (G.estado === 'titulo') { if (++menu === MENU_SUELTA && f !== 'espera') { turno++; V.soltarTodo(); ir('espera'); } return; }
   menu = 0;
   const encendida = f === 'prueba' || f === 'lista';
@@ -113,6 +128,7 @@ function revisarArmas() {
   if (encendida && !forzada()) {
     if (f === 'prueba' && salta <= 0 && V.lista(enMano())) {
       mal = rend.media > LENTO && rend.media > estado.base * PEOR ? mal + 1 : Math.max(0, mal - 0.5);
+      if (mal >= SEGUIDOS && adelantado) { adelantado = false; salta = 2; mal = 0; ir('prueba'); return; } // eso se midió con los soldados: ahora las armas solas
       if (mal >= SEGUIDOS) { estado.con = rend.media; no('lento', settings.calidad !== 'ahorro'); return; }
     } else if (f === 'lista' && !calidadDa() && rend.escalon > escLista && rend.media > LENTO) {
       // puede ser otra cosa (calor, batería): 2D un rato y se vuelve a intentar

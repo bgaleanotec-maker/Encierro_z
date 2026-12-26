@@ -573,6 +573,11 @@ function alFin(st) {
     texto($('btnMenuFin'), 'app.descargar');
     $('btnMenuFin').className = sala ? 'btn secundario' : 'btn primario grande';
   }
+  // Guerra: el resultado con su marcador, medallas, rango y, a veces, una tarjeta de la tienda (guerra/resultado.js)
+  if (st.versus) {
+    const oferta = INVITADO ? null : TiendaUI.ofertaGuerra(st);
+    import('./guerra/resultado.js').then((m) => { if (G.estado === 'fin') m.pintar(st, { oferta, ver: TiendaUI.verOferta, noGracias: TiendaUI.cerrarOferta }); }).catch(() => {});
+  } else if (document.getElementById('fgResultado')) import('./guerra/resultado.js').then((m) => m.limpiar()).catch(() => {});
   revancha = !!st.versus && Co.alcanzan() && !Co.coop.anfitrionSalio;
   pintarRevancha();
   setTimeout(() => { if (G.estado === 'fin') mostrar('pFin'); }, 900);
@@ -895,6 +900,8 @@ export function iniciarPantallas() {
   // ni empieza la prueba (juega la sala con lo básico; las armas de la app le ofrecen descargarla).
   if (!INVITADO) TiendaUI.iniciar().catch((e) => console.error(e));
   Lobby.permisos.maximo = (tipo) => TiendaUI.maximoSala(tipo);
+  Lobby.permisos.estilo = INVITADO ? null : TiendaUI.estilo;
+  TiendaUI.alCerrar(() => { if (actual === 'pSala') Lobby.pintarSala(); });
   Lobby.permisos.pedirPase = (tipo, n) => TiendaUI.salaBloqueada(tipo, n);
 
   // La partida no empieza mientras la tarjeta de la cámara o el permiso del sistema esperan respuesta (B3).

@@ -5,12 +5,14 @@
 // www/i18n/*.js y, si se vende, su producto en cobro-config.js (da: { sello: '<id>' }).
 // Cuidado con la luz: nada de destellos. Lo que se mueve va a menos de 2 vueltas por segundo, y con «Quitar
 // animaciones» puesto en el celular sale quieto. Todo se dibuja y suena desde aquí: no descarga imágenes ni voces.
-import { t } from '../i18n.js';
+import { t, existe } from '../i18n.js';
 import { selloValido } from '../cuenta.js';
 import { salidaAmbiente } from '../audio.js';
 import { vibrar } from '../settings.js';
 
 export const DURA = 2.6; // s
+/** Al que perdió le habla el ganador; el ganador lee su propia frase, si la hay. */
+const fraseDe = (id, mio) => t(mio && existe('sello.' + id + '.mia') ? 'sello.' + id + '.mia' : 'sello.' + id + '.frase');
 const TAU = Math.PI * 2, AMBAR = '#ffb52e', ROJO = '#e02f24';
 const suave = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 const golpe = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; const k = 1 - x; return 1 - k * k * k; }; // llega rápido y frena
@@ -88,7 +90,7 @@ export function dibujar(ctx, W, H, s, o) {
   const k = suave((s - 0.55) / 0.22);
   if (k > 0) {
     ctx.globalAlpha = sale * k; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    const frase = t('sello.' + id + '.frase').toUpperCase(), y = H * (id === 'cerco' ? 0.42 : id === 'sirena' ? 0.62 : 0.56);
+    const frase = fraseDe(id, o.mio).toUpperCase(), y = H * (id === 'cerco' ? 0.42 : id === 'sirena' ? 0.62 : 0.56);
     let f = u * (id === 'cerco' ? 0.105 : 0.13); ctx.font = `900 ${Math.round(f)}px system-ui, sans-serif`;
     const max = id === 'cerco' ? u * 0.56 : W * 0.88, partes = id === 'cerco' ? frase.split(' ') : [frase];
     const w = Math.max(...partes.map((p) => ctx.measureText(p).width)) || 1; if (w > max) { f *= max / w; ctx.font = `900 ${Math.round(f)}px system-ui, sans-serif`; }
@@ -130,7 +132,7 @@ export function mostrar(s) {
   capa.id = 'sello'; capa.width = Math.round(W * k); capa.height = Math.round(H * k);
   Object.assign(capa.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '45' });
   capa.setAttribute('role', 'img');
-  capa.setAttribute('aria-label', `${t('sello.' + selloValido(s.id) + '.frase')}. ${s.mio ? t('sello.tuyo') : t('vs.gano', { jugador: s.nombre || '' })}`);
+  capa.setAttribute('aria-label', `${fraseDe(selloValido(s.id), s.mio)}. ${s.mio ? t('sello.tuyo') : t('vs.gano', { jugador: s.nombre || '' })}`);
   capa.addEventListener('pointerdown', (e) => { if (e.preventDefault) e.preventDefault(); quitar(); });
   const ctx = capa.getContext('2d');
   if (!ctx) { capa = null; return; }

@@ -1,27 +1,16 @@
-// Dibujos de los rangos y las medallas del mes: SVG hecho aquí, sin imágenes que descargar.
+// Dibujos de la carrera: la medalla de cada mes (SVG hecho aquí, sin imágenes que descargar) y la insignia de rango de
+// modos/rango.js puesta como imagen, para usarla dentro de una lista.
+import { insignia } from '../modos/rango.js';
 const METAL = [null, ['#e0a070', '#7d4a27'], ['#e8edf0', '#7c878e'], ['#ffe08a', '#a8741a']]; // bronce, plata, oro
-const AMBAR = '#ffb52e';
 
-const galon = (y) => `<path d="M9 ${y + 6}l11-6 11 6v4.4l-11-6-11 6z"/>`;
-const barra = (y) => `<rect x="11" y="${y}" width="18" height="3.6" rx="1"/>`;
-const estrella = (x, y, r) => {
-  let d = '';
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.44 : r; d += (i ? 'L' : 'M') + (x + Math.cos(a) * q).toFixed(1) + ' ' + (y + Math.sin(a) * q).toFixed(1); }
-  return `<path d="${d}z"/>`;
-};
-// recluta · galones (tropa) · barras (oficiales) · estrellas (mando)
-const RANGO = [
-  '<circle cx="20" cy="20" r="4"/>',
-  galon(15), galon(11) + galon(18), galon(8) + galon(15) + '<circle cx="20" cy="30" r="2.6"/>',
-  galon(8) + galon(15) + galon(22), galon(7) + galon(13.5) + galon(20) + barra(31),
-  barra(18), barra(14) + barra(22), barra(10) + barra(18) + barra(26),
-  estrella(20, 20, 9), estrella(13, 20, 6.6) + estrella(27, 20, 6.6), estrella(20, 13, 6.4) + estrella(12.5, 25, 6.4) + estrella(27.5, 25, 6.4),
-];
-
-/** Insignia del rango i (0 a 11). */
-export function rango(i, px = 28) {
-  const alto = i >= 9 ? '#5a1712' : i >= 6 ? '#22313c' : '#23281f';
-  return `<svg class="carr-ins" width="${px}" height="${px}" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 1.5l16 5v14c0 9-6.5 14.8-16 18C10.5 35.3 4 29.5 4 20.5v-14z" fill="${alto}" stroke="${AMBAR}" stroke-width="1.6"/><g fill="${AMBAR}">${RANGO[i] || RANGO[0]}</g></svg>`;
+const hechas = [];
+/** Insignia del rango n (0 a 7). */
+export function rango(n, px = 28) {
+  if (hechas[n] === undefined) {
+    hechas[n] = '';
+    try { const l = document.createElement('canvas'); l.width = l.height = 160; insignia(l.getContext('2d'), n, 80, 80, 78); hechas[n] = l.toDataURL('image/png'); } catch (e) { /* sin lienzo: queda el nombre */ }
+  }
+  return hechas[n] ? `<img class="carr-ins" src="${hechas[n]}" alt="" width="${px}" height="${px}">` : '';
 }
 
 // Un dibujo por mes, en un cuadro de 24: cosas del encierro.

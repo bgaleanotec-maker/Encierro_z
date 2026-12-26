@@ -58,7 +58,7 @@ export function datosCarrera(st, res, retoDelDia) {
   if (st && st.reto) return Object.assign(d, { modo: st.papel === 'graba' ? 'graba' : 'reto', gano: !!st.gane, bajas: st.yo | 0, porArma: st.porArma || {} });
   if (!st || !st.versus) return d;
   const mio = (st.tabla || []).find((x) => x.id === st.yo) || {}, decidida = ['ultimo', 'limite', 'tiempo'].includes(st.razon);
-  Object.assign(d, { modo: 'guerra', completa: d.completa || decidida, gano: decidida && (st.titulo === 'vs.ganaste' || st.titulo === 'vs.ganoTuEquipo'), bajas: mio.frags | 0 });
+  Object.assign(d, { modo: 'guerra', completa: d.completa || decidida, gano: decidida && (st.titulo === 'vs.ganaste' || st.titulo === 'vs.ganoTuEquipo'), bajas: mio.frags | 0, guerra: st.rango ? st.rango.sumo : 0 });
   d.seguida = d.completa && salaAnterior === sesion && !!sesion;
   if (d.completa) salaAnterior = sesion;
   return d;

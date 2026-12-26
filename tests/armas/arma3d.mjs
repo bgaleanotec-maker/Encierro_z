@@ -169,6 +169,17 @@ ok(V.esLigero({ navigator: { deviceMemory: 4 } }) && !V.esLigero({ navigator: { 
   await junto(40, 16.7); ok(E.estado.fase === 'lista' && Fe.estado.fase === 'lista', `armas y figuras en 3D (${E.estado.fase} ${Fe.estado.fase})`);
   rend.escalon = 2; await junto(3, 32); ok(E.estado.fase === 'lista' && Fe.estado.fase === 'pausa' && !!G.capa3d.dibujar, `si va lento, se apagan las figuras y siguen las armas (${E.estado.fase} ${Fe.estado.fase})`);
   await junto(30, 32); ok(E.estado.fase === 'pausa', 'si sigue lento sin figuras, también las armas'); Fe.iniciar(M); fig.apagar(); visor.apagar();
+  // en la sala de espera de Guerra se adelanta la carga: la presentación ya sale en 3D
+  const sala = async (abierta) => { localStorage.removeItem('sv.figuras3d.v1'); localStorage.removeItem('sv.armas3d.v1'); hay.clear(); hayF.clear(); fig.apagar(); empezar({ figuras: fig, figurasModo: 'auto' }); J.estado = 'titulo'; E.adelantar(abierta); await seg(3, 17); };
+  let abierta = true; await sala(() => abierta);
+  ok(E.estado.fase === 'prueba' && hayF.has('soldado') && !hayF.has('zombi') && !!Zb.capaZombi.cuadro, `sala de Guerra: armas y soldados listos antes de empezar (${E.estado.fase} ${Fe.estado.fase})`);
+  await seg(50, 17); ok(hayF.has('soldado') && !!G.capa3d.dibujar, 'y siguen ahí mientras llega el rival');
+  J.estado = 'juego'; Av.capaAvatar.n = 1; for (let i = 0; i < 30; i++) { Av.capaAvatar.n = 1; Zb.capaZombi.n = 0; await seg(1, 17); }
+  ok(E.estado.fase === 'lista' && Fe.estado.fase === 'lista', `en el combate pasan la misma prueba (${E.estado.fase} ${Fe.estado.fase})`);
+  await sala(() => abierta); J.estado = 'juego'; for (let i = 0; i < 12; i++) { Av.capaAvatar.n = 1; Zb.capaZombi.n = 0; await seg(1, 34); }
+  ok(!hayF.has('soldado') && E.estado.fase === 'prueba', `si va lento, primero se van los soldados (${E.estado.fase} ${Fe.estado.fase})`);
+  await sala(() => abierta); abierta = false; await seg(E.MUESTRAS + 40, 17); ok(E.estado.fase === 'espera' && !hayF.has('soldado'), 'si la sala se cierra, se suelta la memoria');
+  ponerModo('ahorro'); settings.calidad = 'ahorro'; J.estado = 'titulo'; ok(!E.adelantar(() => true), 'con ahorro de batería no se adelanta nada'); settings.calidad = 'auto'; ponerModo('auto'); Av.capaAvatar.n = 0; Fe.iniciar(M); fig.apagar(); visor.apagar();
   ok(Fi.TOPE === 8 && Fi.TOPE_LIGERA === 5, 'figuras: tope de 8, y 5 con 4 GB o menos');
 }
 console.log(`${n - mal}/${n} bien`); process.exit(mal ? 1 : 0);
