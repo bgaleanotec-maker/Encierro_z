@@ -2,9 +2,9 @@
 //   1. Cálculos: cono de tolerancia, zonas cabeza/cuerpo/pierna, confirmación con historial, lugares, marco WebXR.
 //   2. Selector: Zombis y Guerra registrados, botones de un toque.
 //   3. Tres páginas sobre ?net=local: sala desde el selector (Guerra -> Mismo cuarto) con QR del enlace, unirse
-//      por el enlace, aviso, sincronizar (ventana de 5 s), lugares, pose a 10 Hz, impacto a 3 m con 0,4 m de error,
-//      fallo a 15°, cabeza contra cuerpo, rechazo de un rayo falso en el herido, detección simulada que exige
-//      una persona bajo la mira, y eliminación por vidas.
+//      por el enlace, aviso, sincronizar (ventana de 5 s), lugares, pose a 10 Hz y, entre dos con WebXR (posición real),
+//      impacto a 3 m con 0,4 m de error, fallo a 15°, cabeza contra cuerpo y eliminación por vidas. El tercero, con cámara,
+//      le da a quien ve; a él, quien usa AR no lo puede ubicar y no se le inventa un puesto. La cámara: cuarto-vista.mjs.
 // Uso: node tests/juego/v2-guerra-cuarto.mjs [calc|paginas]
 import { Worker } from 'node:worker_threads';
 import { existsSync } from 'node:fs';
@@ -65,9 +65,9 @@ async function calc() {
   await Det.activar({ sinBucle: true });
   await Det.analizar(null, 320, 180, 1280, 720); // video apaisado 1280x720 analizado a 320x180, pantalla vertical 720x1280
   const cajas = Det.cajasPantalla(720, 1280);
-  ok(cajas.length === 1 && !!Det.personaEnMira(360, 640, 720, 1280) && !Det.personaEnMira(100, 640, 720, 1280), `detección simulada: caja ${cajas.map((c) => [c.x0, c.y0, c.x1, c.y1].map(Math.round).join(',')).join('')} bajo la mira`);
+  ok(cajas.length === 1 && Math.abs((cajas[0].x0 + cajas[0].x1) / 2 - 360) < 1 && cajas[0].x0 > 200 && cajas[0].x1 < 520, `detección simulada: caja ${cajas.map((c) => [c.x0, c.y0, c.x1, c.y1].map(Math.round).join(',')).join('')} en la pantalla`);
   Det.desactivar(); Det.ponerFabrica(null);
-  ok(!(await Det.disponible('http://127.0.0.1:9/no/')), 'sin archivos del modelo: la detección no se ofrece');
+  ok(!(await Det.disponible('http://127.0.0.1:9/no/')), 'sin archivos del modelo: se sabe y se dice');
 }
 
 // ================================================================ 2 y 3. páginas
@@ -123,11 +123,17 @@ async function paginas() {
   // A y B con WebXR (posición real), C con cámara + giroscopio
   await A.cmd('ar', { pose: { x: 0, z: 0, a: 0, h: 1.35 } });
   await B.cmd('ar', { pose: { x: 0, z: 0, a: 0, h: 1.35 } });
+  let r0 = null;
   await A.cmd('empezar');
   st = await esperarQue(P, (s) => s.every((x) => x.estado === 'juego' && x.cuarto && x.cu.fase === 'aviso'), 6000);
   ok(st.every((x) => x.cuarto && x.cu.fase === 'aviso'), `los 3 empiezan con el aviso de seguridad (${st.map((x) => x.cu.fase).join(', ')})`);
   ok(st[0].cu.fuente === 'ar' && st[2].cu.fuente === 'giro', `fuente de pose: A ${st[0].cu.fuente}, C ${st[2].cu.fuente}`);
   for (const p of P) await p.cmd('entendido');
+  await C.cmd('camara', { yo: { x: 0, z: 0 }, gente: { [st[0].myId]: { x: 0.8, z: 1.5 } } });
+  await esperarQue([C], (s) => s[0].cu.ve === 'si', 4000);
+  await C.cmd('mirar', { a: st[0].myId });
+  r0 = await C.cmd('loVeo');
+  ok(r0.ok && r0.cu.fase === 'sinc', 'Caro, con cámara, primero comprueba que ve a los demás');
 
   // ---------------------------------------------------------- antes de sincronizar no se puede herir
   st = await Promise.all(P.map((p) => p.cmd('estado')));
@@ -150,6 +156,8 @@ async function paginas() {
   // A y B caminan a sus lugares (WebXR sabe dónde están): 3 m entre los dos
   await A.cmd('ar', { pose: { x: 0, z: -1.5, a: 0, h: 1.35 } });
   await B.cmd('ar', { pose: { x: 0, z: 1.5, a: Math.PI, h: 1.35 } });
+  // y Caro al suyo: desde ahí los ve por la cámara
+  await C.cmd('camara', { yo: { x: 1.73, z: 1 }, gente: { [idA]: { x: 0, z: -1.5 }, [idB]: { x: 0, z: 1.5 } } });
   for (const p of P) await p.cmd('lugar');
   st = await esperarQue(P, (s) => s.every((x) => x.cu.empezo && x.cu.fase === 'juego'), 4000);
   ok(st.every((x) => x.cu.empezo && x.cu.combate), `todos en su lugar: empieza la pelea ("${st[0].banner}")`);
@@ -162,7 +170,7 @@ async function paginas() {
   const bEnA = st[0].otros.find((o) => o.id === idB);
   ok(Math.abs(bEnA.x) < 0.05 && Math.abs(bEnA.z - 1.5) < 0.05 && bEnA.sinc && bEnA.fuente === 'ar', `Brian ve a Ana donde está (${bEnA.x}, ${bEnA.z}), sincronizada, con AR`);
   const cEnA = st[0].otros.find((o) => o.id === idC);
-  ok(Math.abs(cEnA.x - st[2].cu.lugar[0]) < 0.05 && Math.abs(cEnA.z - st[2].cu.lugar[1]) < 0.05, `y a Caro en su lugar fijo (${cEnA.x}, ${cEnA.z})`);
+  ok(Math.abs(cEnA.x - st[2].cu.lugar[0]) < 0.05 && Math.abs(cEnA.z - st[2].cu.lugar[1]) < 0.05, `y de Caro solo sabe el puesto que le tocó (${cEnA.x}, ${cEnA.z})`);
 
   // ---------------------------------------------------------- impactos
   await espera(1700); // pasa el escudo de inicio
@@ -192,16 +200,14 @@ async function paginas() {
   st = await Promise.all(P.map((p) => p.cmd('estado')));
   ok(st[2].hp === 100, `Caro rechaza un disparo cuyo rayo no pasa por ella (vida ${st[2].hp})`);
 
-  // ---------------------------------------------------------- detección de personas (simulada)
-  await A.cmd('detector', { cajas: [] });
-  await A.cmd('apuntarYDisparar', { objetivo: idB, alto: 1.2 });
+  // ---------------------------------------------------------- AR y cámara en la misma sala
+  await A.cmd('apuntarYDisparar', { objetivo: idC, alto: 1.2 });
   st = await Promise.all(P.map((p) => p.cmd('estado')));
-  ok(st[1].hp === 100, `con detección y nadie en la mira: el disparo no cuenta (vida de Ana ${st[1].hp})`);
-  await A.cmd('detector', { cajas: [{ x: 300, y: 380, w: 120, h: 560, score: 0.88 }] });
-  await A.cmd('apuntarYDisparar', { objetivo: idB, alto: 1.2 });
+  ok(st[2].hp === 100, `quien usa AR no sabe dónde está Caro: disparar a su puesto no le quita vida (${st[2].hp})`);
+  ok(st[0].arcos === 1, `y a Caro no le dibuja un círculo inventado (círculos: ${st[0].arcos}, el de Ana)`);
+  await C.cmd('mirar', { a: idB, alto: 1.15 }); await C.cmd('tiro');
   st = await esperarQue(P, (s) => s[1].hp < 100, 1500);
-  ok(st[1].hp < 100, `con una persona detectada bajo la mira: cuenta (vida de Ana ${st[1].hp})`);
-  await A.cmd('detector', { cajas: null });
+  ok(st[1].hp < 100 && st[0].hp === 100, `Caro ve a Ana por la cámara y le da (vida de Ana ${st[1].hp})`);
   await B.cmd('curar');
 
   // ---------------------------------------------------------- vidas: Ana queda eliminada

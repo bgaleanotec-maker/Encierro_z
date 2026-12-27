@@ -15,7 +15,7 @@ ok(r.every((x) => Math.abs(x[0] - r[2][0]) < 0.3 && Math.abs(x[1] - 2.2) < 0.15)
 await aLaSala(P);
 
 // ---------------------------------------------------------------- mismo cuarto y sensores
-const SINC = `Cu.entendido(); Cu.sincronizar(); Cu.enMiLugar(); return 1;`;
+const SINC = `Cu.entendido(); await verAlguien(); Cu.loVeo(); return 1;`;
 await A.js(MANDA + `manda(NOR, 0); return 1;`); await espera(400);
 await empezar(P, { modo: 'cuarto', vidas: 0, reglas: 'todos' });
 await A.js(SINC); await B.js(SINC);
