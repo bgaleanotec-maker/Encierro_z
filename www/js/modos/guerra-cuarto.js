@@ -92,8 +92,6 @@ export function empezar(m, g) {
   cu.fuera = false; cu.corriendo = false; cu.bloqueoT = 0; cu.ultimoRayo = null; cu.sinPersonaT = 0;
   cu.razon = ''; cu.vistoT = 0; cu.verDesde = 0; cu.pideLejos = ''; cu.pedi = false;
   olvidarVista(); vista.reinicios = 0; vista.faltan = false;
-  // la persona real se ve por la cámara: un lugar dibujado (Niebla, Cuarentena…) la taparía
-  if (camara.activa && !Esc.actual().usaCamara) Esc.elegir('casa', { temporal: true });
   cu.ve = 'cargando'; vigilarVista();
   ponerPosicion();
   clearInterval(timer);
@@ -649,6 +647,7 @@ function ponerVe(ve, razon) {
   const antes = cu.ve;
   cu.ve = ve; cu.razon = razon || '';
   if (ve === 'si' && antes !== 'si') cu.verDesde = performance.now();
+  if (ve === 'no') olvidarVista(); // sin ojos no queda ningún marco en pantalla
   if (ve === 'no' && antes === 'si' && cu.fase === 'juego') { H.hudAlerta(t('cu.no.' + cu.razon)); vibrar([80, 50, 80]); }
   pintar();
 }
@@ -662,6 +661,8 @@ function vigilarVista() {
     ponerVe('no', 'camara');
     return;
   }
+  // la persona real se ve por la cámara: un lugar dibujado (Niebla) la taparía
+  if (!Esc.actual().usaCamara) Esc.elegir('casa', { temporal: true });
   if (d.estado === 'apagado') {
     if (vista.faltan) { ponerVe('no', 'motor'); return; }
     ponerVe('cargando'); vista.listoT = 0;

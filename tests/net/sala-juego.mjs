@@ -130,7 +130,11 @@ ok(r.e === 'juego' && !r.err.length, 'granadas y avisos falsos no rompen nada ' 
 
 // ---------------------------------------------------------------- mismo cuarto: el que faltaba se va
 await empezar('cuarto');
-const alLugar = `const Cu = await c.imp('modos/guerra-cuarto.js'); Cu.entendido(); Cu.sincronizar(); Cu.enMiLugar(); return Cu.cu.fase;`;
+const alLugar = `const Cu = await c.imp('modos/guerra-cuarto.js'); const Det = await c.imp('deteccion/personas.js'), v = document.getElementById('cam');
+  v.videoWidth = 400; v.videoHeight = 800; globalThis.createImageBitmap = async () => ({ close() {} }); (await c.imp('camera.js')).camara.activa = true; // cámara simulada, con alguien delante
+  Det.ponerFabrica(() => ({ detectar: async () => [{ x: 60, y: 90, w: 40, h: 150, score: 0.9 }] }));
+  Cu.entendido(); for (let i = 0; i < 60 && !Cu.loVeo(); i++) await new Promise((r) => setTimeout(r, 50));
+  Cu.sincronizar(); Cu.enMiLugar(); return Cu.cu.fase;`;
 await A.js(alLugar); await B.js(alLugar); await espera(200);
 ok(await A.js(`return (await c.imp('modos/guerra-cuarto.js')).cu.empezo;`) === false, 'mismo cuarto: esperan al que falta');
 await M.js(`Co.cerrar(); return 1;`);

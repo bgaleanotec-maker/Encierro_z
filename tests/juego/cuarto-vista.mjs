@@ -74,11 +74,14 @@ async function calc() {
 async function duelo() {
   const { P, ids } = await sala(['Brian', 'Leo']); const [A, B] = P;
   await pararse(P, ids, [{ x: 0, z: 0 }, { x: 0.4, z: 3 }]);
+  await A.cmd('js', { js: "(await imp('escenarios.js')).elegir('niebla'); return 1;" }); // un lugar dibujado taparía a la persona
   await A.cmd('empezar');
   await hasta(P, (s) => s.every((x) => x.cuarto), 5000);
   for (const p of P) await p.cmd('entendido');
   let st = await hasta(P, (s) => s.every((x) => x.cu.fase === 'ver' && x.cu.ve === 'si'), 4000);
   ok(st.every((x) => x.cu.fase === 'ver' && x.cu.ve === 'si'), `antes de pelear, cada celular busca al otro (${st.map((x) => x.cu.fase + ' ' + x.cu.ve).join(', ')})`);
+  const lugar = await A.cmd('js', { js: "const E = await imp('escenarios.js'); return { id: E.idActual(), cam: E.verCamara() };" });
+  ok(lugar.id === 'casa' && lugar.cam, `aunque tuviera elegido Niebla, se ve la cámara (${lugar.id})`);
   await A.cmd('rumbo', { a: 2.5, ms: 4300 });
   let r = await A.cmd('loVeo');
   ok(!r.ok && r.cu.fase === 'ver', 'sin nadie en la imagen no se puede dar por visto');
