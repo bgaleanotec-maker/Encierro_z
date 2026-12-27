@@ -43,7 +43,7 @@ export const coop = {
   modo: 'zonas', mixto: false, max: MAX_JUGADORES, // opciones de la sala (las decide el anfitrión)
   vidas: 3, // versus: vidas por jugador (0 = sin límite, gana por bajas)
   pen: 'ninguna', // Guerra: «el que pierde…» (modos/penitencias.js)
-  reglas: 'todos', tiempo: 300, radio: 2, det: false, // guerra: reglas del cuarto, duración (s), área (m), detección
+  reglas: 'todos', tiempo: 300, radio: 2, // guerra: reglas del cuarto, duración (s), área (m)
   modoPartida: '', enPartida: false, listo: false, anfitrionSalio: false,
   jugadores: new Map(), // los demás (sin mí), en orden de llegada
   comp: SIN_COMP,       // el primero de los demás (tarjeta de compañero cuando son 2)
@@ -174,7 +174,6 @@ function ponerGuerra(o) {
   if (o.reglas === 'todos' || o.reglas === 'equipos') coop.reglas = o.reglas;
   if ('tiempo' in o) coop.tiempo = tiempoValido(o.tiempo);
   if ('radio' in o) coop.radio = radioValido(o.radio);
-  if ('det' in o) coop.det = !!o.det;
   if ('pen' in o) coop.pen = Pen.valida(o.pen);
 }
 
@@ -201,7 +200,7 @@ function mensajeSala() {
   for (const p of coop.jugadores.values()) listos[p.id] = !!p.listo;
   return {
     t: 'sala', modo: coop.modo, mixto: coop.mixto, max: coop.max, vidas: coop.vidas, esc: Esc.idActual(), listos,
-    reglas: coop.reglas, tiempo: coop.tiempo, radio: coop.radio, det: coop.det, pen: coop.pen,
+    reglas: coop.reglas, tiempo: coop.tiempo, radio: coop.radio, det: true, pen: coop.pen,
   };
 }
 /** Anfitrión: cambia modo / mixto de la sala y avisa a todos. */
@@ -444,7 +443,7 @@ export function empezar() {
   if (coop.modo === 'zonas') m.q = Zonas.cuota(1, total());
   else if (coop.modo === 'cuarto') {
     const eq = repartoEquipos();
-    Object.assign(m, Versus.preparar(coop.reglas, eq), { vidas: coop.vidas, tiempo: coop.tiempo, reglas: coop.reglas, det: coop.det, mixto: false },
+    Object.assign(m, Versus.preparar(coop.reglas, eq), { vidas: coop.vidas, tiempo: coop.tiempo, reglas: coop.reglas, det: true, mixto: false },
       Cuarto.preparar(Object.keys(eq), coop.radio, coop.reglas === 'equipos' ? eq : null));
   } else Object.assign(m, Versus.preparar(coop.modo, repartoEquipos()), { vidas: coop.vidas, tiempo: coop.tiempo });
   if (coop.modo !== 'zonas') m.pen = coop.pen;
@@ -454,6 +453,14 @@ export function empezar() {
   enviar(m);
   empezarLocal(m);
   return true;
+}
+
+/** Anfitrión, en plena guerra del mismo cuarto: seguir A distancia con la misma gente y las mismas reglas. */
+export function pasarADistancia() {
+  if (!coop.host || !coop.s || !coop.enPartida || coop.modoPartida !== 'cuarto') return false;
+  coop.modo = coop.reglas === 'equipos' ? 'equipos' : 'todos';
+  enviar(mensajeSala());
+  return empezar();
 }
 
 /** Pantalla final: pedir la revancha. Con el "listo" de siempre, así también la acepta quien ya volvió a la sala. */

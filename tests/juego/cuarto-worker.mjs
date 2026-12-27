@@ -20,7 +20,41 @@ const { wrap } = await import(raiz + 'aim.js');
 const J = globalThis.__juego;
 const { G, aim } = J;
 const grad = { addColorStop() {} };
-G.ctx = new Proxy({}, { get: (t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient') ? () => grad : (k === 'getTransform' ? () => ({ a: 1 }) : (k === 'measureText' ? () => ({ width: 40 }) : () => {})), set: () => true });
+let arcos = 0; // círculos en el piso en el último cuadro
+G.ctx = new Proxy({}, { get: (t, k) => k === 'ellipse' ? () => { arcos++; } : (k === 'createLinearGradient' || k === 'createRadialGradient') ? () => grad : (k === 'getTransform' ? () => ({ a: 1 }) : (k === 'measureText' ? () => ({ width: 40 }) : () => {})), set: () => true });
+
+const { camara } = await import(raiz + 'camera.js');
+
+// ---------------------------------------------------------------- el cuarto de verdad
+// Dónde está parada cada persona (m) y hacia dónde apunta este celular (aim.yaw, aim.pitch): de ahí sale lo que vería la
+// cámara, y de esa imagen las cajas que daría la detección. El juego no recibe nada más: lo que sabe, lo ve.
+const cuarto = { yo: { x: 0, z: 0 }, gente: {}, alto: 1.7, ciego: false, ruido: 0 };
+const video = el('cam'); video.videoWidth = W; video.videoHeight = H;
+globalThis.createImageBitmap = async () => ({ close() {} });
+/** Rumbo e inclinación reales desde aquí hasta una persona, a esa altura. */
+function haciaReal(id, alto, lateral = 0) {
+  const p = cuarto.gente[id], dx = p.x - cuarto.yo.x, dz = p.z - cuarto.yo.z, d = Math.hypot(dx, dz);
+  return { a: Math.atan2(dx + (dz / d) * lateral, dz - (dx / d) * lateral), p: Math.atan2(alto - 1.35, d), d };
+}
+function imagen() {
+  if (cuarto.ciego) return [];
+  const w = 180, h = 320, f = 160 / Math.tan(35 * Math.PI / 180), r = [];
+  for (const id in cuarto.gente) {
+    const q = haciaReal(id, 0), da = wrap(q.a - aim.yaw);
+    if (Math.abs(da) > 1) continue;
+    const x = w / 2 + f * Math.tan(da), y = (alto) => h / 2 + f * Math.tan(aim.pitch - Math.atan2(alto - 1.35, q.d));
+    const an = f * 0.5 / q.d, n = () => (Math.random() - 0.5) * cuarto.ruido * an;
+    const x0 = Math.max(0, x - an / 2 + n()), x1 = Math.min(w, x + an / 2 + n()), y0 = Math.max(0, y(cuarto.alto) + n()), y1 = Math.min(h, y(0) + n());
+    if (x1 - x0 > 3 && y1 - y0 > 8) r.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, score: 0.8 });
+  }
+  return r;
+}
+function abrirCamara(gente, yo) {
+  if (yo) Object.assign(cuarto.yo, yo);
+  Object.assign(cuarto.gente, gente);
+  camara.activa = true; camara.pidiendo = false;
+  Det.ponerFabrica(() => ({ detectar: async () => imagen() }));
+}
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 let blanco = null, tiros = 0;
@@ -65,6 +99,8 @@ setInterval(() => {
   }
 }, 16);
 
+/** Círculos que dibuja el modo sobre los jugadores ahora. */
+function contarArcos() { if (G.estado !== 'juego' || !Vs.v.cuarto) return 0; arcos = 0; try { Cu.dibujar(G.ctx); } catch (e) { errores.push(String(e.stack)); } return arcos; }
 function estado() {
   const c = Co.coop, cu = Cu.cu;
   const otros = Array.from(c.jugadores.values()).map((f) => ({
@@ -74,10 +110,10 @@ function estado() {
   return {
     estado: G.estado, hp: Math.round(G.hp * 10) / 10, myId: c.myId, modo: G.modo ? G.modo.id : null, cuarto: Vs.v.cuarto,
     vidas: Cb.C.vidas, yo: { vivo: Vs.v.yo.vivo, eliminado: !!Vs.v.yo.eliminado, x: Vs.v.yo.x, z: Vs.v.yo.z, muertes: Vs.v.yo.muertes, frags: Vs.v.yo.frags },
-    cu: { fase: cu.fase, sinc: cu.sinc, enLugar: cu.enLugar, empezo: cu.empezo, fuente: cu.fuente, lugar: cu.lugar, ventana: cu.ventanaFin > performance.now(), enviadas: cu.enviadas, sincIds: [...cu.sincIds], combate: Cu.enCombate() },
+    cu: { ve: cu.ve, razon: cu.razon, pideLejos: cu.pideLejos, panel: Cu.panel(), fase: cu.fase, sinc: cu.sinc, enLugar: cu.enLugar, empezo: cu.empezo, fuente: cu.fuente, lugar: cu.lugar, ventana: cu.ventanaFin > performance.now(), enviadas: cu.enviadas, sincIds: [...cu.sincIds], combate: Cu.enCombate() },
     sala: c.s ? Lobby.estadoSala() : null, qr: Lobby.qrSala(), enlace: Co.enlace(), resumen: c.s ? Lobby.resumenModo(c) : '',
-    otros, tiros, ps: psDe, ultimoRayo: cu.ultimoRayo, det: { estado: Det.det.estado, cajas: Det.det.cajas.length },
-    vs: { terminado: Vs.v.terminado, razon: Vs.v.razon }, feed: Hd.feedTextos(),
+    otros, tiros, ps: psDe, ultimoRayo: cu.ultimoRayo, marcos: G.estado === 'juego' && Vs.v.cuarto ? Cu.enPantalla().map((c) => ({ id: c.f && c.f.id, x: Math.round((c.b.x0 + c.b.x1) / 2), y0: Math.round(c.b.y0), y1: Math.round(c.b.y1) })) : [], det: { estado: Det.det.estado, cajas: Det.det.cajas.length },
+    vs: { terminado: Vs.v.terminado, razon: Vs.v.razon }, feed: Hd.feedTextos(), arcos: contarArcos(),
     pantallaSala: !el('pSala').hidden, pantallaNombre: !el('pNombre').hidden, salaCodigo: el('salaCodigo').textContent,
     finTitulo: el('finTitulo').textContent, banner: el('bannerTitulo').textContent,
     errores: errores.map(String),
@@ -124,13 +160,19 @@ parentPort.on('message', async (m) => {
         await unTiro();
         r = { apunte: a, ...estado() }; break;
       }
-      case 'detector':
-        if (m.cajas === null) { Det.desactivar(); Det.ponerFabrica(null); r = estado(); break; }
-        Det.desactivar();
-        Det.ponerFabrica(() => ({ detectar: () => m.cajas }));
-        await Det.activar({ sinBucle: true });
-        await Det.analizar(null, W, H, W, H);
+      case 'camara': // prende la cámara simulada: dónde está cada persona de verdad
+        abrirCamara(m.gente || {}, m.yo); Object.assign(cuarto, m.op || {}); if (m.reintentar) Cu.reintentarVista(); await espera(m.ms || 0);
         r = estado(); break;
+      case 'mirar': { // gira el celular hacia la persona real (o a un lado: grados)
+        const q = haciaReal(m.a, m.alto == null ? 1.1 : m.alto, m.lateral); aim.dragYaw = wrap(aim.dragYaw + wrap(q.a + (m.extra || 0) * Math.PI / 180 - aim.yaw)); aim.dragPitch = q.p + (m.arriba || 0) * Math.PI / 180;
+        await espera(m.ms == null ? 350 : m.ms);
+        r = { d: q.d, ...estado() }; break;
+      }
+      case 'rumbo': aim.dragYaw = wrap(aim.dragYaw + wrap(m.a - aim.yaw)); aim.dragPitch = m.p || 0; await espera(m.ms == null ? 350 : m.ms); r = estado(); break;
+      case 'tiro': await unTiro(); r = estado(); break;
+      case 'loVeo': r = { ok: Cu.loVeo(), ...estado() }; break;
+      case 'lejos': r = { ok: Cu.irLejos(), ...estado() }; break;
+      case 'js': r = await new (Object.getPrototypeOf(async () => {}).constructor)('c', 'const { G, aim, Co, Vs, Cu, Det, Cb, cuarto, espera, camara, el, imp } = c; ' + m.js)({ G, aim, Co, Vs, Cu, Det, Cb, cuarto, espera, camara, el, imp: (x) => import(raiz + x) }); break;
       case 'hitFalso': // un disparo con un rayo que no apunta al herido: el herido debe rechazarlo
         Co.enviarA(m.objetivo, { t: 'hit', d: 40, b: 30, z: 'cuerpo', w: 'pistola', cf: m.cf });
         await espera(400);

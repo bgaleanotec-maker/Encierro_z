@@ -3,7 +3,7 @@
 // su propia puntería (giroscopio). Cada quien ve a los demás como soldados a su distancia y rumbo relativos.
 // Disparo: lo decide quien dispara (hitscan contra cabeza/cuerpo de los avatares) y manda {t:'hit'} al herido.
 // "Guerra en el mismo cuarto" (modo 'cuarto') usa todo esto con personas reales: posiciones del marco
-// compartido (guerra-cuarto.js) en vez de la arena, sin avatares y con validación por cono + confirmación.
+// compartido (guerra-cuarto.js) en vez de la arena, sin avatares; da el tiro que cae sobre la persona que se ve.
 // "Infección" (modo 'infeccion', de 3 en adelante): quien cae vuelve como zombi (infeccion.js) y gana el último en pie.
 // El herido aplica el daño y, si muere, avisa a todos {t:'frag'}. El anfitrión decide el fin (límite o tiempo).
 import { coop, enviar as enviarRed, enviarA as enviarRedA, conectados, nombreDe, permitido, numero } from '../coop.js';
@@ -444,7 +444,7 @@ function indicadores(ctx) {
   if (enEscena) return;
   for (const f of coop.jugadores.values()) {
     if (!f.conPos || !f.conectado || !f.vivo || !f.vis && f.wx === undefined) continue;
-    if (mismoEquipo(f.id) || (v.cuarto && !f.sinc) || (f.zombi && !v.yo.zombi)) continue; // al zombi lo señala enemies.js
+    if (mismoEquipo(f.id) || (v.cuarto && (!f.sinc || !Cuarto.ubicado(f))) || (f.zombi && !v.yo.zombi)) continue; // al zombi lo señala enemies.js
     Av.indicador(ctx, f, colorDe(f.id));
   }
 }
@@ -497,7 +497,7 @@ function protegidoAviso(px, py) {
   textoFlotante(px, py - 20, t('vs.protegido'), '#9fd3ff');
 }
 
-// Cuarto: cono alrededor de la posición estimada de la persona real (guerra-cuarto.js).
+// Cuarto: la persona real que se ve en la mira (guerra-cuarto.js).
 function disparoCuarto(px, py, def) {
   const h = Cuarto.disparo(px, py);
   if (!h) return false;
@@ -759,8 +759,8 @@ function recibirImpacto(from, f, m) {
   let dano = Math.max(0, Math.min(250, +m.d || 0));
   if (v.cuarto) {
     if (!Cuarto.puedeRecibir()) return;
-    if (m.z !== 'granada') { // bala: confirmo con mi propio historial de poses y aplico la zona que veo yo
-      const z = Cuarto.confirmar(m.cf);
+    if (m.z !== 'granada') { // bala: me vio en la mira o, con AR en los dos, cuadra con mi historial de poses
+      const z = Cuarto.confirmar(m.cf, f);
       if (!z) return;
       m.z = z; m.h = z === 'cabeza' ? 1 : 0;
       dano = Math.max(0, Math.min(250, (+m.b || 0) * (z === 'cabeza' ? CABEZA : z === 'pierna' ? PIERNA : 1)));
@@ -778,8 +778,7 @@ function recibirImpacto(from, f, m) {
   G.shake = Math.min(20, G.shake + 6 + (m.h ? 4 : 0));
   S.sfxDano();
   vibrar(m.h ? [60, 30, 90] : [40, 30, 60]);
-  const [a] = relativo(f);
-  danoDesde(a, dano > 40 ? 1.3 : 1);
+  if (!v.cuarto || Cuarto.ubicado(f)) { const [a] = relativo(f); danoDesde(a, dano > 40 ? 1.3 : 1); }
   if (G.hp <= 0) { G.hp = 0; muerte(from, v.ultimoArma); }
 }
 
@@ -958,7 +957,7 @@ function explosion(lx, lz, radio, o) {
   const [ax, az] = aArena(lx, lz);
   for (const f of coop.jugadores.values()) {
     if (!f.conPos || !f.vivo || !f.conectado || mismoEquipo(f.id)) continue; // sin fuego amigo
-    if (v.cuarto && !f.sinc) continue; // solo jugadores sincronizados
+    if (v.cuarto && (!f.sinc || !Cuarto.ubicado(f))) continue; // solo a quien se sabe dónde está
     const d = Math.hypot(f.x - ax, f.z - az);
     if (d >= radio) continue;
     const dano = Math.round(DANO_GRANADA * Math.pow(1 - d / radio, 0.8));

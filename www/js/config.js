@@ -10,8 +10,8 @@ export const CONFIG = {
   desarrollador: "Encierro Studio",
   correoSoporte: "soporte@encierroz.example",
   playStoreUrl: "",
-  version: "1.0.11",
-  versionCode: 12,
+  version: "1.0.12",
+  versionCode: 13,
   politicaPublicada: false,
   // Servidor de señalización PeerJS. null = servidor público gratuito de PeerJS.
   peer: null,

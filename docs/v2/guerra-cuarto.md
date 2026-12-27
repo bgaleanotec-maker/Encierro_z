@@ -5,8 +5,9 @@ distancia (vidas 1–5, heridas, granadas, varias armas, todos contra todos o eq
 persona que ves por la cámara.
 
 Código: `www/js/modos/guerra-cuarto.js` (fases, pose, disparo, interfaz), `guerra-cuarto-calculo.js` (cálculos puros),
-`guerra-cuarto-xr.js` (pose con WebXR), `www/js/deteccion/` (detección de personas, opcional), `www/js/modos/qr.js`
-(QR de la sala). Se apoya en `versus.js` para vidas, bajas, fin y marcador. Prueba: `node tests/juego/v2-guerra-cuarto.mjs`.
+`guerra-cuarto-xr.js` (pose con WebXR), `www/js/deteccion/` (detección de personas), `www/js/modos/qr.js`
+(QR de la sala). Se apoya en `versus.js` para vidas, bajas, fin y marcador. Pruebas: `node tests/juego/cuarto-vista.mjs` (cámara y
+giroscopio) y `node tests/juego/v2-guerra-cuarto.mjs` (AR, sala, QR). Para verlo: `tools/guerra/cuarto.html`.
 
 ## Cómo se entra (rápido)
 1. Pantalla de título → tarjeta **Guerra** → **Mismo cuarto**. Escribe tu nombre → **Crear sala**.
@@ -14,71 +15,80 @@ Código: `www/js/modos/guerra-cuarto.js` (fases, pose, disparo, interfaz), `guer
    `www/vendor/qrcode/`). Los demás lo escanean con la cámara del celular o abren el enlace de WhatsApp: el mismo flujo
    del invitado de siempre, en el navegador y sin instalar.
 3. El anfitrión elige: dónde (mismo cuarto / a distancia), reglas (todos contra todos / equipos), vidas (1–5 o sin
-   límite), duración (3, 5 o 10 min), área (3, 4 o 6 m de lado) y, si los archivos están, detección de personas.
+   límite), duración (3, 5 o 10 min) y área (3, 4 o 6 m de lado).
+
+## Quién manda: lo que se ve por la cámara
+Con cámara y giroscopio (todos los Android) **nadie tiene posición**. Hasta la 1.0.11 a cada jugador se le daba un puesto
+fijo en un círculo y el tiro se comparaba con ese puesto: el círculo se quedaba ahí, dispararle a la persona no contaba y
+dispararle al círculo vacío quitaba vidas (reportado con dos celulares el 27 dic 2026). Ahora:
+
+- La detección de personas dice dónde está el rival en la imagen. El marco y el círculo del piso van con él.
+- **Un tiro da si la mira está sobre una persona de la imagen** (`zonaEnCaja`: cabeza, cuerpo o pierna por la altura dentro
+  del marco; la esquina al lado de la cabeza no cuenta). Donde no hay nadie, no quita vidas.
+- Entre una imagen y la siguiente el marco se corre con el giro del celular y con el paso que llevaba la persona
+  (`personaDeCaja`, `cajaDePersona`). En la prueba, caminando a 0,8 m/s y con el celular girando, no se separa más de un
+  10 % de su ancho.
+- Si deja de verse, el marco se va. Nunca queda un blanco fijo.
+- El herido acepta el tiro si quien disparó lo tenía en la mira (`cf.vi`). Un tiro de una versión anterior con giroscopio
+  apuntaba al puesto fijo: no se acepta. Los topes de cadencia y daño (`impactoValido`) siguen igual.
+- Granadas, flecha del borde y dirección del golpe usan dónde se le vio (rumbo y distancia por la estatura), hasta 3 s.
 
 ## Antes de pelear
-1. **Aviso de seguridad** (cada celular): despejar el área, sin escaleras ni ventanas, no correr, solo cuentan los
-   jugadores sincronizados, parar si hay niños o mascotas. Texto de privacidad.
-2. **Sincronizar**: todos en la misma marca del piso, mirando la misma pared, tocan *Sincronizar*. El primer toque abre
-   una ventana de 5 s para todos. Cada celular guarda:
-   - cámara + giroscopio: su desfase de rumbo (la pared = rumbo 0);
-   - WebXR: su origen `local-floor` y su rumbo en la marca (marco compartido).
-   Para más precisión pueden pasar por la marca de a uno: lo que importa es la misma marca y la misma pared, no el
-   mismo instante.
-3. **Ir a tu lugar**: con giroscopio no hay posición, así que cada jugador tiene un lugar fijo en un círculo alrededor
-   de la marca (equipos: cada equipo de un lado). Una flecha en pantalla y "camina unos N pasos". Con WebXR el lugar
-   es una sugerencia: el juego sabe dónde estás.
-4. Cuando todos tocan *Estoy en mi lugar*, empieza el reloj. El anfitrión puede *Empezar ya* con 2 o más listos.
-5. Durante la pelea, *Resincronizar* (volver a la marca) corrige la deriva del giroscopio. Mientras tanto no disparas ni recibes daño, con un tope de 20 s; si no terminas, sigues con la referencia anterior. Para pedirlo otra vez hay que esperar 30 s. El mismo tope vale para quien no se había sincronizado cuando el anfitrión empezó la pelea.
+1. **Aviso de seguridad**: despejar el área, no correr, solo los que juegan dentro del área, parar si hay niños o mascotas.
+2. **Mirar al rival**: el celular carga la detección (se adelanta en la sala) y busca. Cuando le pone el marco sale
+   *¡Lo veo! Listo*. Si en 9 s no lo encuentra, sugiere alejarse y prender la luz.
+3. **Entre dos** empieza ahí: sin marca, pared ni puestos, caminando por donde quieran. Cualquier persona de la imagen es
+   el rival, así que en el área solo deben estar los que juegan.
+4. **Entre tres o más** hay que saber quién es quién: *Sincronizar* (la misma marca, la misma pared) e ir a tu lugar. De ahí
+   en adelante a cada persona de la imagen le toca el jugador que venía más cerca, y se le sigue aunque se vaya lejos.
+   *Resincronizar* corrige si dos se cruzaron fuera de la vista: no disparas ni recibes daño, con un tope de 20 s, y para
+   pedirlo otra vez hay que esperar 30 s.
+5. Cuando todos están listos empieza el reloj. El anfitrión puede *Empezar ya* con 2 o más.
 
-## Cómo se decide un impacto
-- Cada celular manda su pose 10 veces por segundo: posición en el marco compartido, rumbo, inclinación, altura del
-  celular, error estimado y si está sincronizado (`ps` con `h, e, sc, fu, ts`).
-- **Decide quien dispara** (cono): el disparo da si el ángulo horizontal entre el rayo de la mira y la posición estimada
-  del otro es menor que `atan(error / distancia) + deriva`, entre **3° y 15°**. `error` = combinación de los errores de
-  los dos celulares (giroscopio 0,35 m; WebXR 0,3 m). La zona sale de la altura a la que el rayo cruza al otro:
-  cabeza (>1,45 m), cuerpo (0,85–1,45 m), pierna (0,1–0,85 m); más arriba o más abajo no da. A menos de 0,4 m no cuenta.
-- **Confirma el herido**: recibe el rayo (`hit` con `cf` y daño base `b`) y lo compara con su propio historial de poses de
-  los últimos 0,7 s; si ninguna cuadra, no hay daño. La zona y el daño los fija el herido.
-- Ejemplos (de la prueba): a 3 m, apuntando a 0,4 m de donde el juego cree que está la persona (7,6°), da; a 15° no.
+## Si un celular no puede
+Se dice con el motivo y no se le pone ningún blanco: cámara apagada, no se pudo cargar o falló la detección, o tarda más de
+1,1 s por imagen. Siempre quedan dos salidas: volver a intentar y **Jugar A distancia** (el anfitrión pasa a todos a la
+arena con las mismas reglas y vidas; otro jugador se lo pide). A los demás se les dice de quién es el celular que no puede.
+También se vigila en plena pelea: un análisis que falla no se confunde con «no hay nadie».
+
+## WebXR (AR), si todos lo tienen
+*Usar AR* sale solo si todos los celulares de la sala lo tienen (Chrome + ARCore). Entre dos con AR sí hay posición real:
+vale el cono alrededor de donde está el otro, `atan(error / distancia)` entre 3° y 15°, y el herido lo confirma con su
+historial de los últimos 0,7 s. WebXR no entrega la imagen de la cámara: quien usa AR no puede ubicar a quien no lo usa,
+se le dice y puede volver a la cámara.
 
 ## Precisión real (sin maquillaje)
-| Modo | Qué sabe el juego | Error típico | Qué significa |
-|---|---|---|---|
-| Cámara + giroscopio (todos los Android) | Solo hacia dónde apuntas. Nadie tiene posición: cada uno está "más o menos" en su lugar. | Rumbo: 3–5° al sincronizar (mirar "la misma pared") + **deriva de ~1–3° por minuto** del giroscopio (estimado; depende del celular). Posición: ±0,3–0,5 m (la persona no está exacta en su lugar y esquiva). | A 3 m la tolerancia es ~9,5°: un tiro que roza el hombro cuenta, uno a 1 m de la persona no. Dos personas a menos de ~1 m entre sí, vistas desde 3 m, no se distinguen bien. Si alguien se aleja de su lugar, los tiros contra él fallan. Resincronizar cada pocos minutos. |
-| WebXR (Chrome + ARCore) | Posición real en metros (deriva de cm) y rumbo. | Alinear los marcos en la marca: ~0,2–0,3 m y 3–5°; a 2 m de la marca, ~0,15 m más. Total ~0,3 m por jugador. | Te puedes mover dentro del área; tolerancia ~8° a 3 m. Si sales del área (radio + 1,2 m), la pantalla se pone gris y no disparas ni te pueden dar. |
-| + Detección de personas (opcional) | Que hay una persona bajo la mira, en la imagen de tu cámara. No sabe quién es. | Caja de la persona; análisis 5 veces por segundo. | El tiro solo cuenta si de verdad apuntas a alguien. Junto con el cono, quién recibe el tiro lo decide la posición. |
+| Modo | Qué sabe el juego | Qué significa |
+|---|---|---|
+| Cámara (todos) | Dónde hay personas en la imagen, hasta 8 veces por segundo; no sabe quiénes son. | Entre dos, le das a quien ves. De 1 a 6 m, de cuerpo entero y con luz, bien; muy oscuro, muy lejos o tapado por un mueble, puede no verlo. |
+| Cámara, tres o más | Lo mismo, más el puesto de donde salió cada uno. | Si dos se cruzan a la vista, los distingue; si se cruzan sin que los veas, puede confundirlos hasta *Resincronizar*. |
+| WebXR en todos | Posición en metros y rumbo; alinear en la marca deja ~0,3 m de error. | Tolerancia de unos 8° a 3 m. Fuera del área la pantalla se pone gris. |
 
-Lo que no se puede: saber con certeza a quién de dos personas pegadas le diste, ni posiciones con giroscopio solo.
-Sin *cloud anchors* en WebXR, la sincronización manual es la base; el error de alinear es el límite del modo AR.
-
-## Detección de personas (opcional, en evaluación)
-- Elegido: **MediaPipe Tasks Vision** (Apache-2.0) + **EfficientDet-Lite0 int8** (Apache-2.0), solo la clase "person",
-  en un Web Worker, con cuadros de 320 px a 5 Hz. Se carga solo en Guerra-cuarto y solo si la sala lo pide.
-- Tamaño (medido): wasm 13,8 MB (3,8 MB comprimido) + modelo 4,6 MB (3,4 MB comprimido) + js 0,5 MB (0,13 MB) =
-  **~19 MB en disco, ~7,3 MB de descarga comprimida**. Justo dentro de la meta de ~8 MB de descarga, pero demasiado
-  para meterlo en el APK: **no va en git ni en el APK**; se publica solo en el sitio web (`node scripts/deteccion.mjs`,
-  verifica SHA-256) y la opción aparece en la sala solo si los archivos están.
-- Inferencia: **estimado** 40–90 ms por cuadro en CPU de un Android de gama media, 20–40 ms con GPU (no medido aquí:
-  hay que medirlo en el celular; `Det.det.msProm` guarda el promedio). Al ir en un worker a 5 Hz no frena el dibujo.
-- Alternativa descartada: TF.js + coco-ssd (lite_mobilenet_v2): ~1,5 MB de TF.js + ~5 MB de pesos y WebGL en el hilo
-  principal; similar tamaño y más trabajo en el hilo del juego.
-- Uso: (a) marca con esquinas a las personas detectadas y ayuda de puntería de hasta 1,5° hacia la persona bajo la mira;
-  (b) con la detección viendo cuadros, un tiro solo cuenta si hay una persona bajo la mira. Si la cámara no entrega
-  cuadros (p. ej. en WebXR), no se exige.
-- Privacidad: nunca guarda cuadros, nunca identifica a nadie, nada sale del celular.
+## Detección de personas
+- **MediaPipe Tasks Vision 0.10.21** (Apache-2.0) + **EfficientDet-Lite0 int8** (Apache-2.0), solo la clase "person", en un
+  Web Worker y en CPU. El modelo es de enteros: con el delegado de GPU carga, pero falla al analizar.
+- **No usar versiones nuevas sin revisar**: la 1.5.0 manda métricas de uso a Google y pide el consentimiento del jugador.
+  La 0.10.21 no llama a nadie, el worker además cierra cualquier pedido fuera del juego, y
+  `tests/seguridad/deteccion.mjs` comprueba las dos cosas.
+- Tamaño: ~14,5 MB en disco, **~6,4 MB de descarga comprimida**. Va en `www/vendor/deteccion/`, en el sitio y en la app; el
+  celular solo lo descarga al entrar a una sala de Mismo cuarto y queda en la caché.
+- Ritmo: hasta 8 imágenes por segundo; un celular lento descansa entre una y otra. Tiempo por imagen en un Android real:
+  sin medir (`Det.det.msProm`).
+- Se analiza solo lo que se ve en pantalla, reducido a 320 px. Probada aquí con fotos de personas de cuerpo entero y de
+  medio cuerpo: las encuentra con 0,68 a 0,96 de confianza (umbral 0,4).
+- Privacidad: no guarda cuadros, no identifica a nadie y nada sale del celular.
 
 ## Seguridad y privacidad
-- Aviso obligatorio antes de cada partida; solo se puede herir a jugadores sincronizados y en su lugar.
+- Aviso obligatorio antes de cada partida.
 - **Sin correr**: el acelerómetro detecta picos (trote) y bloquea el arma 2 s con aviso.
-- Límite de área (solo WebXR, que sabe dónde estás). Con giroscopio el área la cuidan las reglas y el tamaño elegido.
 - Quien queda sin vidas recibe "sal del área con cuidado".
 - La cámara se usa solo en el teléfono. Por la red viajan nombre, pose del juego (números) y marcador.
 
 ## Qué solo se puede comprobar con celulares de verdad
-- La deriva real del giroscopio en los celulares de prueba (y cada cuánto pedir *Resincronizar*).
-- Que "misma marca, misma pared" da 3–5° en la práctica, y cómo se siente la tolerancia a 2–4 m.
-- WebXR: que la sesión de solo pose (sin three.js) entrega cuadros con `dom-overlay` en el HUD, y la deriva de ARCore.
-- Tiempos y consumo de la detección (descarga en datos móviles, ms por cuadro, batería, calor).
-- La detección de correr (umbral 6,5 m/s²) con el celular en la mano, sin falsos avisos al girar rápido.
-- Que la cámara del celular lee el QR de la pantalla de otro celular a 30–60 cm (tamaño 180 px, corrección M).
+- Que reconozca al rival en su cuarto y con su luz, y a qué distancia deja de verlo.
+- Cuánto tarda por imagen, cuánto calienta y cuánta batería gasta en un celular económico.
+- La descarga con datos móviles, y que el Android de la app instalada también la cargue.
+- Que girar el celular rápido no despegue el marco (el campo de visión real de cada cámara cambia).
+- Entre tres, que cruzarse no confunda a los jugadores.
+- WebXR: la sesión de solo pose y volver de AR a la cámara.
+- La detección de correr (umbral 6,5 m/s²) sin falsos avisos al girar rápido.

@@ -73,7 +73,15 @@ setInterval(() => {
   g.avanzar(dt);
 }, 16);
 
-const ctx = { red, ahoraRed: pn, el, G, J, imp, espera, errores, g, Co, coop: Co.coop, V, v: V.v, Cb, Gr, Cu, cu: Cu.cu, aim, A, bot, apuntar, camara: cj.camara,
+// Mismo cuarto con la cámara simulada: siempre hay alguien delante (dónde está cada persona: tests/juego/cuarto-vista.mjs)
+const Det = await imp('deteccion/personas.js');
+async function verAlguien() {
+  const c = el('cam'); c.videoWidth = 411; c.videoHeight = 914; globalThis.createImageBitmap = async () => ({ close() {} });
+  Det.ponerFabrica(() => ({ detectar: async () => [{ x: 52, y: 90, w: 40, h: 150, score: 0.9 }] }));
+  cj.camara.activa = true;
+  for (let i = 0; i < 60 && !(Cu.cu.ve === 'si' && Cu.enPantalla().length); i++) await espera(50);
+}
+const ctx = { verAlguien, red, ahoraRed: pn, el, G, J, imp, espera, errores, g, Co, coop: Co.coop, V, v: V.v, Cb, Gr, Cu, cu: Cu.cu, aim, A, bot, apuntar, camara: cj.camara,
   detener: (x) => { corriendo = !x; }, congelar: (ms) => { const t = pn(); while (pn() - t < ms) { /* bloqueado */ } },
   marcador() { // [id, bajas, caídas, vidas] de todos, visto desde este celular
     const r = [[Co.coop.myId, V.v.yo.frags, V.v.yo.muertes, Cb.C.ilimitadas ? -1 : Cb.C.vidas]];
@@ -83,7 +91,7 @@ const ctx = { red, ahoraRed: pn, el, G, J, imp, espera, errores, g, Co, coop: Co
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 parentPort.on('message', async (m) => {
   let r;
-  try { r = await new AsyncFunction('c', 'const { red, ahoraRed, el, G, imp, espera, errores, g, Co, coop, V, v, Cb, Gr, Cu, cu, aim, A, bot, apuntar, camara, marcador } = c; ' + m.js)(ctx); } catch (e) { r = { error: String(e && e.stack || e) }; }
+  try { r = await new AsyncFunction('c', 'const { verAlguien, red, ahoraRed, el, G, imp, espera, errores, g, Co, coop, V, v, Cb, Gr, Cu, cu, aim, A, bot, apuntar, camara, marcador } = c; ' + m.js)(ctx); } catch (e) { r = { error: String(e && e.stack || e) }; }
   parentPort.postMessage({ id: m.id, r });
 });
 parentPort.postMessage({ listo: true });
