@@ -26,6 +26,7 @@ import * as Cuarto from './guerra-cuarto.js';
 import * as Duelo from './duelo.js';
 import { SILENCIO_MS } from '../net.js';
 import * as Cub from '../cubrirse.js';
+import * as Esc from '../escenarios.js';
 import * as Inf from './infeccion.js';
 import * as Pen from './penitencias.js';
 import { selloPuesto, selloValido } from '../cuenta.js';
@@ -200,7 +201,7 @@ export function empezar(m) {
   v.avisoZ = false;
   v.terminado = false; v.razon = ''; v.tabla = null; v.acc.clear(); v.fragsVistos.clear();
   gastado.clear(); Duelo.reiniciar(); v.cierre = 0; v.cierreRazon = ''; v.ultimaZona = '';
-  v.mover = 0; v.esquiveT = 0; v.esquiveCd = 0; v.tiros = 0;
+  v.mover = 0; v.esquiveT = 0; v.esquiveCd = 0; v.tiros = 0; vacios = 0; dichoT = -REPETIR_MS;
   v.vidas = v.infeccion ? 0 : vidasValidas(m.vidas);
   v.ultimoAtacante = ''; v.ultimoArma = ''; v.ultimoT = 0; v.observando = '';
   for (const k in ultimos) delete ultimos[k];
@@ -262,9 +263,15 @@ function datosEntrada(tipo, rango) {
   return {
     tipo, jugadores: [yo, ...otros], equipos: v.modo === 'equipos', yaw: aim.yaw,
     titulo: t(v.infeccion ? 'modo.infeccion' : v.modo === 'equipos' ? 'vs.equipos' : otros.length === 1 ? 'gt.duelo' : 'vs.todos'),
+    apunta: blanco(),
     sub: v.infeccion ? t('inf.objetivo') : v.vidas > 0 ? t(v.vidas === 1 ? 'gt.unaVida' : 'gt.vidas', { n: v.vidas }) : t('vs.objetivoTodos', { n: v.limite }),
     serie: g && otros.length === 1 ? t('gt.serie', { a: yo.nombre, x: g.get(yo.id) | 0, y: g.get(otros[0].id) | 0, b: otros[0].nombre }) : '',
   };
+}
+/** A quién se le dispara aquí: al soldado con el nombre del rival, no a quien se vea por la cámara. */
+function blanco(clave = 'vs.blanco') {
+  const r = Array.from(coop.jugadores.values()).filter((f) => f.conectado && !mismoEquipo(f.id));
+  return r.length === 1 ? t(clave, { jugador: r[0].nombre }) : t(clave + 'Varios');
 }
 let tapado = false;
 function taparHud(si) { if (si === tapado || typeof document === 'undefined') return; tapado = si; document.body.classList.toggle('guerra-escena', si); }
@@ -273,7 +280,7 @@ function pasoEntrada() {
   if (!v.entrada.tipo) return;
   const s = (v.entrada.hasta - performance.now()) / 1000;
   if (T) T.faltan(s);
-  else if (s > 0 && s <= Duelo.CUENTA) { const n = Math.ceil(s / (Duelo.CUENTA / 3)); if (n !== v.entrada.dicho) { v.entrada.dicho = n; H.hudBanner(String(n), t('gt.apunta'), 900); } }
+  else if (s > 0 && s <= Duelo.CUENTA) { const n = Math.ceil(s / (Duelo.CUENTA / 3)); if (n !== v.entrada.dicho) { v.entrada.dicho = n; H.hudBanner(String(n), blanco(), 900); } }
   if (s <= 0) { v.entrada.tipo = ''; v.yo.invulT = 0; if (!T) H.hudBanner(t('gt.ya'), '', 900); }
 }
 
@@ -515,8 +522,23 @@ function disparoCuarto(px, py, def) {
   return true;
 }
 
+// Dos personas en el mismo cuarto que juegan A distancia se ven por la cámara y se disparan entre ellas, pero el blanco es
+// el soldado. Tras varios tiros seguidos lejos de cualquier soldado, se dice.
+const VACIOS = 4, REPETIR_MS = 25000;
+let vacios = 0, dichoT = -REPETIR_MS;
+function tiroVacio() {
+  if (v.cuarto || v.mixto || v.infeccion || !Esc.verCamara()) return;
+  if (v.acc.size) { vacios = 0; return; }
+  for (const f of coop.jugadores.values()) { // casi le da a uno: ya sabe a qué apuntar
+    if (f.on && f.vivo && f.conectado && Math.abs(f.sx - cam.cx) < 1.2 * f.u && Math.abs(f.sy - 0.9 * f.u - cam.cy) < 1.8 * f.u) { vacios = 0; return; }
+  }
+  if (++vacios < VACIOS || performance.now() - dichoT < REPETIR_MS) return;
+  vacios = 0; dichoT = performance.now();
+  H.hudAviso(blanco('vs.noPersona'), 5200);
+}
+
 function finDisparo() {
-  v.tiros++; Duelo.hechos.tiros++;
+  v.tiros++; Duelo.hechos.tiros++; tiroVacio();
   for (const [id, a] of v.acc) {
     const f = coop.jugadores.get(id);
     if (f) Duelo.acerte(id, a, f.d || 0);

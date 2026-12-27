@@ -1,4 +1,5 @@
 // Guerra a distancia: el tiro da en el soldado que se ve, también si camina, y donde no hay nadie no quita vida.
+// Si los dos están juntos y le disparan a la persona que ven por la cámara, el juego dice que el blanco es el soldado.
 // Uso: node tests/guerra/punteria.mjs
 import { ok, espera, hasta, todos, sala, empezar, sinErrores, fin } from './sala-worker.mjs';
 
@@ -33,5 +34,19 @@ await A.js(`${PRE} for (let n = 0; n < 5; n++) { await espera(120); lleva(W.cam.
 await espera(300);
 const falsos = await B.js('return globalThis.golpes;');
 ok(falsos === 0, `cinco tiros a menos de un metro de él, sin nadie ahí: ninguno quita vida (${falsos})`);
+
+// los dos en el mismo cuarto, pero en una sala A distancia: por la cámara se ve a la persona de verdad y el blanco es el soldado
+await B.js(`clearInterval(globalThis.paseo); ${quieto} globalThis.golpes = 0; return 1;`);
+const junto = await A.js(`${PRE} camara.activa = true; const Esc = await imp('escenarios.js'), { t } = await imp('i18n.js'); Esc.elegir('casa', { temporal: true });
+  const aviso = () => { const e = el('aviso'); return e.classList.contains('ver') ? e.textContent : ''; };
+  el('aviso').classList.remove('ver'); const dicho = []; // la persona está a un lado del soldado, a la vista
+  for (let n = 0; n < 5; n++) { lleva(f.sx + 2.4 * f.u, f.sy - 1.1 * f.u); await espera(60); await tiro(); await espera(260); dicho.push(aviso()); }
+  return { se: Esc.verCamara(), dicho, espero: t('vs.noPersona', { jugador: f.nombre }), sala: t('modo.remoto.x') }; `);
+await espera(300);
+ok(await B.js('return globalThis.golpes;') === 0, 'dispararle a la persona que se ve por la cámara no le quita vida en A distancia');
+ok(junto.se && !junto.dicho[2] && junto.dicho[4] === junto.espero && /J1/.test(junto.espero), `y al cuarto tiro el juego lo dice: «${junto.dicho[4]}»`);
+const bien = await A.js(`${PRE} el('aviso').classList.remove('ver'); for (let n = 0; n < 5; n++) { for (let i = 0; i < 8; i++) { lleva((f.bx0 + f.bx1) / 2, (f.by0 + f.by1) / 2); await espera(20); } await tiro(); await espera(260); } return el('aviso').classList.contains('ver') ? el('aviso').textContent : '';`);
+await espera(300);
+ok(await B.js('return globalThis.golpes;') >= 4 && bien !== junto.espero, 'apuntándole al soldado sí le da, y sin aviso');
 await sinErrores(P);
 await fin(P);
