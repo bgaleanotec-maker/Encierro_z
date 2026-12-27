@@ -101,7 +101,7 @@ export function pintarFoto(c, f) {
 // ------------------------------------------------------------ lo que cuenta versus.js
 /**
  * Empieza la partida. info: { tipo: 'p' presentación y cuenta | 'c' solo la cuenta, jugadores: [{ id, nombre, color, equipo,
- * yo, rango }], equipos, titulo, sub, serie: texto o '', yaw: hacia dónde miro }. Los jugadores se leen en vivo (el rango llega después).
+ * yo, rango }], equipos, titulo, sub, apunta: a quién se le dispara, serie: texto o '', yaw: hacia dónde miro }. Los jugadores se leen en vivo (el rango llega después).
  */
 export function presentar(info) {
   S.info = info; S.yaw = info.yaw; S.baja = null; S.ultima = 0; S.cierre = null; S.ganador = null; S.dicho = -1; S.sinMover = quieto();
@@ -228,7 +228,7 @@ function dibujarCuenta(c, W, H) {
   const r = u * (0.36 - 0.075 * (i + golpe(f / 0.4))), k = S.sinMover ? 1 : golpe(f / 0.28), a = 1 - 0.55 * suave((f - 0.6) / 0.4);
   c.save(); c.globalAlpha = 0.95; cerco(c, x, y, r, 0.75 - 0.25 * (i + golpe(f / 0.4)), S.sinMover ? 0 : (1 - golpe(f / 0.5)) * 0.5, u * 0.016, i === 2 ? ROJO : AMBAR); c.restore();
   c.save(); c.globalAlpha = a; c.translate(x, y - u * 0.60); c.scale(1.7 - 0.7 * k, 1.7 - 0.7 * k); rotulo(c, String(n), 0, 0, u * 0.30, W, HUESO); c.restore();
-  letra(c, u * 0.046, 800); c.textAlign = 'center'; c.textBaseline = 'middle'; c.globalAlpha = 0.95; rotulo(c, t('gt.apunta'), x, y + u * 0.56, u * 0.05, W * 0.86, HUESO);
+  letra(c, u * 0.046, 800); c.textAlign = 'center'; c.textBaseline = 'middle'; c.globalAlpha = 0.95; rotulo(c, S.info.apunta || t('gt.apunta'), x, y + u * 0.56, u * 0.05, W * 0.86, HUESO);
   if (S.info.serie && S.info.tipo === 'c') rotulo(c, S.info.serie, x, y + u * 0.64, u * 0.05, W * 0.86, AMBAR); c.globalAlpha = 1;
 }
 function dibujarYa(c, W, H) {

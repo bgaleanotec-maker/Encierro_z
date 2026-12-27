@@ -289,7 +289,7 @@ export function pintarSala() {
       htmlVidas('mdVidasSala', c.vidas, c.modo) + htmlTiempo('mdTiempoSala', c.tiempo, c.modo) + htmlCuarto('mdRadioSala', { radio: c.radio }, c.modo) + htmlPen('mdPenSala', c.pen, c.modo) + htmlEscenario('mdEscSala');
   } else {
     h += `<p class="md-cuenta">${esc(resumenModo(c))}</p>`;
-    if (c.modo === 'cuarto' || c.modo === 'infeccion') h += `<p class="md-cuenta">${esc(t('modo.' + c.modo + '.x'))}</p>`;
+    if (esGuerra(c.modo)) h += `<p class="md-cuenta">${esc(t(c.modo === 'cuarto' || c.modo === 'infeccion' ? 'modo.' + c.modo + '.x' : 'modo.remoto.x'))}</p>`;
   }
   h += `<p class="md-cuenta">${esc(t('lobby.jugadores', { n: l.length, max: c.max }))} · <b id="mdListos">${esc(t('lobby.listosN', { n: l.filter((p) => p.listo).length, total: l.length }))}</b></p><ul class="md-lista">`;
   for (const p of l) {
