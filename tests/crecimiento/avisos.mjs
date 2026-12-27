@@ -76,6 +76,23 @@ ok(!A.activos() && /aria-checked="false"/.test(caja().innerHTML), 'si le quita e
 cel.permiso = 'granted'; cel.respuesta = 'granted'; await A.cambiar(); await Promise.all([A.cambiar(), A.cambiar()]);
 ok(!A.activos() && cel.puestos.size === 0, 'un doble toque cuenta como uno');
 
+console.log('borrar mis datos');
+const Datos = await mod('js/datos.js'), { G } = await mod('js/game.js'), guardado = new Map([['sv.record.v1', '900'], ['sv.idioma.v1', 'es']]);
+globalThis.localStorage = { get length() { return guardado.size; }, key: (i) => [...guardado.keys()][i] ?? null, getItem: (k) => (guardado.has(k) ? guardado.get(k) : null), setItem: (k, v) => { guardado.set(k, String(v)); }, removeItem: (k) => { guardado.delete(k); } };
+const boton = { textContent: '', disabled: false }; let recargas = 0, alRecargar = -1;
+const borrarTodo = () => { Datos.tocar(boton, () => { recargas++; alRecargar = cel.puestos.size; }); Datos.tocar(boton, () => { recargas++; alRecargar = cel.puestos.size; }); };
+G.estado = 'titulo'; await A.cambiar(); limpiar();
+Datos.tocar(boton, () => { recargas++; }); await espera(5);
+ok(cel.puestos.size === 3 && recargas === 0, 'el primer toque no quita nada');
+Datos.tocar(boton, () => { recargas++; alRecargar = cel.puestos.size; }); m.ocultar(true); m.ocultar(false); await espera(20);
+ok(recargas === 1 && alRecargar === 0 && cel.puestos.size === 0, 'el segundo quita los programados antes de volver a abrir el juego');
+ok(!guardado.has('sv.avisos.v1') && !guardado.has('sv.record.v1') && guardado.has('sv.idioma.v1') && !de('schedule').length && !A.activos(), 'el interruptor queda apagado y nada los vuelve a poner');
+await A.cambiar(); const cancelar = pieza.cancel; pieza.cancel = () => new Promise(() => {}); borrarTodo();
+ok(boton.disabled && recargas === 1, 'mientras Android contesta, el botón espera');
+await espera(1700); ok(recargas === 2 && !guardado.has('sv.avisos.v1'), 'si Android no contesta, los datos se borran igual'); pieza.cancel = cancelar;
+delete globalThis.Capacitor.Plugins.LocalNotifications; guardado.set('sv.record.v1', '5'); limpiar(); borrarTodo();
+ok(recargas === 3 && !guardado.has('sv.record.v1') && !de('cancel').length, 'sin la pieza, borra de una vez');
+
 console.log('app de Android');
 const pk = JSON.parse(readFileSync(raiz + 'package.json')), lock = JSON.parse(readFileSync(raiz + 'package-lock.json')), cap = JSON.parse(readFileSync(raiz + 'capacitor.config.json'));
 const v = pk.dependencies['@capacitor/local-notifications'];

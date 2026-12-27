@@ -1,15 +1,18 @@
 // «Borrar mis datos»: el juego no tiene cuentas ni servidor, así que todo lo del jugador está en este celular y se borra
 // aquí mismo. Se va el nombre, los récords, los amigos, las medidas del cuarto, los ajustes y el informe de fallos.
+// También los avisos de misiones que Android tenga programados.
 // Se quedan las compras, la prueba y el idioma: sin el comprobante guardado se perderían partidas del kit u horas de
 // munición ya pagadas, y no dicen quién es la persona.
 import { G } from './game.js';
 import * as Co from './coop.js';
 import { avisoGlobal } from './hud.js';
 import { t } from './i18n.js';
+import { olvidar } from './carrera/avisos.js';
 
 const PREFIJO = 'sv.';
 export const SE_QUEDA = Object.freeze(['sv.pase.v1', 'sv.tienda.v1', 'sv.prueba.v1', 'sv.idioma.v1', 'sv.versionMinima.v1', 'sv.origen.v1']);
 export const ESPERA_MS = 6000; // para el segundo toque
+const AVISOS_MS = 1500; // si Android no contesta, se borra igual
 
 function limpiar(s) {
   let n = 0;
@@ -43,5 +46,9 @@ export function tocar(b, recargar = () => globalThis.location.reload()) {
     return;
   }
   hasta = 0;
-  if (borrar()) recargar(); else avisoGlobal(t('datos.noPudo'), 4000);
+  const fin = () => { b.disabled = false; if (borrar()) recargar(); else avisoGlobal(t('datos.noPudo'), 4000); };
+  const quitando = olvidar();
+  if (!quitando) { fin(); return; }
+  b.disabled = true;
+  Promise.race([quitando, new Promise((r) => { setTimeout(r, AVISOS_MS); })]).then(fin);
 }
