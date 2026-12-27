@@ -35,7 +35,7 @@
 <ul>
 <li><a href="#es1"><strong>Tus datos, a la vista de todos:</strong></a> nombre completo, dirección, teléfono y correo.</li>
 <li><a href="#es3"><strong>El servidor de salas es tuyo:</strong></a> cuando dos celulares no se unen directo, la partida pasa por ahí. La política dice que no guarda nada, y así está hecho.</li>
-<li><a href="#es2"><strong>La cámara:</strong></a> prometes que la imagen nunca sale del celular por cuenta del juego.</li>
+<li><a href="#es2"><strong>La cámara:</strong></a> prometes que la imagen nunca sale del celular por cuenta del juego. En Guerra en el mismo cuarto, el juego ahora reconoce que hay una persona, no quién es.</li>
 <li><a href="#es6"><strong>Solo mayores de 18:</strong></a> el juego lo pregunta al entrar.</li>
 <li><a href="#es8"><strong>Un compromiso con plazo:</strong></a> responder consultas en 10 días hábiles y reclamos en 15.</li>
 </ul>
@@ -64,7 +64,7 @@ Correo para privacidad, consultas y reclamos: [PENDIENTE: correo de soporte].</p
 <li><strong>Cámara, sin micrófono:</strong> muestra tu entorno, ilumina el juego con la luz de tu cuarto y avisa si falta luz. No se graba ni se envía, tampoco a quienes juegan contigo.</li>
 <li><strong>Movimiento del celular:</strong> sirve para apuntar y recargar. No se guarda.</li>
 <li><strong>Medidas de tu cuarto, si lo calibras:</strong> la distancia a unas paredes y el lado de la puerta, para que los zombis entren por ahí. No son una foto ni un plano.</li>
-<li><strong>Detección de personas, si la sala la activa:</strong> dice si hay alguien bajo la mira en Guerra en el mismo cuarto. No reconoce caras, y cada imagen se descarta al instante.</li>
+<li><strong>Reconocimiento de personas, en Guerra en el mismo cuarto:</strong> el juego busca en la imagen dónde hay una persona, para saber si tu tiro le dio. Está siempre activo en ese modo, salvo si usas AR. Reconoce que hay alguien, no quién es ni su cara. Cada imagen se analiza en tu celular y se descarta al instante.</li>
 <li><strong>Tu avance:</strong> ajustes, si quieres avisos, récords, misiones, rango, medallas y la tabla con tus amigos.</li>
 <li><strong>Tu respuesta sobre la edad:</strong> solo que dijiste tener 18 años o más. No pedimos tu fecha de nacimiento.</li>
 <li><strong>Informes de fallos y de conexión:</strong> no llevan nombres, códigos de sala ni tu IP. Salen solo si tú los copias y los mandas.</li>
@@ -73,7 +73,7 @@ Correo para privacidad, consultas y reclamos: [PENDIENTE: correo de soporte].</p
 <h3>Llegan a otras personas cuando juegas en una sala</h3>
 <ul>
 <li><strong>Tu nombre de jugador:</strong> puede ser un apodo. Los demás lo conservan, con tu mejor puntaje, en su tabla de amigos.</li>
-<li><strong>Tu partida:</strong> vida, puntaje, disparos, posición en el juego y hacia dónde apuntas. En Guerra en el mismo cuarto, también tu posición respecto a una marca del piso y la altura del celular. No es tu ubicación en un mapa y dura lo que dura la partida.</li>
+<li><strong>Tu partida:</strong> vida, puntaje, disparos, posición en el juego y hacia dónde apuntas. En Guerra en el mismo cuarto, también a quién le diste, en qué parte del cuerpo y si tu celular logra ver a los demás; nunca la imagen. Si usas AR, además tu posición respecto a una marca del piso y la altura del celular. No es tu ubicación en un mapa y dura lo que dura la partida.</li>
 <li><strong>Tu rango y la medalla que luces.</strong></li>
 <li><strong>Un número al azar de tu instalación:</strong> permite contar una sola vez a cada amigo. No dice quién eres.</li>
 <li><strong>Tu dirección IP, datos técnicos de conexión y el código de la sala:</strong> los usan los servidores de la sección 3 para unir los celulares. Los demás jugadores también pueden conocer tu IP.</li>
@@ -84,7 +84,7 @@ Correo para privacidad, consultas y reclamos: [PENDIENTE: correo de soporte].</p
 <li><strong>El resultado de una partida:</strong> los nombres, el marcador y, si marcas la casilla, una foto de la jugada. Revisa que no salgan personas, papeles ni tu dirección.</li>
 </ul>
 <p>No pedimos ubicación, contactos, fotos, micrófono, correo ni teléfono. No usamos cookies de seguimiento ni identificador de publicidad, y no vendemos datos.</p>
-<p>En Guerra en el mismo cuarto tu cámara muestra a quienes juegan contigo. Juega solo con personas que aceptaron y no apuntes a nadie más.</p>
+<p>En Guerra en el mismo cuarto tu cámara muestra a quienes juegan contigo, y el juego reconoce a cualquier persona que aparezca, aunque no esté jugando. Juega solo con personas que aceptaron, mantén a los demás fuera del área y para si se acercan niños.</p>
 <p>Si tienes activada la copia de seguridad de Android, Google puede guardar en tu propia cuenta los datos del juego que hay en tu celular. La app solo lo permite si tu celular puede cifrar esa copia, desde Android 9. Nosotros no la vemos.</p>
 
 <h2 id="es3">3. Quién más interviene</h2>
@@ -93,7 +93,7 @@ Correo para privacidad, consultas y reclamos: [PENDIENTE: correo de soporte].</p
 <li><strong>Nuestro servidor de salas, alojado en Cloudflare.</strong> Ayuda a unir los celulares. Cuando no se pueden unir directo, la partida pasa por él. No guarda nombres, partidas, códigos ni direcciones.</li>
 <li><strong>PeerJS:</strong> presenta a los celulares entre sí.</li>
 <li><strong>Google y Cloudflare (STUN):</strong> le dicen a tu celular cuál es su dirección en internet.</li>
-<li><strong>Render:</strong> aloja la versión para navegador y el archivo que dice cuál es la última versión. Recibe tu IP, como cualquier página.</li>
+<li><strong>Render:</strong> aloja la versión para navegador, los archivos que ella usa para reconocer personas y el que dice cuál es la última versión. Recibe tu IP, como cualquier página.</li>
 <li><strong>Google Play:</strong> distribuye la app, cobra, confirma y devuelve las compras. Si compartes datos de uso y diagnóstico en tu Android, nos muestra estadísticas de fallos sin decirnos quién eres.</li>
 <li><strong>WhatsApp u otra app de mensajes:</strong> solo si tocas invitar, retar o compartir.</li>
 <li><strong>Servicios de Google Play para RA (ARCore):</strong> si usas el modo AR, esta función corre sobre ese servicio, que ofrece Google y se rige por la <a href="https://policies.google.com/privacy">Política de Privacidad de Google</a>.</li>
@@ -148,7 +148,7 @@ Email for privacy questions and claims: [PENDIENTE: correo de soporte].</p>
 <li><strong>Camera, no microphone:</strong> it shows your surroundings, lights the game with your room's light and warns you when there is too little light. It isn't recorded or sent, not even to the people you play with.</li>
 <li><strong>Phone movement:</strong> used to aim and reload. Not stored.</li>
 <li><strong>Measurements of your room, if you calibrate it:</strong> the distance to some walls and the side of the door, so zombies come in that way. They aren't a photo or a plan.</li>
-<li><strong>Detection of people, if the room turns it on:</strong> it tells whether someone is under the crosshair in same-room War. It doesn't recognize faces, and each image is discarded at once.</li>
+<li><strong>Spotting people, in same-room War:</strong> the game looks for where there is a person in the image, to know whether your shot hit them. It is always on in that mode, unless you use AR. It recognizes that someone is there, not who they are or their face. Each image is analyzed on your phone and discarded at once.</li>
 <li><strong>Your progress:</strong> settings, whether you want notifications, records, missions, rank, medals and the table with your friends.</li>
 <li><strong>Your answer about your age:</strong> only that you said you are 18 or older. We don't ask for your date of birth.</li>
 <li><strong>Crash and connection reports:</strong> they carry no names, room codes or IP address. They leave only if you copy and send them.</li>
@@ -157,7 +157,7 @@ Email for privacy questions and claims: [PENDIENTE: correo de soporte].</p>
 <h3>Reaches other people when you play in a room</h3>
 <ul>
 <li><strong>Your player name:</strong> it can be a nickname. The others keep it, with your best score, in their table of friends.</li>
-<li><strong>Your match:</strong> health, score, shots, position in the game and where you aim. In same-room War, also your position relative to a mark on the floor and your phone's height. It isn't your location on a map and lasts as long as the match.</li>
+<li><strong>Your match:</strong> health, score, shots, position in the game and where you aim. In same-room War, also who you hit, on which part of the body and whether your phone can see the others; never the image. If you use AR, also your position relative to a mark on the floor and your phone's height. It isn't your location on a map and lasts as long as the match.</li>
 <li><strong>Your rank and the medal you wear.</strong></li>
 <li><strong>A random number for your installation:</strong> it lets the game count each friend only once. It doesn't say who you are.</li>
 <li><strong>Your IP address, technical connection data and the room code:</strong> the servers in section 3 use them to connect the phones. Other players may also learn your IP.</li>
@@ -168,7 +168,7 @@ Email for privacy questions and claims: [PENDIENTE: correo de soporte].</p>
 <li><strong>The result of a match:</strong> the names, the score and, if you tick the box, a photo of the play. Check that no people, papers or your address show.</li>
 </ul>
 <p>We don't ask for location, contacts, photos, microphone, email or phone number. We don't use tracking cookies or advertising IDs, and we don't sell data.</p>
-<p>In same-room War your camera shows the people playing with you. Play only with people who agreed, and don't aim at anyone else.</p>
+<p>In same-room War your camera shows the people playing with you, and the game spots anyone who appears, even if they aren't playing. Play only with people who agreed, keep everyone else out of the area and stop if children come near.</p>
 <p>If Android backup is on, Google may keep in your own account the game data stored on your phone. The app only allows it if your phone can encrypt that backup, from Android 9 on. We never see it.</p>
 
 <h2>3. Who else is involved</h2>
@@ -177,7 +177,7 @@ Email for privacy questions and claims: [PENDIENTE: correo de soporte].</p>
 <li><strong>Our room server, hosted on Cloudflare.</strong> It helps connect the phones. When they can't connect directly, the match goes through it. It doesn't store names, matches, codes or addresses.</li>
 <li><strong>PeerJS:</strong> introduces the phones to each other.</li>
 <li><strong>Google and Cloudflare (STUN):</strong> tell your phone its internet address.</li>
-<li><strong>Render:</strong> hosts the browser version and the file that says which version is the latest. It receives your IP, like any website.</li>
+<li><strong>Render:</strong> hosts the browser version, the files it uses to spot people and the one that says which version is the latest. It receives your IP, like any website.</li>
 <li><strong>Google Play:</strong> distributes the app, and charges, confirms and refunds purchases. If you share usage and diagnostics data on your Android, it shows us crash statistics without telling us who you are.</li>
 <li><strong>WhatsApp or another messaging app:</strong> only if you tap invite, challenge or share.</li>
 <li><strong>Google Play Services for AR (ARCore):</strong> if you use AR mode, that feature runs on this service, which is provided by Google and governed by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>

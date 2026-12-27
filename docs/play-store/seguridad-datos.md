@@ -2,7 +2,7 @@
 
 *Policy and programs > App content > Data safety*. Google pide este formulario desde la prueba cerrada. Es una declaración de Brian: la revisa y la envía él.
 
-Revisado contra la versión 1.0.9, del 26 de diciembre de 2026 (`main` d272df8), con el servidor de salas propio y la carrera. **Las respuestas no cambian**: siguen siendo tres tipos de datos. Si el juego cambia lo que envía, hay que revisarlo otra vez.
+Revisado contra la 1.0.11, publicada el 26 de diciembre de 2026 (`main` 0e96441), más el cambio de puntería de Guerra en el mismo cuarto que sale en la 1.0.12 (PR 37), con el servidor de salas propio, la carrera, los avisos de misiones y el reconocimiento de personas. **Las respuestas no cambian**: siguen siendo tres tipos de datos. Si el juego cambia lo que envía, hay que revisarlo otra vez.
 
 ## Lo que marcas
 
@@ -37,7 +37,8 @@ No marques ubicación, fotos y videos, audio, contactos, archivos, información 
 | Dato | ¿Sale del celular? | Dónde se ve en el código | ¿Se declara? |
 |---|---|---|---|
 | Imagen de la cámara | **No** | `camera.js` la muestra y mide su brillo en una muestra de 32 × 18 puntos que no se guarda. No pide micrófono. | No |
-| Detección de personas, si la sala la activa | No | `deteccion/personas.js`: cada cuadro se analiza y se descarta | No |
+| Reconocimiento de personas (Guerra en el mismo cuarto, siempre activo salvo con AR) | **No.** Hasta 8 imágenes por segundo, reducidas a 320 puntos, se analizan en la memoria del celular y se descartan. Devuelve recuadros, no identifica a nadie | `deteccion/personas.js` y `trabajador.js`, que además cierra cualquier pedido a otro servidor. El motor (MediaPipe 0.10.21, sin métricas) y el modelo vienen con el juego: en el navegador bajan de Render, unos 7 MB la primera vez; no se piden a Google | No. Lo que se procesa solo en el celular no se declara |
+| Resultado de un tiro en el mismo cuarto: a quién, en qué parte del cuerpo y si el celular ve a los demás | **Sí**, a los celulares de la sala. Nunca la imagen ni el recuadro | `guerra-cuarto.js` | Sí, en Otras acciones |
 | Giroscopio y acelerómetro | No | `aim.js`, `input.js` | No |
 | Medidas del cuarto | No | `calibracion.js` | No |
 | Ajustes, récord, reto, niveles, contadores | No | Almacenamiento del celular | No |
@@ -52,9 +53,9 @@ No marques ubicación, fotos y videos, audio, contactos, archivos, información 
 | Nombre, estado de la partida | **Sí**, a los celulares de la sala. Si no se unen directo, pasa por el servidor de salas de Brian en Cloudflare, que lo reenvía sin guardarlo | `net.js`, `puente.js`, `coop.js`, `modos/`, `servidor-salas/` | **Sí** |
 | Rango y medalla que se lucen | **Sí**, a los celulares de la sala | `carrera/insignias.js` | **Sí**, en Otras acciones |
 | Misiones, medallas, sello del mes | No | `carrera/`, en el celular | No |
-| Avisos de misiones nuevas (llegan con la próxima app) | No, mientras los programe el celular. Si algún día salen de un servidor, el celular entregaría un identificador y habría que cambiar este formulario y la política | Se están construyendo; revisar el paquete final | No |
+| Avisos de misiones nuevas (llegan con la próxima app) | No. Los programa el celular, vienen apagados y el permiso se pide al activarlos. Si algún día salieran de un servidor, habría que cambiar este formulario y la política | `carrera/avisos.js` | No |
 | Código de la sala y nombre, para reabrirla si Android cierra el juego | No: quedan en el celular y sirven 10 minutos | `net.js` | No |
-| Posición dentro del cuarto (Guerra en el mismo cuarto) | **Sí**, a los celulares de la sala | `guerra-cuarto.js` | Sí, en Otras acciones. No es ubicación geográfica: se mide desde una marca en el piso |
+| Posición dentro del cuarto (Guerra en el mismo cuarto, solo con AR) | **Sí**, a los celulares de la sala | `guerra-cuarto.js` | Sí, en Otras acciones. No es ubicación geográfica: se mide desde una marca en el piso |
 | Identificador al azar de la instalación | **Sí**, a los celulares de la sala | `crecimiento/almacen.js`. Es uno propio, distinto del que usa la tienda | **Sí** |
 | Dirección IP | **Sí.** La ven el servidor de salas en Cloudflare, PeerJS, Google y Cloudflare (STUN) y Render, que la app consulta al abrirse para saber si hay que actualizar. Otro jugador también puede verla | `net.js`, `version.js` | Google no tiene casilla para la IP. Solo pide declararla si se usa para ubicar a la persona, y no se usa. Va explicada en la política |
 
@@ -74,7 +75,7 @@ Si se agrega inicio de sesión, Google exige poder borrar la cuenta desde el jue
 
 | Permiso | Justificación si Google la pide |
 |---|---|
-| Cámara | «Se usa como fondo del juego. La imagen se procesa solo en el celular, no se graba ni se envía.» |
+| Cámara | «Se usa como fondo del juego. La imagen se procesa solo en el celular, no se graba ni se envía. En Guerra en el mismo cuarto se analiza ahí mismo para saber si hay una persona en la mira, sin identificarla.» |
 | Vibración | Respuesta al disparar y recibir golpes |
 | Notificaciones, y volver a programarlas al reiniciar | Avisos opcionales de misiones nuevas. Apagados hasta que la persona los active. Los programa el celular, sin servidor |
 | Internet y estado de la red | Salas con otras personas y aviso de actualización |

@@ -2,7 +2,7 @@
 
 Para quien trabaja en `www/` y `android/`. Esta carpeta no cambia código.
 
-Revisado contra `main` d272df8 (1.0.9), 26 de diciembre de 2026.
+Revisado contra la 1.0.11, publicada el 26 de diciembre de 2026 (`main` 0e96441), más el cambio de puntería de Guerra en el mismo cuarto que sale en la 1.0.12 (PR 37).
 
 ## Antes de la prueba cerrada
 
@@ -13,8 +13,8 @@ Revisado contra `main` d272df8 (1.0.9), 26 de diciembre de 2026.
 5. **`correoSoporte` en `marca.json`:** sigue con una dirección de ejemplo. El identificador `com.encierroz.juego` y el desarrollador ya están puestos; falta que Brian confirme el identificador antes de crear la app en la consola.
 6. **`versionCode`:** debe subir en cada paquete. El primero que se cargue gasta el 1.
 7. **`playStoreUrl`:** sigue vacío. Sin él, la app nunca podrá pedir que la actualicen; hay que ponerlo antes del paquete de producción.
-8. **Avisos de misiones nuevas.** La política ya los explica, así que deben cumplirla: apagados de entrada, programados por el celular y sin servidor (nada de Firebase). El permiso se pide solo al activarlos. «Borrar mis datos» también debe cancelarlos. No pedir el permiso de alarmas exactas, que Google revisa aparte. Al compilar, comparar los permisos del paquete con la sección 5 de la política.
-9. **Beneficio del Pase.** «Crea salas para tus amigos» ya no es exacto: crear salas de Zombis será gratis siempre. Cambiarlo en `cobro-config.js` y en los datos para Play Console, por ejemplo a «Salas de Guerra de 3 a 8».
+8. **Avisos de misiones nuevas.** Ya están hechos como los describe la política: apagados, sin servidor y con el permiso al activarlos. Falta una cosa: «Borrar mis datos» borra la preferencia, pero no cancela los avisos ya programados, y pueden llegar hasta tres. Debe cancelarlos antes de reiniciar el juego. Al compilar, comparar los permisos del paquete con la sección 5 de la política.
+9. **Reconocimiento de personas.** No cambiar la versión de MediaPipe sin revisar: las nuevas mandan métricas a Google y harían falsa la política. `tests/seguridad/deteccion.mjs` lo vigila.
 
 ## Antes del lanzamiento
 
@@ -23,7 +23,7 @@ Revisado contra `main` d272df8 (1.0.9), 26 de diciembre de 2026.
 12. **Señales de edad de Google** antes de abrir Brasil y Estados Unidos. Con 18+ y el acceso a menores restringido, revisar si aún aplican; Texas ya las exige y Brasil y California desde enero de 2027.
 13. **Memoria:** desde el 15 de febrero de 2027 Google limita el consumo. Medir en *Android vitals* durante la prueba, sobre todo con las figuras 3D.
 14. **Modo AR:** si se publica, mostrar que funciona con los Servicios de Google Play para RA y enlazar la política de Google.
-15. **Guerra en el mismo cuarto:** la cámara apunta a personas. Debe quedar claro que solo participan quienes aceptaron, y que no se use con desconocidos ni en la calle.
+15. **Guerra en el mismo cuarto:** la cámara apunta a personas. El juego reconoce a cualquier persona que aparezca. El aviso ya dice que en el área solo estén los que juegan; falta decir que no se use con desconocidos ni en la calle.
 16. **Al activar el cobro:** la política publicada debe salir de `privacidad-lanzamiento.html`, y `marca.mjs` hoy solo copia `privacidad.html`.
 
 ## Ya cumple

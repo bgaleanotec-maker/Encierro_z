@@ -1,6 +1,6 @@
 # De cero a publicado: guía de Play Console para Encierro Z
 
-Revisada en la ayuda oficial de Google el 22 de diciembre de 2026 y puesta al día con la versión 1.0.9 del juego, del 26 de diciembre. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
+Revisada en la ayuda oficial de Google el 22 de diciembre de 2026 y puesta al día con la versión 1.0.12 del juego. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
 
 Lo que solo puedes hacer tú: aceptar términos, firmar las declaraciones, aprobar la política y publicar.
 

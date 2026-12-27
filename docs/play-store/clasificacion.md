@@ -1,6 +1,6 @@
 # Edad, clasificación y anuncios: respuestas propuestas
 
-Son declaraciones de Brian: las revisa y las envía él. Están escritas para la versión 1.0.9, del 26 de diciembre de 2026 (`main` d272df8), con los soldados, zombis y lugares nuevos en 3D y la pregunta de 18 años. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
+Son declaraciones de Brian: las revisa y las envía él. Están escritas para la 1.0.11, publicada el 26 de diciembre de 2026 (`main` 0e96441), más el cambio de puntería de Guerra en el mismo cuarto que sale en la 1.0.12 (PR 37), con los soldados, zombis y lugares nuevos en 3D y la pregunta de 18 años. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
 
 ## Edad mínima: 18 años
 
@@ -33,7 +33,7 @@ Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
 |---|---|---|
 | Violencia | **Sí** | Se dispara a otros jugadores y a zombis. En Infección, quien cae vuelve como zombi y ataca a los demás con las garras. |
 | Contra seres con apariencia humana | **Sí** | En Guerra a distancia los rivales se ven como soldados y **se eliminan entre sí**. Los zombis tienen forma humana. En el Polígono hay siluetas y rehenes dibujados. |
-| Apuntar a personas reales | **Sí** | En Guerra en el mismo cuarto la cámara muestra a quien juega contigo y le «disparas». Solo cuenta quien aceptó y se sincronizó. |
+| Apuntar a personas reales | **Sí** | En Guerra en el mismo cuarto la cámara muestra a quien juega contigo y le «disparas». El juego reconoce a la persona en la imagen y el tiro cuenta si la mira está sobre ella. No distingue quién es: entre dos, cuenta cualquiera que aparezca, por eso avisa que en el área solo estén los que juegan. |
 | Estilo | **Realista, animado por computador** | Soldados, zombis y armas en 3D con textura, luz y sombra. Ya no son figuras planas: no respondas «caricatura» ni «fantasía sin parecido humano». |
 | Sangre | **Sí** | Salpica al darle a un zombi. En Guerra, el rival ya no sangra al recibir un tiro: le salta polvo del chaleco. Quedan la ropa y la piel manchadas de los zombis, gotas en el borde de la pantalla y la sangre que escurre en el sello Garra. |
 | Destruye el entorno | **Sí** | Los disparos dejan huecos en las paredes y rompen cajas, barriles y muros. No parte cuerpos. |
