@@ -54,6 +54,7 @@ Brian lo aprobó el 26 dic 2026. Código en `www/js/carrera/avisos.js`; la pieza
 - **Cuándo no llega:** si ese día ya abrió el juego. Si deja de abrirlo, se callan después de tres.
 - **La hora es aproximada.** No se pide el permiso de alarmas exactas, que Google limita a relojes y calendarios. Con el celular quieto puede llegar más tarde.
 - Tocar el aviso abre «Tu carrera».
+- **«Borrar mis datos»** también quita los programados: los guarda Android, no el juego. Si Android no contesta en segundo y medio, los datos se borran igual.
 
 Lo programa el propio celular. No hay servidor, no usa Firebase y no sale ningún dato.
 

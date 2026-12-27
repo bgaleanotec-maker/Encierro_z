@@ -69,6 +69,12 @@ export async function cambiar() {
   ocupado = false;
   if (alCambiar) alCambiar();
 }
+/** «Borrar mis datos» (datos.js): los programados los guarda Android, no el juego, así que hay que quitarlos aparte. */
+export function olvidar() {
+  if (!pieza()) return null;
+  turno++; esperaPermiso = false; escribir(KEY, { on: false }); // que nada los vuelva a poner mientras tanto
+  return pedir('cancel', { notifications: IDS.map((id) => ({ id })) });
+}
 export function abrirAjustes() { llamar('ajustesApp'); }
 
 /** o: { aviso(dia): { title, body, largeBody }, canal(): { nombre, detalle }, cambio(): repintar, tocar(): lo abrió desde el aviso } */
