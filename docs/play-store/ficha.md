@@ -12,7 +12,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 | Tipo | Juego, gratis |
 | Categoría | Acción |
 | Etiquetas | Las más cercanas que ofrezca la lista de Google a: disparos, zombis, terror, multijugador, supervivencia |
-| Correo público | [PENDIENTE: correo de soporte] |
+| Correo público | encierroandz@gmail.com |
 | Teléfono y sitio web de la ficha | Opcionales. Sitio sugerido: https://encierro-z.onrender.com |
 | Política de privacidad | https://encierro-z.onrender.com/privacidad.html (dirección prevista; todavía no está publicada) |
 

@@ -8,11 +8,11 @@ export const CONFIG = {
   colorPrimario: "#c8102e",
   colorFondo: "#0b0b0d",
   desarrollador: "Encierro Studio",
-  correoSoporte: "soporte@encierroz.example",
+  correoSoporte: "encierroandz@gmail.com",
   playStoreUrl: "",
   version: "1.0.14",
   versionCode: 15,
-  politicaPublicada: false,
+  politicaPublicada: true,
   // Servidor de señalización PeerJS. null = servidor público gratuito de PeerJS.
   peer: null,
   // Servidor propio (servidor-salas/): el puente para cuando los celulares no se unen directo. Vacío = sin puente.
