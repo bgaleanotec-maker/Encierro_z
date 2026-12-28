@@ -3,7 +3,7 @@
 // El fallo que cubre (27 dic 2026, dos celulares): a cada jugador se le daba un puesto fijo; el círculo se quedaba ahí,
 // el tiro a la persona no contaba y el tiro al círculo vacío sí.
 // Cada celular simulado tiene su cámara: ve a las personas donde de verdad están (cuarto-worker.mjs).
-// Uso: node tests/juego/cuarto-vista.mjs [calc|duelo|tres|noVe]
+// Uso: node tests/juego/cuarto-vista.mjs [calc|duelo|cuerpo|tres|noVe]
 import { Worker } from 'node:worker_threads';
 
 const parte = process.argv[2] || '';
@@ -154,6 +154,62 @@ async function duelo() {
   await cerrar(P);
 }
 
+// ================================================================ el cuerpo por partes y alguien que se atraviesa
+async function cuerpo() {
+  const { P, ids } = await sala(['Brian', 'Leo']); const [A, B] = P, op = { conCuerpo: true };
+  await pararse(P, ids, [{ x: 0, z: 0 }, { x: 0, z: 2.6 }], op);
+  await A.cmd('empezar'); await hasta(P, (s) => s.every((x) => x.cuarto), 5000);
+  for (const p of P) await p.cmd('entendido');
+  await hasta(P, (s) => s.every((x) => x.cu.ve === 'si'), 4000);
+  await A.cmd('mirar', { a: ids[1] }); await B.cmd('mirar', { a: ids[0] });
+  await A.cmd('loVeo'); await B.cmd('loVeo');
+  let st = await hasta(P, (s) => s.every((x) => x.cu.fase === 'juego'), 3000);
+  await espera(3200);
+  st = await hasta(P, (s) => s[0].cuerpo.estado === 'listo' && s[0].marcos[0] && s[0].marcos[0].partes, 3000);
+  ok(st[0].cuerpo.estado === 'listo' && st[0].marcos[0].partes, `el celular ubica las partes del cuerpo del rival (${st[0].cuerpo.analizados} imágenes)`);
+  const dano = {}, zona = {};
+  for (const [z, alto, lateral] of [['cabeza', 1.64, 0], ['torso', 1.2, 0], ['brazo', 1.12, 0.345], ['pierna', 0.5, 0.13], ['hueco', 1.64, 0.24], ['al lado', 1.2, 0.7]]) {
+    await B.cmd('curar'); await B.cmd('js', { js: "Vs.v.ultimaZona = ''; return 1;" }); await A.cmd('mirar', { a: ids[1], alto, lateral, ms: 600 }); await A.cmd('tiro');
+    st = await hasta(P, (s) => s[1].hp < 100, 700); dano[z] = Math.round(100 - st[1].hp); zona[z] = st[1].zona;
+  }
+  ok(zona.cabeza === 'cabeza' && zona.torso === 'cuerpo' && zona.brazo === 'brazo' && zona.pierna === 'pierna', `cada tiro en su parte (${JSON.stringify(zona)})`);
+  ok(dano.cabeza > dano.torso && dano.torso > dano.brazo && dano.brazo > 0 && dano.pierna > 0, `cabeza ${dano.cabeza}, torso ${dano.torso}, brazo ${dano.brazo}, pierna ${dano.pierna}`);
+  ok(dano.hueco === 0 && dano['al lado'] === 0, 'al lado de la cabeza y al lado del cuerpo no da');
+  const arm = await A.cmd('js', { js: `const M = await imp('guerra/armadura.js'); return !!M.estado('${ids[1]}');` });
+  ok(arm, 'la armadura del rival guarda dónde le pegaron');
+  // una versión anterior no conoce los brazos: le llegan como cuerpo; y una zona inventada no quita nada
+  await B.cmd('curar'); await A.cmd('mirar', { a: ids[1], alto: 1.12, lateral: 0.345, ms: 600 }); let r = await A.cmd('tiro');
+  ok(r.ultimoRayo.zn === 'cuerpo' && /^brazo/.test(r.ultimoRayo.pa), 'a una versión anterior el brazo le llega como cuerpo');
+  await B.cmd('curar'); await A.cmd('hitFalso', { objetivo: ids[1], cf: { vi: 1, zn: 'alma', pa: 'corazon' } }); st = await estados(P);
+  ok(st[1].hp === 100, 'una parte inventada no quita vida');
+
+  // ---- pasa alguien que no juega, más cerca que Leo y al lado
+  await B.cmd('mirar', { a: ids[0] });
+  await A.cmd('js', { js: "cuarto.gente.vecina = { x: 1.15, z: 1.9 }; return 1;" }); await A.cmd('mirar', { a: ids[1], extra: 10, ms: 900 });
+  st = await estados(P); const m = st[0].marcos;
+  ok(m.length === 2 && m.filter((x) => x.id === ids[1]).length === 1 && m.some((x) => !x.id), `con otra persona en la imagen, solo una es Leo (${m.map((x) => x.id || 'nadie').join(', ')})`);
+  await B.cmd('curar'); await A.cmd('mirar', { a: 'vecina', ms: 500 }); await A.cmd('tiro'); st = await estados(P);
+  ok(st[1].hp === 100, `dispararle a quien pasa no le quita vida a Leo (${st[1].hp})`);
+  await A.cmd('mirar', { a: ids[1], ms: 500 }); await A.cmd('tiro'); st = await hasta(P, (s) => s[1].hp < 100, 1200);
+  ok(st[1].hp < 100, `y a Leo se le sigue dando (${st[1].hp})`);
+  await A.cmd('js', { js: 'delete cuarto.gente.vecina; return 1;' });
+
+  // ---- el modelo se confunde de cuerpo: manda el marco, y cuando vuelve a cuadrar se usa otra vez
+  await A.cmd('js', { js: 'cuarto.chueco = true; return 1;' }); await A.cmd('mirar', { a: ids[1], ms: 1600 }); await B.cmd('curar'); await A.cmd('tiro'); st = await hasta(P, (s) => s[1].hp < 100, 1200);
+  ok(!st[0].marcos[0].partes && st[1].hp < 100, `si las partes no cuadran con la persona no se usan, y el tiro cuenta con el marco (${st[1].hp})`);
+  await A.cmd('js', { js: 'cuarto.chueco = false; return 1;' }); st = await hasta(P, (s) => s[0].marcos[0] && s[0].marcos[0].partes, 3000);
+  ok(st[0].marcos[0].partes, 'y apenas vuelven a cuadrar, se usan');
+
+  // ---- un celular lento: se apaga solo lo del cuerpo y se sigue con el marco
+  await A.cmd('js', { js: 'cuarto.msC = 420; return 1;' }); await A.cmd('mirar', { a: ids[1] });
+  st = await hasta(P, (s) => s[0].cuerpo.estado === 'lento', 9000);
+  ok(st[0].cuerpo.estado === 'lento' && st[0].cu.ve === 'si', `si el celular no puede con el cuerpo, lo apaga y sigue jugando (${st[0].cuerpo.estado}, ve: ${st[0].cu.ve})`);
+  await espera(900); await B.cmd('curar'); await A.cmd('mirar', { a: ids[1] }); await A.cmd('tiro'); st = await hasta(P, (s) => s[1].hp < 100, 1200);
+  ok(st[1].hp < 100 && !st[0].marcos[0].partes, `y el tiro cuenta con el marco de siempre (${st[1].hp})`);
+  sinErrores(st);
+  await cerrar(P);
+}
+
 // ================================================================ tres
 async function tres() {
   const { P, ids } = await sala(['Brian', 'Ana', 'Caro']); const [A, B, C] = P;
@@ -232,7 +288,7 @@ async function noVe() {
   await cerrar(Q.P);
 }
 
-const T = { calc, duelo, tres, noVe };
+const T = { calc, duelo, cuerpo, tres, noVe };
 for (const k in T) if (!parte || parte === k) { console.log(k); await T[k](); }
 console.log(process.exitCode ? '\nFALLÓ' : '\nTODO BIEN');
 process.exit(process.exitCode || 0);

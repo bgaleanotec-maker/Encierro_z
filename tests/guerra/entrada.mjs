@@ -30,6 +30,8 @@ const baja = async (quien, otro) => { // elimina de verdad, con su arma
   await otro.js('G.hp = 5; return 1;');
   await quien.js(`const f = Array.from(coop.jugadores.values())[0]; for (let i = 0; i < 12 && f.vivo; i++) { apuntar(f, 1.63); await espera(60); G.gatillo = true; await espera(50); G.gatillo = false; await espera(260); } return 1;`);
 };
+const lenta = (si) => A.js(`(await imp('settings.js')).settings.camaraLenta = ${si}; return 1;`);
+await lenta(false); // sin la cámara lenta (vital.mjs) sale el sello de siempre
 await baja(A, B);
 const s = await A.js('const b = V.escena().estado.baja; return b && [b.nombre, b.cabeza, b.d > 5];');
 ok(s && s.join() === 'J1,true,true', `el sello de la baja: ${s}`);

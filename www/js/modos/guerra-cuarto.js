@@ -14,7 +14,7 @@ import { aim, wrap } from '../aim.js';
 import { cam, OJO } from '../world.js';
 import * as H from '../hud.js';
 import * as S from '../audio.js';
-import { vibrar } from '../settings.js';
+import { vibrar, settings } from '../settings.js';
 import { t, onLang } from '../i18n.js';
 import { camara, salud, zoomCamara } from '../camera.js';
 import * as Esc from '../escenarios.js';
@@ -71,6 +71,11 @@ export const cu = {
 let modXR = null;     // guerra-cuarto-xr.js (se carga solo si hay AR)
 // lo que se ve por la cámara: personas de la última imagen con su jugador, y por jugador, la última vez que se vio
 const vista = { n: -1, desde: 0, lista: [], pistas: new Map(), listoT: 0, reinicios: 0, pidiendo: false, faltan: false };
+// el celular de cada rival, como testigo de cuál de las personas que veo es él (cuerpo-calculo.js)
+const testigos = new Map();
+const VALE_CUERPO_MS = 700;         // cuánto valen las partes del cuerpo de la última imagen que las trajo
+let K = null;                       // cuerpo-calculo.js: el cuerpo por partes y quién es quién. Llega aparte; mientras, vale el marco
+let Armadura = null;                // guerra/armadura.js: armadura e impactos sobre la persona (adorno: sin ella todo sigue)
 let ganchos = null;   // de versus.js: { v, enviarPose(), mismoEquipo(id), colorDe(id), relativo(f), iniciarCombate() }
 let timer = 0;
 const movs = [];
@@ -91,7 +96,9 @@ export function empezar(m, g) {
   cu.tSinc = 0; cu.conGiro = false; cu.marco = null;
   cu.fuera = false; cu.corriendo = false; cu.bloqueoT = 0; cu.ultimoRayo = null; cu.sinPersonaT = 0;
   cu.razon = ''; cu.vistoT = 0; cu.verDesde = 0; cu.pideLejos = ''; cu.pedi = false;
-  olvidarVista(); vista.reinicios = 0; vista.faltan = false;
+  olvidarVista(); vista.reinicios = 0; vista.faltan = false; testigos.clear();
+  if (!K) import('./cuerpo-calculo.js').then((m) => { K = m; }, () => {});
+  if (Armadura) Armadura.limpiar(); else import('../guerra/armadura.js').then((m) => { Armadura = m; m.limpiar(); }, () => {});
   cu.ve = 'cargando'; vigilarVista();
   ponerPosicion();
   clearInterval(timer);
@@ -210,7 +217,31 @@ function altura() { return cu.fuente === 'ar' && cu.xr ? cu.xr.h : OJO; }
 
 /** Datos extra que van en el mensaje de pose 'ps'. */
 export function extraPose() {
-  return { h: Math.round(altura() * 100) / 100, e: errorPropio(), sc: puedeRecibir() ? 1 : (cu.sinc ? 2 : 0), fu: cu.fuente === 'ar' ? 'a' : 'g', ve: puedoVer() ? 1 : cu.ve === 'cargando' ? 2 : 0, ar: cu.arDisponible ? 1 : 0, ts: Math.round(performance.now()) };
+  return { h: Math.round(altura() * 100) / 100, e: errorPropio(), sc: puedeRecibir() ? 1 : (cu.sinc ? 2 : 0), fu: cu.fuente === 'ar' ? 'a' : 'g', ve: puedoVer() ? 1 : cu.ve === 'cargando' ? 2 : 0, vp: rumbosVistos(), ar: cu.arDisponible ? 1 : 0, ts: Math.round(performance.now()) };
+}
+/** Dónde veo personas: rumbo (centésimas de radián) y distancia (dm), una tras otra. Con eso el otro celular sabe cuál de las que él ve soy yo. */
+function rumbosVistos() {
+  if (cu.fuente === 'ar' || cu.ve !== 'si') return undefined;
+  const ahora = performance.now(), r = [];
+  for (const { p } of vista.lista) if (ahora - p.t < 450 && r.length < 10) r.push(Math.round(wrap(p.a + (p.va || 0) * (ahora - p.t) / 1000) * 100), Math.round(p.d * 10));
+  return r;
+}
+function leerVistos(vp) {
+  const r = [];
+  for (let i = 0; i + 1 < vp.length && r.length < 5; i += 2) { const a = +vp[i] / 100, d = +vp[i + 1] / 10; if (Math.abs(a) < 7 && d >= 0 && d < 100) r.push({ a, d }); }
+  return r;
+}
+function testigoDe(f) {
+  let w = testigos.get(f.id);
+  if (!w) { w = K.nuevoTestigo(entreDos() ? 0 : Math.PI); testigos.set(f.id, w); }
+  return w;
+}
+/** Lo que dice el celular de ese jugador de las personas que veo. null: no se sabe (o los marcos aún no se fijan). */
+function diceSuCelular(id, personas, varios) {
+  const f = coop.jugadores.get(id);
+  if (!K || !cu.sinc || !f || !f.sincronizado || f.fuente === 'ar') return null;
+  const w = testigoDe(f), ahora = performance.now();
+  return varios ? personas.map((p) => K.desvio(w, p, ahora)) : K.quienEs(w, personas, ahora);
 }
 /** Pose recibida de otro jugador (ya puso x, z, a, p en la ficha). */
 export function alPose(f, m) {
@@ -223,6 +254,7 @@ export function alPose(f, m) {
   f.ar = m.ar === 1;
   const ve = m.ve === undefined ? -1 : m.ve | 0; // -1: versión anterior, no lo dice
   if (f.ve !== ve) { f.ve = ve; if (cu.fase !== 'aviso' && cu.fase !== 'juego') pintar(); }
+  if (K && Array.isArray(m.vp) && cu.sinc && f.sincronizado) K.oirTestigo(testigoDe(f), leerVistos(m.vp), performance.now());
   if (!entreAR(f)) ponerDondeSeVe(f);
 }
 /** ¿Los dos con WebXR? Solo ahí hay una posición de verdad. */
@@ -278,7 +310,7 @@ export function loVeo() {
   if (!cu.activo || cu.fase !== 'ver' || !puedoVer() || !vistoHacePoco()) return false;
   if (!entreDos()) { irA(cu.sinc && cu.enLugar ? 'juego' : 'sinc'); return true; }
   cu.offGiro = desfaseGiro(aim.yaw); cu.dragSinc = aim.giro ? aim.dragYaw : 0; cu.conGiro = true;
-  cu.sinc = true; cu.tSinc = performance.now(); cu.sincIds.add(coop.myId);
+  cu.sinc = true; cu.tSinc = performance.now(); cu.sincIds.add(coop.myId); testigos.clear();
   olvidarVista();
   ponerPosicion();
   enviar({ t: 'cs', k: 'sinc' });
@@ -311,7 +343,7 @@ export function sincronizar() {
     cu.dragSinc = aim.giro ? aim.dragYaw : 0;
     cu.conGiro = true;
   }
-  cu.sinc = true; cu.tSinc = ahora;
+  cu.sinc = true; cu.tSinc = ahora; testigos.clear();
   cu.sincIds.add(coop.myId);
   enviar({ t: 'cs', k: 'sinc' });
   S.sfxAviso(); vibrar(40);
@@ -373,7 +405,7 @@ function revisarListos() {
 /** Alguien salió de la sala: si solo faltaba esa persona, los demás empiezan. */
 export function alSalirJugador(id) {
   if (!cu.activo) return;
-  cu.listos.delete(id); cu.sincIds.delete(id); vista.pistas.delete(id);
+  cu.listos.delete(id); cu.sincIds.delete(id); vista.pistas.delete(id); testigos.delete(id);
   if (coop.host && !cu.empezo && cu.listos.size >= 2) revisarListos();
   else pintar();
 }
@@ -396,7 +428,7 @@ export function recibir(m, from) {
       if (!(cu.ventanaFin > performance.now())) cu.ventanaFin = performance.now() + Math.min(10, Math.max(1, +m.s || VENTANA_SINC)) * 1000;
       pintar();
       break;
-    case 'sinc': cu.sincIds.add(from); pintar(); break;
+    case 'sinc': cu.sincIds.add(from); testigos.delete(from); pintar(); break;
     case 'desinc': cu.sincIds.delete(from); break;
     case 'lugar':
       if (coop.host) { cu.listos.add(from); revisarListos(); }
@@ -467,19 +499,30 @@ function puedeDarle(f) { return !!f && f.conectado && f.vivo && f.sinc && !ganch
 function disparoVista(px, py) {
   let mejor = null;
   for (const c of enPantalla()) {
-    const zona = zonaEnCaja(c.b, px, py);
-    if (zona && (!mejor || c.p.d < mejor.p.d)) mejor = { zona, p: c.p, f: c.f }; // el de adelante tapa al de atrás
+    const g = dondeDio(c, px, py);
+    if (g && (!mejor || c.p.d < mejor.p.d)) mejor = { ...g, p: c.p, f: c.f, b: c.b }; // el de adelante tapa al de atrás
   }
   if (!mejor) { cu.sinPersonaT = 1.2; return null; }
   if (!puedeDarle(mejor.f)) return null;
-  return { f: mejor.f, zona: mejor.zona, r: { d: mejor.p.d }, rayo: rayoVisto(mejor.f, mejor.zona) };
+  { const b = mejor.b; if (Armadura) Armadura.golpe(mejor.f.id, { ancla: mejor.ancla, x: (px - b.x0) / (b.x1 - b.x0), y: (py - b.y0) / (b.y1 - b.y0) }, mejor.p.d); }
+  return { f: mejor.f, zona: mejor.zona, parte: mejor.parte, r: { d: mejor.p.d }, rayo: rayoVisto(mejor.f, mejor.zona, mejor.parte) };
 }
-const ALTO_ZONA = { cabeza: 1.62, cuerpo: 1.2, pierna: 0.5 };
+const AYUDA = 0.07; // m de margen alrededor del cuerpo: la imagen siempre llega un poco después que la persona
+/** Dónde pega un punto de la pantalla en esa persona: con el cuerpo por partes si se tiene; si no, por la caja. */
+function dondeDio(c, px, py) {
+  const enCaja = zonaEnCaja(c.b, px, py);
+  if (!c.q) return enCaja ? { zona: enCaja, parte: '', ancla: null } : null;
+  const k = K.parteEn(c.q, px, py, AYUDA);
+  if (k) return { zona: K.zonaDe(k.parte), parte: k.parte, ancla: k.ancla };
+  // las piernas que el modelo no alcanzó a ver siguen valiendo por la caja
+  return enCaja === 'pierna' && !c.q.tramos.some((s) => s.parte.startsWith('pierna')) ? { zona: 'pierna', parte: '', ancla: null } : null;
+}
+const ALTO_ZONA = { cabeza: 1.62, cuerpo: 1.2, brazo: 1.2, pierna: 0.5 };
 /** Lo que recibe el herido: que lo vi en la mira (vi) y dónde le di. Lo demás es para versiones anteriores, que
  *  comprueban el tiro contra el puesto que creen tener. */
-function rayoVisto(f, zona) {
+function rayoVisto(f, zona, parte) {
   const yo = ganchos.v.yo, dx = f.ofx - yo.x, dz = f.ofz - yo.z, d = Math.max(0.5, Math.hypot(dx, dz));
-  return cu.ultimoRayo = { vi: 1, zn: zona, x: r2(yo.x), z: r2(yo.z), h: r2(altura()), a: r4(Math.atan2(dx, dz)), p: r4(Math.atan2(ALTO_ZONA[zona] - altura(), d)), tol: 0.15 };
+  return cu.ultimoRayo = { vi: 1, zn: zona === 'brazo' ? 'cuerpo' : zona, pa: parte || undefined, x: r2(yo.x), z: r2(yo.z), h: r2(altura()), a: r4(Math.atan2(dx, dz)), p: r4(Math.atan2(ALTO_ZONA[zona] - altura(), d)), tol: 0.15 };
 }
 
 function disparoAR(px, py) {
@@ -506,13 +549,16 @@ const r4 = (x) => Math.round(x * 10000) / 10000;
 export function puedeRecibir() { revisarTope(); return cu.activo && cu.empezo && cu.sinc && cu.enLugar && !cu.fuera; }
 
 /**
- * El herido confirma: devuelve la zona ('cabeza'|'cuerpo'|'pierna') o '' si no cuadra. f: quién disparó.
+ * El herido confirma: devuelve la zona ('cabeza'|'cuerpo'|'brazo'|'pierna') o '' si no cuadra. f: quién disparó.
  * Si me vio en la mira (vi), vale. Un rayo solo se puede comparar con mi historial si los dos sabemos dónde estamos (AR):
  * el de una versión anterior con giroscopio apuntaba a un puesto fijo donde quizá no hay nadie, y no cuenta.
  */
 export function confirmar(rayoRemoto, f) {
   if (!rayoRemoto || !puedeRecibir()) return '';
-  if (rayoRemoto.vi === 1) return ['cabeza', 'cuerpo', 'pierna'].includes(rayoRemoto.zn) ? rayoRemoto.zn : '';
+  if (rayoRemoto.vi === 1) { // pa: la parte del cuerpo; una versión anterior no conoce los brazos y los cuenta como cuerpo
+    if (K && K.PARTES.includes(rayoRemoto.pa)) return K.zonaDe(rayoRemoto.pa);
+    return ['cabeza', 'cuerpo', 'pierna'].includes(rayoRemoto.zn) ? rayoRemoto.zn : '';
+  }
   if (cu.fuente !== 'ar' || (f && f.fuente !== 'ar')) return '';
   const ry = {
     x: +rayoRemoto.x, z: +rayoRemoto.z, h: +rayoRemoto.h, a: +rayoRemoto.a, p: +rayoRemoto.p, tol: +rayoRemoto.tol,
@@ -544,11 +590,12 @@ export function dibujar(ctx) {
 function dibujarVista(ctx) {
   const conNombre = cu.sinc || entreDos(); // entre más de dos, antes de sincronizar no se sabe quién es quién
   for (const c of enPantalla()) {
-    const f = c.f, b = c.b, amigo = f && ganchos.mismoEquipo(f.id), sirve = f && f.vivo;
-    const enMira = !!zonaEnCaja(b, cam.cx, cam.cy);
+    const f = c.f, b = c.b, amigo = f && ganchos.mismoEquipo(f.id), sirve = f && f.vivo, k = dondeDio(c, cam.cx, cam.cy), enMira = !!k && !!f;
+    const color = f && conNombre ? ganchos.colorDe(f.id) : 'rgba(255,255,255,.7)', conArmadura = Armadura && f && !amigo;
     ctx.save();
-    ctx.globalAlpha = f && !sirve ? 0.4 : 1;
-    esquinas(ctx, b, enMira && !amigo, f && conNombre ? ganchos.colorDe(f.id) : 'rgba(255,255,255,.7)');
+    ctx.globalAlpha = !f ? 0.35 : !sirve ? 0.4 : 1; // sin jugador: alguien que pasa por ahí y no juega
+    if (conArmadura) { try { Armadura.dibujar(ctx, f, c.q, { b, color, parte: enMira ? k.parte : '', nombre: conNombre }); } catch (e) { console.error(e); Armadura = null; } }
+    esquinas(ctx, b, enMira && !amigo, color);
     if (f && conNombre) {
       if (!b.abajo) marcaPiso(ctx, (b.x0 + b.x1) / 2, b.y1, Math.max(14, (b.x1 - b.x0) * 0.5), f);
       letrero(ctx, (b.x0 + b.x1) / 2, Math.max(cam.H * 0.12, b.y0 - 12), f, b.alto / 1.7);
@@ -625,19 +672,50 @@ function mirarPersonas() {
   const o = { W, H: Hp, focal: Math.max(W, Hp) / 2 / Math.tan(FOV_BASE / 2) * ps.lente, yaw: wrap(ps.yaw + ganchos.v.yo.off - ps.off), pitch: ps.pitch, roll: ps.roll };
   const yo = ganchos.v.yo, gente = [];
   for (const f of coop.jugadores.values()) if (f.conectado) gente.push({ id: f.id, a: f.ofx === undefined ? 0 : Math.atan2(f.ofx - yo.x, f.ofz - yo.z) });
-  vista.lista = asignarPersonas(Det.cajasPantalla(W, Hp).map((c) => personaDeCaja(c, o)), gente, vista.pistas, Det.det.tImg);
+  vista.lista = asignarPersonas(Det.cajasPantalla(W, Hp).map((c) => personaDeCaja(c, o)), gente, vista.pistas, Det.det.tImg, diceSuCelular);
   if (vista.lista.length) cu.vistoT = performance.now();
+  if (vista.lista.length === 1 && vista.lista[0].id) { const w = testigos.get(vista.lista[0].id); if (w) K.ajustarTestigo(w, vista.lista[0].p.a, performance.now()); }
+  ponerCuerpo(o);
+}
+/** Los puntos del cuerpo, si esta imagen los trajo, a la persona que les corresponde. */
+function ponerCuerpo(o) {
+  if (!K || Det.cuerpo.tImg !== Det.det.tImg) return;
+  const pts = Det.cuerpoPantalla(cam.W, cam.H); if (!pts) return;
+  const q = K.cuerpoAAngulos(pts, o), a = (q[11].a + q[12].a) / 2;
+  let mejor = null;
+  for (const { p } of vista.lista) { const d = Math.abs(wrap(a - p.a)); if (d < Math.max(0.06, p.an * 0.75) && (!mejor || d < mejor.d)) mejor = { d, p }; }
+  if (!mejor) return;
+  const p = mejor.p, dt = (Det.det.tImg - (p.cuerpoT || 0)) / 1000;
+  p.cuerpo = K.suavizar(dt < 0.7 ? p.cuerpo : null, q, (p.va || 0) * dt); p.cuerpoT = Det.det.tImg;
+}
+/** A quién mirarle el cuerpo: la persona más cerca de la mira. De 0 a 1 en la imagen que se ve (sin el zoom del juego). */
+function objetivo() {
+  if (!ganchos || !vista.lista.length) return null;
+  const ps = poseCamara(), W = cam.W, Hp = cam.H, focal = Math.max(W, Hp) / 2 / Math.tan(FOV_BASE / 2) * ps.lente, ahora = performance.now();
+  let mejor = null;
+  for (const { id, p } of vista.lista) {
+    if (!id || ahora - p.t > 900) continue;
+    const da = wrap(p.a + (p.va || 0) * Math.min(0.45, (ahora - p.t) / 1000) - ps.yaw), de = ps.pitch - p.e;
+    if (Math.abs(da) > 1 || Math.abs(de) > 1.2) continue;
+    if (!mejor || Math.abs(da) < Math.abs(mejor.da)) mejor = { da, de, p };
+  }
+  if (!mejor) return null;
+  const x = Math.tan(mejor.da) * focal, y = Math.tan(mejor.de) * focal, cr = Math.cos(ps.roll), sr = Math.sin(ps.roll);
+  const cx = (x * cr - y * sr) / W + 0.5, cy = (x * sr + y * cr) / Hp + 0.5, mw = mejor.p.an * focal / W / 2, mh = mejor.p.al * focal / Hp / 2;
+  return { x0: cx - mw, x1: cx + mw, y0: cy - mh, y1: cy + mh };
 }
 
-/** Personas a la vista ahora mismo: [{ f (jugador o null), p, b (caja en la pantalla de este cuadro) }]. */
+/** Personas a la vista ahora mismo: [{ f (jugador o null), p, b (caja en la pantalla de este cuadro), q (partes del cuerpo o null) }]. */
 export function enPantalla() {
   const r = [];
   if (cu.fuente === 'ar' || !ganchos) return r;
   const ahora = performance.now(), yaw = wrap(aim.yaw + ganchos.v.yo.off), vale = Det.vigencia();
   for (const { id, p } of vista.lista) {
     if (ahora - p.t > vale) continue;
-    const b = cajaDePersona(p, { cx: cam.cx, cy: cam.cy, focal: cam.focal, yaw, pitch: aim.pitch, edad: (ahora - p.t) / 1000 });
-    if (b) r.push({ f: id ? coop.jugadores.get(id) || null : null, p, b });
+    const o = { cx: cam.cx, cy: cam.cy, focal: cam.focal, yaw, pitch: aim.pitch, edad: (ahora - p.t) / 1000 }, b = cajaDePersona(p, o);
+    if (!b) continue;
+    const ec = ahora - p.cuerpoT, pts = p.cuerpo && ec < Math.max(VALE_CUERPO_MS, vale) ? K.cuerpoAPantalla(p.cuerpo, o, (p.va || 0) * Math.min(0.45, ec / 1000)) : null;
+    r.push({ f: id ? coop.jugadores.get(id) || null : null, p, b, q: pts ? K.partesDe(pts, b.arriba && b.abajo ? 0 : b.alto) : null });
   }
   return r;
 }
@@ -681,7 +759,11 @@ function vigilarVista() {
   if (!vista.listoT) vista.listoT = ahora;
   if (typeof document !== 'undefined' && document.hidden) { vista.listoT = ahora; return; }
   if (d.n >= 5 && d.msProm > LENTO_MS) { ponerVe('no', 'lento'); return; }
-  if (d.t && ahora - d.t < SIN_RESULTADO_MS) { ponerVe('si'); return; }
+  if (d.t && ahora - d.t < SIN_RESULTADO_MS) {
+    ponerVe('si');
+    if (Det.cuerpo.estado === 'no' && settings.calidad !== 'ahorro' && Det.convieneCuerpo()) Det.activarCuerpo({ objetivo }).catch(() => {});
+    return;
+  }
   if (ahora - vista.listoT > SIN_RESULTADO_MS && (!d.t || ahora - d.t > SIN_RESULTADO_MS)) {
     Det.desactivar(); // cargado pero sin resultados: se vuelve a empezar una vez y, si sigue igual, se dice
     if (vista.reinicios++ < 1) ponerVe('cargando'); else { d.estado = 'error'; ponerVe('no', 'motor'); }

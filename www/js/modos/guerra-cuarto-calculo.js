@@ -149,9 +149,11 @@ export function zonaEnCaja(b, px, py) {
  * Quién es quién. gente: [{ id, a (rumbo esperado, para quien aún no se ha visto) }]; pistas: Map id -> persona con
  * { va, t }. Entre dos solo hay un rival posible: cualquier persona de la imagen es él. Entre más, a cada persona le
  * toca el jugador que venía más cerca de ahí; empieza por su lugar y de ahí en adelante lo sigue.
- * Devuelve [{ id, p }] con la principal de cada jugador en pistas.
+ * dice(id, personas, varios): lo que cuenta el celular de ese jugador (cuerpo-calculo.js), por persona. Entre dos, quienEs:
+ * 1 es él, -1 pasa por ahí sin jugar, 0 no se sabe. Entre más, desvio: cuánto se aparta de lo que él ve (null: no dice).
+ * Devuelve [{ id, p }] con la principal de cada jugador en pistas; id '' = nadie de la partida.
  */
-export function asignarPersonas(personas, gente, pistas, ahora) {
+export function asignarPersonas(personas, gente, pistas, ahora, dice) {
   const r = [];
   if (!gente.length) return personas.map((p) => ({ id: '', p }));
   const espera = (g) => {
@@ -164,16 +166,22 @@ export function asignarPersonas(personas, gente, pistas, ahora) {
     if (q && dt > 0.02 && dt * 1000 < RECUERDO_MS) p.va = (q.va || 0) * 0.5 + Math.max(-GIRO_MAX, Math.min(GIRO_MAX, wrap(p.a - q.a) / dt)) * 0.5;
     else p.va = 0;
     p.t = ahora;
+    if (q && q.cuerpo && !p.cuerpo) { p.cuerpo = q.cuerpo; p.cuerpoT = q.cuerpoT; } // el cuerpo por partes llega cada tanto
     pistas.set(g.id, p);
   };
   if (gente.length === 1) {
     const g = gente[0], q = pistas.get(g.id), hay = q && ahora - q.t < RECUERDO_MS, donde = espera(g);
-    const orden = personas.slice().sort((x, y) => (hay ? Math.abs(wrap(x.a - donde)) - Math.abs(wrap(y.a - donde)) : y.an * y.al - x.an * x.al));
-    orden.forEach((p, i) => { if (!i) poner(g, p); else { p.va = 0; p.t = ahora; } r.push({ id: g.id, p }); });
+    const s = dice ? dice(g.id, personas) : null, voto = new Map(personas.map((p, i) => [p, s ? s[i] : 0]));
+    const orden = personas.slice().sort((x, y) => voto.get(y) - voto.get(x) || (hay ? Math.abs(wrap(x.a - donde)) - Math.abs(wrap(y.a - donde)) : y.an * y.al - x.an * x.al));
+    orden.forEach((p, i) => { if (!i) poner(g, p); else { p.va = 0; p.t = ahora; } r.push({ id: voto.get(p) < 0 ? '' : g.id, p }); });
     return r;
   }
-  const pares = [];
-  for (const g of gente) { const a = espera(g); for (const p of personas) pares.push([Math.abs(wrap(p.a - a)), g, p]); }
+  // entre más: de dónde venía cada uno, y lo que dice su celular. Una pista vieja pesa poco: pudo irse a cualquier lado.
+  const pares = [], cuentan = gente.map((g) => (dice ? dice(g.id, personas, true) : null)), hay = cuentan.some((s) => s && s.some((x) => x !== null));
+  gente.forEach((g, j) => {
+    const a = espera(g), q = pistas.get(g.id), s = cuentan[j], ancho = 0.15 + 0.5 * Math.min(4, q ? (ahora - q.t) / 1000 : 4);
+    personas.forEach((p, i) => { const e = Math.abs(wrap(p.a - a)); pares.push([hay ? Math.min(3, e / ancho) + (s && s[i] !== null ? Math.min(4, s[i]) : 2) : e, g, p]); });
+  });
   pares.sort((x, y) => x[0] - y[0]);
   const ya = new Set();
   for (const [, g, p] of pares) {

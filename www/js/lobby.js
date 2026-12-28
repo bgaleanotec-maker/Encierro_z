@@ -280,7 +280,7 @@ function adorno(p) { try { return adornos.jugador ? adornos.jugador(p) : ''; } c
 export function pintarSala() {
   if (!Co.coop.s) return;
   if (Co.coop.modo !== 'zonas') { traerEscena(); adelantar(() => !!Co.coop.s && Co.coop.modo !== 'zonas' && !Co.coop.enPartida); } // la presentación y el final, mientras llega el otro
-  if (Co.coop.modo === 'cuarto') Det.precargar(); // lo que reconoce al rival (~7 MB): que ya esté al empezar
+  if (Co.coop.modo === 'cuarto') Det.precargar(); // lo que reconoce al rival (~12 MB): que ya esté al empezar
   crearSala();
   const c = Co.coop, l = Co.lista();
   let h = '', opciones = '';

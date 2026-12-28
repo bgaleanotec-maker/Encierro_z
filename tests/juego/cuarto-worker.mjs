@@ -1,6 +1,7 @@
 // Una "página" del juego en un hilo, para la prueba de Guerra en el mismo cuarto (tests/juego/v2-guerra-cuarto.mjs).
 import { parentPort, workerData } from 'node:worker_threads';
 import { instalar, el, errores } from './dom.mjs';
+import { CUERPO } from './figura-cuerpo.mjs';
 
 const W = workerData.W || 720, H = workerData.H || 1280;
 instalar({ W, H, url: workerData.url, storage: { 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true }) } });
@@ -49,11 +50,21 @@ function imagen() {
   }
   return r;
 }
+/** Lo que daría el modelo de postura en ese recorte de la imagen: la persona que queda más al centro, o nada. */
+let analizados = 0;
+function puntosDe(rec) {
+  if (cuarto.ciego || cuarto.sinPuntos) return null;
+  const f = 640 / Math.tan(35 * Math.PI / 180), cx = rec.x + rec.lado / 2; let mejor = null;
+  for (const id in cuarto.gente) { const q = haciaReal(id, 0), da = wrap(q.a - aim.yaw); if (Math.abs(da) > 1) continue; const x = W / 2 + f * Math.tan(da), d = Math.abs(x - cx); if (d < rec.lado / 2 && (!mejor || d < mejor.d)) mejor = { d, x, m: q.d }; }
+  if (!mejor) return null;
+  analizados++; if (cuarto.chueco) mejor.m *= 4;
+  return CUERPO.flatMap((p) => [(mejor.x + p.x * f / mejor.m - rec.x) / rec.lado, (H / 2 + f * Math.tan(aim.pitch - Math.atan2(p.y - 1.35, mejor.m)) - rec.y) / rec.lado, p.v]);
+}
 function abrirCamara(gente, yo) {
   if (yo) Object.assign(cuarto.yo, yo);
   Object.assign(cuarto.gente, gente);
   camara.activa = true; camara.pidiendo = false;
-  Det.ponerFabrica(() => ({ detectar: async () => imagen() }));
+  Det.ponerFabrica(() => (cuarto.conCuerpo ? { detectar: async (img, ms, rec) => ({ cajas: imagen(), puntos: rec ? puntosDe(rec) : null, msC: cuarto.msC || 20, msD: 20 }), cuerpo: () => true } : { detectar: async () => imagen() }));
 }
 
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -112,7 +123,7 @@ function estado() {
     vidas: Cb.C.vidas, yo: { vivo: Vs.v.yo.vivo, eliminado: !!Vs.v.yo.eliminado, x: Vs.v.yo.x, z: Vs.v.yo.z, muertes: Vs.v.yo.muertes, frags: Vs.v.yo.frags },
     cu: { ve: cu.ve, razon: cu.razon, pideLejos: cu.pideLejos, panel: Cu.panel(), fase: cu.fase, sinc: cu.sinc, enLugar: cu.enLugar, empezo: cu.empezo, fuente: cu.fuente, lugar: cu.lugar, ventana: cu.ventanaFin > performance.now(), enviadas: cu.enviadas, sincIds: [...cu.sincIds], combate: Cu.enCombate() },
     sala: c.s ? Lobby.estadoSala() : null, qr: Lobby.qrSala(), enlace: Co.enlace(), resumen: c.s ? Lobby.resumenModo(c) : '',
-    otros, tiros, ps: psDe, ultimoRayo: cu.ultimoRayo, marcos: G.estado === 'juego' && Vs.v.cuarto ? Cu.enPantalla().map((c) => ({ id: c.f && c.f.id, x: Math.round((c.b.x0 + c.b.x1) / 2), y0: Math.round(c.b.y0), y1: Math.round(c.b.y1) })) : [], det: { estado: Det.det.estado, cajas: Det.det.cajas.length },
+    otros, tiros, ps: psDe, ultimoRayo: cu.ultimoRayo, cuerpo: { estado: Det.cuerpo.estado, analizados }, zona: Vs.v.ultimaZona, marcos: G.estado === 'juego' && Vs.v.cuarto ? Cu.enPantalla().map((c) => ({ id: c.f && c.f.id, partes: !!c.q, x: Math.round((c.b.x0 + c.b.x1) / 2), y0: Math.round(c.b.y0), y1: Math.round(c.b.y1) })) : [], det: { estado: Det.det.estado, cajas: Det.det.cajas.length },
     vs: { terminado: Vs.v.terminado, razon: Vs.v.razon }, feed: Hd.feedTextos(), arcos: contarArcos(),
     pantallaSala: !el('pSala').hidden, pantallaNombre: !el('pNombre').hidden, salaCodigo: el('salaCodigo').textContent,
     finTitulo: el('finTitulo').textContent, banner: el('bannerTitulo').textContent,
@@ -161,7 +172,7 @@ parentPort.on('message', async (m) => {
         r = { apunte: a, ...estado() }; break;
       }
       case 'camara': // prende la cámara simulada: dónde está cada persona de verdad
-        abrirCamara(m.gente || {}, m.yo); Object.assign(cuarto, m.op || {}); if (m.reintentar) Cu.reintentarVista(); await espera(m.ms || 0);
+        Object.assign(cuarto, m.op || {}); abrirCamara(m.gente || {}, m.yo); if (m.reintentar) Cu.reintentarVista(); await espera(m.ms || 0);
         r = estado(); break;
       case 'mirar': { // gira el celular hacia la persona real (o a un lado: grados)
         const q = haciaReal(m.a, m.alto == null ? 1.1 : m.alto, m.lateral); aim.dragYaw = wrap(aim.dragYaw + wrap(q.a + (m.extra || 0) * Math.PI / 180 - aim.yaw)); aim.dragPitch = q.p + (m.arriba || 0) * Math.PI / 180;
