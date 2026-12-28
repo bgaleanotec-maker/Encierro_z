@@ -44,7 +44,7 @@ export function impacto(av, px, py) {
 // vez (cada uno con sus datos en av.o3); pintar(ctx, av) copia uno y dice si pudo; boca(av): punta del rifle en pantalla.
 const PISO = { T: { ancho: 0.55 }, wx: 0, wz: 0, a: 0 };
 // foto(ctx, av): lo que sale sin 3D (guerra/foto-rival.js); devuelve la boca del rifle, o null si no pudo.
-export const capaAvatar = { cuadro: null, pintar: null, boca: null, foto: null, n: 0 }; // n: cuántos se ven
+export const capaAvatar = { cuadro: null, pintar: null, boca: null, punto: null, foto: null, n: 0 }; // n: cuántos se ven
 /** Antes de dibujar los avatares de un cuadro. */
 export function preparar(ctx, lista) {
   capaAvatar.n = lista.length;

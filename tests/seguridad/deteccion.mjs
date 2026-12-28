@@ -11,7 +11,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) proce
 const R = new URL('../../', import.meta.url), D = new URL('www/vendor/deteccion/', R);
 const script = readFileSync(new URL('scripts/deteccion.mjs', R), 'utf8'), personas = readFileSync(new URL('www/js/deteccion/personas.js', R), 'utf8');
 const archivos = [...script.matchAll(/'([\w.]+)': '([0-9a-f]{64})'/g)];
-ok(archivos.length === 4, 'hay cuatro archivos verificados');
+ok(archivos.length === 5, 'hay cinco archivos verificados');
 for (const [, n, h] of archivos) {
   const b = readFileSync(new URL(n, D));
   ok(createHash('sha256').update(b).digest('hex') === h, `${n} es el verificado`);

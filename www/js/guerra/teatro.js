@@ -12,6 +12,7 @@ import * as Rival from './foto-rival.js';
 import { salidaAmbiente } from '../audio.js';
 import { vibrar } from '../settings.js';
 import { PRESENTA, CUENTA } from '../modos/duelo.js';
+import * as Vital from './vital.js';
 import * as Rango from '../modos/rango.js';
 const { insignia, nombreRango } = Rango;
 export { Rango };
@@ -23,7 +24,7 @@ const suave = (x) => { x = lim(x); return x * x * (3 - 2 * x); };
 const golpe = (x) => { const k = 1 - lim(x); return 1 - k * k * k * k; }; // llega rápido y frena
 const quieto = () => { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
 
-const S = { fase: '', s: 0, info: null, av: [], yaw: 0, baja: null, ultima: 0, cierre: null, ganador: null, dicho: -1, sinMover: false };
+const S = { fase: '', s: 0, info: null, av: [], yaw: 0, baja: null, ultima: 0, cierre: null, ganador: null, dicho: -1, sinMover: false, toque: null };
 /** Para pruebas y para las imágenes de muestra. */
 export const estado = S;
 
@@ -44,6 +45,9 @@ const SON = {
   cierra(a) { a.tono(0, 0.05, 'square', 300, 180, 0.12); a.tono(0.05, 0.28, 'sine', 170, 62, 0.6); a.tono(0.05, 0.16, 'triangle', 1320, 1760, 0.1); },
   cabeza(a) { SON.cierra(a); a.tono(0.05, 0.5, 'sine', 2093, 2080, 0.09); a.tono(0.05, 0.36, 'sine', 3140, 3120, 0.05); },
   racha(a) { a.tono(0.14, 0.16, 'triangle', 660, 660, 0.12); a.tono(0.26, 0.3, 'triangle', 990, 990, 0.12); },
+  bala(a) { a.soplo(0, 0.6, 2600, 700, 1.4, 0.28); a.tono(0, 0.62, 'sine', 180, 60, 0.35); a.tono(0.62, 0.3, 'sine', 58, 52, 0.5); },
+  impacto(a) { a.tono(0, 0.9, 'sine', 84, 26, 1); a.soplo(0, 0.10, 5200, 1800, 0.9, 0.7); [2210, 3120, 4370].forEach((f, i) => a.tono(0.02 + i * 0.05, 0.7, 'sine', f, f * 0.97, 0.07)); a.soplo(0.12, 0.9, 3400, 900, 2.2, 0.16); },
+  remate(a) { a.soplo(0, 0.62, 240, 2600, 0.8, 0.4, true); a.tono(0.62, 1.2, 'sine', 66, 24, 1); a.soplo(0.62, 0.8, 1600, 5200, 0.7, 0.3); },
   final(a) { a.soplo(0, 0.7, 300, 2400, 0.8, 0.35, true); a.tono(0.1, 1.4, 'sine', 70, 28, 0.9); },
   gana(a) { [[0, 294], [0.14, 370], [0.28, 440], [0.46, 587]].forEach(([e, f]) => { a.tono(e, 0.5, 'triangle', f, f, 0.16); a.tono(e, 0.5, 'sawtooth', f / 2, f / 2, 0.05); }); a.tono(0.46, 1.1, 'sine', 73, 73, 0.4); },
   pierde(a) { [[0, 220], [0.22, 196], [0.44, 147]].forEach(([e, f]) => a.tono(e, 0.6, 'triangle', f, f * 0.98, 0.14)); },
@@ -59,6 +63,7 @@ function figura(j, a, d, rel, extra) {
 }
 /** Las figuras de la escena de este momento, ya ubicadas (versus.js las pinta con sus rivales de siempre), o null. */
 export function elenco(tiempo) {
+  if (S.fase === 'vital') return Vital.figura(tiempo);
   if (S.fase !== 'presenta' && S.fase !== 'ganador') return null;
   for (const f of S.av) { f.o3.t = tiempo; maquetar(f, S.yaw + f.a, f.dist); }
   return S.av.slice().sort((p, q) => q.prof - p.prof);
@@ -116,22 +121,48 @@ export function faltan(s) {
 }
 /** Eliminé a alguien. o: { nombre, color, cabeza, d (m), arma, extra (texto de racha…), fuera } */
 export function baja(o) { S.baja = Object.assign({ s: 0 }, o); suena(o.cabeza ? 'cabeza' : 'cierra'); if (o.extra) suena('racha'); }
+/**
+ * El tiro que pegó en la cabeza o el torso y decidió la baja, en cámara lenta (vital.js). o: { victima: { id, color },
+ * parte: 'cabeza' | 'torso', final: ¿decide la partida?, arma, d (m), yaw, opaco: no dejar ver la cámara detrás }.
+ */
+export function vital(o) {
+  const cabeza = o.parte === 'cabeza', sub = [t(cabeza ? 'gt.cabeza' : 'gt.torso'), o.arma, o.d >= 1 ? t('gt.metros', { n: Math.round(o.d) }) : ''].filter(Boolean).join(' · ');
+  S.sinMover = quieto(); S.fase = 'vital'; S.baja = null; S.cierre = null;
+  Vital.empezar({ figura: figura(o.victima, 0, 9, 0), parte: o.parte, final: !!o.final, titulo: t('gt.vital'), sub, color: o.victima.color, yaw: o.yaw, opaco: o.opaco }, S.sinMover);
+  vibrar(o.final ? [30, 560, 90, 60, 160] : [30, 560, 90]);
+  escucharToque(true);
+}
+/** ¿Está corriendo? */
+export function enVital() { return S.fase === 'vital'; }
+/** Detrás de las figuras de la escena. */
+export function telon(c, W, H) { if (S.fase === 'vital') Vital.telon(c, W, H); }
+function acabarVital() { if (S.fase !== 'vital') return; S.fase = ''; Vital.terminar(); escucharToque(false); }
+export function saltarVital() { if (S.fase === 'vital') { Vital.saltar(); if (!Vital.estado.on) acabarVital(); } }
+let oyendo = false;
+function escucharToque(on) {
+  if (typeof window === 'undefined' || !window.addEventListener || on === oyendo) return; oyendo = on;
+  if (on) window.addEventListener('pointerdown', saltarVital, true); else if (window.removeEventListener) window.removeEventListener('pointerdown', saltarVital, true);
+}
+/** En pleno combate: le di en la cabeza o el torso. Un gesto muy corto alrededor de la mira; no frena nada. */
+export function toque(cabeza) { if (S.fase && S.fase !== 'ya') return; if (S.toque && S.toque.s < 0.5 && !(cabeza && !S.toque.cabeza)) return; S.toque = { s: 0, cabeza }; }
 /** Me queda una sola vida (o la partida entró en sus últimos segundos). */
 export function ultimaVida(si) { if (si && !S.ultima) S.ultima = 0.001; else if (!si) S.ultima = 0; }
 /** Cayó el que decidía. a: hacia dónde cayó (rumbo en el marco de la cámara) o null. */
-export function bajaFinal(a) { if (S.cierre) return; S.cierre = { s: 0, a }; suena('final'); vibrar([40, 60, 160]); }
+export function bajaFinal(a) { if (S.cierre || S.fase === 'vital') return; S.cierre = { s: 0, a }; suena('final'); vibrar([40, 60, 160]); }
 /** Escena del final. o: { ganador: { id, nombre, color }, caido: { … } | null, mio, empate } */
 export function final(o) {
+  acabarVital();
   S.fase = 'ganador'; S.s = 0; S.baja = null; S.ultima = 0; S.cierre = null; S.info = S.info || {}; S.ganador = o; S.yaw = o.yaw; S.sinMover = quieto();
   S.av = o.ganador ? [figura(o.ganador, 0, 2.35, 0.12)] : [];
   if (o.caido) S.av.push(figura(o.caido, 0.17, 3.5, 0.9, { muerto: true, tm: 0.6, lado: 1 }));
   suena(o.empate ? 'final' : o.mio ? 'gana' : 'pierde');
 }
-export function terminar() { S.fase = ''; S.av = []; S.baja = null; S.ultima = 0; S.cierre = null; S.ganador = null; }
+export function terminar() { acabarVital(); S.toque = null; S.fase = ''; S.av = []; S.baja = null; S.ultima = 0; S.cierre = null; S.ganador = null; }
 
 /** Cámara de la escena, o null si manda el jugador: { yaw, pitch, fov, sola }. sola: sin arma ni mira en la mano. */
 const C = { yaw: 0, pitch: 0, fov: 1, sola: true };
 export function camara(fov, yaw, pitch, W, H) {
+  if (S.fase === 'vital') return Vital.camara(fov, W, H);
   if (S.fase === 'presenta' || S.fase === 'ganador') {
     const g = S.fase === 'ganador', k = S.sinMover ? 1 : golpe(S.s / (g ? 1.6 : PRESENTA)), focal = (Math.max(W, H) / 2) / Math.tan(fov / 2);
     // el pecho del soldado queda a la altura que deja libre el panel o los nombres
@@ -236,6 +267,10 @@ function dibujarYa(c, W, H) {
   c.save(); c.globalAlpha = o; if (!S.sinMover) cerco(c, W / 2, H / 2, u * (0.14 + 1.1 * golpe(S.s / 0.7)), 0.5, 0, u * 0.02 * o, AMBAR);
   c.translate(W / 2, H * 0.5 - u * 0.52); c.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k); rotulo(c, t('gt.ya').toUpperCase(), 0, 0, u * 0.19, W * 0.92, AMBAR); c.restore();
 }
+function dibujarToque(c, W, H, dt) {
+  const q = S.toque; q.s += dt; const k = q.s / 0.24; if (k >= 1) { if (q.s > 0.5) S.toque = null; return; }
+  const u = Math.min(W, H); c.save(); c.globalAlpha = 0.9 * (1 - k); cerco(c, W / 2, H / 2, u * (S.sinMover ? 0.12 : 0.19 - 0.07 * golpe(k)), 0.7 * (1 - k), 0, u * 0.009, q.cabeza ? AMBAR : HUESO); c.restore();
+}
 const DURA_BAJA = 1.55;
 function dibujarBaja(c, W, H, dt) {
   const b = S.baja; b.s += dt; if (b.s > DURA_BAJA) { S.baja = null; return; }
@@ -275,13 +310,15 @@ function dibujarGanador(c, W, H, dt) {
 export function encima(c, dt, W, H) {
   c.save();
   if (S.fase === 'presenta') dibujarPresenta(c, W, H);
+  else if (S.fase === 'vital') { Vital.encima(c, W, H, cerco, suena); Vital.paso(dt); if (!Vital.estado.on) acabarVital(); }
   else {
     if (S.fase === 'cuenta') dibujarCuenta(c, W, H);
     else if (S.fase === 'ya') { S.s += dt; dibujarYa(c, W, H); }
     else if (S.fase === 'ganador') { S.s += dt; dibujarGanador(c, W, H, dt); }
+    if (S.toque) dibujarToque(c, W, H, dt);
     if (S.fase !== 'ganador') { if (S.ultima && !S.cierre) dibujarUltima(c, W, H, dt); if (S.baja) dibujarBaja(c, W, H, dt); if (S.cierre) dibujarCierre(c, W, H, dt); }
   }
   c.restore();
 }
 /** ¿Se esconden los botones y barras del juego? */
-export function sinHud() { return S.fase === 'presenta' || S.fase === 'ganador'; }
+export function sinHud() { return S.fase === 'presenta' || S.fase === 'ganador' || S.fase === 'vital'; }

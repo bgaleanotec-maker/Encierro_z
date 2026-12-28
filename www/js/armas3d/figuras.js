@@ -58,9 +58,9 @@ export function lista(tipo) { return !!tipos[tipo]; }
 export function prender() {
   Visor.reservar(LADO);
   Object.assign(capaZombi, { cuadro: (l, k) => cuadro('zombi', l, k), pintar: (c, e) => pintar('zombi', c, e) });
-  Object.assign(capaAvatar, { cuadro: (l, k) => cuadro('soldado', l, k), pintar: (c, e) => pintar('soldado', c, e), boca });
+  Object.assign(capaAvatar, { cuadro: (l, k) => cuadro('soldado', l, k), pintar: (c, e) => pintar('soldado', c, e), boca, punto: (e, hueso, x, y, z) => punto('soldado', e, hueso, x, y, z) });
 }
-export function apagar() { capaZombi.cuadro = capaZombi.pintar = capaAvatar.cuadro = capaAvatar.pintar = null; Visor.reservar(0); }
+export function apagar() { capaZombi.cuadro = capaZombi.pintar = capaAvatar.cuadro = capaAvatar.pintar = capaAvatar.punto = null; Visor.reservar(0); }
 /** Menos figuras a la vez cuando el celular va justo (0 = todas las de siempre). */
 export function limitar(n) { tope = n; }
 export function maximo() { return I && I.ligera ? TOPE_LIGERA : TOPE; }
