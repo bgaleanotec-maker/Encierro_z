@@ -63,6 +63,7 @@ self.onmessage = async (ev) => {
     if (m.rec) {
       const t1 = performance.now();
       try {
+        if (m.olvida && postura) postura.detectForVideo(new ImageData(256, 256), reloj += 40); // nada a la vista: suelta lo que venía siguiendo mal
         const q = postura && postura.detectForVideo(m.rec, reloj += 40), l = q && q.landmarks && q.landmarks[0];
         if (l) { puntos = new Float32Array(99); l.forEach((p, i) => { puntos[i * 3] = p.x; puntos[i * 3 + 1] = p.y; puntos[i * 3 + 2] = p.visibility == null ? 1 : p.visibility; }); }
       } catch (e) { falloC = String(e && e.message || e).slice(0, 160); }

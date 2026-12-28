@@ -57,7 +57,7 @@ function puntosDe(rec) {
   const f = 640 / Math.tan(35 * Math.PI / 180), cx = rec.x + rec.lado / 2; let mejor = null;
   for (const id in cuarto.gente) { const q = haciaReal(id, 0), da = wrap(q.a - aim.yaw); if (Math.abs(da) > 1) continue; const x = W / 2 + f * Math.tan(da), d = Math.abs(x - cx); if (d < rec.lado / 2 && (!mejor || d < mejor.d)) mejor = { d, x, m: q.d }; }
   if (!mejor) return null;
-  analizados++;
+  analizados++; if (cuarto.chueco) mejor.m *= 4;
   return CUERPO.flatMap((p) => [(mejor.x + p.x * f / mejor.m - rec.x) / rec.lado, (H / 2 + f * Math.tan(aim.pitch - Math.atan2(p.y - 1.35, mejor.m)) - rec.y) / rec.lado, p.v]);
 }
 function abrirCamara(gente, yo) {

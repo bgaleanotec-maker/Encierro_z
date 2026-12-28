@@ -60,6 +60,8 @@ se ve). Son 33 puntos de postura de **BlazePose Lite**, en el mismo hilo y con e
   siete rivales y ve mejor a quien está lejos. Los demás siguen con su marco.
 - Es un extra: baja después de lo principal y no se espera. Si falla, si tarda más de 260 ms, o si el celular tiene 2 GB o menos,
   ahorro de datos o calidad baja, todo sigue con el marco de siempre. El ritmo baja solo a una de cada dos o tres imágenes.
+- Los puntos se comparan con el marco de la persona (`creible`): si no cuadran se botan, se olvida lo que venía siguiendo y vale el
+  marco. Pasa con casco y máscara (nuestro soldado 3D), y con dos personas muy pegadas a veces no encuentra ninguna.
 - Los autores dicen que sirve hasta unos 4 m y que no es para identificar a nadie. Más lejos se usa lo que alcance a ver.
 - Daño: cabeza ×1,8, torso ×1, brazo y pierna ×0,75. Un tiro al brazo lo hiere más veces (tiembla la mira). A una versión
   anterior el brazo le llega como cuerpo.

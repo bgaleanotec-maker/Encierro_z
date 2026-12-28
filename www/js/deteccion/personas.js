@@ -58,10 +58,11 @@ export const cuerpo = {
   estado: 'no',      // 'no' | 'cargando' | 'listo' | 'lento' | 'error'
   puntos: null,      // [{x, y, v}] x 33 en px de la imagen analizada (como det.cajas) | null
   tImg: 0, pose: null, // de qué imagen son
+  malos: 0,          // cuántos no cuadraron con la persona
   n: 0, ms: 0, msD: 0, // cuántos van, cuánto tarda este y cuánto las cajas (promedios)
   cada: 1,           // cada cuántas imágenes se mira (1 si el celular puede, hasta 3)
 };
-let buscar = null, salteo = 0, fallosC = 0, vacios = 0, turnoC = 0, bajandoC = null;
+let buscar = null, salteo = 0, malos = 0, fallosC = 0, vacios = 0, turnoC = 0, bajandoC = null;
 /** Un celular justo de memoria, con ahorro de datos o de batería juega con las cajas y no baja lo demás. */
 export function convieneCuerpo() {
   if (fabrica) return true;
@@ -82,7 +83,7 @@ export async function activarCuerpo(o) {
   buscar = (o && o.objetivo) || buscar;
   if (!motor || !motor.cuerpo || cuerpo.estado === 'listo' || cuerpo.estado === 'cargando' || cuerpo.estado === 'lento') return cuerpo.estado === 'listo';
   const mio = ++turnoC, m = motor;
-  cuerpo.estado = 'cargando'; cuerpo.n = 0; cuerpo.ms = cuerpo.msD = 0; cuerpo.cada = 1; salteo = fallosC = vacios = 0;
+  cuerpo.estado = 'cargando'; cuerpo.n = 0; cuerpo.ms = cuerpo.msD = 0; cuerpo.cada = 1; malos = salteo = fallosC = vacios = 0;
   const base = (o && o.base) || BASE;
   const ok = await precargarCuerpo(base) && mio === turnoC && motor === m && await m.cuerpo(base);
   if (mio !== turnoC) return false;
@@ -101,6 +102,16 @@ export function recorteDe(b, zona) {
   const lado = Math.round(Math.min(Math.max(w * 1.25, h * 1.22), Math.max(zona.w, zona.h) * 1.2));
   return { x: Math.round(zona.x + (b.x0 + b.x1) / 2 * zona.w - lado / 2), y: Math.round(zona.y + (b.y0 + b.y1) / 2 * zona.h - lado / 2), lado };
 }
+/** ¿Esos 33 puntos son de la persona de alguna caja? Hombros arriba, y de hombros a caderas lo que mide un torso. */
+export function creible(l, cajas, alto) {
+  if (!cajas.length) return true; // no hay con qué comparar
+  const x = (l[11].x + l[12].x) / 2, y = (l[11].y + l[12].y) / 2, conCadera = l[23].v > 0.5 && l[24].v > 0.5, tr = Math.hypot((l[23].x + l[24].x) / 2 - x, (l[23].y + l[24].y) / 2 - y);
+  return cajas.some((c) => {
+    const t = (y - c.y) / c.h, entera = c.y > alto * 0.01 && c.y + c.h < alto * 0.99; // cortada por el borde, no se sabe qué tanto falta
+    if (x < c.x - c.w * 0.15 || x > c.x + c.w * 1.15 || t < -0.05 || t > (entera ? 0.45 : 0.8)) return false;
+    return !conCadera || !entera || (tr > c.h * 0.13 && tr < c.h * 0.55);
+  });
+}
 function anotarCuerpo(r, rec, zona, k, tImg, pose) {
   if (r.falloC) { if (++fallosC >= 3) apagarCuerpo('error'); return; }
   fallosC = 0;
@@ -112,9 +123,11 @@ function anotarCuerpo(r, rec, zona, k, tImg, pose) {
     if (cuerpo.n > 7 && cuerpo.ms > CUERPO_LENTO) { apagarCuerpo('lento'); return; }
   }
   if (!r.puntos || r.puntos.length < 99) { if (++vacios > 3) cuerpo.puntos = null; return; }
-  vacios = 0;
   const l = [];
   for (let i = 0; i < 33; i++) l.push({ x: (rec.x + r.puntos[i * 3] * rec.lado - zona.x) * k, y: (rec.y + r.puntos[i * 3 + 1] * rec.lado - zona.y) * k, v: r.puntos[i * 3 + 2] });
+  // el modelo a veces ve un cuerpo donde no es (una pierna, un perchero): se compara con el marco de la persona
+  if (!creible(l, det.cajas, det.imgH)) { cuerpo.malos++; if (++malos > 4) { cuerpo.puntos = null; cuerpo.cada = 6; } return; }
+  vacios = malos = 0;
   cuerpo.puntos = l; cuerpo.tImg = tImg; cuerpo.pose = pose || null;
 }
 
@@ -236,7 +249,7 @@ async function tick() {
     // el cuerpo se mira más de cerca, en el mismo instante de la misma imagen
     if (cuerpo.estado === 'listo' && buscar && ++salteo >= cuerpo.cada) {
       const b = buscar(), zona = { x, y, w: sw, h: sh }; rec = b && recorteDe(b, zona);
-      if (rec) { salteo = 0; rec.zona = zona; try { rec.img = await createImageBitmap(video, rec.x, rec.y, rec.lado, rec.lado, { resizeWidth: LADO_CUERPO, resizeHeight: LADO_CUERPO, resizeQuality: 'low' }); } catch (e) { rec = null; } }
+      if (rec) { salteo = 0; rec.zona = zona; rec.olvida = malos > 0; try { rec.img = await createImageBitmap(video, rec.x, rec.y, rec.lado, rec.lado, { resizeWidth: LADO_CUERPO, resizeHeight: LADO_CUERPO, resizeQuality: 'low' }); } catch (e) { rec = null; } }
     }
     bmp = await pide;
     if (mio === turno) await analizar(bmp, w, h, sw, sh, pose, tImg, rec);
@@ -325,7 +338,7 @@ function motorWorker(base) {
         return new Promise((si, no) => {
           const id = ++n;
           pend.set(id, { si, no });
-          try { const van = [img, rec && rec.img].filter((x) => x && x.close); w.postMessage({ cmd: 'detectar', id, img, ms, rec: rec ? rec.img : null }, van); } catch (e) { pend.delete(id); no(e); }
+          try { const van = [img, rec && rec.img].filter((x) => x && x.close); w.postMessage({ cmd: 'detectar', id, img, ms, rec: rec ? rec.img : null, olvida: !!(rec && rec.olvida) }, van); } catch (e) { pend.delete(id); no(e); }
           setTimeout(() => { if (pend.has(id)) { pend.delete(id); no(new Error('lento')); } }, 4000);
         });
       },

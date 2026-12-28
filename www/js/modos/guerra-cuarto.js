@@ -25,7 +25,6 @@ import {
   ERROR_POS, derivaRumbo, errorCombinado, evaluarDisparo, confirmarImpacto, lugares, camino, desfaseGiro, marcoXR, corriendo,
   personaDeCaja, cajaDePersona, zonaEnCaja, asignarPersonas, CUERPO,
 } from './guerra-cuarto-calculo.js';
-import { cuerpoAAngulos, cuerpoAPantalla, suavizar, partesDe, parteEn, zonaDe, nuevoTestigo, oirTestigo, ajustarTestigo, desvio, quienEs, PARTES } from './cuerpo-calculo.js';
 
 export const VENTANA_SINC = 5;      // s para que todos toquen "Sincronizar"
 export const POSE_HZ = 10;
@@ -75,6 +74,7 @@ const vista = { n: -1, desde: 0, lista: [], pistas: new Map(), listoT: 0, reinic
 // el celular de cada rival, como testigo de cuál de las personas que veo es él (cuerpo-calculo.js)
 const testigos = new Map();
 const VALE_CUERPO_MS = 700;         // cuánto valen las partes del cuerpo de la última imagen que las trajo
+let K = null;                       // cuerpo-calculo.js: el cuerpo por partes y quién es quién. Llega aparte; mientras, vale el marco
 let Armadura = null;                // guerra/armadura.js: armadura e impactos sobre la persona (adorno: sin ella todo sigue)
 let ganchos = null;   // de versus.js: { v, enviarPose(), mismoEquipo(id), colorDe(id), relativo(f), iniciarCombate() }
 let timer = 0;
@@ -97,6 +97,7 @@ export function empezar(m, g) {
   cu.fuera = false; cu.corriendo = false; cu.bloqueoT = 0; cu.ultimoRayo = null; cu.sinPersonaT = 0;
   cu.razon = ''; cu.vistoT = 0; cu.verDesde = 0; cu.pideLejos = ''; cu.pedi = false;
   olvidarVista(); vista.reinicios = 0; vista.faltan = false; testigos.clear();
+  if (!K) import('./cuerpo-calculo.js').then((m) => { K = m; }, () => {});
   if (Armadura) Armadura.limpiar(); else import('../guerra/armadura.js').then((m) => { Armadura = m; m.limpiar(); }, () => {});
   cu.ve = 'cargando'; vigilarVista();
   ponerPosicion();
@@ -232,15 +233,15 @@ function leerVistos(vp) {
 }
 function testigoDe(f) {
   let w = testigos.get(f.id);
-  if (!w) { w = nuevoTestigo(entreDos() ? 0 : Math.PI); testigos.set(f.id, w); }
+  if (!w) { w = K.nuevoTestigo(entreDos() ? 0 : Math.PI); testigos.set(f.id, w); }
   return w;
 }
 /** Lo que dice el celular de ese jugador de las personas que veo. null: no se sabe (o los marcos aún no se fijan). */
 function diceSuCelular(id, personas, varios) {
   const f = coop.jugadores.get(id);
-  if (!cu.sinc || !f || !f.sincronizado || f.fuente === 'ar') return null;
+  if (!K || !cu.sinc || !f || !f.sincronizado || f.fuente === 'ar') return null;
   const w = testigoDe(f), ahora = performance.now();
-  return varios ? personas.map((p) => desvio(w, p, ahora)) : quienEs(w, personas, ahora);
+  return varios ? personas.map((p) => K.desvio(w, p, ahora)) : K.quienEs(w, personas, ahora);
 }
 /** Pose recibida de otro jugador (ya puso x, z, a, p en la ficha). */
 export function alPose(f, m) {
@@ -253,7 +254,7 @@ export function alPose(f, m) {
   f.ar = m.ar === 1;
   const ve = m.ve === undefined ? -1 : m.ve | 0; // -1: versión anterior, no lo dice
   if (f.ve !== ve) { f.ve = ve; if (cu.fase !== 'aviso' && cu.fase !== 'juego') pintar(); }
-  if (Array.isArray(m.vp) && cu.sinc && f.sincronizado) oirTestigo(testigoDe(f), leerVistos(m.vp), performance.now());
+  if (K && Array.isArray(m.vp) && cu.sinc && f.sincronizado) K.oirTestigo(testigoDe(f), leerVistos(m.vp), performance.now());
   if (!entreAR(f)) ponerDondeSeVe(f);
 }
 /** ¿Los dos con WebXR? Solo ahí hay una posición de verdad. */
@@ -511,8 +512,8 @@ const AYUDA = 0.07; // m de margen alrededor del cuerpo: la imagen siempre llega
 function dondeDio(c, px, py) {
   const enCaja = zonaEnCaja(c.b, px, py);
   if (!c.q) return enCaja ? { zona: enCaja, parte: '', ancla: null } : null;
-  const k = parteEn(c.q, px, py, AYUDA);
-  if (k) return { zona: zonaDe(k.parte), parte: k.parte, ancla: k.ancla };
+  const k = K.parteEn(c.q, px, py, AYUDA);
+  if (k) return { zona: K.zonaDe(k.parte), parte: k.parte, ancla: k.ancla };
   // las piernas que el modelo no alcanzó a ver siguen valiendo por la caja
   return enCaja === 'pierna' && !c.q.tramos.some((s) => s.parte.startsWith('pierna')) ? { zona: 'pierna', parte: '', ancla: null } : null;
 }
@@ -555,7 +556,7 @@ export function puedeRecibir() { revisarTope(); return cu.activo && cu.empezo &&
 export function confirmar(rayoRemoto, f) {
   if (!rayoRemoto || !puedeRecibir()) return '';
   if (rayoRemoto.vi === 1) { // pa: la parte del cuerpo; una versión anterior no conoce los brazos y los cuenta como cuerpo
-    if (PARTES.includes(rayoRemoto.pa)) return zonaDe(rayoRemoto.pa);
+    if (K && K.PARTES.includes(rayoRemoto.pa)) return K.zonaDe(rayoRemoto.pa);
     return ['cabeza', 'cuerpo', 'pierna'].includes(rayoRemoto.zn) ? rayoRemoto.zn : '';
   }
   if (cu.fuente !== 'ar' || (f && f.fuente !== 'ar')) return '';
@@ -673,19 +674,19 @@ function mirarPersonas() {
   for (const f of coop.jugadores.values()) if (f.conectado) gente.push({ id: f.id, a: f.ofx === undefined ? 0 : Math.atan2(f.ofx - yo.x, f.ofz - yo.z) });
   vista.lista = asignarPersonas(Det.cajasPantalla(W, Hp).map((c) => personaDeCaja(c, o)), gente, vista.pistas, Det.det.tImg, diceSuCelular);
   if (vista.lista.length) cu.vistoT = performance.now();
-  if (vista.lista.length === 1 && vista.lista[0].id) { const w = testigos.get(vista.lista[0].id); if (w) ajustarTestigo(w, vista.lista[0].p.a, performance.now()); }
+  if (vista.lista.length === 1 && vista.lista[0].id) { const w = testigos.get(vista.lista[0].id); if (w) K.ajustarTestigo(w, vista.lista[0].p.a, performance.now()); }
   ponerCuerpo(o);
 }
 /** Los puntos del cuerpo, si esta imagen los trajo, a la persona que les corresponde. */
 function ponerCuerpo(o) {
-  if (Det.cuerpo.tImg !== Det.det.tImg) return;
+  if (!K || Det.cuerpo.tImg !== Det.det.tImg) return;
   const pts = Det.cuerpoPantalla(cam.W, cam.H); if (!pts) return;
-  const q = cuerpoAAngulos(pts, o), a = (q[11].a + q[12].a) / 2;
+  const q = K.cuerpoAAngulos(pts, o), a = (q[11].a + q[12].a) / 2;
   let mejor = null;
   for (const { p } of vista.lista) { const d = Math.abs(wrap(a - p.a)); if (d < Math.max(0.06, p.an * 0.75) && (!mejor || d < mejor.d)) mejor = { d, p }; }
   if (!mejor) return;
   const p = mejor.p, dt = (Det.det.tImg - (p.cuerpoT || 0)) / 1000;
-  p.cuerpo = suavizar(dt < 0.7 ? p.cuerpo : null, q, (p.va || 0) * dt); p.cuerpoT = Det.det.tImg;
+  p.cuerpo = K.suavizar(dt < 0.7 ? p.cuerpo : null, q, (p.va || 0) * dt); p.cuerpoT = Det.det.tImg;
 }
 /** A quién mirarle el cuerpo: la persona más cerca de la mira. De 0 a 1 en la imagen que se ve (sin el zoom del juego). */
 function objetivo() {
@@ -713,8 +714,8 @@ export function enPantalla() {
     if (ahora - p.t > vale) continue;
     const o = { cx: cam.cx, cy: cam.cy, focal: cam.focal, yaw, pitch: aim.pitch, edad: (ahora - p.t) / 1000 }, b = cajaDePersona(p, o);
     if (!b) continue;
-    const ec = ahora - p.cuerpoT, pts = p.cuerpo && ec < Math.max(VALE_CUERPO_MS, vale) ? cuerpoAPantalla(p.cuerpo, o, (p.va || 0) * Math.min(0.45, ec / 1000)) : null;
-    r.push({ f: id ? coop.jugadores.get(id) || null : null, p, b, q: pts ? partesDe(pts, b.arriba && b.abajo ? 0 : b.alto) : null });
+    const ec = ahora - p.cuerpoT, pts = p.cuerpo && ec < Math.max(VALE_CUERPO_MS, vale) ? K.cuerpoAPantalla(p.cuerpo, o, (p.va || 0) * Math.min(0.45, ec / 1000)) : null;
+    r.push({ f: id ? coop.jugadores.get(id) || null : null, p, b, q: pts ? K.partesDe(pts, b.arriba && b.abajo ? 0 : b.alto) : null });
   }
   return r;
 }

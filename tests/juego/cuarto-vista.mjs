@@ -194,6 +194,12 @@ async function cuerpo() {
   ok(st[1].hp < 100, `y a Leo se le sigue dando (${st[1].hp})`);
   await A.cmd('js', { js: 'delete cuarto.gente.vecina; return 1;' });
 
+  // ---- el modelo se confunde de cuerpo: manda el marco, y cuando vuelve a cuadrar se usa otra vez
+  await A.cmd('js', { js: 'cuarto.chueco = true; return 1;' }); await A.cmd('mirar', { a: ids[1], ms: 1600 }); await B.cmd('curar'); await A.cmd('tiro'); st = await hasta(P, (s) => s[1].hp < 100, 1200);
+  ok(!st[0].marcos[0].partes && st[1].hp < 100, `si las partes no cuadran con la persona no se usan, y el tiro cuenta con el marco (${st[1].hp})`);
+  await A.cmd('js', { js: 'cuarto.chueco = false; return 1;' }); st = await hasta(P, (s) => s[0].marcos[0] && s[0].marcos[0].partes, 3000);
+  ok(st[0].marcos[0].partes, 'y apenas vuelven a cuadrar, se usan');
+
   // ---- un celular lento: se apaga solo lo del cuerpo y se sigue con el marco
   await A.cmd('js', { js: 'cuarto.msC = 420; return 1;' }); await A.cmd('mirar', { a: ids[1] });
   st = await hasta(P, (s) => s[0].cuerpo.estado === 'lento', 9000);

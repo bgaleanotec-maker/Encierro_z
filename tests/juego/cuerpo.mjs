@@ -20,6 +20,13 @@ console.log('partes');
   const cerca = enPx(X, PISO, U); for (const i of [23, 24, 25, 26, 27, 28]) cerca[i].v = 0; const qc = K.partesDe(cerca);
   ok(qc && (K.parteEn(qc, ...pto(0, 1.0), 0) || {}).parte === 'torso' && !qc.tramos.some((s) => s.parte.startsWith('pierna')), 'muy cerca, sin caderas a la vista, el torso sigue hacia abajo');
 }
+{ // lo que se vio con un soldado de casco y máscara: el modelo ponía el cuerpo entero en una pierna
+  const { creible } = await import(raiz + 'deteccion/personas.js'), b = [{ x: X - 90, y: PISO - 1.78 * U, w: 180, h: 1.8 * U }];
+  ok(creible(enPx(X, PISO, U), b, 1280), 'un cuerpo que cuadra con el marco de la persona se usa');
+  ok(!creible(enPx(X + 20, PISO, U * 0.4), b, 1280), 'uno chiquito metido en una pierna, no');
+  ok(!creible(enPx(X + 300, PISO, U), b, 1280), 'ni uno al lado de la persona');
+  ok(creible(enPx(X, PISO, U), [], 1280), 'si en esa imagen no salió el marco, no hay con qué comparar y vale');
+}
 console.log('impactos pegados al cuerpo');
 {
   const a = K.partesDe(enPx(X, PISO, U)), b = K.partesDe(enPx(X + 140, PISO + 30, U * 1.5)); let peor = 0;

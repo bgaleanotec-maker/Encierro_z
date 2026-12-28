@@ -51,9 +51,9 @@ async function duelo() {
   await espera(200);
   await Promise.all([A.js(`${HIT(ids[1], 25)} return 1;`), espera(60).then(() => B.js(`${HIT(ids[0], 25)} return 1;`))]);
   await espera(300);
-  const aun = await A.js("return { e: G.estado, a: el('alerta').textContent || (V.escena() && V.escena().estado.cierre ? 'escena final' : '') };");
+  const aun = await A.js("return { e: G.estado, a: el('alerta').textContent || (V.escena() && (V.escena().estado.cierre || V.escena().enVital()) ? 'escena final' : '') };");
   ok(aun.e === 'juego' && /final/i.test(aun.a), `la baja que decide se alcanza a ver: «${aun.a}»`);
-  await Promise.all(P.map((p) => hasta(p, "G.estado === 'fin'", 3000)));
+  await Promise.all(P.map((p) => hasta(p, "G.estado === 'fin'", 6000))); // con la cámara lenta del tiro que decide (vital.mjs)
   const st = await todos(P, 'const s = G.modo.fin(); return { t: s.titulo, tabla: s.tabla.map((x) => [x.id, x.frags, x.muertes, x.vidas]) };');
   ok(st.every((x) => x.t === 'vs.empate') && JSON.stringify(st[0].tabla) === JSON.stringify(st[1].tabla), `se dieron a la vez: empate en los dos (${JSON.stringify(st[0].tabla)})`);
 
