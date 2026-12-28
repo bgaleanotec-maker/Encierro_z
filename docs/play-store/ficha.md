@@ -1,6 +1,6 @@
 # Ficha de Google Play de Encierro Z
 
-Escrita para la 1.0.11, publicada el 26 de diciembre de 2026 (`main` 0e96441), más el cambio de puntería de Guerra en el mismo cuarto que sale en la 1.0.12 (PR 37). **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
+Escrita para la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7). **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
 
 Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Estados Unidos), `en-US`. En Play Console: *Grow users > Store presence > Store listings*.
 

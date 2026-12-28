@@ -2,7 +2,7 @@
 
 Para quien trabaja en `www/` y `android/`. Esta carpeta no cambia código.
 
-Revisado contra la 1.0.11, publicada el 26 de diciembre de 2026 (`main` 0e96441), más el cambio de puntería de Guerra en el mismo cuarto que sale en la 1.0.12 (PR 37).
+Revisado contra la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7).
 
 ## Antes de la prueba cerrada
 
@@ -13,7 +13,7 @@ Revisado contra la 1.0.11, publicada el 26 de diciembre de 2026 (`main` 0e96441)
 5. **`correoSoporte` en `marca.json`:** sigue con una dirección de ejemplo. El identificador `com.encierroz.juego` y el desarrollador ya están puestos; falta que Brian confirme el identificador antes de crear la app en la consola.
 6. **`versionCode`:** debe subir en cada paquete. El primero que se cargue gasta el 1.
 7. **`playStoreUrl`:** sigue vacío. Sin él, la app nunca podrá pedir que la actualicen; hay que ponerlo antes del paquete de producción.
-8. **Avisos de misiones nuevas.** Ya están hechos como los describe la política: apagados, sin servidor y con el permiso al activarlos. Falta una cosa: «Borrar mis datos» borra la preferencia, pero no cancela los avisos ya programados, y pueden llegar hasta tres. Debe cancelarlos antes de reiniciar el juego. Al compilar, comparar los permisos del paquete con la sección 5 de la política.
+8. **Avisos de misiones nuevas.** Ya están hechos como los describe la política: apagados, sin servidor y con el permiso al activarlos. Desde la 1.0.13, «Borrar mis datos» también los cancela. Al compilar, comparar los permisos del paquete con la sección 5 de la política.
 9. **Reconocimiento de personas.** No cambiar la versión de MediaPipe sin revisar: las nuevas mandan métricas a Google y harían falsa la política. `tests/seguridad/deteccion.mjs` lo vigila.
 
 ## Antes del lanzamiento
