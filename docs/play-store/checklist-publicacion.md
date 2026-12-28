@@ -1,8 +1,8 @@
 # De cero a publicado: guía de Play Console para Encierro Z
 
-Revisada en la ayuda oficial de Google el 22 de diciembre de 2026 y puesta al día con la versión 1.0.12 del juego. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
+Revisada en la ayuda oficial de Google el 22 de diciembre de 2026 y puesta al día con la mejora de Guerra del 28 de diciembre. Brian eligió **cuenta personal**. Los nombres de los menús van en inglés porque así salen en la ayuda; tu consola puede mostrarlos en español.
 
-Lo que solo puedes hacer tú: aceptar términos, firmar las declaraciones, aprobar la política y publicar.
+Lo que solo puedes hacer tú: aceptar términos, firmar las declaraciones y publicar.
 
 ## Calendario
 
@@ -20,7 +20,7 @@ La cuenta ya está verificada, así que la fecha depende del día en que envíes
 
 **Ejemplo:** para que la prueba arranque el 12 de enero, envía todo a más tardar el 5. Con esa fecha el juego sale entre el 28 de enero y el 9 de febrero. Google avisa que a veces tarda más.
 
-Antes del día 0 faltan, en este orden: la llave de firma nueva, la política aprobada con tu nombre, el identificador confirmado y los Gmail de los probadores.
+Antes del día 0 faltan, en este orden: la llave de firma nueva, el identificador confirmado y los Gmail de los probadores.
 
 ## Lo que no se puede cambiar después
 
@@ -48,13 +48,13 @@ Google aprobó tu identidad el 24 de diciembre de 2026. También quedaron verifi
 
 **Lo que sigue es tuyo:** reunir los Gmail de unas 20 personas con Android, todas mayores de 18. No crees la app hasta tener la llave nueva y un paquete firmado con ella.
 
-## Paso 3. Aprueba la política de privacidad
+## Paso 3. Política de privacidad: aprobada
 
-Google la pide **antes de la prueba cerrada**, en una dirección pública. Sin ella no hay prueba.
+La aprobaste el 28 de diciembre de 2026. Esta es la dirección que pide Google, en el formulario y en la ficha:
 
-1. Lee `privacidad.html`. Al activar el cobro la reemplaza `privacidad-lanzamiento.html`.
-2. Define los cuatro datos públicos: nombre completo, dirección, teléfono y correo de soporte. La norma colombiana los pide. Usa un correo solo para el juego. La edad ya está: 18 años en adelante.
-3. Di «apruebo la política». Ahí se publica en https://encierro-z.onrender.com/privacidad.html y se enlaza dentro del juego.
+`https://encierro-z.onrender.com/privacidad.html`
+
+Está en español e inglés, y el juego la enlaza en Ajustes. Al activar el cobro hay que reemplazarla por la versión que explica las compras, y esa la apruebas aparte.
 
 ## Qué haces desde el celular y qué puede esperar
 
@@ -62,7 +62,6 @@ Todo esto se hace en Chrome, en tu celular. Donde un menú no se vea completo, a
 
 | Paso | ¿Desde el celular? | Para cuándo |
 |---|---|---|
-| Leer y aprobar la política, que ya lleva tu nombre | Sí, leyéndola aquí | Ya: sin ella no hay prueba |
 | Confirmar el identificador `com.encierroz.juego` | Sí | Ya |
 | Reunir los Gmail de los probadores | Sí, por WhatsApp | Antes del 5 de enero |
 | Poner privado el repositorio Encierro_z | Sí, en GitHub: *Settings > General > Danger Zone* | Cuando quieras |
@@ -159,7 +158,7 @@ Si la consola dice que ya está en uso, para y avísame: se elige otro y se camb
 
 En *Dashboard* aparece la lista. Las respuestas propuestas están en `seguridad-datos.md` y `clasificacion.md`. Son declaraciones tuyas: revísalas antes de enviarlas.
 
-- [ ] Política de privacidad: la dirección del paso 3.
+- [ ] Política de privacidad: `https://encierro-z.onrender.com/privacidad.html`
 - [ ] Acceso a la app: todo está disponible sin iniciar sesión. Pega la nota para el revisor.
 - [ ] Anuncios: no tiene.
 - [ ] Clasificación de contenido.

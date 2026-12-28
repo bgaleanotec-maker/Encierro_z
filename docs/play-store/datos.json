@@ -1,14 +1,14 @@
 {
-  "_nota": "Datos de la publicación que mandan sobre marca.json. Lo que empieza por PENDIENTE lo pone Brian. No subas aquí cédula, dirección ni teléfono: el repositorio es público; pásalos solo al generar la versión que se publica.",
+  "_nota": "Datos de la publicación que mandan sobre marca.json. El nombre, la dirección, el teléfono y el correo son los de la política, que Brian aprobó publicar el 28 de diciembre de 2026. No subas aquí la cédula ni ningún otro dato personal: el repositorio es público.",
   "desarrollador": "Encierro Studio",
   "paquete": "com.encierroz.juego",
-  "responsable": "",
-  "direccion": "",
-  "telefono": "",
-  "email_soporte": "",
+  "responsable": "Brayan Galeano Tobón",
+  "direccion": "Calle 66C # 60-65",
+  "telefono": "3195742278",
+  "email_soporte": "encierroandz@gmail.com",
   "domicilio": "Bogotá D.C., Colombia",
   "url_privacidad": "https://encierro-z.onrender.com/privacidad.html",
   "edad": "18",
-  "fecha": "[PENDIENTE: día en que se publica]",
-  "fecha_en": "[PENDIENTE: día en que se publica]"
+  "fecha": "28 de diciembre de 2026",
+  "fecha_en": "December 28, 2026"
 }

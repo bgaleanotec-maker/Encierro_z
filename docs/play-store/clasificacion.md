@@ -1,6 +1,6 @@
 # Edad, clasificación y anuncios: respuestas propuestas
 
-Son declaraciones de Brian: las revisa y las envía él. Están escritas para la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7), más la mejora de Guerra del PR 40, todavía sin subir, con los soldados, zombis y lugares nuevos en 3D y la pregunta de 18 años. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
+Son declaraciones de Brian: las revisa y las envía él. Están escritas para la versión con la mejora de Guerra (PR 40), que Brian aprobó el 28 de diciembre de 2026, con los soldados, zombis y lugares nuevos en 3D y la pregunta de 18 años. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
 
 ## Edad mínima: 18 años
 

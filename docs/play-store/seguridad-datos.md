@@ -2,7 +2,7 @@
 
 *Policy and programs > App content > Data safety*. Google pide este formulario desde la prueba cerrada. Es una declaración de Brian: la revisa y la envía él.
 
-Revisado contra la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7), más la mejora de Guerra del PR 40, todavía sin subir, con el servidor de salas propio, la carrera, los avisos de misiones y el reconocimiento de personas. **Las respuestas no cambian**: siguen siendo tres tipos de datos. Si el juego cambia lo que envía, hay que revisarlo otra vez.
+Revisado contra la versión con la mejora de Guerra (PR 40), que Brian aprobó el 28 de diciembre de 2026, con el servidor de salas propio, la carrera, los avisos de misiones y el reconocimiento de personas. **Las respuestas no cambian**: siguen siendo tres tipos de datos. Si el juego cambia lo que envía, hay que revisarlo otra vez.
 
 ## Lo que marcas
 

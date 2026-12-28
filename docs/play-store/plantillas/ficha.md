@@ -1,6 +1,6 @@
 # Ficha de Google Play de {{nombre}}
 
-Escrita para la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7), más la mejora de Guerra del PR 40, todavía sin subir. **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
+Escrita para la versión con la mejora de Guerra (PR 40), que Brian aprobó el 28 de diciembre de 2026. **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
 
 Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Estados Unidos), `en-US`. En Play Console: *Grow users > Store presence > Store listings*.
 
@@ -14,7 +14,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 | Etiquetas | Las más cercanas que ofrezca la lista de Google a: disparos, multijugador, zombis, supervivencia |
 | Correo público | {{email_soporte}} |
 | Teléfono y sitio web de la ficha | Opcionales. Sitio sugerido: https://encierro-z.onrender.com |
-| Política de privacidad | {{url_privacidad}} (dirección prevista; todavía no está publicada) |
+| Política de privacidad | {{url_privacidad}} |
 | Edad | {{edad}} |
 
 **Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. **{{desarrollador}}** ya quedó en la cuenta de Play Console y se puede cambiar después. El identificador `{{paquete}}` **es una propuesta y espera la confirmación de Brian.** El nombre legal de su sociedad no aparece en el juego, por decisión suya. En las búsquedas del 23 de diciembre de 2026 no salió ningún desarrollador ni app con esos nombres exactos.
