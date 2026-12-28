@@ -2,7 +2,7 @@
 
 Para quien trabaja en `www/` y `android/`. Esta carpeta no cambia código.
 
-Revisado contra la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7).
+Revisado contra la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7), más la mejora de Guerra del PR 40, todavía sin subir.
 
 ## Antes de la prueba cerrada
 
@@ -14,17 +14,18 @@ Revisado contra la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7)
 6. **`versionCode`:** debe subir en cada paquete. El primero que se cargue gasta el 1.
 7. **`playStoreUrl`:** sigue vacío. Sin él, la app nunca podrá pedir que la actualicen; hay que ponerlo antes del paquete de producción.
 8. **Avisos de misiones nuevas.** Ya están hechos como los describe la política: apagados, sin servidor y con el permiso al activarlos. Desde la 1.0.13, «Borrar mis datos» también los cancela. Al compilar, comparar los permisos del paquete con la sección 5 de la política.
-9. **Reconocimiento de personas.** No cambiar la versión de MediaPipe sin revisar: las nuevas mandan métricas a Google y harían falsa la política. `tests/seguridad/deteccion.mjs` lo vigila.
+9. **Mejora de Guerra (PR 40).** Publicar esta política antes o junto con la versión que la traiga, nunca después. El aviso del juego (`cu.privacidad`) ya dice lo mismo.
+10. **Reconocimiento de personas.** No cambiar la versión de MediaPipe sin revisar: las nuevas mandan métricas a Google y harían falsa la política. `tests/seguridad/deteccion.mjs` lo vigila.
 
 ## Antes del lanzamiento
 
-10. **Cupo del servidor de salas.** Ya hay uno propio en Cloudflare, en el plan gratis, y la política lo explica. Aguanta unas 280 partidas de dos al día por ese camino; antes de abrir al público hay que mirar el uso y decidir si se paga un plan. Que siga sin guardar registros: la política lo promete.
-11. **Expulsar a alguien de la sala.** Los nombres los escribe la gente. Con salas por invitación el riesgo es bajo, pero quien crea la sala debería poder sacar a otro.
-12. **Señales de edad de Google** antes de abrir Brasil y Estados Unidos. Con 18+ y el acceso a menores restringido, revisar si aún aplican; Texas ya las exige y Brasil y California desde enero de 2027.
-13. **Memoria:** desde el 15 de febrero de 2027 Google limita el consumo. Medir en *Android vitals* durante la prueba, sobre todo con las figuras 3D.
-14. **Modo AR:** si se publica, mostrar que funciona con los Servicios de Google Play para RA y enlazar la política de Google.
-15. **Guerra en el mismo cuarto:** la cámara apunta a personas. El juego reconoce a cualquier persona que aparezca. El aviso ya dice que en el área solo estén los que juegan; falta decir que no se use con desconocidos ni en la calle.
-16. **Al activar el cobro:** la política publicada debe salir de `privacidad-lanzamiento.html`, y `marca.mjs` hoy solo copia `privacidad.html`.
+11. **Cupo del servidor de salas.** Ya hay uno propio en Cloudflare, en el plan gratis, y la política lo explica. Aguanta unas 280 partidas de dos al día por ese camino; antes de abrir al público hay que mirar el uso y decidir si se paga un plan. Que siga sin guardar registros: la política lo promete.
+12. **Expulsar a alguien de la sala.** Los nombres los escribe la gente. Con salas por invitación el riesgo es bajo, pero quien crea la sala debería poder sacar a otro.
+13. **Señales de edad de Google** antes de abrir Brasil y Estados Unidos. Con 18+ y el acceso a menores restringido, revisar si aún aplican; Texas ya las exige y Brasil y California desde enero de 2027.
+14. **Memoria:** desde el 15 de febrero de 2027 Google limita el consumo. Medir en *Android vitals* durante la prueba, sobre todo con las figuras 3D.
+15. **Modo AR:** si se publica, mostrar que funciona con los Servicios de Google Play para RA y enlazar la política de Google.
+16. **Guerra en el mismo cuarto:** la cámara apunta a personas. El juego reconoce a cualquier persona que aparezca. El aviso ya dice que en el área solo estén los que juegan; falta decir que no se use con desconocidos ni en la calle.
+17. **Al activar el cobro:** la política publicada debe salir de `privacidad-lanzamiento.html`, y `marca.mjs` hoy solo copia `privacidad.html`.
 
 ## Ya cumple
 

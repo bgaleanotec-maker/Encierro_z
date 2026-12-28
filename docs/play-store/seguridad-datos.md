@@ -2,7 +2,7 @@
 
 *Policy and programs > App content > Data safety*. Google pide este formulario desde la prueba cerrada. Es una declaración de Brian: la revisa y la envía él.
 
-Revisado contra la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7), con el servidor de salas propio, la carrera, los avisos de misiones y el reconocimiento de personas. **Las respuestas no cambian**: siguen siendo tres tipos de datos. Si el juego cambia lo que envía, hay que revisarlo otra vez.
+Revisado contra la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7), más la mejora de Guerra del PR 40, todavía sin subir, con el servidor de salas propio, la carrera, los avisos de misiones y el reconocimiento de personas. **Las respuestas no cambian**: siguen siendo tres tipos de datos. Si el juego cambia lo que envía, hay que revisarlo otra vez.
 
 ## Lo que marcas
 
@@ -18,7 +18,7 @@ Tipos de datos, tres y ninguno más. **Las ideas nuevas no agregan ninguno**: el
 | Tipo en el formulario | Qué es en el juego |
 |---|---|
 | Información personal > **Nombre** | El nombre de jugador, que puede ser un apodo |
-| Actividad en la app > **Otras acciones** | Vida, puntos, disparos, posición en el juego, rango y medalla. Google pone ahí las acciones de juego |
+| Actividad en la app > **Otras acciones** | Vida, puntos, disparos, posición en el juego, hacia dónde se ven personas en el mismo cuarto, rango y medalla. Google pone ahí las acciones de juego |
 | **Identificadores del dispositivo u otros** | Un identificador al azar de la instalación, para contar una sola vez a cada amigo invitado |
 
 Para cada uno de los tres:
@@ -37,8 +37,9 @@ No marques ubicación, fotos y videos, audio, contactos, archivos, información 
 | Dato | ¿Sale del celular? | Dónde se ve en el código | ¿Se declara? |
 |---|---|---|---|
 | Imagen de la cámara | **No** | `camera.js` la muestra y mide su brillo en una muestra de 32 × 18 puntos que no se guarda. No pide micrófono. | No |
-| Reconocimiento de personas (Guerra en el mismo cuarto, siempre activo salvo con AR) | **No.** Hasta 8 imágenes por segundo, reducidas a 320 puntos, se analizan en la memoria del celular y se descartan. Devuelve recuadros, no identifica a nadie | `deteccion/personas.js` y `trabajador.js`, que además cierra cualquier pedido a otro servidor. El motor (MediaPipe 0.10.21, sin métricas) y el modelo vienen con el juego: en el navegador bajan de Render, unos 7 MB la primera vez; no se piden a Google | No. Lo que se procesa solo en el celular no se declara |
-| Resultado de un tiro en el mismo cuarto: a quién, en qué parte del cuerpo y si el celular ve a los demás | **Sí**, a los celulares de la sala. Nunca la imagen ni el recuadro | `guerra-cuarto.js` | Sí, en Otras acciones |
+| Reconocimiento de personas y partes del cuerpo (Guerra en el mismo cuarto, siempre activo salvo con AR) | **No.** Hasta 8 imágenes por segundo, reducidas, se analizan en la memoria del celular y se descartan. Devuelve recuadros y, de la persona más cercana a la mira, 33 puntos de postura (BlazePose Lite). No identifica a nadie. Los puntos tampoco se envían | `deteccion/personas.js`, `modos/cuerpo-calculo.js` y `trabajador.js`, que cierra cualquier pedido a otro servidor. El motor (MediaPipe 0.10.21, sin métricas) y los modelos vienen con el juego: en el navegador bajan de Render, unos 12 MB la primera vez; no se piden a Google | No. Lo que se procesa solo en el celular no se declara |
+| Resultado de un tiro en el mismo cuarto: a quién, en qué parte del cuerpo y si el celular ve a los demás | **Sí**, a los celulares de la sala. Nunca la imagen ni los puntos | `guerra-cuarto.js` | Sí, en Otras acciones |
+| Hacia dónde y a cuántos metros ve personas el celular, hasta cinco, jueguen o no | **Sí**, a los celulares de la sala, unas 10 veces por segundo, solo números. Si no se unen directo, pasa por el servidor de salas sin guardarse | `guerra-cuarto.js` (`vp`) | Sí, en Otras acciones. No es ubicación geográfica ni dice quién es nadie |
 | Giroscopio y acelerómetro | No | `aim.js`, `input.js` | No |
 | Medidas del cuarto | No | `calibracion.js` | No |
 | Ajustes, récord, reto, niveles, contadores | No | Almacenamiento del celular | No |
@@ -75,7 +76,7 @@ Si se agrega inicio de sesión, Google exige poder borrar la cuenta desde el jue
 
 | Permiso | Justificación si Google la pide |
 |---|---|
-| Cámara | «Se usa como fondo del juego. La imagen se procesa solo en el celular, no se graba ni se envía. En Guerra en el mismo cuarto se analiza ahí mismo para saber si hay una persona en la mira, sin identificarla.» |
+| Cámara | «Se usa como fondo del juego. La imagen se procesa solo en el celular, no se graba ni se envía. En Guerra en el mismo cuarto se analiza ahí mismo para ubicar a la persona y saber dónde pegó el tiro, sin identificarla.» |
 | Vibración | Respuesta al disparar y recibir golpes |
 | Notificaciones, y volver a programarlas al reiniciar | Avisos opcionales de misiones nuevas. Apagados hasta que la persona los active. Los programa el celular, sin servidor |
 | Internet y estado de la red | Salas con otras personas y aviso de actualización |

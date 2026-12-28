@@ -1,6 +1,6 @@
 # Edad, clasificación y anuncios: respuestas propuestas
 
-Son declaraciones de Brian: las revisa y las envía él. Están escritas para la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7), con los soldados, zombis y lugares nuevos en 3D y la pregunta de 18 años. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
+Son declaraciones de Brian: las revisa y las envía él. Están escritas para la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7), más la mejora de Guerra del PR 40, todavía sin subir, con los soldados, zombis y lugares nuevos en 3D y la pregunta de 18 años. Si una versión nueva cambia algo de esta página, hay que repetir el cuestionario antes de publicarla.
 
 ## Edad mínima: 18 años
 
@@ -33,7 +33,7 @@ Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
 |---|---|---|
 | Violencia | **Sí** | Se dispara a otros jugadores y a zombis. En Infección, quien cae vuelve como zombi y ataca a los demás con las garras. |
 | Contra seres con apariencia humana | **Sí** | En Guerra a distancia los rivales se ven como soldados y **se eliminan entre sí**. Los zombis tienen forma humana. En el Polígono hay siluetas y rehenes dibujados. |
-| Apuntar a personas reales | **Sí** | En Guerra en el mismo cuarto la cámara muestra a quien juega contigo y le «disparas». El juego reconoce a la persona en la imagen y el tiro cuenta si la mira está sobre ella. No distingue quién es: entre dos, cuenta cualquiera que aparezca, por eso avisa que en el área solo estén los que juegan. |
+| Apuntar a personas reales | **Sí** | En Guerra en el mismo cuarto la cámara muestra a quien juega contigo y le «disparas». El juego ubica su cuerpo y le dibuja encima una armadura que se agrieta y salta en pedazos. A la persona no se le dibujan heridas ni sangre, y la cara queda libre. No sabe quién es: si alguien se atraviesa se puede confundir, por eso avisa que en el área solo estén los que juegan. |
 | Estilo | **Realista, animado por computador** | Soldados, zombis y armas en 3D con textura, luz y sombra. Ya no son figuras planas: no respondas «caricatura» ni «fantasía sin parecido humano». |
 | Sangre | **Sí** | Salpica al darle a un zombi. En Guerra, el rival ya no sangra al recibir un tiro: le salta polvo del chaleco. Quedan la ropa y la piel manchadas de los zombis, gotas en el borde de la pantalla y la sangre que escurre en el sello Garra. |
 | Destruye el entorno | **Sí** | Los disparos dejan huecos en las paredes y rompen cajas, barriles y muros. No parte cuerpos. |
@@ -42,6 +42,7 @@ Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
 | Heridas del jugador | **Sí** | Brazo, pierna y sangrado, con vendas y botiquín. |
 | Violencia cuerpo a cuerpo | **Sí** | Cachazo, puño, culatazo o patada contra los zombis. **En Infección un jugador hiere con las garras a rivales humanos.** En las otras reglas de Guerra está apagado. |
 | Premia matar o apuntar a la cabeza | **Sí** | Da puntos por eliminar y más por acertar en la cabeza. |
+| Destaca la eliminación | **Sí** | El tiro a la cabeza o al torso que elimina se ve en cámara lenta, sobre el soldado del juego: la bala entra, el soldado cae y su armadura se rompe. El que decide la partida termina en brasas. Sin sangre ni heridas. Se salta con un toque y se apaga en Ajustes. |
 | Miedo o terror | **Sí** | Zombis realistas que se acercan, oscuridad, sustos y sirenas. |
 | Armas de fuego y explosivos | **Sí** | Pistola, escopeta, rifle, magnum y granadas. No enseña a usar armas reales. |
 | Violencia sexual o tortura | No | |
@@ -53,7 +54,7 @@ Categoría: **juego**. Correo: el de soporte; ahí llega el certificado.
 | Compartir imágenes hacia afuera | **Sí**, si la persona quiere | La tarjeta de resultado puede llevar una foto del cuarto. No se publica dentro del juego. |
 | Compras digitales | **No** por ahora | Hoy no vende nada. Cambia a **Sí** antes de subir la versión que cobre. |
 
-**Qué cambió con la versión nueva.** Lo que más pesa son las figuras 3D realistas y las heridas abiertas de los zombis. Infección suma un ataque con garras contra rivales humanos. Que el rival humano ya no sangre en Guerra ayuda un poco. Las misiones, las penitencias, los sellos, cubrirse y el reto grabado no mueven la clasificación por sí solos.
+**Qué cambió con la versión nueva.** La cámara lenta al eliminar acerca un poco más el juego a 18 en Europa, aunque no muestra sangre. Fuera de eso, lo que más pesa son las figuras 3D realistas y las heridas abiertas de los zombis. Infección suma un ataque con garras contra rivales humanos. Que el rival humano ya no sangre en Guerra ayuda un poco. Las misiones, las penitencias, los sellos, cubrirse y el reto grabado no mueven la clasificación por sí solos.
 
 **Lo que puede salir**, como estimación mía y no como promesa:
 

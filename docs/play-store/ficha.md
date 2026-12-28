@@ -1,6 +1,6 @@
 # Ficha de Google Play de Encierro Z
 
-Escrita para la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7). **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
+Escrita para la 1.0.14, publicada el 27 de diciembre de 2026 (`main` ae229d7), más la mejora de Guerra del PR 40, todavía sin subir. **Guerra es la línea principal y Zombis la segunda**, como lo decidió Brian. Los mismos textos sirven para la prueba cerrada y para el lanzamiento, mientras el juego no venda nada. Al activar el cobro se agrega el párrafo del punto 3.
 
 Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Estados Unidos), `en-US`. En Play Console: *Grow users > Store presence > Store listings*.
 
@@ -50,7 +50,7 @@ Reta a tus amigos con un enlace. Ellos entran desde el navegador del celular, si
 
 GUERRA ENTRE AMIGOS
 • A distancia: cada uno en su casa. Tus rivales aparecen como soldados sobre lo que ve tu cámara.
-• En el mismo cuarto: apúntale con el celular a tu rival de verdad. Si lo tienes en la mira, el tiro cuenta.
+• En el mismo cuarto: apúntale con el celular a tu rival de verdad. Cuenta dónde le pegas: cabeza, torso, brazo o pierna.
 • Todos contra todos o por equipos, de 2 a 8 personas.
 • Elige las vidas y la duración: 3, 5 o 10 minutos.
 • Las heridas cuentan: un brazo herido mueve la mira y una pierna herida demora la recarga. Véndate y sigue.
@@ -113,7 +113,7 @@ Challenge your friends with a link. They join from their phone's browser, with n
 
 WAR WITH FRIENDS
 • Remote: everyone at home. Your rivals show up as soldiers over what your camera sees.
-• Same room: aim your phone at your real rival. If they're in your sights, the shot counts.
+• Same room: aim your phone at your real rival. Where you hit counts: head, torso, arm or leg.
 • Free for all or teams, 2 to 8 players.
 • Choose the lives and the length: 3, 5 or 10 minutes.
 • Wounds matter: a hurt arm shakes your aim and a hurt leg slows your reload. Bandage up and keep going.
@@ -227,11 +227,11 @@ Cómo tomarlas: escoge un cuarto sin fotos, documentos, pantallas ni personas; p
 |---|---|---|
 | titulo_es | 30 | 27 |
 | breve_es | 80 | 76 |
-| completa_es | 4000 | 1994 |
+| completa_es | 4000 | 2007 |
 | novedades_es | 500 | 272 |
 | titulo_en | 30 | 27 |
 | breve_en | 80 | 78 |
-| completa_en | 4000 | 1909 |
+| completa_en | 4000 | 1912 |
 | novedades_en | 500 | 270 |
 | compras_es | 500 | 325 |
 | compras_en | 500 | 339 |
