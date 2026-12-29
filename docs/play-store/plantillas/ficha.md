@@ -17,7 +17,7 @@ Idioma principal: español (Latinoamérica), `es-419`. Traducción: inglés (Est
 | Política de privacidad | {{url_privacidad}} |
 | Edad | {{edad}} |
 
-**Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. **{{desarrollador}}** ya quedó en la cuenta de Play Console y se puede cambiar después. El identificador `{{paquete}}` **es una propuesta y espera la confirmación de Brian.** El nombre legal de su sociedad no aparece en el juego, por decisión suya. En las búsquedas del 23 de diciembre de 2026 no salió ningún desarrollador ni app con esos nombres exactos.
+**Nombre de desarrollador.** Puede ser distinto de tu nombre legal, que Google también muestra. **{{desarrollador}}** ya quedó en la cuenta de Play Console y se puede cambiar después. El identificador `{{paquete}}` lo confirmó Brian el 28 de diciembre de 2026 y **no se puede cambiar** después de crear la app. El nombre legal de su sociedad no aparece en el juego, por decisión suya. En las búsquedas del 23 de diciembre de 2026 no salió ningún desarrollador ni app con esos nombres exactos.
 
 **Título.** Hay dos propuestas y las dos caben:
 

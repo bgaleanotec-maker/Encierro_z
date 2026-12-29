@@ -10,7 +10,7 @@ Revisado contra la versión con la mejora de Guerra (PR 40), que Brian aprobó e
 2. **Política publicada.** Aprobada el 28 de diciembre de 2026; sale con el PR 41, junto con la mejora de Guerra. Cualquier cambio en lo que el juego lee, guarda o envía exige corregirla antes.
 3. **Enlaces a la política.** Ya salen en Ajustes y en la presentación. Faltan la tarjeta que explica la cámara (`crecimiento/permisos.js`) y el aviso del reto grabado («El enlace lleva tu nombre, tus movimientos y tus disparos»).
 4. **Autorización junto al nombre.** Antes de entrar a una sala, una línea con enlace a la política que diga que el nombre y la partida llegan a los demás y que también pueden conocer la IP. En Colombia la autorización debe quedar clara antes de usar los datos (Decreto 1377, artículos 5 y 7).
-5. **Identificador:** falta que Brian confirme `com.encierroz.juego` antes de crear la app en la consola. El desarrollador y el correo de soporte ya están puestos.
+5. **Identificador:** confirmado por Brian el 28 de diciembre de 2026, `com.encierroz.juego`. No cambiarlo en `marca.json`.
 6. **`versionCode`:** debe subir en cada paquete. El primero que se cargue gasta el 1.
 7. **`playStoreUrl`:** sigue vacío. Sin él, la app nunca podrá pedir que la actualicen; hay que ponerlo antes del paquete de producción.
 8. **Avisos de misiones nuevas.** Ya están hechos como los describe la política: apagados, sin servidor y con el permiso al activarlos. Desde la 1.0.13, «Borrar mis datos» también los cancela. Al compilar, comparar los permisos del paquete con la sección 5 de la política.

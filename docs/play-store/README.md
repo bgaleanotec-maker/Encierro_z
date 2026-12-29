@@ -21,7 +21,7 @@ Empieza por `checklist-publicacion.md`. Revisado con la ayuda oficial el 22 de d
 ## Pendiente de Brian
 
 1. La edad ya está decidida: 18 años en adelante. El juego ya la pregunta al entrar.
-2. Confirmar el identificador propuesto, `com.encierroz.juego`. El nombre de desarrollador ya quedó en la cuenta: Encierro Studio.
+2. El identificador ya está confirmado: `com.encierroz.juego`. El nombre de desarrollador ya quedó en la cuenta: Encierro Studio.
 3. Crear la llave de firma nueva (`checklist-publicacion.md`).
 4. Países de la primera ola.
 

@@ -20,16 +20,16 @@ La cuenta ya está verificada, así que la fecha depende del día en que envíes
 
 **Ejemplo:** para que la prueba arranque el 12 de enero, envía todo a más tardar el 5. Con esa fecha el juego sale entre el 28 de enero y el 9 de febrero. Google avisa que a veces tarda más.
 
-Antes del día 0 faltan, en este orden: la llave de firma nueva, el identificador confirmado y los Gmail de los probadores.
+Antes del día 0 faltan, en este orden: la llave de firma nueva, un paquete firmado con ella y los Gmail de los probadores.
 
 ## Lo que no se puede cambiar después
 
 | Decisión | Valor | Cuándo queda fija |
 |---|---|---|
-| Identificador (*package name*) | `com.encierroz.juego` (propuesto, falta tu confirmación) | **Al crear la app en la consola**, antes de subir nada. No se borra ni se reutiliza. |
+| Identificador (*package name*) | `com.encierroz.juego`, confirmado por ti el 28 de diciembre | **Al crear la app en la consola**, antes de subir nada. No se borra ni se reutiliza. |
 | Gratis o de pago | Gratis | Una vez ofrecida gratis, no puede pasar a ser de pago. Los cobros dentro de la app sí se agregan después. |
 | Tipo de cuenta | Personal | No se convierte en cuenta de empresa. Se abre otra y se transfiere el juego. |
-| Número de versión | Empieza en 1 | Cada paquete nuevo debe llevar un número mayor. Uno usado no se repite. |
+| Número de versión | Va en 16 (versión 1.0.15) | Cada paquete nuevo debe llevar un número mayor. Uno usado no se repite. |
 | Llave de subida | **Una nueva**, porque la actual lleva el nombre de tu sociedad | Al subir el primer paquete. Después se le puede pedir otra a Google, pero es un trámite. Guarda copia en dos lugares. |
 
 **Sí se pueden cambiar:** nombre del juego, textos, imágenes, categoría, países, precios de las compras y nombre de desarrollador.
@@ -60,13 +60,19 @@ Está en español e inglés, y el juego la enlaza en Ajustes. Al activar el cobr
 
 Todo esto se hace en Chrome, en tu celular. Donde un menú no se vea completo, abre los tres puntos y marca **Sitio de escritorio**.
 
-| Paso | ¿Desde el celular? | Para cuándo |
-|---|---|---|
-| Confirmar el identificador `com.encierroz.juego` | Sí | Ya |
-| Reunir los Gmail de los probadores | Sí, por WhatsApp | Antes del 5 de enero |
-| Poner privado el repositorio Encierro_z | Sí, en GitHub: *Settings > General > Danger Zone* | Cuando quieras |
-| Crear la llave de firma y compilar con ella | Mejor en tu computador. Desde el celular se puede, abajo está cómo | Decide el **2 de enero** |
-| Subir el paquete y llenar los formularios | Los formularios sí. Subir el archivo desde el celular no lo pude confirmar en la ayuda de Google | A más tardar el 5 de enero |
+Lo que falta para la prueba cerrada, en orden:
+
+| N.º | Paso | ¿Desde el celular? | Para cuándo |
+|---|---|---|---|
+| 1 | Reunir los Gmail de unas 20 personas mayores de 18 con Android | Sí, por WhatsApp. El mensaje está en `prueba-cerrada.md` | Desde hoy y antes del 5 de enero |
+| 2 | Crear la llave de firma nueva y ponerla en GitHub | Mejor en tu computador. Desde el celular se puede, abajo está cómo | Decide el **2 de enero** |
+| 3 | Compilar con esa llave y revisar la firma | Sí, en GitHub: *Actions > Run workflow* | Apenas esté la llave |
+| 4 | Crear la app con el identificador `com.encierroz.juego` | Sí, en Chrome | Cuando la compilación salga bien |
+| 5 | Llenar los formularios y la ficha | Sí, copiando de «Respuestas» y «Ficha» | Antes del 5 de enero |
+| 6 | Subir el paquete `.aab` | No pude confirmarlo en la ayuda de Google. Cuenta con el computador | A más tardar el 5 de enero |
+| 7 | Abrir la prueba cerrada y enviarla a revisión | Sí, en Chrome | El mismo día |
+
+Poner privado el repositorio Encierro_z también se hace desde el celular, en GitHub (*Settings > General > Danger Zone*). La prueba no depende de eso.
 
 **La llave: tres caminos**
 
@@ -137,10 +143,9 @@ No borres la llave vieja hasta que la nueva haya compilado bien. Al crear la app
 
 ## Antes de crear la app: el identificador cambió
 
-El identificador **ya no es el anterior**, el que llevaba el nombre de tu sociedad. El propuesto es `com.encierroz.juego`. No sigas al paso 4 hasta que:
+El identificador es `com.encierroz.juego`. Lo confirmaste el 28 de diciembre de 2026, y es el que llevan el proyecto de Android, la guía y la ficha. **No es el anterior**, el que llevaba el nombre de tu sociedad.
 
-1. Confirmes ese identificador.
-2. El juego esté compilado con él. El código ya lo trae desde el 23 de diciembre; un paquete más viejo no entra en la app nueva.
+El código lo trae desde el 23 de diciembre. No sigas al paso 4 hasta tener un paquete compilado después de esa fecha y con la llave nueva: uno más viejo no entra en la app nueva.
 
 Si la consola dice que ya está en uso, para y avísame: se elige otro y se cambia también en el juego.
 
