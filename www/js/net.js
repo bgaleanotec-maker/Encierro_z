@@ -736,6 +736,7 @@ export async function createRoom(opts = {}) {
   const enPuerta = new Set();               // enlaces abiertos que aún no saludan
   const MAX_REGRESOS = 4; // recargas por partida con el puesto guardado
   let puesto = 0; // ms que se guarda el puesto de quien cierra o recarga la página (0 = no se guarda)
+  let enEspera = false; // sala de espera: se espera a quien se quedó sin señal, no a quien cerró la página
   let siguiente = 1, cerrando = false, bloqueada = false, cerrada = false, avisoVersion = 0;
 
   function mandar(g, txt) {
@@ -788,7 +789,7 @@ export async function createRoom(opts = {}) {
     const pasa = limitador();
     const e = enlace(conn, m => {
       if (m.t === 'bye') {
-        if (m.v === 1 && puesto && g && g.pu && g.regresos < MAX_REGRESOS && g.enlace === e && g.reg.activo) { perder(g, 'corte', Date.now()); e.soltar(); return; }
+        if (m.v === 1 && puesto && !enEspera && g && g.pu && g.regresos < MAX_REGRESOS && g.enlace === e && g.reg.activo) { perder(g, 'corte', Date.now()); e.soltar(); return; }
         return e.fin();
       }
       if (!g) { if (m.t === 'h') saludo(m); return; }
@@ -847,6 +848,7 @@ export async function createRoom(opts = {}) {
         return;
       }
       if (bloqueada) return rechazar({ t: 'lock' });
+      if (tk) for (const c of conexiones.values()) if (c.tk === tk) { sacar(c); break; } // el mismo celular con el enlace abierto otra vez: ocupa su puesto, no otro
       if (jugadores.size >= max) { // si alguien se cortó en la sala de espera, su puesto es para quien llega
         for (const c of conexiones.values()) if (!c.enlace) { sacar(c); break; }
         if (jugadores.size >= max) return (ev.emit('peer-full', { name: limpiarNombre(m.name), max }), rechazar({ t: 'full', max }));
@@ -885,8 +887,8 @@ export async function createRoom(opts = {}) {
     /** true: rechaza nuevos ingresos ('La partida ya empezó.'); false: vuelve a aceptar. */
     setLocked(v) { bloqueada = !!v; return bloqueada; },
     /** Cuánto se espera a quien cierra o recarga la página, o se le corta el canal. 0: sale de una vez (recarga) o a los 9 s (corte). */
-    guardarPuesto(ms) {
-      puesto = Math.max(0, ms | 0);
+    guardarPuesto(ms, espera) {
+      puesto = Math.max(0, ms | 0); enEspera = !!espera;
       const txt = JSON.stringify({ t: 'pu', ms: puesto });
       for (const g of conexiones.values()) { g.regresos = 0; if (g.enlace) g.enlace.putRaw(txt); }
     }
@@ -926,7 +928,7 @@ export async function joinRoom(rawCode, opts = {}) {
   const net = await transporte();
   const conn = await buscarSala(net, code, espera, opts);
   const ev = emisor();
-  const vuelta = llaveValida(opts.vuelta), tk = vuelta ? opts.vuelta : llave(), reg = registro();
+  const vuelta = llaveValida(opts.vuelta), tk = vuelta ? opts.vuelta : llaveValida(opts.llave) ? opts.llave : llave(), reg = registro();
 
   return new Promise((resolve, reject) => {
     const jugadores = new Map(); // todos, incluido yo, en orden de llegada

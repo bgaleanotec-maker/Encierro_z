@@ -122,7 +122,7 @@ const modo = {
   atacar() { if (v.yo.vivo && !v.terminado && !enEntrada()) Inf.atacar(gInf); },
   espera: () => enEntrada() || enVital(),
   camara(fov, yaw, pitch, W, H) { return T ? T.camara(fov, yaw, pitch, W, H) : null; },
-  encima(ctx, dt, W, H) { if (!T) return; try { T.encima(ctx, dt, W, H); taparHud(T.sinHud()); } catch (e) { T = null; taparHud(false); console.error(e); } }, // un fallo del adorno nunca corta la partida
+  encima(ctx, dt, W, H) { if (!T) return; try { T.encima(ctx, dt, W, H); taparHud(T.sinHud()); enCuenta(T.contando()); } catch (e) { T = null; taparHud(false); enCuenta(false); console.error(e); } }, // un fallo del adorno nunca corta la partida
   dibujarManos(ctx, W, H) { Inf.dibujarManos(ctx, W, H); },
   modelo3d() { return v.infeccion ? 'garras' : ''; }, // lo pide armas3d/encender.js después del arma
   invulnerable() { return v.yo.invulT > 0 || yaDecidida() || (v.cuarto && !Cuarto.puedeRecibir()); },
@@ -131,7 +131,8 @@ const modo = {
   /** Rivales y compañeros a la vista, para la retícula de la mira (mira.js). */
   blancos(f) { if (!v.cuarto) for (const j of coop.jugadores.values()) if (j.vis && j.vivo && j.conectado && !j.cub) f(j.hx, j.hy, j.hr, Math.min(j.bx0, j.hx - j.hr), j.hy - j.hr * 1.1, Math.max(j.bx1, j.hx + j.hr), j.by1, j.d, mismoEquipo(j.id)); },
   morir() { // también al desangrarse: cuenta para quien te hirió hace poco
-    const reciente = v.ultimoAtacante && performance.now() - v.ultimoT < 12000; v.ultimaZona = ''; // desangrado: no fue el último tiro
+    const reciente = v.ultimoAtacante && (performance.now() - v.ultimoT < 12000 || (Cb.C.sangrado && !v.mixto)); // la herida que lo desangra también es suya
+    v.ultimaZona = ''; // desangrado: no fue el último tiro
     muerte(reciente ? v.ultimoAtacante : '', reciente ? v.ultimoArma : '');
     return true;
   },
@@ -146,7 +147,7 @@ const modo = {
   },
   hud: pintarHud,
   fin() { return resumen(); },
-  alSalir() { if (T) T.terminar(); taparHud(false); Inf.salir(); Z.intercalar.lista = null; Z.intercalar.hecho = false; controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); },
+  alSalir() { if (T) T.terminar(); taparHud(false); enCuenta(false); if (typeof document !== 'undefined') document.body.classList.remove('en-guerra'); Inf.salir(); Z.intercalar.lista = null; Z.intercalar.hecho = false; controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); },
 };
 
 // Ganchos para infeccion.js.
@@ -230,7 +231,7 @@ export function empezar(m) {
   G.red = null;
   nuevaPartida(false);
   Cb.reiniciar(v.vidas); // 0 = sin límite de vidas
-  G.modo = modo;
+  G.modo = modo; if (typeof document !== 'undefined') document.body.classList.add('en-guerra');
   armasPara('guerra'); // los niveles solo cambian el aspecto
   Object.assign(marco, { x: yo.x, z: yo.z, off: yo.off });
   G.oleada = 5; // armas disponibles desde el inicio (las de la app siguen pidiendo la app)
@@ -277,6 +278,9 @@ function blanco(clave = 'vs.blanco') {
   return r.length === 1 ? t(clave, { jugador: r[0].nombre }) : t(clave + 'Varios');
 }
 let tapado = false;
+let contando = false;
+/** En la cuenta solo quedan DISPARAR y APUNTAR: los números y a quién se le dispara salían encima de armas y botones. */
+function enCuenta(si) { if (si === contando || typeof document === 'undefined') return; contando = si; document.body.classList.toggle('guerra-cuenta', si); }
 function taparHud(si) { if (si === tapado || typeof document === 'undefined') return; tapado = si; document.body.classList.toggle('guerra-escena', si); }
 // La cuenta la lleva el reloj de la partida, el mismo para todos; sin la escena, sale en los letreros de siempre.
 function pasoEntrada() {
@@ -443,7 +447,7 @@ function prepararRivales(ctx) {
     const rel = wrap(f.a - haciaMi), vx = f.vivo ? f.vx || 0 : 0, vz = f.vivo ? f.vz || 0 : 0, sa = Math.sin(f.a), ca = Math.cos(f.a);
     f.o3 = {
       color: colorDe(f.id), nombre: f.nombre, hp: f.hp, frente: Math.abs(rel) < Math.PI / 2, rel, vx: vx * ca - vz * sa, vz: vx * sa + vz * ca,
-      lado: rel >= 0 ? -1 : 1, flash: f.flash > 0, muerto: !f.vivo, tm: f.tm || 0, inv: f.inv && f.vivo, t: G.t, paso: f.paso,
+      lado: rel >= 0 ? -1 : 1, flash: f.flash > 0, muerto: !f.vivo, tm: f.tm || 0, inv: conEscudo(f) && f.vivo, t: G.t, paso: f.paso,
       golpe: f.golpeT > 0, senal: f.lento ? t('vs.sinSenalCorto') : '', cub: f.cubV || 0,
     };
   }
@@ -470,7 +474,7 @@ function disparo(px, py, def) {
     if (h && (!mejor || f.d < mejor.d)) { mejor = f; zona = h; }
   }
   if (!mejor) return false;
-  if (mejor.inv && performance.now() - mejor.invDesde < INVULNERABLE * 1000) { // con mala señal la pose vieja sigue diciendo "protegido"
+  if (conEscudo(mejor)) { // con mala señal la pose vieja sigue diciendo "protegido"
     protegidoAviso(px, py); return true; } // recién reaparecido: no le hace nada, y se dice
   if (zona === 'cubierta') { cubiertoAviso(px, py); return true; }
   const cabeza = zona === 'cabeza';
@@ -490,10 +494,12 @@ function disparo(px, py, def) {
   // contra una persona no hay sangre: salta el polvo del chaleco, y en la cabeza suena el casco
   const quien = !mejor.zombi && Des.m && Des.m.chaleco(mejor.wx * kk, hy, mejor.wz * kk, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza);
   if (!quien) sangre(mejor.wx * kk, hy, mejor.wz * kk, cabeza ? 8 : 4, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza);
-  if (quien === 'casco') S.sfxCasco(pan, mejor.d); else S.sfxImpacto(cabeza, pan);
+  if (quien === 'casco') S.sfxCasco(pan, mejor.d); else { S.sfxImpacto(cabeza, pan); S.sfxDiste(); }
   return true;
 }
 
+/** El escudo se ve lo mismo que protege: se dibujaba hasta que llegaba la siguiente pose, casi un segundo de más. */
+function conEscudo(f) { return !!f.inv && performance.now() - f.invDesde < INVULNERABLE * 1000; }
 function cubiertoAviso(px, py) {
   const a = performance.now();
   if (a - protT < 350 && a >= protT) return;
@@ -522,7 +528,7 @@ function disparoCuarto(px, py, def) {
   v.acc.set(f.id, a);
   marcaImpacto(cabeza, false);
   if (settings.numerosDano) textoFlotante(px, py - 20, String(Math.round(a.dano)), cabeza ? '#ffcf4a' : '#ffffff');
-  S.sfxImpacto(cabeza, 0);
+  if (cabeza) S.sfxCasco(0, 0); else { S.sfxImpacto(false, 0); S.sfxDiste(); }
   return true;
 }
 
@@ -1180,7 +1186,7 @@ function resumen() {
     r.titulo = igual ? 'vs.empate' : top && top.id === coop.myId ? 'vs.ganaste' : 'vs.gano';
   } else {
     const top = tabla[0];
-    const empate = tabla.length > 1 && tabla[1].frags === top.frags;
+    const empate = tabla.length > 1 && tabla[1].frags === top.frags && (!v.vidas || tabla[1].vidas === top.vidas); // con las mismas bajas gana quien conserva más vidas, como ordena la tabla
     r.ganador = top ? top.nombre : '';
     r.titulo = empate ? 'vs.empate' : (top && top.id === coop.myId ? 'vs.ganaste' : 'vs.gano');
   }
@@ -1232,7 +1238,7 @@ function pintarHud() {
   } else if (v.modo === 'equipos') {
     const tot = totales();
     poner('oleadaTexto', t('vs.hudEquipos', { a: tot[0], b: tot[1], n: v.limite }));
-  } else poner('oleadaTexto', t('vs.hudTodos', { f: v.yo.frags, n: v.limite }));
+  } else poner('oleadaTexto', v.vidas > 0 ? t('vs.hudVidas') : t('vs.hudTodos', { f: v.yo.frags, n: v.limite })); // con vidas gana el último en pie, no quien llegue a 15
   poner('quedanTexto', t('vs.tiempo', { t: reloj(v.restante) }));
   const filas = tablaLocal().map((r) => {
     const yo = r.id === coop.myId;
@@ -1243,7 +1249,7 @@ function pintarHud() {
       estado: f && !f.conectado ? 'off' : !vivo ? 'muerto' : f && f.lento ? 'lento' : 'ok', color: colorDe(r.id), yo,
     };
   });
-  Tarjeta.pintar(filas, t(v.cuarto ? 'cu.titulo' : v.infeccion ? 'modo.infeccion' : v.modo === 'equipos' ? 'vs.equipos' : 'vs.todos'), reloj(v.restante));
+  Tarjeta.pintar(filas, t(v.cuarto ? 'cu.titulo' : v.infeccion ? 'modo.infeccion' : v.modo === 'equipos' ? 'vs.equipos' : filas.length === 2 ? 'gt.duelo' : 'modo.guerra'), '');
 }
 
 // ------------------------------------------------------------ moverse de lado

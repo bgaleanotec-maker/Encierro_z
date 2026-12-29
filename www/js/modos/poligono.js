@@ -162,6 +162,9 @@ export function abrir(ctx) {
   UI.elegirNivel(empezarNivel, volverAlMenu);
 }
 
+/** En la sala, mientras llega o empieza el rival: el nivel 1, sin elegir nada. ui: { mostrar, volverAlMenu (vuelve a la sala) }. */
+export function practicar(ui) { P.ctx = { ui, practica: true }; return empezarNivel(1, true); }
+
 export function empezarNivel(n, forzar) {
   if (!NIVELES[n]) return false;
   if (!forzar && !disponible(n)) return false;
@@ -410,7 +413,8 @@ function mostrarResultado() {
   const n = P.nivel;
   UI.resultado(r, {
     repetir: () => empezarNivel(n, true),
-    siguiente: n < 3 && disponible(n + 1) ? () => empezarNivel(n + 1) : null,
+    siguiente: !(P.ctx && P.ctx.practica) && n < 3 && disponible(n + 1) ? () => empezarNivel(n + 1) : null,
+    practica: !!(P.ctx && P.ctx.practica), // en la sala solo se repite o se vuelve
     niveles: () => { salir(); P.fase = 'elegir'; UI.elegirNivel(empezarNivel, volverAlMenu); },
     menu: volverAlMenu,
   });

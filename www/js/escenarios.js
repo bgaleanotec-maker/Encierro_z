@@ -11,7 +11,7 @@ import { cam, ponerOjo, OJO_ESCENA, horizonteY } from './world.js';
 import * as Z from './enemies.js';
 import * as Cal from './calibracion.js';
 import { salidaAmbiente } from './audio.js';
-import { luzDisparo } from './armas/destello.js';
+import { luzDisparo, parpadeo } from './armas/destello.js';
 
 export const ALTURA_DEF = 1.35, ALTURA_MIN = 0.9, ALTURA_MAX = 1.8;
 const VEL_CUARTO = 0.55; // en un cuarto los zombis caminan a paso humano, no de maratón
@@ -79,6 +79,8 @@ export function camaraDisponible() {
 export function porDefecto() { return camaraDisponible() ? 'casa' : 'niebla'; }
 /** Id del escenario en uso. */
 export function idActual() { return temporal || ambiente.escenario || porDefecto(); }
+/** El que se manda a la sala: que yo juegue sin cámara no se la quita a los demás. Sin cámara, «Tu casa» ya trae su lugar dibujado. */
+export function idSala() { return temporal || ambiente.escenario || 'casa'; }
 export function actual() { return ESCENARIOS[idActual()] || ESCENARIOS.niebla; }
 
 /** Elige escenario. opts.temporal: lo eligió el anfitrión (no cambia la preferencia guardada). */
@@ -192,8 +194,7 @@ export function dibujarCapa(ctx, t) {
     ly += (Math.max(-0.12, Math.min(0.12, aim.deltaPitch * 3)) * H - ly) * 0.15;
     const cx = W / 2 + lx, cy = H / 2 + ly;
     // parpadeo: de vez en cuando la linterna falla un instante
-    const tramo = Math.floor(t * 9);
-    const falla = ruido1(Math.floor(t * 0.35)) > 0.72 && ruido1(tramo) > 0.6 ? 0.55 : 1;
+    const falla = parpadeo(t, 0.35);
     // el fogonazo deja ver el cuarto un instante
     const luz = luzDisparo(), osc = 1 - 0.62 * luz;
     const r0 = m * 0.2 * falla * (1 + luz), r1 = m * 0.62 * (1 + 0.8 * luz);

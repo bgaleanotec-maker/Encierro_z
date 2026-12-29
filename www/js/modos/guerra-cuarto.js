@@ -434,7 +434,8 @@ export function recibir(m, from) {
       if (coop.host) { cu.listos.add(from); revisarListos(); }
       break;
     case 'lejos':
-      if (coop.host) {
+      if (coop.host && !(performance.now() - cu.pideLejosT < 8000)) { // no se puede llenar de alertas al anfitrión
+        cu.pideLejosT = performance.now();
         const f = coop.jugadores.get(from);
         cu.pideLejos = f ? f.nombre : t('hud.companero');
         H.hudAlerta(t('cu.pideLejos', { jugador: cu.pideLejos })); vibrar([60, 40, 60]);

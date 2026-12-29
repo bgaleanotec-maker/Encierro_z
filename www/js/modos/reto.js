@@ -232,7 +232,7 @@ function disparo(px, py, def) {
   if (settings.numerosDano) textoFlotante(px, py - 20, String(Math.round(dano)), cab ? '#ffcf4a' : '#ffffff');
   const k = (f.d - 0.25) / f.d;
   sangre(f.wx * k, cab ? 0.03 : -0.5, f.wz * k, cab ? 8 : 4, f.wx / f.d, f.wz / f.d, cab);
-  S.sfxImpacto(cab, Math.sin(wrap(f.ca - cam.yaw)));
+  if (cab) S.sfxCasco(Math.sin(wrap(f.ca - cam.yaw)), 0); else { S.sfxImpacto(false, Math.sin(wrap(f.ca - cam.yaw))); S.sfxDiste(); }
   return true;
 }
 function finDisparo() {

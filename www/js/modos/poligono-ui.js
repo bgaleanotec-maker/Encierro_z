@@ -69,8 +69,8 @@ export function resultado(r, a) {
   let html = '<div class="pol-botones">';
   if (a.siguiente && r.completado) html += `<button class="btn primario" data-pol="siguiente">${esc(t('pol.siguiente'))}</button>`;
   html += `<button class="btn ${a.siguiente && r.completado ? 'secundario' : 'primario'}" data-pol="repetir">${esc(t('pol.repetir'))}</button>`;
-  html += `<button class="btn secundario" data-pol="niveles">${esc(t('pol.niveles'))}</button>`;
-  html += `<button class="btn texto" data-pol="menu">${esc(t('pol.menu'))}</button></div>`;
+  if (!a.practica) html += `<button class="btn secundario" data-pol="niveles">${esc(t('pol.niveles'))}</button>`;
+  html += `<button class="btn texto" data-pol="menu">${esc(t(a.practica ? 'fin.volverSala' : 'pol.menu'))}</button></div>`;
   c.innerHTML = html;
   c.hidden = false;
   document.body.classList.add('pol-abierto');

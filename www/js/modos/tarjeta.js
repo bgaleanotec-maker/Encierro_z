@@ -46,11 +46,14 @@ export function estilos() {
 .md-tabla th,.md-tabla td{padding:4px 6px;text-align:right}
 .md-tabla th:first-child,.md-tabla td:first-child{text-align:left}
 .md-tabla tr.yo td{color:#ffcf4a;font-weight:700}
-.md-lado{position:fixed;bottom:calc(150px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);display:flex;gap:56px;z-index:4;pointer-events:none}
-.md-lado button{pointer-events:auto;width:54px;height:54px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 22px system-ui;touch-action:none;user-select:none;-webkit-user-select:none}
+.md-lado{position:fixed;bottom:calc(36px + env(safe-area-inset-bottom,0px));left:calc(50% - 16px);transform:translateX(-50%);display:flex;gap:6px;z-index:4;pointer-events:none}
+.md-lado button{pointer-events:auto;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 22px system-ui;touch-action:none;user-select:none;-webkit-user-select:none}
 .md-lado button:active,.md-lado button.on{background:rgba(255,255,255,.22)}
 .md-lado[hidden]{display:none}
 body:not(.jugando) .md-lado{display:none}
+body.zurdo .md-lado{left:calc(50% + 16px)}
+@media (orientation:landscape){.md-lado,body.zurdo .md-lado{left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));gap:40px}}
+@media (orientation:landscape) and (max-width:600px){.md-lado,body.zurdo .md-lado{gap:12px}}
 .md-reloj{font-variant-numeric:tabular-nums}
 `;
   (document.head || document.body).appendChild(st);
@@ -75,7 +78,7 @@ export function pintar(filas, titulo, derecha) {
   crear();
   if (!raiz) return;
   raiz.hidden = false;
-  let h = `<div class="md-tit"><span>${esc(titulo || '')}</span><span class="md-reloj">${esc(derecha || '')}</span></div>`;
+  let h = titulo || derecha ? `<div class="md-tit"><span>${esc(titulo || '')}</span><span class="md-reloj">${esc(derecha || '')}</span></div>` : '';
   for (const f of filas.slice(0, 8)) {
     const v = Math.max(0, Math.min(100, Math.round(f.hp || 0)));
     const col = f.color ? ` style="background:${f.color}"` : '';

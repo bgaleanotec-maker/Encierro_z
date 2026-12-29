@@ -1,4 +1,5 @@
 // Controles: botones táctiles multitoque, arrastre para girar, gestos, teclado y sacudida.
+import * as Guia from './guia.js';
 import { G, recargar, cambiarArma, ciclarArma, acercado, cambiarAumento, sinArma, sinGranadas } from './game.js';
 import { arrastrar } from './aim.js';
 import { settings } from './settings.js';
@@ -20,6 +21,9 @@ function sens() {
 
 // Botones sostenidos registrados, para poder soltarlos todos al rotar la pantalla.
 const sostenidos = [];
+
+/** Un toque del gatillo. Se recuerda 0,2 s: el que cae entre dos tiros o entre dos cuadros sale apenas se puede (se perdía cerca de la mitad con el magnum). */
+function apretar() { G.gatillo = true; G.latch = false; G.pedido = 0.2; }
 
 function botonSostenido(boton, alPresionar, alSoltar) {
   const activos = new Set();
@@ -56,7 +60,7 @@ export function cancelarToques() {
     s.activos.clear();
     if (s.boton.classList) s.boton.classList.remove('activo');
   }
-  G.gatillo = false;
+  G.gatillo = false; G.pedido = 0;
   G.apuntando = false;
   Gr.cancelar();
   Cb.cancelarCura();
@@ -93,7 +97,7 @@ export function iniciarControles(opts) {
   ganchos = Object.assign(ganchos, opts || {});
   const toque = $('toque');
 
-  botonSostenido($('btnDisparar'), () => { G.gatillo = true; }, () => { G.gatillo = false; });
+  botonSostenido($('btnDisparar'), apretar, () => { G.gatillo = false; });
   botonSostenido($('btnApuntar'), () => { G.apuntando = true; }, () => { G.apuntando = false; });
   $('btnAumento').addEventListener('pointerdown', (e) => { e.preventDefault(); cambiarAumento(); });
   $('btnRecargar').addEventListener('pointerdown', (e) => { e.preventDefault(); initAudio(); recargar(); });
@@ -114,7 +118,7 @@ export function iniciarControles(opts) {
   toque.addEventListener('pointerdown', (e) => {
     if (G.estado !== 'juego' && G.estado !== 'titulo') return;
     initAudio();
-    const tipo = e.pointerType === 'mouse' ? 'raton' : (enLadoDisparo(e.clientX) ? 'deslizar' : 'girar');
+    const tipo = e.pointerType === 'mouse' ? 'raton' : (enLadoDisparo(e.clientX) || (Guia.guia.activa && Guia.guia.paso === 2) ? 'deslizar' : 'girar');
     punteros.set(e.pointerId, { tipo, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), movio: 0 });
     try { toque.setPointerCapture(e.pointerId); } catch (err) { /* nada */ }
   });
@@ -153,7 +157,7 @@ export function iniciarControles(opts) {
       else if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.2) ciclarArma(dx < 0 ? 1 : -1);
     } else if (p.tipo === 'raton' && p.movio < 6) {
       // clic sin arrastrar con el mouse = un disparo
-      G.gatillo = true;
+      apretar();
       setTimeout(() => { G.gatillo = false; }, 60);
     }
   };
@@ -170,7 +174,7 @@ export function iniciarControles(opts) {
     }
     initAudio();
     switch (e.code) {
-      case 'Space': case 'KeyF': G.gatillo = true; e.preventDefault(); break;
+      case 'Space': case 'KeyF': if (!e.repeat) apretar(); e.preventDefault(); break;
       case 'KeyR': recargar(); break;
       case 'KeyQ': ciclarArma(-1); break;
       case 'KeyE': ciclarArma(1); break;

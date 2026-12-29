@@ -115,6 +115,8 @@ export async function refrescarWeb(o = {}) {
     const urls = [...doc.querySelectorAll('link[rel="modulepreload"], link[rel="stylesheet"], script[type="module"][src]')].map((e) => e.getAttribute('href') || e.getAttribute('src')).filter(Boolean);
     urls.push(loc.pathname || 'index.html');
     await Promise.race([Promise.all(urls.map((u) => pedir(u, { cache: 'reload' }).catch(() => null))), new Promise((ok) => { const x = setTimeout(ok, limite * 2); if (x && x.unref) x.unref(); })]);
+    // Con mala señal esto puede tardar: si ya está jugando o en una sala no se le corta, se refresca la próxima vez que abra.
+    if (G.estado !== 'titulo' || Co.activo()) { if (ses) ses.removeItem(REFRESCO); return 'jugando'; }
     recargar();
     return 'recarga';
   } catch (e) { return 'error'; }

@@ -33,6 +33,18 @@ export function responderAviso(conDestellos) {
   if (!conDestellos) apagar();
 }
 export function destellosFuertes() { return !avisoPendiente() && settings.destellos !== false; }
+/**
+ * Cuánto alumbra un tubo que falla en el segundo t (0 a 1). Sin destellos no parpadea; con ellos cambia como mucho una vez
+ * cada 0,36 s y nunca baja de 0,6: menos de 3 cambios de luz por segundo (WCAG 2.3.1). Antes llegaba a 6 por segundo aunque
+ * la persona hubiera pedido «Jugar sin destellos».
+ */
+const PASO_TUBO = 0.36;
+export function parpadeo(t, cada) {
+  if (!destellosFuertes()) return 1;
+  const az = (x) => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); };
+  const b = Math.floor(t / PASO_TUBO); // todo cambia en los mismos bordes: si no, dos cambios podían caer juntos
+  return az(Math.floor(b * PASO_TUBO * (cada || 0.5))) > 0.55 && az(b + 0.5) > 0.5 ? 0.6 : 1;
+}
 export function flashPermitido() { return !avisoPendiente() && settings.flash !== false && !bateria.baja && !enXR && !enMinimo(); }
 
 // Durante una sesión WebXR (modo AR) la cámara la maneja el navegador: no hay LED, solo la luz en pantalla.

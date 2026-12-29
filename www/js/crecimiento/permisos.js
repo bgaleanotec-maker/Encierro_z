@@ -200,6 +200,13 @@ export function avisoSinCamara(clave, video, ms = 9000) {
   franjaT = setTimeout(ocultarAviso, ms);
   if (franjaT && franjaT.unref) franjaT.unref();
 }
+/** La partida de la sala empezó con la tarjeta abierta: se juega sin cámara y queda el botón para activarla. Sin esto, lo eliminaban detrás de la tarjeta. */
+export function soltarParaJugar(video) {
+  if (!abierta()) return false;
+  cerrar();
+  avisoSinCamara('crec.perm.elegisteSin', video);
+  return true;
+}
 export function ocultarAviso() { if (franja) franja.hidden = true; clearTimeout(franjaT); }
 export function avisoVisible() { return !!franja && !franja.hidden; }
 /** Para pruebas: la franja { _p: texto, _b: botón }. */

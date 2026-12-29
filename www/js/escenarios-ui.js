@@ -1,5 +1,6 @@
 // Interfaz de escenarios y del cuarto: selector en la pantalla de título, ajustes
 // (altura del celular, calibrar piso) y el paso opcional de calibración antes de jugar.
+import { settings } from './settings.js';
 import * as Esc from './escenarios.js';
 import * as Cal from './calibracion.js';
 import { camara } from './camera.js';
@@ -83,6 +84,7 @@ let preguntado = false;
  * ofrece calibrar (se puede saltar). Se pregunta una vez por sesión. Sin cámara, juega ya.
  */
 export function antesDeJugar(fn, ocultar) {
+  if (settings.guiaPendiente) { fn(); return; } // su primera partida: primero la guía de disparar; marcar las paredes, en la siguiente
   const listo = Cal.calibrado() && Cal.cuarto.anclado;
   if (preguntado || listo || !Esc.actual().usaCamara || camara.error || !Esc.camaraDisponible()) { fn(); return; }
   preguntado = true;
