@@ -33,6 +33,14 @@ import { selloPuesto, selloValido } from '../cuenta.js';
 
 export const ARENA = 13;             // radio de la arena (m)
 export const RADIO_SALIDA = 10;      // los jugadores salen en un círculo de este radio
+// Tres reglas del duelo A distancia (solo de 2 jugadores), por decidir. Cada una se enciende sola con true, aquí. Las manda
+// el anfitrión al empezar, para que los dos celulares jueguen con las mismas.
+export const REGLAS_DUELO = {
+  cerca: false,  // salen a 12 m uno del otro, no a 20; los barriles y muros se acercan igual
+  armas: false,  // quien entra por enlace también lleva rifle y magnum
+  escudo: false, // la protección al reaparecer se pierde con el primer disparo
+};
+const RADIO_CERCA = 6;
 export const LIMITE = { todos: 15, equipos: 25 };
 export const TIEMPO = 300;           // s
 export const REAPARECER = 3;         // s
@@ -57,6 +65,7 @@ const enVital = () => !!T && T.enVital();
 const enEntrada = () => v.entrada.tipo !== '' && !v.terminado && performance.now() < v.entrada.hasta;
 
 export const v = {
+  rd: { cerca: false, armas: false, escudo: false }, // reglas del duelo de esta partida (REGLAS_DUELO del anfitrión)
   entrada: { tipo: '', hasta: 0, dicho: 0 }, // presentación o cuenta antes de pelear: la decide el anfitrión
   modo: 'todos', mixto: false, equipos: {}, colores: {}, limite: 15, tiempo: TIEMPO, t0: 0, restante: TIEMPO,
   yo: { x: 0, z: 0, off: 0, vivo: true, respawnT: 0, invulT: 0, frags: 0, muertes: 0, equipo: 0, invulHasta: 0, vuelveEn: 0 },
@@ -82,6 +91,8 @@ export const v = {
 export function preparar(modo, reparto) {
   const ids = Object.keys(reparto);
   const n = ids.length;
+  const rd = n === 2 && modo !== 'infeccion' ? { c: REGLAS_DUELO.cerca ? 1 : 0, a: REGLAS_DUELO.armas ? 1 : 0, e: REGLAS_DUELO.escudo ? 1 : 0 } : undefined;
+  const radio = rd && rd.c ? RADIO_CERCA : RADIO_SALIDA;
   const salidas = {}, colores = {};
   // en equipos, cada equipo sale de un lado del círculo; en todos contra todos, repartidos
   const porEquipo = [[], []];
@@ -93,11 +104,11 @@ export function preparar(modo, reparto) {
       const abre = Math.min(1.6, 0.45 * (lista.length - 1));
       ang = eq * Math.PI + (lista.length > 1 ? -abre / 2 + abre * j / (lista.length - 1) : 0);
     } else ang = (i / n) * Math.PI * 2;
-    salidas[id] = [r1(Math.sin(ang) * RADIO_SALIDA), r1(Math.cos(ang) * RADIO_SALIDA)];
+    salidas[id] = [r1(Math.sin(ang) * radio), r1(Math.cos(ang) * radio)];
     colores[id] = i % PALETA.length;
   });
   return {
-    equipos: modo === 'equipos' ? reparto : {}, salidas, colores,
+    equipos: modo === 'equipos' ? reparto : {}, salidas, colores, rd,
     en: !entrada.activa ? '' : Duelo.hayAnterior(coop.codigo) ? 'c' : 'p', limite: LIMITE[modo] || 15, tiempo: TIEMPO, pt: 1 + Math.floor(Math.random() * 1e6),
   };
 }
@@ -115,7 +126,7 @@ const r2 = (x) => Math.round(x * 100) / 100;
 
 // ------------------------------------------------------------ ganchos del juego
 const modo = {
-  id: 'versus', sinFin: true, maxVivos: 4, sinParedes: true, lateral: true,
+  id: 'versus', sinFin: true, get todasArmas() { return v.rd.armas; }, maxVivos: 4, sinParedes: true, lateral: true,
   /** Bajar el celular pone una barricada (cubrirse.js). Un zombi no se cubre: se detiene. */
   protege() { return !v.yo.zombi; },
   sinArma() { return v.yo.zombi; },
@@ -194,6 +205,7 @@ export function empezar(m) {
   v.modo = (v.cuarto ? m.reglas : m.modo) === 'equipos' ? 'equipos' : 'todos';
   v.infeccion = m.modo === 'infeccion'; v.turnoZ = 0;
   v.pen = Pen.valida(m.pen);
+  const rd = (!v.cuarto && !v.infeccion && m.rd) || {}; v.rd.cerca = !!rd.c; v.rd.armas = !!rd.a; v.rd.escudo = !!rd.e;
   v.mixto = !!m.mixto && !v.cuarto && !v.infeccion;
   v.equipos = m.equipos || {};
   v.colores = m.colores || {};
@@ -221,7 +233,7 @@ export function empezar(m) {
     f.cub = false; f.cubV = 0; f.zombi = false; f.turnoZ = 0; f.sello = 'cerco'; f.rango = 0;
   }
   const pos = v.cuarto ? m.lugares : m.salidas;
-  const s = (pos && pos[coop.myId]) || [0, -RADIO_SALIDA];
+  const s = (pos && pos[coop.myId]) || [0, v.rd.cerca ? -RADIO_CERCA : -RADIO_SALIDA];
   yo.x = +s[0] || 0; yo.z = +s[1] || 0; yo.off = 0;
   for (const f of coop.jugadores.values()) { // posición inicial conocida: se ven desde el primer cuadro
     f.sinc = false; f.sincronizado = false;
@@ -338,7 +350,7 @@ function retomar(e) {
 function ponerCosas(rotas) {
   if (v.cuarto) return;
   v.rotas |= rotas;
-  if (Des.m) { Des.m.arena(v.partida, v.rotas, (i) => { v.rotas |= 1 << i; enviar({ t: 'rz', i }); }); Des.m.ponerMarco(v.yo.x, v.yo.z, v.yo.off); }
+  if (Des.m) { Des.m.arena(v.partida, v.rotas, (i) => { v.rotas |= 1 << i; enviar({ t: 'rz', i }); }, v.rd.cerca); Des.m.ponerMarco(v.yo.x, v.yo.z, v.yo.off); }
 }
 
 /** Gira el mundo para que, al salir, el jugador mire hacia el centro de la arena. */
@@ -549,6 +561,7 @@ function tiroVacio() {
 
 function finDisparo() {
   v.tiros++; Duelo.hechos.tiros++; tiroVacio();
+  const suelta = v.rd.escudo && protegido(); if (suelta) v.yo.invulT = 0;
   for (const [id, a] of v.acc) {
     const f = coop.jugadores.get(id);
     if (f) Duelo.acerte(id, a, f.d || 0);
@@ -559,6 +572,7 @@ function finDisparo() {
     enviarA(id, m);
   }
   v.acc.clear();
+  if (suelta) enviarPose(); // el rival lo sabe ya, no en la siguiente pose
 }
 
 // Le quité vida según yo. Las poses que él mandó antes de recibir el golpe aún traen la vida de antes: hasta que lo
@@ -940,7 +954,7 @@ function reaparecer() {
   let mejor = null, md = -1;
   for (let i = 0; i < 12; i++) {
     const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
-    const r = RADIO_SALIDA - 1 + Math.random() * 2;
+    const r = v.rd.cerca ? RADIO_CERCA - 0.2 + Math.random() * 0.4 : RADIO_SALIDA - 1 + Math.random() * 2; // de cerca, sin quedar junto a un barril
     const x = Math.sin(ang) * r, z = Math.cos(ang) * r;
     let dmin = 99;
     for (const f of coop.jugadores.values()) if (f.conPos && f.vivo && !mismoEquipo(f.id)) dmin = Math.min(dmin, Math.hypot(f.x - x, f.z - z));
