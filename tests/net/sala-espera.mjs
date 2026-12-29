@@ -24,6 +24,7 @@ async function celular(datos) {
 const crear = (n, modo, max) => `L.elegir({ modo: '${modo}', max: ${max} }); c.el('btnCoop').click(); c.el('inNombre').value = '${n}'; c.el('formNombre').dispatch('submit'); for (let i = 0; i < 80 && c.el('pSala').hidden; i++) await c.espera(50); return c.el('salaCodigo').textContent;`;
 const entrar = (n) => `c.el('inNombre').value = '${n}'; c.el('formNombre').dispatch('submit'); for (let i = 0; i < 60 && c.el('pSala').hidden; i++) await c.espera(50); await c.espera(150); return S.pantallaActual();`;
 const lista = `return Co.lista().map((p) => p.nombre + (p.listo ? '+' : ''));`;
+const estado = `return [c.el('salaEstado')._txt, !!c.el('btnEmpezar').disabled];`;
 let fallos = 0;
 async function caso(nombre, fn) {
   const cs = [], abrir = async (d) => { const x = await celular(d); cs.push(x); return x; };
@@ -67,9 +68,12 @@ await Promise.all([
     const B2 = await abrir({ url, storage: Object.assign({ 'sv.llaveSala.v1': llave }, EDAD) });
     assert.equal(await B2.js(entrar('Beto')), 'pSala');
     assert.deepEqual(await A.js(lista), ['Ana+', 'Beto']);
+    assert.deepEqual(await A.js(estado), ['Beto ya está en la sala. Puedes empezar.', false]); // y no «Beto salió»
     const C = await abrir({ url }); // otra persona, sin esa llave: ahí sí está llena
     assert.notEqual(await C.js(entrar('Caro')), 'pSala');
     assert.deepEqual(await A.js(lista), ['Ana+', 'Beto']);
+    await B2.js(`c.el('btnSalaCancelar').click(); return 1;`); await espera(500); // si de verdad se va, sí se dice
+    assert.deepEqual(await A.js(estado), ['Beto salió. Esperando a alguien más…', true]);
   }),
   caso('«Estoy listo»: se dice, y si cambian las reglas se pide otra vez', async (abrir) => {
     const { A, B } = await dos(abrir, 'todos', 8);

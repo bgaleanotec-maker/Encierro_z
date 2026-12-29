@@ -273,8 +273,10 @@ function cablear() {
   coop.anfitrionCallado = false;
   coop.enPartida = false;
   coop.listo = false; coop.reglasNuevas = false; coop.firma = coop.host ? firmaReglas() : undefined;
+  let entradas = 0;
   s.on('peer-join', (p) => {
     if (!p || p.id === coop.myId) return;
+    entradas++;
     const f = coop.jugadores.get(p.id) || fichaNueva(p.id, p.name);
     f.nombre = String(p.name || f.nombre || t('hud.companero')).slice(0, 24);
     f.conectado = true; f.visto = performance.now();
@@ -302,7 +304,7 @@ function cablear() {
     if (!f) return;
     coop.jugadores.delete(p.id);
     actualizarComp();
-    const nombre = f.nombre || p.name || '';
+    const nombre = f.nombre || p.name || '', antes = entradas;
     // diferido: si en el mismo instante se va el anfitrión, eso manda (fin de la partida para todos)
     setTimeout(() => {
       if (coop.anfitrionSalio || !coop.s) return;
@@ -310,7 +312,8 @@ function cablear() {
         if (coop.modoPartida === 'zonas') Zonas.alSalirJugador(p.id, nombre);
         else Versus.alSalirJugador(p.id, nombre);
       }
-      if (coop.alSalir) coop.alSalir(nombre, p.id);
+      // si su puesto se ocupó en ese mismo instante (abrió otra vez el enlace), lo que queda escrito es quién entró
+      if (coop.alSalir && (coop.enPartida || antes === entradas)) coop.alSalir(nombre, p.id);
       probarRevancha();
       if (coop.alSala) coop.alSala();
     }, 0);
