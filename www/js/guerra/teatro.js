@@ -258,14 +258,15 @@ function dibujarCuenta(c, W, H) {
   // en cada número el cerco se cierra un paso más alrededor de tu mira
   const r = u * (0.36 - 0.075 * (i + golpe(f / 0.4))), k = S.sinMover ? 1 : golpe(f / 0.28), a = 1 - 0.55 * suave((f - 0.6) / 0.4);
   c.save(); c.globalAlpha = 0.95; cerco(c, x, y, r, 0.75 - 0.25 * (i + golpe(f / 0.4)), S.sinMover ? 0 : (1 - golpe(f / 0.5)) * 0.5, u * 0.016, i === 2 ? ROJO : AMBAR); c.restore();
-  c.save(); c.globalAlpha = a; c.translate(x, y - u * 0.60); c.scale(1.7 - 0.7 * k, 1.7 - 0.7 * k); rotulo(c, String(n), 0, 0, u * 0.30, W, HUESO); c.restore();
-  letra(c, u * 0.046, 800); c.textAlign = 'center'; c.textBaseline = 'middle'; c.globalAlpha = 0.95; rotulo(c, S.info.apunta || t('gt.apunta'), x, y + u * 0.56, u * 0.05, W * 0.86, HUESO);
-  if (S.info.serie && S.info.tipo === 'c') rotulo(c, S.info.serie, x, y + u * 0.64, u * 0.05, W * 0.86, AMBAR); c.globalAlpha = 1;
+  const lado = W > H; // de lado, encima de la mira no cabe: el número va a la izquierda
+  c.save(); c.globalAlpha = a; c.translate(lado ? x - u * 0.62 : x, lado ? y : y - u * 0.60); c.scale(1.7 - 0.7 * k, 1.7 - 0.7 * k); rotulo(c, String(n), 0, 0, u * 0.30, W, HUESO); c.restore();
+  letra(c, u * 0.046, 800); c.textAlign = 'center'; c.textBaseline = 'middle'; c.globalAlpha = 0.95; rotulo(c, S.info.apunta || t('gt.apunta'), x, y + u * (lado ? 0.43 : 0.45), u * 0.05, W * 0.86, HUESO);
+  if (S.info.serie && S.info.tipo === 'c') rotulo(c, S.info.serie, x, lado ? y - u * 0.43 : y + u * 0.52, u * 0.05, W * 0.86, AMBAR); c.globalAlpha = 1;
 }
 function dibujarYa(c, W, H) {
   const u = Math.min(W, H), k = golpe(S.s / 0.2), o = 1 - suave((S.s - 0.55) / 0.35); if (o <= 0) { S.fase = ''; return; }
   c.save(); c.globalAlpha = o; if (!S.sinMover) cerco(c, W / 2, H / 2, u * (0.14 + 1.1 * golpe(S.s / 0.7)), 0.5, 0, u * 0.02 * o, AMBAR);
-  c.translate(W / 2, H * 0.5 - u * 0.52); c.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k); rotulo(c, t('gt.ya').toUpperCase(), 0, 0, u * 0.19, W * 0.92, AMBAR); c.restore();
+  c.translate(W / 2, W > H ? H * 0.17 : H * 0.5 - u * 0.52); c.scale(1.5 - 0.5 * k, 1.5 - 0.5 * k); rotulo(c, t('gt.ya').toUpperCase(), 0, 0, u * 0.19, W * 0.92, AMBAR); c.restore();
 }
 function dibujarToque(c, W, H, dt) {
   const q = S.toque; q.s += dt; const k = q.s / 0.24; if (k >= 1) { if (q.s > 0.5) S.toque = null; return; }
@@ -321,4 +322,5 @@ export function encima(c, dt, W, H) {
   c.restore();
 }
 /** ¿Se esconden los botones y barras del juego? */
+export function contando() { return S.fase === 'cuenta'; }
 export function sinHud() { return S.fase === 'presenta' || S.fase === 'ganador' || S.fase === 'vital'; }

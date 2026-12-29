@@ -500,6 +500,8 @@ function pedirConfirmarSalida(on) {
   if (on && confirmaSalir && confirmaSalir._no.focus) try { confirmaSalir._no.focus({ preventScroll: true }); } catch (e) { /* nada */ }
 }
 function pintarPausa() {
+  texto($('btnSalir'), practicando ? 'fin.volverSala' : 'pausa.salir');
+  $('pausaSiguen').hidden = !(Co.coop.enPartida && Co.conectado());
   pintarInfo3d();
   pedirConfirmarSalida(false);
   if (btnMareo) { const ya = settings.giro === '90' && settings.temblor === false && settings.comodo !== false; texto(btnMareo, ya ? 'pausa.mareoListo' : 'pausa.meMareo'); btnMareo.disabled = ya; }
@@ -790,6 +792,24 @@ async function enviarNombre(ev) {
     texto(boton, vencida ? 'nombre.pedirEnlace' : 'nombre.reintentar');
   } finally { clearTimeout(lento); if (mio === intento) { estadoBuscar(''); codigoMio = ''; } }
 }
+// Práctica en la sala: el primer nivel del Polígono mientras llega el amigo o empieza la partida. La sala sigue abierta debajo.
+let practicando = false;
+function practicarEnSala() {
+  if (practicando || !Co.coop.s || Co.coop.enPartida) return;
+  prepararSensores(); // dentro del toque
+  import('./modos/poligono.js').then((m) => {
+    if (practicando || !Co.coop.s || Co.coop.enPartida || actual !== 'pSala') return;
+    practicando = true;
+    m.practicar({ mostrar, volverAlMenu: volverDePractica });
+  }).catch(() => {});
+}
+function volverDePractica() {
+  if (!practicando) return;
+  practicando = false;
+  salir();
+  if (!Co.coop.s) { mostrar('pTitulo'); return; }
+  if (Co.coop.host) salaAnfitrion(Co.coop.codigo); else salaInvitado();
+}
 let toqueCerrar = -1e9;
 let codigoMio = ''; // la sala que se vuelve a abrir (Co.salaPendiente)
 
@@ -910,7 +930,7 @@ export function iniciarPantallas() {
   // ni empieza la prueba (juega la sala con lo básico; las armas de la app le ofrecen descargarla).
   if (!INVITADO) TiendaUI.iniciar().catch((e) => console.error(e));
   Lobby.permisos.maximo = (tipo) => TiendaUI.maximoSala(tipo);
-  Lobby.permisos.comoJugar = comoJugar;
+  Lobby.permisos.comoJugar = comoJugar; Lobby.permisos.practicar = practicarEnSala;
   Lobby.permisos.estilo = INVITADO ? null : TiendaUI.estilo;
   TiendaUI.alCerrar(() => { if (actual === 'pSala') Lobby.pintarSala(); });
   Lobby.permisos.pedirPase = (tipo, n) => TiendaUI.salaBloqueada(tipo, n);
@@ -967,6 +987,7 @@ export function iniciarPantallas() {
   $('btnSeguir').addEventListener('click', seguirJugando);
   $('btnComoPausa').addEventListener('click', comoJugar); // a un toque, sin abrir Ajustes
   $('btnSalir').addEventListener('click', () => {
+    if (practicando) { volverDePractica(); return; }
     // El anfitrión que sale termina la partida de todos: se pide confirmación (B2).
     if (Co.coop.host && Co.coop.enPartida && Co.conectado()) { pedirConfirmarSalida(true); return; }
     salirAlMenu();
@@ -994,6 +1015,7 @@ export function iniciarPantallas() {
   $('btnDescargar').addEventListener('click', () => setTimeout(cerrarApp, 300));
 
   Co.coop.alUnirse = (n) => {
+    if (practicando && Co.coop.host) { H.avisoGlobal(t('sala.entroPractica', { jugador: n }), 2600); setTimeout(volverDePractica, 1600); return; }
     if (actual === 'pSala' && Co.coop.host) {
       estadoSala('sala.entro', 'ok', { jugador: n });
       $('btnEmpezar').disabled = false;
@@ -1029,6 +1051,7 @@ export function iniciarPantallas() {
   };
   Co.coop.alAnfitrionSalio = (enJuego) => {
     mostrarReconectando(false);
+    if (practicando) { practicando = false; salir(); mostrar('pSala'); }
     if (enJuego) H.avisoGlobal(t('fin.anfitrionSalio'), 4000);
     else if (actual === 'pSala' && INVITADO) { Co.cerrar(); Inv.pintar('descarga', { aviso: t('sala.cerrada') }); mostrar('pPresenta'); }
     else if (actual === 'pSala') { estadoSala('sala.cerrada', 'error'); texto($('btnSalaCancelar'), 'sala.volverMenu'); }
@@ -1048,6 +1071,7 @@ export function iniciarPantallas() {
   };
   Co.coop.alError = (e) => { H.avisoGlobal(mensajeError(e), e && e.code === 'amigo-sin-ruta' ? 9000 : 3600); };
   Co.coop.alEmpezar = () => {
+    practicando = false;
     Permisos.soltarParaJugar($('cam'));
     mostrar(null); avisarPunteria();
     if (retomando) { retomando = false; setTimeout(() => { if (G.estado === 'juego' && pausar()) { sinSensores = true; mostrar('pPausa'); } }, 0); }

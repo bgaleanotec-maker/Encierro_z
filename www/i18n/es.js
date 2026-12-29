@@ -178,9 +178,9 @@ export default {
   'tut.pulgarDer': 'derecho',
   'tut.pulgarIzq': 'izquierdo',
   'tut.1.t': 'Sostén el celular como un arma',
-  'tut.1.x': 'De pie, en tu mano {mano}, con la cámara de atrás hacia el frente. La pantalla es tu mira. (Orientación y mano: en Ajustes).',
+  'tut.1.x': 'De pie, en tu mano {mano}, con la cámara de atrás hacia el frente. Despeja un paso a tu alrededor: nada de escaleras, vidrios ni la calle. (Orientación y mano: en Ajustes).',
   'tut.1.tH': 'Sostén el celular de lado',
-  'tut.1.xH': 'Con las dos manos y la cámara de atrás hacia el frente. (Orientación y mano: en Ajustes).',
+  'tut.1.xH': 'Con las dos manos y la cámara de atrás hacia el frente. Despeja un paso a tu alrededor: nada de escaleras, vidrios ni la calle. (Orientación y mano: en Ajustes).',
   'tut.2.t': 'Apunta moviendo el celular',
   'tut.2.x': 'Gira el cuerpo y el celular como si apuntaras de verdad. Sin giroscopio: arrastra un dedo en la otra mitad de la pantalla.',
   'tut.3.t': 'El pulgar dispara',
@@ -188,6 +188,7 @@ export default {
 
   // Pausa
   'pausa.titulo': 'Pausa',
+  'pausa.siguen': 'La pausa es solo tuya: los demás siguen jugando.',
   'pausa.seguir': 'Seguir jugando',
   'pausa.salir': 'Salir al menú',
 
@@ -234,6 +235,10 @@ export default {
   'sala.esperando': 'Falta que entre un amigo para empezar. Invítalo y vuelve aquí: solo puede entrar mientras tengas el juego abierto.',
   'sala.estaEnSala': '{jugador} ya está en la sala. Puedes empezar.',
   'sala.conectado': 'Conectado con {jugador}. Espera a que empiece…',
+  'sala.practicar': 'Practicar mientras llega',
+  'sala.practicarInv': 'Practicar mientras empieza',
+  'sala.entroPractica': '¡{jugador} ya entró! Volvemos a la sala.',
+  'sala.espacio': 'Despeja un paso a tu alrededor. Juega lejos de escaleras, vidrios y de la calle.',
   'sala.tocaListo': 'Conectado con {jugador}. Toca «Estoy listo» para empezar.',
   'sala.reglasNuevas': '{jugador} cambió la partida. Mírala y toca «Estoy listo» otra vez.',
   'sala.confirmaCerrar': 'Toca otra vez para cerrar la sala. Saldrán todos.',
@@ -340,6 +345,7 @@ export default {
   'vs.perdioTuEquipo': 'Perdió tu equipo',
   'vs.todosSalieron': 'Los demás salieron. Partida terminada.',
   'vs.hudTodos': 'Bajas {f}/{n}',
+  'vs.hudVidas': 'Último en pie',
   'vs.hudEquipos': 'Azul {a} · Rojo {b} (a {n})',
   'vs.tiempo': 'Quedan {t}',
   'vs.fila': '{f}/{m}',
@@ -424,7 +430,7 @@ export default {
   'modo.zombis.nombre': 'Zombis',
   'modo.zombis.desc': 'Aguanta las oleadas en tu casa, solo o en equipo.',
   'modo.guerra.nombre': 'Guerra',
-  'modo.guerra.desc': 'Contra personas reales: aquí mismo o desde lejos.',
+  'modo.guerra.desc': 'Contra tus amigos: aquí mismo o desde lejos.',
 
   // Guerra: opciones de la sala
   'modo.guerra': 'Guerra',
@@ -555,8 +561,8 @@ export default {
   'crec.compartir.boton': 'Compartir resultado',
   'crec.compartir.foto': 'Incluir foto de la jugada',
   'crec.compartir.fotoAviso': 'La foto muestra tu casa. Revisa que no salgan personas, papeles ni la dirección.',
-  'crec.compartir.texto': 'Hice {puntos} puntos en {esc} ({modo}) en {nombre}. ¿Me superas? Juega desde el celular, sin instalar: {enlace}',
-  'crec.compartir.textoBajas': 'Hice {bajas} bajas en {nombre} ({modo}). ¿Te atreves? Juega desde el celular, sin instalar: {enlace}',
+  'crec.compartir.texto': 'Hice {puntos} puntos en {esc} ({modo}) en {nombre}. ¿Me superas? Conócelo aquí: {enlace}',
+  'crec.compartir.textoBajas': 'Hice {bajas} bajas en {nombre} ({modo}). ¿Te atreves? Conócelo aquí: {enlace}',
   'crec.compartir.puntos': 'puntos',
   'crec.compartir.equipo': 'puntos del equipo',
   'crec.compartir.bajas': 'bajas',

@@ -4,6 +4,7 @@
 //   3 la partida empieza con la tarjeta de la cámara abierta: se cierra y el invitado juega
 //   4 el invitado abre otra vez el enlace en un duelo de 2: recupera su puesto
 //   5 cambian las reglas: «Estoy listo» se pide otra vez y el invitado sabe qué le toca
+//   7 practicar mientras llega el amigo o empieza la partida, sin cerrar la sala
 //   6 cerrar la sala con amigos adentro pide un segundo toque
 // Uso: node tests/net/sala-espera.mjs
 import assert from 'node:assert/strict';
@@ -79,6 +80,26 @@ await Promise.all([
     await B.js('Co.ponerListo(true); return 1;'); await espera(150);
     await A.js('L.elegir({ vidas: 1 }); return 1;'); await espera(150); // lo mismo que ya había: no se le vuelve a preguntar
     assert.deepEqual(await A.js(lista), ['Ana+', 'Beto+']);
+  }),
+  caso('practicar mientras llega el amigo: la sala sigue abierta y se vuelve sola cuando entra', async (abrir) => {
+    const A = await abrir({ url: APP }), cod = await A.js(crear('Ana', 'todos', 2));
+    await A.js('if (Pm.abierta()) Pm._ui().no.click(); await c.espera(200); L.permisos.practicar(); await c.espera(700); return 1;');
+    assert.deepEqual(await A.js('return [c.G.estado, c.G.modo && c.G.modo.id, S.pantallaActual(), !!Co.coop.s];'), ['juego', 'poligono', null, true]);
+    const B = await abrir({ url: `${WEB}/?sala=${cod}&net=local` });
+    assert.equal(await B.js(entrar('Beto')), 'pSala');
+    await espera(2200);
+    assert.deepEqual(await A.js('return [c.G.estado, S.pantallaActual(), Co.lista().length, c.el("btnEmpezar").disabled];'), ['titulo', 'pSala', 2, false]);
+    // el invitado practica y el anfitrión empieza: pasa derecho a la partida
+    await B.js('if (Pm.abierta()) Pm._ui().no.click(); await c.espera(200); Co.ponerListo(true); L.permisos.practicar(); await c.espera(600); return 1;');
+    assert.equal(await B.js('return c.G.modo && c.G.modo.id;'), 'poligono');
+    await A.js(`c.el('btnEmpezar').click(); await c.espera(900); return 1;`);
+    assert.deepEqual(await B.js('await c.espera(300); return [c.G.estado, Co.coop.enPartida, c.G.modo.id !== "poligono", S.pantallaActual()];'), ['juego', true, true, null]);
+  }),
+  caso('el invitado practica y el anfitrión cierra la sala: se entera', async (abrir) => {
+    const { A, B } = await dos(abrir, 'todos', 8);
+    await B.js('if (Pm.abierta()) Pm._ui().no.click(); await c.espera(200); L.permisos.practicar(); await c.espera(600); return 1;');
+    await A.js(`c.el('btnSalaCancelar').click(); c.el('btnSalaCancelar').click(); return 1;`); await espera(700);
+    assert.deepEqual(await B.js('return [c.G.estado, S.pantallaActual()];'), ['titulo', 'pPresenta']);
   }),
   caso('cerrar la sala con un amigo adentro pide un segundo toque', async (abrir) => {
     const { A, B } = await dos(abrir, 'todos', 8);

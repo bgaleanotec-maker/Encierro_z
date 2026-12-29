@@ -176,9 +176,9 @@ export default {
   'tut.pulgarDer': 'right',
   'tut.pulgarIzq': 'left',
   'tut.1.t': 'Hold the phone like a gun',
-  'tut.1.x': 'Upright, in your {mano} hand, back camera facing forward. The screen is your sight. (Orientation and hand: in Settings.)',
+  'tut.1.x': 'Upright, in your {mano} hand, back camera facing forward. Clear one step around you: no stairs, glass or street. (Orientation and hand: in Settings.)',
   'tut.1.tH': 'Hold the phone sideways',
-  'tut.1.xH': 'With both hands, back camera facing forward. (Orientation and hand: in Settings.)',
+  'tut.1.xH': 'With both hands, back camera facing forward. Clear one step around you: no stairs, glass or street. (Orientation and hand: in Settings.)',
   'tut.2.t': 'Aim by moving the phone',
   'tut.2.x': 'Turn your body and the phone as if you were really aiming. No gyroscope: drag a finger on the other half of the screen.',
   'tut.3.t': 'Your thumb fires',
@@ -186,6 +186,7 @@ export default {
 
   // Pause
   'pausa.titulo': 'Paused',
+  'pausa.siguen': 'Only you are paused: the others keep playing.',
   'pausa.seguir': 'Resume',
   'pausa.salir': 'Quit to menu',
 
@@ -232,6 +233,10 @@ export default {
   'sala.esperando': 'You need a friend in the room to start. Invite them and come back here: they can only join while you have the game open.',
   'sala.estaEnSala': '{jugador} is in the room. You can start.',
   'sala.conectado': 'Connected with {jugador}. Waiting for the start…',
+  'sala.practicar': 'Practice while they arrive',
+  'sala.practicarInv': 'Practice until it starts',
+  'sala.entroPractica': '{jugador} is in! Back to the room.',
+  'sala.espacio': 'Clear one step around you. Play away from stairs, glass and the street.',
   'sala.tocaListo': 'Connected with {jugador}. Tap “I’m ready” to start.',
   'sala.reglasNuevas': '{jugador} changed the match. Check it and tap “I’m ready” again.',
   'sala.confirmaCerrar': 'Tap again to close the room. Everyone will leave.',
@@ -338,6 +343,7 @@ export default {
   'vs.perdioTuEquipo': 'Your team lost',
   'vs.todosSalieron': 'Everyone else left. Game over.',
   'vs.hudTodos': 'Kills {f}/{n}',
+  'vs.hudVidas': 'Last one standing',
   'vs.hudEquipos': 'Blue {a} · Red {b} (to {n})',
   'vs.tiempo': '{t} left',
   'vs.fila': '{f}/{m}',
@@ -422,7 +428,7 @@ export default {
   'modo.zombis.nombre': 'Zombies',
   'modo.zombis.desc': 'Hold off the waves in your own home, solo or as a team.',
   'modo.guerra.nombre': 'War',
-  'modo.guerra.desc': 'Against real people: right here or from afar.',
+  'modo.guerra.desc': 'Against your friends: right here or from afar.',
 
   // War: room options
   'modo.guerra': 'War',
@@ -553,8 +559,8 @@ export default {
   'crec.compartir.boton': 'Share result',
   'crec.compartir.foto': 'Include a photo of the play',
   'crec.compartir.fotoAviso': 'The photo shows your home. Check that no people, papers or address are visible.',
-  'crec.compartir.texto': 'I scored {puntos} points in {esc} ({modo}) in {nombre}. Can you beat me? Play on your phone, no install: {enlace}',
-  'crec.compartir.textoBajas': 'I got {bajas} kills in {nombre} ({modo}). Dare to try? Play on your phone, no install: {enlace}',
+  'crec.compartir.texto': 'I scored {puntos} points in {esc} ({modo}) in {nombre}. Can you beat me? See it here: {enlace}',
+  'crec.compartir.textoBajas': 'I got {bajas} kills in {nombre} ({modo}). Dare to try? See it here: {enlace}',
   'crec.compartir.puntos': 'points',
   'crec.compartir.equipo': 'team points',
   'crec.compartir.bajas': 'kills',

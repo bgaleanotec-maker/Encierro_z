@@ -120,6 +120,9 @@ export function arrastrar(dx, dy) {
   if (!num(dx) || !num(dy)) return;
   aim.dragYaw = wrap(aim.dragYaw + dx);
   aim.dragPitch += dy;
+  // Con giroscopio, arriba y abajo se apunta moviendo el celular: el dedo solo corrige. Sin este tope, deslizar para recargar
+  // en la otra mitad de la pantalla dejaba la mira en el piso y al jugador «cubierto», sin poder disparar.
+  if (aim.giro) aim.dragPitch = Math.max(-0.25, Math.min(0.25, aim.dragPitch));
   const base = tiene ? sP : 0;
   const tot = base + aim.dragPitch;
   if (tot > 1.25) aim.dragPitch -= tot - 1.25;

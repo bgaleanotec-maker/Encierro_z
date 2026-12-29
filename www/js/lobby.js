@@ -35,7 +35,7 @@ function guardarOpciones() { try { localStorage.setItem(CLAVE, JSON.stringify(op
 
 // Lo que esta cuenta puede crear (lo pone screens.js con la tienda): el duelo de Guerra es gratis siempre y de 3 a 8
 // viene con el Pase. Sin esto, todo abierto. maximo(tipo) -> 0 a 8; pedirPase(tipo, jugadores) abre la tienda.
-export const permisos = { maximo: () => 8, pedirPase: () => {}, estilo: null, comoJugar: null }; // estilo() -> { texto, abrir } | null: el aspecto y el sello puestos
+export const permisos = { maximo: () => 8, pedirPase: () => {}, estilo: null, comoJugar: null, practicar: null }; // estilo() -> { texto, abrir } | null: el aspecto y el sello puestos
 const tope = (modo) => permisos.maximo(modo === 'zonas' ? 'zombis' : 'guerra');
 const minimoDe = (modo) => (modo === 'infeccion' ? 3 : 2);
 
@@ -324,6 +324,8 @@ export function pintarSala() {
   h += opciones; // después de quién está: primero la gente, luego las reglas
   if (!c.host) h += `<button type="button" id="mdListo" class="btn ${c.listo ? 'secundario' : 'primario'}">${esc(t(c.listo ? 'lobby.noListo' : 'lobby.estoyListo'))}</button>` +
     `<button type="button" id="mdComo" class="btn texto">${esc(t('ajustes.comoJugar'))}</button>`;
+  if (permisos.practicar && !c.enPartida && (!c.host || l.length === 1)) h += `<button type="button" id="mdPractica" class="btn secundario">${esc(t(c.host ? 'sala.practicar' : 'sala.practicarInv'))}</button>`; // la espera se juega
+  h += `<p class="md-cuenta">${esc(t('sala.espacio'))}</p>`;
   sala.innerHTML = h;
   sala.hidden = false;
   cablearOpciones(sala, 'mdModoSala', 'mdMixtoSala', 'mdVidasSala', 'mdTiempoSala', 'mdRadioSala', 'mdPenSala');
@@ -332,6 +334,7 @@ export function pintarSala() {
   escuchar(sala, '#mdEscSala', 'change', (e) => { Esc.elegir(e.target.value); Co.configurar({}); });
   if (est) escuchar(sala, '#mdEstilo', 'click', () => est.abrir());
   escuchar(sala, '#mdListo', 'click', () => Co.ponerListo(!Co.coop.listo));
+  escuchar(sala, '#mdPractica', 'click', () => permisos.practicar());
   escuchar(sala, '#mdComo', 'click', () => permisos.comoJugar && permisos.comoJugar());
 }
 

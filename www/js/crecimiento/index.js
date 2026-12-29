@@ -121,7 +121,9 @@ function vigilarSesion() {
 function armaActual() { const w = G.inv && G.inv[G.cur]; return (w && w.def && w.def.id) || ''; }
 
 const zombisSolo = () => !G.modo && !G.coop && !Co.activo() && !Guia.guia.activa;
+const enPoligono = () => !!(G.modo && G.modo.id === 'poligono');
 function empezarPartida() {
+  partida.practica = enPoligono();
   partida.activa = true; partida.inicio = Date.now(); partida.bajasPorArma = {}; partida.ultBajas = G.bajas | 0;
   partida.esc = Esc.idActual(); partida.sala = Co.activo(); partida.jugadores = Co.total(); partida.peers = new Set();
   partida.nombres = new Map(); partida.avisado = false; partida.oleada = 0;
@@ -129,8 +131,18 @@ function empezarPartida() {
   if (Carr && zombisSolo() && Carr.Ayuda.toca()) { ponerAyuda(); avisoGlobal(t('ayuda.empieza'), 4200); }
   if (partida.sala) Met.sumar('partidasSala');
   // Quien entra por un enlace no ve el tutorial de tarjetas: una pista corta en el HUD.
-  if (!settings.tutorialVisto) setTimeout(() => { if (G.estado === 'juego') H.hudAviso(t('crec.coach'), 5000); }, 400);
+  if (!settings.tutorialVisto) setTimeout(coach, 400);
 }
+// En Guerra espera a que pasen la presentación y la cuenta: debajo de ellas no se alcanzaba a leer.
+function coach() {
+  if (G.estado !== 'juego') return;
+  const cl = document.body.classList;
+  if (cl.contains('guerra-escena') || cl.contains('guerra-cuenta')) { const x = setTimeout(coach, 250); if (x && x.unref) x.unref(); return; }
+  H.hudAviso(t('crec.coach'), 6000);
+}
+
+// Guerra y el duelo que espera ponen G.oleada en 5 solo para dar todas las armas: eso no cumple «Llega a la oleada 5».
+const cuentaOleada = () => G.armasModo !== 'guerra';
 
 function seguirPartida() {
   const b = G.bajas | 0;
@@ -140,7 +152,7 @@ function seguirPartida() {
     partida.bajasPorArma[a] = (partida.bajasPorArma[a] | 0) + (b - partida.ultBajas);
     partida.ultBajas = b;
   }
-  partida.oleada = Math.max(partida.oleada, G.oleada | 0);
+  if (cuentaOleada()) partida.oleada = Math.max(partida.oleada, G.oleada | 0);
   if (Co.activo()) {
     partida.jugadores = Math.max(partida.jugadores, Co.total());
     for (const f of Co.conectados()) { partida.peers.add(f.id); partida.nombres.set(f.id, f.nombre); }
@@ -152,7 +164,7 @@ function seguirPartida() {
 }
 
 function resumen() {
-  return { esc: partida.esc, bajasPorArma: partida.bajasPorArma, bajas: G.bajas | 0, oleada: Math.max(partida.oleada, G.oleada | 0), jugadores: partida.jugadores, duracion: (Date.now() - partida.inicio) / 1000 };
+  return { esc: partida.esc, bajasPorArma: partida.bajasPorArma, bajas: G.bajas | 0, oleada: Math.max(partida.oleada, cuentaOleada() ? G.oleada | 0 : 0), jugadores: partida.jugadores, duracion: (Date.now() - partida.inicio) / 1000 };
 }
 
 /** Llamado cada 250 ms (y desde las pruebas). */
@@ -160,7 +172,7 @@ export function tic() {
   vigilarSesion();
   Permisos.vigilarJuego();
   const e = G.estado;
-  if (e === 'juego' && !partida.activa) empezarPartida();
+  if (e === 'juego' && (!partida.activa || (partida.practica && !enPoligono()))) empezarPartida(); // de la práctica en la sala a la partida: se cuenta desde cero
   if (partida.activa && (e === 'juego' || e === 'pausa')) seguirPartida();
   if (e === 'titulo' && partida.activa) partida.activa = false; // salió sin terminar
   if (!primerDisparo && e === 'juego' && G.gatillo) {
@@ -178,6 +190,17 @@ function textoModo(st) {
   if (!partida.sala) return t('crec.modo.solo');
   const m = Co.coop.modoPartida || Co.coop.modo || 'zonas';
   return t('crec.modo.' + (['zonas', 'todos', 'equipos', 'infeccion'].includes(m) ? m : 'zonas'));
+}
+
+/** Zombis solo, salió por la pausa: el reto del día y la carrera cuentan lo que alcanzó a jugar, sin pantalla final. */
+function alSalirSolo() {
+  if (!partida.activa || partida.sala) return;
+  seguirPartida();
+  partida.activa = false;
+  const res = resumen();
+  if (!res.bajas) return;
+  const reto = Reto.registrarPartida(res);
+  if (Carr) Carr.sumar(datosCarrera(null, res, reto.recienCumplido));
 }
 
 export function alFin(st) {
@@ -235,7 +258,7 @@ export function iniciarCrecimiento() {
     const previo = G.ui.fin;
     const f = (st) => { previo(st); try { alFin(st); } catch (e) { console.error(e); } };
     f.__crec = true;
-    G.ui.fin = f;
+    G.ui.fin = f; G.ui.salirSolo = () => { try { alSalirSolo(); } catch (e) { console.error(e); } };
   }
   for (const id of ['btnWhatsapp', 'btnCopiar']) {
     const b = document.getElementById(id);

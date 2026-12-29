@@ -9,7 +9,7 @@
 import { cam } from '../world.js';
 import { rend } from '../rendimiento.js';
 import { aim } from '../aim.js';
-import { luzDisparo } from '../armas/destello.js';
+import { luzDisparo, parpadeo } from '../armas/destello.js';
 
 const CARAS = ['e', 'o', 'u', 'd', 'n', 's']; // el orden de WebGL: +x, -x, +y, -y, +z, -z
 const VS = 'attribute vec2 a; varying vec2 p; uniform vec2 uT, uC; void main() { p = a * uT + uC; gl_Position = vec4(a, 0.0, 1.0); }';
@@ -116,9 +116,9 @@ export async function pedir(id) {
     const z = await distancia(id); nuevo.Z = z.t; nuevo.z = z; nuevo.L = await cubo(id, 'c', f.ladoC); if (f.parpadeo) nuevo.B = await cubo(id, 'b', f.ladoC, nuevo.miniB = []); nuevo.A = await cubo(id, 'a', l, mini);
     if (mio !== turno || !gl) { if (gl) for (const k of 'ZLBA') if (nuevo[k]) gl.deleteTexture(nuevo[k]); return; }
     lugar = nuevo; pidiendo = ''; const c = [0, 0, 0]; let p = 0; for (let i = 0; i < 24; i++) { const a = i * 0.2618; luzHacia(Math.sin(a), i & 1 ? -0.25 : -0.5, Math.cos(a), c); p += (c[0] + c[1] + c[2]) / 72; } nuevo.piso = p;
-  } catch (e) { if (mio === turno) { pidiendo = ''; roto = roto || !!lugar; fallas++; try { console.warn('[mundo 3D]', id, e && e.message); } catch (x) { /* nada */ } } }
+  } catch (e) { if (mio === turno) { pidiendo = ''; roto = roto || !!lugar; fallas++; otraVez = performance.now() + Math.min(60000, 1000 * 2 ** fallas); try { console.warn('[mundo 3D]', id, e && e.message); } catch (x) { /* nada */ } } }
 }
-let fallas = 0;
+let fallas = 0, otraVez = 0; // un corte de internet de unos segundos dejaba el lugar plano toda la sesión: ahora vuelve a pedirlo, cada vez más espaciado
 function soltarLugar() { if (lugar && gl) for (const k of 'ZLBA') if (lugar[k]) gl.deleteTexture(lugar[k]); lugar = null; }
 export function ficha() { return lugar && lugar.f; }
 export function lista(id) { return !!(lugar && lugar.A && lugar.id === id); }
@@ -128,7 +128,7 @@ export function esconder() { mostrar(false); }
 
 /** Pinta el lugar. true = quedó en su lienzo (el del juego va transparente encima). false = no está listo. */
 export function dibujar(id, t) {
-  if (!lista(id)) { if (!pidiendo && fallas < 3 && !(lugar && lugar.id === id)) pedir(id); mostrar(false); return false; }
+  if (!lista(id)) { if (!pidiendo && fallas < 10 && performance.now() >= otraVez && !(lugar && lugar.id === id)) pedir(id); mostrar(false); return false; }
   ultT = t; const t0 = performance.now(), f = lugar.f, W = cam.W, H = cam.H, e = rend.escalon, tope = op.pixeles || (e < 2 ? 1500000 : e < 4 ? 850000 : 420000);
   const k = Math.min(Math.min(2, op.dpr || globalThis.devicePixelRatio || 1), Math.sqrt(tope / (W * H))), w = Math.round(W * k), h = Math.round(H * k);
   if (Math.abs(lienzo.width - w) > 2 || Math.abs(lienzo.height - h) > 2) { lienzo.width = w; lienzo.height = h; }
@@ -153,10 +153,10 @@ export const est = { b: [0, 0, 0], giro: 0, lint: 1, tiro: 0 };
 const az = (x) => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); };
 function luces(f, t) {
   est.tiro = Math.min(1.2, luzDisparo());
-  const fa = f.linterna.falla && az(Math.floor(t * 0.35)) > 0.74 && az(Math.floor(t * 9)) > 0.55 ? 0.35 : 1; est.lint = f.linterna.fuerza * fa;
+  const fa = f.linterna.falla ? parpadeo(t + 7.3, 0.35) : 1; est.lint = f.linterna.fuerza * fa;
   const p = f.parpadeo; if (!p) return;
   if (p.tipo === 'baliza') { est.giro = t * p.vel; const k = 0.5 + 0.5 * Math.sin(t * p.vel * 0.5); for (let i = 0; i < 3; i++) est.b[i] = p.color[i] * (1 - k) + p.color2[i] * k; } // roja y azul, girando
-  else { const q = az(Math.floor(t * 14)), mal = az(Math.floor(t * 0.5)) > 0.45; const k = mal ? (q > 0.5 ? 1 : 0.08) : 1 - 0.06 * q; est.giro = 0; for (let i = 0; i < 3; i++) est.b[i] = p.color[i] * k / 0.97; } // tubo que falla
+  else { const k = parpadeo(t); est.giro = 0; for (let i = 0; i < 3; i++) est.b[i] = p.color[i] * k / 0.97; } // tubo que falla
 }
 
 // ---------------------------------------------------------------- luz del lugar para el arma y los zombis

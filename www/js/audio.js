@@ -494,6 +494,7 @@ export function sfxDano() {
   tono(t, 0.3, 'sine', 120, 42, 0.85, seco, true);
   ruido(t, 0.22, 'lowpass', 900, 120, 1, 0.5, seco);
   ruido(t, 0.12, 'bandpass', 2600, 1500, 2, 0.18, seco); // arañazo
+  ruido(t, 0.1, 'bandpass', 1300, 520, 1.2, 0.5, seco); // lo que sí alcanza a dar el parlante de un celular
 }
 
 // Latido grave "lub-dub".
@@ -539,8 +540,9 @@ export function sfxAviso() {
 export function sfxBaja() {
   if (!ok()) return;
   const t = ctx.currentTime;
-  tono(t, 0.07, 'triangle', 1400, 1900, 0.07, seco);
-  tono(t + 0.06, 0.1, 'triangle', 2100, 2200, 0.05, seco);
+  // un instante después del tiro y con fuerza: al mismo tiempo y a 0,07 quedaba tapada por el disparo
+  tono(t + 0.05, 0.11, 'triangle', 1400, 1900, 0.4, seco);
+  tono(t + 0.13, 0.2, 'triangle', 2100, 2200, 0.35, seco);
 }
 
 // ------------------------------------------------------------------ granadas, bengalas y curación
@@ -659,6 +661,15 @@ export function sfxBlanco(tipo, pan, dist) {
     ruido(t, 0.05, 'bandpass', tipo === 'papel' ? 2400 : 900, 500, 1.4, 0.5, d, 0.001);
     tono(t, 0.06, 'sine', 160, 80, 0.25, d);
   }
+}
+/** Le diste a un rival: un golpe corto y agudo que se oye por encima del propio disparo, también en el parlante del celular. */
+let disteT = -1;
+export function sfxDiste() {
+  if (!ok()) return;
+  const t = ctx.currentTime;
+  if (t - disteT < 0.05 && t >= disteT) return; // los perdigones de la escopeta suenan una vez
+  disteT = t;
+  tono(t + 0.04, 0.07, 'triangle', 2600, 2000, 0.4, seco);
 }
 /** Bala en el casco de un rival: el «clinc» que confirma el tiro a la cabeza. */
 export function sfxCasco(pan, dist) {

@@ -6,6 +6,8 @@ import { Hoja, leerHojas, cajaAbs, cruce } from './css.mjs';
 D.instalar({ W: 360, H: 640 });
 await import('../../www/js/main.js');
 await D.avanzar(200);
+(await import('../../www/js/modos/versus.js')).controles(true); // ◀ ▶ de la Guerra a distancia
+D.$('mdLado') && globalThis.document.body.classList.add('jugando');
 const { $ } = D, doc = globalThis.document;
 const css = leerHojas(doc.querySelectorAll('style').map((s) => s.textContent).join('\n'));
 let mal = 0;
@@ -45,6 +47,8 @@ export function cajasHud(h) {
   const mu = doc.querySelector('.municion'), fm = parseFloat(h.valor(mu.querySelector('b'), 'font-size'));
   C.municion = cajaAbs(h, mu, br, Math.max(ancho('ESCOPETA', 13), ancho('30', fm) + ancho('/ 150', 18)), 16 + fm);
   C.golpe = cajaAbs(h, $('btnGolpe'), V);
+  const sep = parseFloat(h.valor($('mdLado'), 'gap')), lado = cajaAbs(h, $('mdLado'), V, 96 + sep, 48);
+  C.ladoIzq = { x: lado.x, y: lado.y, w: 48, h: 48 }; C.ladoDer = { x: lado.x + 48 + sep, y: lado.y, w: 48, h: 48 };
   if (doc.body.classList.contains('en-mira')) { // con la mira puesta solo quedan estos cuatro botones y la pausa
     C.aumento = cajaAbs(h, $('btnAumento'), br);
     for (const n of Object.keys(C)) if (!/^(pausa|apuntar|disparar|recargar|aumento)$/.test(n)) delete C[n];
@@ -53,8 +57,8 @@ export function cajasHud(h) {
 }
 
 const PANT = [[320, 568, ''], [360, 640, ''], [360, 584, 'con barra de Chrome'], [360, 640, 'con muesca y barra de gestos', { top: 32, bottom: 24 }], [412, 915, ''], [800, 360, ''], [640, 360, ''], [568, 320, ''], [640, 304, 'con barra de Chrome']];
-const REDONDO = /aumento|apuntar|vendar|botiquin|disparar|recargar|granada|bengala|golpe/;
-const BOTON = /aumento|pausa|arma|apuntar|ayuda|vendar|botiquin|disparar|recargar|granada|bengala|golpe/;
+const REDONDO = /lado|aumento|apuntar|vendar|botiquin|disparar|recargar|granada|bengala|golpe/;
+const BOTON = /lado|aumento|pausa|arma|apuntar|ayuda|vendar|botiquin|disparar|recargar|granada|bengala|golpe/;
 for (const zurdo of [false, true]) {
   doc.body.classList.toggle('zurdo', zurdo);
   for (const enMira of [false, true]) for (const [W, H, nota, sa] of PANT) {
@@ -71,6 +75,7 @@ for (const zurdo of [false, true]) {
     for (let i = 0; i < n.length; i++) for (let j = i + 1; j < n.length; j++) {
       const a = C[n[i]], b = C[n[j]];
       if (a.soloSala && b.soloSala) continue;
+      if ([n[i], n[j]].includes('golpe') && /lado/.test(n[i] + n[j])) continue; // el golpe de cerca es de Zombis; moverse de lado, de Guerra
       if ([n[i], n[j]].includes('golpe') && [n[i], n[j]].includes('municion')) continue; // sale un instante, con un zombi encima
       if (REDONDO.test(n[i]) && REDONDO.test(n[j]) && Math.hypot(a.x + a.w / 2 - b.x - b.w / 2, a.y + a.h / 2 - b.y - b.h / 2) >= (a.w + b.w) / 2) continue; // botones redondos
       if (W > H && (n[i] === 'equipo8' || n[j] === 'equipo8')) continue; // de lado, 8 jugadores no caben (pendiente en tarjeta.js)

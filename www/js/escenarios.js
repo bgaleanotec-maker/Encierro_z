@@ -11,7 +11,7 @@ import { cam, ponerOjo, OJO_ESCENA, horizonteY } from './world.js';
 import * as Z from './enemies.js';
 import * as Cal from './calibracion.js';
 import { salidaAmbiente } from './audio.js';
-import { luzDisparo } from './armas/destello.js';
+import { luzDisparo, parpadeo } from './armas/destello.js';
 
 export const ALTURA_DEF = 1.35, ALTURA_MIN = 0.9, ALTURA_MAX = 1.8;
 const VEL_CUARTO = 0.55; // en un cuarto los zombis caminan a paso humano, no de maratón
@@ -194,8 +194,7 @@ export function dibujarCapa(ctx, t) {
     ly += (Math.max(-0.12, Math.min(0.12, aim.deltaPitch * 3)) * H - ly) * 0.15;
     const cx = W / 2 + lx, cy = H / 2 + ly;
     // parpadeo: de vez en cuando la linterna falla un instante
-    const tramo = Math.floor(t * 9);
-    const falla = ruido1(Math.floor(t * 0.35)) > 0.72 && ruido1(tramo) > 0.6 ? 0.55 : 1;
+    const falla = parpadeo(t, 0.35);
     // el fogonazo deja ver el cuarto un instante
     const luz = luzDisparo(), osc = 1 - 0.62 * luz;
     const r0 = m * 0.2 * falla * (1 + luz), r1 = m * 0.62 * (1 + 0.8 * luz);

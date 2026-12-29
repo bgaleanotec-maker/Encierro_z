@@ -51,7 +51,8 @@ export const G = {
   gen: { walker: 0, runner: 0, brute: 0 }, porGenerar: 0, genT: 0,
   oleadaActiva: false, entreT: -1, clearEnviado: false,
   inv: crearInventario(), cur: 0, cambioK: 1, recargaT: -1, recargaFase: 0, fuegoCd: 0,
-  gatillo: false, latch: false, apuntando: false, ads: 0,
+  gatillo: false, latch: false, pedido: 0, // pedido: s que se recuerda el último toque del gatillo
+  apuntando: false, ads: 0,
   kick: 0, shake: 0, retX: 0, retY: 0, sacX: 0, sacY: 0, flashT: 0, dolor: 0, retroP: 0, retroY: 0, marcaT: 0, marcaMuerte: false,
   caido: false, t: 0,
   red: null, // ganchos de coop: onKill, onDown, onWaveClear, onEnd
@@ -98,6 +99,8 @@ function reglasArmas(guerra) {
 export function armasPara(modo) {
   G.armasModo = modo === 'guerra' ? 'guerra' : 'zombis';
   reglasArmas(enGuerra());
+  // Los niveles de armas agrandan el cargador en Zombis; en Guerra todos empiezan con el mismo, también en el primer cargador.
+  if (enGuerra() && G.inv) for (const w of G.inv) w.cargador = Math.min(w.cargador, w.def.cargador);
 }
 
 export function nuevaPartida(coop) {
@@ -108,7 +111,7 @@ export function nuevaPartida(coop) {
   G.combo = 0; G.comboT = 0; G.mult = 1;
   armasPara('zombis');
   G.inv = crearInventario(); G.cur = 0; G.cambioK = 0; G.recargaT = -1; G.fuegoCd = 0;
-  G.gatillo = false; G.latch = false; G.apuntando = false; G.ads = 0; if (Mira) Mira.cerrar(); G.listaMira = traerMira(); G.listaDestruccion = traerDestruccion();
+  G.gatillo = false; G.latch = false; G.pedido = 0; G.apuntando = false; G.ads = 0; if (Mira) Mira.cerrar(); G.listaMira = traerMira(); G.listaDestruccion = traerDestruccion();
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
   G.municionLibre = false;
@@ -257,6 +260,10 @@ export function seguir() {
 
 export function salir() {
   Guia.cancelar();
+  if ((G.estado === 'juego' || G.estado === 'pausa') && !G.modo && !G.coop) { // salir de Zombis por la pausa no borra lo jugado
+    if (G.puntos > record()) guardarRecord(G.puntos);
+    if (G.ui && G.ui.salirSolo) G.ui.salirSolo();
+  }
   G.estado = 'titulo'; if (Mira) { Mira.cerrar(); Mira.soltar(); }
   G.coop = false;
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
@@ -360,7 +367,7 @@ export function cambiarArma(i) {
     H.hudAviso(t(s ? 'nivel.silPuesto' : 'nivel.silQuitado'), 1400);
     return;
   }
-  G.cur = i; G.cambioK = 0; G.recargaT = -1; G.latch = true;
+  G.cur = i; G.cambioK = 0; G.recargaT = -1; G.latch = true; G.pedido = 0;
   S.sfxCambio();
   actualizarHud();
 }
@@ -618,7 +625,8 @@ function actualizar(dt) {
   if (Mira) { Mira.actualizar(dt, w.def.id, G.ads, objetivo === 1 && G.cambioK >= 1); if (Mira.mira.abierta && G.ads < 0.8) G.ads = 0.8; } // el arma baja cuando la compuerta ya cerró
   if (G.cambioK < 1) G.cambioK = Math.min(1, G.cambioK + dt / 0.32);
   if (G.fuegoCd > 0) G.fuegoCd -= dt;
-  if (enEspera()) { G.latch = true; G.fuegoCd = 0.05; }
+  if (G.pedido > 0) G.pedido -= dt;
+  if (enEspera()) { G.latch = true; G.fuegoCd = 0.05; G.pedido = 0; }
   if (!G.gatillo || !w.def.automatica) w.bloom = Math.max(0, w.bloom - dt * 0.12);
 
   // recarga
@@ -635,13 +643,13 @@ function actualizar(dt) {
   }
 
   // disparo
-  if (garras) { if (G.gatillo && !G.caido) G.modo.atacar(); G.latch = true; }
-  else if (Cub.cub.abajo) G.latch = true; // con el celular abajo no se dispara; al subir hay que volver a apretar
-  else if (G.gatillo && !G.caido && !Cb.C.curando && !Gr.mano.activo && Gp.anim.t < 0 && G.recargaT < 0 && G.cambioK >= 1 && G.fuegoCd <= 0) {
+  if (garras) { if (G.gatillo && !G.caido) G.modo.atacar(); G.latch = true; G.pedido = 0; }
+  else if (Cub.cub.abajo) { G.latch = true; G.pedido = 0; } // con el celular abajo no se dispara; al subir hay que volver a apretar
+  else if ((G.gatillo || G.pedido > 0) && !G.caido && !Cb.C.curando && !Gr.mano.activo && Gp.anim.t < 0 && G.recargaT < 0 && G.cambioK >= 1 && G.fuegoCd <= 0) {
     if (w.cargador > 0) {
-      if (w.def.automatica || !G.latch) { disparar(); G.latch = true; }
+      if (w.def.automatica || !G.latch) { disparar(); G.latch = true; G.pedido = 0; }
     } else if (!G.latch) {
-      S.sfxVacio(); G.latch = true;
+      S.sfxVacio(); G.latch = true; G.pedido = 0;
       if (w.reserva <= 0) H.hudAviso(t('juego.sinMunicion'), 1600);
     }
   }
