@@ -178,7 +178,7 @@ export default {
   'tut.1.t': 'Hold the phone like a gun',
   'tut.1.x': 'Upright, in your {mano} hand, back camera facing forward. Clear one step around you: no stairs, glass or street. (Orientation and hand: in Settings.)',
   'tut.1.tH': 'Hold the phone sideways',
-  'tut.1.xH': 'With both hands, back camera facing forward. Clear one step around you: no stairs, glass or street. (Orientation and hand: in Settings.)',
+  'tut.1.xH': 'Both hands, back camera facing forward. Clear one step around you, away from stairs and glass.',
   'tut.2.t': 'Aim by moving the phone',
   'tut.2.x': 'Turn your body and the phone as if you were really aiming. No gyroscope: drag a finger on the other half of the screen.',
   'tut.3.t': 'Your thumb fires',

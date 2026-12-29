@@ -180,7 +180,7 @@ export default {
   'tut.1.t': 'Sostén el celular como un arma',
   'tut.1.x': 'De pie, en tu mano {mano}, con la cámara de atrás hacia el frente. Despeja un paso a tu alrededor: nada de escaleras, vidrios ni la calle. (Orientación y mano: en Ajustes).',
   'tut.1.tH': 'Sostén el celular de lado',
-  'tut.1.xH': 'Con las dos manos y la cámara de atrás hacia el frente. Despeja un paso a tu alrededor: nada de escaleras, vidrios ni la calle. (Orientación y mano: en Ajustes).',
+  'tut.1.xH': 'Con las dos manos y la cámara de atrás al frente. Despeja un paso a tu alrededor, lejos de escaleras y vidrios.',
   'tut.2.t': 'Apunta moviendo el celular',
   'tut.2.x': 'Gira el cuerpo y el celular como si apuntaras de verdad. Sin giroscopio: arrastra un dedo en la otra mitad de la pantalla.',
   'tut.3.t': 'El pulgar dispara',
