@@ -79,6 +79,8 @@ export function camaraDisponible() {
 export function porDefecto() { return camaraDisponible() ? 'casa' : 'niebla'; }
 /** Id del escenario en uso. */
 export function idActual() { return temporal || ambiente.escenario || porDefecto(); }
+/** El que se manda a la sala: que yo juegue sin cámara no se la quita a los demás. Sin cámara, «Tu casa» ya trae su lugar dibujado. */
+export function idSala() { return temporal || ambiente.escenario || 'casa'; }
 export function actual() { return ESCENARIOS[idActual()] || ESCENARIOS.niebla; }
 
 /** Elige escenario. opts.temporal: lo eligió el anfitrión (no cambia la preferencia guardada). */

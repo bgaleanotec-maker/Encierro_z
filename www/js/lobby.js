@@ -35,7 +35,7 @@ function guardarOpciones() { try { localStorage.setItem(CLAVE, JSON.stringify(op
 
 // Lo que esta cuenta puede crear (lo pone screens.js con la tienda): el duelo de Guerra es gratis siempre y de 3 a 8
 // viene con el Pase. Sin esto, todo abierto. maximo(tipo) -> 0 a 8; pedirPase(tipo, jugadores) abre la tienda.
-export const permisos = { maximo: () => 8, pedirPase: () => {}, estilo: null }; // estilo() -> { texto, abrir } | null: el aspecto y el sello puestos
+export const permisos = { maximo: () => 8, pedirPase: () => {}, estilo: null, comoJugar: null }; // estilo() -> { texto, abrir } | null: el aspecto y el sello puestos
 const tope = (modo) => permisos.maximo(modo === 'zonas' ? 'zombis' : 'guerra');
 const minimoDe = (modo) => (modo === 'infeccion' ? 3 : 2);
 
@@ -102,11 +102,20 @@ function estilosGuerra() {
 #mdOpciones,#mdSala{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
 #mdOpciones .md-op,#mdSala .md-op{min-width:0}
 #mdOpciones .md-op>span:first-child,#mdSala .md-op>span:first-child{flex:1 1 auto;min-width:0}
-#mdOpciones .md-op select,#mdSala .md-op select{flex:0 0 54%;width:54%;min-width:0;max-width:54%;text-overflow:ellipsis;background:#1c2125;color:#f3f5f6;border:1px solid rgba(255,255,255,.22);min-height:38px}
+#mdOpciones .md-op select,#mdSala .md-op select{flex:0 0 54%;width:54%;min-width:0;max-width:54%;text-overflow:ellipsis;background:#1c2125;color:#f3f5f6;border:1px solid rgba(255,255,255,.22);min-height:44px}
 #mdOpciones .md-modo,#mdSala .md-modo{min-width:0}
 #mdOpciones .md-modo small,#mdSala .md-modo small{overflow-wrap:anywhere}
 #mdOpciones .md-pills,#mdSala .md-pills{flex:0 1 auto;min-width:0}
-#mdOpciones .md-pill,#mdSala .md-pill{min-height:34px}
+#mdOpciones .md-pill,#mdSala .md-pill{min-height:44px}
+.md-pliegue{border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(255,255,255,.04)}
+.md-pliegue summary{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;padding:8px 12px;cursor:pointer;list-style:none;font-size:13px}
+.md-pliegue summary::-webkit-details-marker{display:none}
+.md-pliegue summary b{display:block;font-size:15px;line-height:1.3}
+.md-pliegue summary em{flex:none;font-style:normal;font-weight:700;font-size:14px;color:#ffb52e}
+.md-pliegue[open] summary em{display:none}
+.md-dentro{display:grid;gap:8px;padding:0 10px 10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#mdSala .md-lista li{min-height:44px;gap:2px 8px}
+#mdSala .md-via{grid-column:2/-1;font-size:12px;opacity:.7}
 `;
   (document.head || document.body).appendChild(st);
 }
@@ -144,7 +153,7 @@ function tarjetaModo(nombre, valor, sel, titulo, desc) {
 // Zombis | Guerra, y dentro de Guerra: dónde y reglas.
 function htmlModos(nombre, actual) {
   const g = esGuerra(actual);
-  let h = tarjetaModo(nombre, 'zonas', !g, t('modo.zonas'), t('modo.zonas.x')) + tarjetaModo(nombre, 'guerra', g, t('modo.guerra'), t('modo.guerra.x'));
+  let h = tarjetaModo(nombre, 'guerra', g, t('modo.guerra'), t('modo.guerra.x')) + tarjetaModo(nombre, 'zonas', !g, t('modo.zonas'), t('modo.zonas.x')); // Guerra, el modo estrella, va primero
   if (!g) return h;
   const lugar = actual === 'cuarto' ? 'cuarto' : 'remoto';
   const reglas = actual === 'cuarto' ? opcionesSala.reglas : actual;
@@ -183,22 +192,30 @@ function htmlPen(id, pen, modo) {
 }
 // Escenario de la sala: lo elige el anfitrión y se aplica a todos.
 function htmlEscenario(id) {
-  const sel = Esc.idActual();
+  const sel = Esc.idSala();
   const ops = Esc.ORDEN.map((e) => `<option value="${e}"${e === sel ? ' selected' : ''}>${esc(t('esc.' + e))}</option>`).join('');
   return `<label class="md-op"><span>${esc(t('esc.titulo'))}</span><select id="${id}">${ops}</select></label>`;
 }
 function textoVidas(n) { return n > 0 ? t('modo.vidasN', { n }) : t('modo.vidasSinLimite'); }
 /** Una línea con el modo de la sala, para los invitados: "Guerra · Mismo cuarto · Equipos · Vidas: 3 · 5 min · Apagón". */
 export function resumenModo(c) {
-  if (c.modo === 'zonas') return `${t('modo.zonas')} · ${t('esc.' + Esc.idActual())}`;
+  if (c.modo === 'zonas') return `${t('modo.zonas')} · ${t('esc.' + Esc.idSala())}`;
   const partes = [t('modo.guerra'), t(c.modo === 'cuarto' ? 'modo.cuarto' : 'modo.remoto'), t('modo.' + (c.modo === 'cuarto' ? c.reglas : c.modo))];
   if ((c.modo === 'todos' || c.modo === 'equipos') && c.mixto) partes.push(t('modo.mixtoCorto'));
   if (c.modo !== 'infeccion') partes.push(textoVidas(c.vidas));
   partes.push(t('modo.tiempoN', { n: (c.tiempo || TIEMPO) / 60 }));
-  if (c.modo !== 'cuarto') partes.push(t('esc.' + Esc.idActual()));
+  if (c.modo !== 'cuarto') partes.push(t('esc.' + Esc.idSala()));
   if (Pen.texto(c.pen)) partes.push(`${t('pen.titulo')}: ${Pen.texto(c.pen)}`);
   return partes.join(' · ');
 }
+
+// Las opciones van plegadas: una línea dice cómo quedó la partida y «Cambiar» la abre. Abiertas de entrada eran ocho
+// controles antes de invitar a nadie. Lo que el jugador abre sigue abierto aunque la sala se vuelva a pintar.
+const abiertas = { form: false, sala: false };
+function plegar(cual, resumen, dentro) {
+  return `<details class="md-pliegue" id="mdPliegue_${cual}"${abiertas[cual] ? ' open' : ''}><summary><span>${esc(t('lobby.partida'))}<b>${esc(resumen)}</b></span><em>${esc(t('sel.cambiar'))}</em></summary><div class="md-dentro">${dentro}</div></details>`;
+}
+function cuidarPliegue(raiz, cual) { escuchar(raiz, '#mdPliegue_' + cual, 'toggle', (e) => { abiertas[cual] = !!e.target.open; }); }
 
 function pintarFormulario() {
   if (!form || !visibleForm) return;
@@ -206,11 +223,12 @@ function pintarFormulario() {
   let maxOps = '';
   const cabe = tope(o.modo) || 8, max = Math.min(o.max, cabe);
   for (let i = 2; i <= 8; i++) maxOps += `<option value="${i}"${i === max ? ' selected' : ''}>${i}${i > cabe ? ' · ' + esc(t('tienda.modoCandado')) : ''}</option>`;
-  form.innerHTML = `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModo', o.modo)}</div>` +
+  form.innerHTML = plegar('form', resumenModo(o), `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModo', o.modo)}</div>` +
     htmlMixto('mdMixto', o.mixto, o.modo) + htmlVidas('mdVidas', o.vidas, o.modo) + htmlTiempo('mdTiempo', o.tiempo, o.modo) +
     htmlCuarto('mdRadio', o, o.modo) + htmlPen('mdPen', o.pen, o.modo) +
     `<label class="md-op"><span>${esc(t('modo.maxJugadores'))}</span><select id="mdMax">${maxOps}</select></label>` +
-    (cabe < 8 ? `<p class="md-cuenta" id="mdTope">${esc(t('lobby.dueloGratis'))}</p>` : '');
+    (cabe < 8 ? `<p class="md-cuenta" id="mdTope">${esc(t('lobby.dueloGratis'))}</p>` : ''));
+  cuidarPliegue(form, 'form');
   cablearOpciones(form, 'mdModo', 'mdMixto', 'mdVidas', 'mdTiempo', 'mdRadio', 'mdPen');
   escuchar(form, '#mdMax', 'change', (e) => elegir({ max: +e.target.value }));
 }
@@ -285,18 +303,18 @@ export function pintarSala() {
   const c = Co.coop, l = Co.lista();
   let h = '', opciones = '';
   if (c.host && !c.enPartida) {
-    opciones = `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModoSala', c.modo)}</div>` + htmlMixto('mdMixtoSala', c.mixto, c.modo) +
-      htmlVidas('mdVidasSala', c.vidas, c.modo) + htmlTiempo('mdTiempoSala', c.tiempo, c.modo) + htmlCuarto('mdRadioSala', { radio: c.radio }, c.modo) + htmlPen('mdPenSala', c.pen, c.modo) + htmlEscenario('mdEscSala');
+    opciones = plegar('sala', resumenModo(c), `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModoSala', c.modo)}</div>` + htmlMixto('mdMixtoSala', c.mixto, c.modo) +
+      htmlVidas('mdVidasSala', c.vidas, c.modo) + htmlTiempo('mdTiempoSala', c.tiempo, c.modo) + htmlCuarto('mdRadioSala', { radio: c.radio }, c.modo) + htmlPen('mdPenSala', c.pen, c.modo) + htmlEscenario('mdEscSala'));
   } else {
     h += `<p class="md-cuenta">${esc(resumenModo(c))}</p>`;
     if (esGuerra(c.modo)) h += `<p class="md-cuenta">${esc(t(c.modo === 'cuarto' || c.modo === 'infeccion' ? 'modo.' + c.modo + '.x' : 'modo.remoto.x'))}</p>`;
   }
-  h += `<p class="md-cuenta">${esc(t('lobby.jugadores', { n: l.length, max: c.max }))} · <b id="mdListos">${esc(t('lobby.listosN', { n: l.filter((p) => p.listo).length, total: l.length }))}</b></p><ul class="md-lista">`;
+  h += `<p class="md-cuenta">${esc(t('lobby.jugadores', { n: l.length, max: c.max }))}${l.length > 1 ? ` · <b id="mdListos">${esc(t('lobby.listosN', { n: l.filter((p) => p.listo).length, total: l.length }))}</b>` : ''}</p><ul class="md-lista">`;
   for (const p of l) {
     const color = c.modo === 'equipos' ? COLOR_EQUIPO[p.equipo] : (p.listo ? '#35c46a' : '#777');
     const extra = p.host ? t('lobby.anfitrion') : (p.listo ? t('lobby.listo') : t('lobby.esperando'));
     h += `<li class="${p.listo ? 'ok' : ''}"><span class="md-eq" style="background:${color}"></span>` +
-      `<b>${adorno(p)}${esc(p.nombre)}${p.yo ? ' ' + esc(t('lobby.tu')) : ''}</b><small>${esc(extra)}${p.via ? ' · ' + esc(t(p.via === 'puente' ? 'lobby.viaPuente' : 'lobby.viaDirecta')) : ''}</small></li>`;
+      `<b>${adorno(p)}${esc(p.nombre)}${p.yo ? ' ' + esc(t('lobby.tu')) : ''}</b><small>${esc(extra)}</small>${p.via ? `<small class="md-via">${esc(t(p.via === 'puente' ? 'lobby.viaPuente' : 'lobby.viaDirecta'))}</small>` : ''}</li>`;
   }
   h += '</ul>';
   if (c.modo === 'equipos') h += `<p class="md-cuenta">${esc(t('lobby.equiposAuto'))}</p>`;
@@ -304,14 +322,17 @@ export function pintarSala() {
   const est = c.modo !== 'zonas' && permisos.estilo ? permisos.estilo() : null;
   if (est) h += `<button type="button" id="mdEstilo" class="md-op md-estilo"><span>${esc(t('fg.estilo'))}<b>${esc(est.texto)}</b></span><em>${esc(t('sel.cambiar'))}</em></button>`;
   h += opciones; // después de quién está: primero la gente, luego las reglas
-  if (!c.host) h += `<button type="button" id="mdListo" class="btn ${c.listo ? 'secundario' : 'primario'}">${esc(t(c.listo ? 'lobby.noListo' : 'lobby.estoyListo'))}</button>`;
+  if (!c.host) h += `<button type="button" id="mdListo" class="btn ${c.listo ? 'secundario' : 'primario'}">${esc(t(c.listo ? 'lobby.noListo' : 'lobby.estoyListo'))}</button>` +
+    `<button type="button" id="mdComo" class="btn texto">${esc(t('ajustes.comoJugar'))}</button>`;
   sala.innerHTML = h;
   sala.hidden = false;
   cablearOpciones(sala, 'mdModoSala', 'mdMixtoSala', 'mdVidasSala', 'mdTiempoSala', 'mdRadioSala', 'mdPenSala');
+  cuidarPliegue(sala, 'sala');
   pintarQR(c.host && c.modo === 'cuarto' && !c.enPartida);
   escuchar(sala, '#mdEscSala', 'change', (e) => { Esc.elegir(e.target.value); Co.configurar({}); });
   if (est) escuchar(sala, '#mdEstilo', 'click', () => est.abrir());
   escuchar(sala, '#mdListo', 'click', () => Co.ponerListo(!Co.coop.listo));
+  escuchar(sala, '#mdComo', 'click', () => permisos.comoJugar && permisos.comoJugar());
 }
 
 // ------------------------------------------------------------ fin de partida

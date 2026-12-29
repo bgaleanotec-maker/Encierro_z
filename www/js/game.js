@@ -695,9 +695,11 @@ function cubrirse(dt, w) {
     if (!sinArma() && G.recargaT < 0 && G.cambioK >= 1 && w.cargador < w.def.cargador && w.reserva > 0 && !(G.municionLibre && !enGuerra())) recargar();
   } else if (ev === 'rota') { S.sfxBarricada(0, 1); vibrar([40, 30, 40]); H.hudAviso(t('cub.rota'), 1600); }
 }
+let sinPista = false;
 /** Al empezar una partida de Guerra: cómo cubrirse. Hasta tres veces, o hasta que lo haga. */
 export function pistaCubrirse() {
   if (settings.cubrirse === false || settings.pistaCubrirse >= 3) return;
+  if (!settings.tutorialVisto && !sinPista) { sinPista = true; return; } // su primera partida: primero apuntar y disparar, un consejo a la vez
   settings.pistaCubrirse++; guardar();
   setTimeout(() => { if (G.estado === 'juego' && !G.caido && protegeAqui()) H.hudAviso(t('cub.pista'), 4500); }, 5200);
 }

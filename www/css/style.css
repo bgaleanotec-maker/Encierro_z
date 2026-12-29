@@ -80,7 +80,7 @@ body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
 .companero.caido { border-color: var(--peligro); }
 .equipo { font-size: 12px; color: var(--suave); background: var(--panel); padding: 3px 10px; border-radius: 10px; }
 
-.aviso { position: absolute; top: calc(72px + var(--sa-t)); left: 50%; transform: translateX(-50%); max-width: 80vw; padding: 6px 14px; border-radius: 10px; background: var(--panel-fuerte); font-size: 14px; opacity: 0; transition: opacity .25s; text-align: center; pointer-events: none; }
+.aviso { position: absolute; top: calc(72px + var(--sa-t)); left: 50%; transform: translateX(-50%); width: max-content; max-width: 80vw; padding: 6px 14px; border-radius: 10px; background: var(--panel-fuerte); font-size: 14px; opacity: 0; transition: opacity .25s; text-align: center; pointer-events: none; }
 .aviso.ver { opacity: 1; }
 .aviso.global { position: fixed; z-index: 20; top: auto; bottom: calc(14px + var(--sa-b)); }
 .banner { position: absolute; top: 30%; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity .3s, transform .3s; transform: scale(.96); pointer-events: none; }
@@ -171,6 +171,7 @@ body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
 label { text-align: left; font-weight: 700; font-size: 14px; color: var(--suave); }
 input[type=text], input:not([type]) { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--borde); background: rgba(255,255,255,0.08); color: var(--texto); user-select: text; -webkit-user-select: text; touch-action: manipulation; }
 .error { color: #ff8a80 !important; min-height: 1.2em; font-size: 14px; }
+.tarjeta > .error, .tarjeta > .sala-falta { flex-shrink: 0; min-height: auto; } /* la tarjeta llena los aplastaba y el texto se salía sobre el botón */
 .codigo-label { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
 .codigo { font-size: min(40px, 9vw); font-weight: 900; letter-spacing: .12em; color: var(--texto) !important; font-variant-numeric: tabular-nums; margin: -4px 0 4px !important; }
 .estado { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
@@ -378,7 +379,8 @@ body.jugando .aviso.global { bottom: auto; top: calc(72px + var(--sa-t)); }
 
 /* Escribir el nombre: el cuadro sube para que "Entrar" no quede debajo del teclado, y si el teclado achica la
    ventana (más ancha que alta) no sale "Gira el celular". */
-.pantalla:has(#inNombre:focus) { align-items: flex-start; }
+/* Arriba siempre, no solo con el campo activo: si la tarjeta se corre al soltar el campo, el primer toque en «Entrar» cae al vacío. */
+#pNombre { align-items: flex-start; }
 body:has(#inNombre:focus) .girar { display: none; }
 .pantalla h2:focus { outline: none; }
 

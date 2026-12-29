@@ -61,12 +61,27 @@ export const coop = {
 // El celular económico cierra la pestaña cuando el jugador pasa a WhatsApp y vuelve; al regresar, la página se carga
 // de cero. Con esta nota (solo en esta pestaña) el invitado recupera su puesto, sus vidas y sus bajas.
 export const PUESTO_MS = 25000;
+// En la sala de espera: el anfitrión va a WhatsApp a invitar a otro y Android le congela el juego. Los que ya entraron lo esperan.
+const ESPERA_SALA_MS = 60000;
 const NOTA = 'sv.vuelta.v1';
 let volver = null; // equipaje con el que se regresa (de la nota)
 function anotarVuelta() {
   const s = coop.s;
   if (coop.host || !s || !s.llave) return;
   try { sessionStorage.setItem(NOTA, JSON.stringify({ c: coop.codigo, k: s.llave, n: coop.nombre, t: Date.now(), e: Versus.equipaje() })); } catch (e) { /* sin almacenamiento */ }
+}
+// La llave de esta sala, también para otra pestaña: quien vuelve a tocar el enlace recupera su puesto en vez de chocar con
+// «La sala está llena» por el puesto que él mismo ocupa.
+const NOTA_LLAVE = 'sv.llaveSala.v1';
+function anotarLlave() {
+  try { if (coop.s && coop.s.llave) localStorage.setItem(NOTA_LLAVE, JSON.stringify({ c: coop.codigo, k: coop.s.llave, t: Date.now() })); } catch (e) { /* sin almacenamiento */ }
+}
+function llaveDe(codigo) {
+  try {
+    const x = JSON.parse(localStorage.getItem(NOTA_LLAVE) || 'null');
+    if (x && x.c === String(codigo || '').toUpperCase().replace(/[^A-Z0-9]/g, '') && Date.now() - x.t < 3600000) return String(x.k);
+  } catch (e) { /* nota dañada */ }
+  return '';
 }
 export function olvidarVuelta() { try { sessionStorage.removeItem(NOTA); } catch (e) { /* nada */ } }
 /** { codigo, llave, nombre } si esta pestaña estaba en una partida hace un momento; si no, null. */
@@ -143,6 +158,7 @@ export async function crear(nombre, opts) {
   coop.codigo = coop.s.code;
   coop.myId = coop.s.myId;
   cablear();
+  coop.s.guardarPuesto(ESPERA_SALA_MS, true);
   anotarSala();
   return coop.s.code;
 }
@@ -156,7 +172,7 @@ export async function unirse(codigo, nombre, vuelta, alEstado) {
   coop.nombre = nombre;
   const n = intento;
   coop.s = vigente(n, await net.joinRoom(codigo, {
-    name: nombre, vuelta: vuelta && vuelta.llave, insistir: alEstado ? net.INSISTIR_MS : 0,
+    name: nombre, vuelta: vuelta && vuelta.llave, llave: llaveDe(codigo), insistir: alEstado ? net.INSISTIR_MS : 0,
     alEstado: alEstado ? (x) => { if (n === intento) alEstado(x); } : null, sigue: () => n === intento,
   }));
   volver = coop.s.volvio && vuelta ? vuelta.equipaje || {} : null;
@@ -166,6 +182,7 @@ export async function unirse(codigo, nombre, vuelta, alEstado) {
   coop.max = coop.s.max || MAX_JUGADORES;
   cablear();
   if (!coop.s.volvio) olvidarVuelta();
+  anotarLlave();
   return !!coop.s.volvio;
 }
 
@@ -199,10 +216,11 @@ function mensajeSala() {
   const listos = {};
   for (const p of coop.jugadores.values()) listos[p.id] = !!p.listo;
   return {
-    t: 'sala', modo: coop.modo, mixto: coop.mixto, max: coop.max, vidas: coop.vidas, esc: Esc.idActual(), listos,
+    t: 'sala', modo: coop.modo, mixto: coop.mixto, max: coop.max, vidas: coop.vidas, esc: Esc.idSala(), listos,
     reglas: coop.reglas, tiempo: coop.tiempo, radio: coop.radio, det: true, pen: coop.pen,
   };
 }
+function firmaReglas() { return [coop.modo, coop.mixto, coop.vidas, coop.reglas, coop.tiempo, coop.radio, coop.pen, Esc.idSala()].join('|'); }
 /** Anfitrión: cambia modo / mixto de la sala y avisa a todos. */
 export function configurar(opts) {
   if (!coop.host || coop.enPartida) return;
@@ -210,12 +228,16 @@ export function configurar(opts) {
   if (opts && 'mixto' in opts) coop.mixto = !!opts.mixto;
   if (opts && 'vidas' in opts) coop.vidas = Versus.vidasValidas(opts.vidas);
   ponerGuerra(opts);
-  enviar(mensajeSala());
+  // Cambió lo que ya habían aceptado: «Estoy listo» se pide otra vez.
+  const firma = firmaReglas(), nuevas = coop.firma !== undefined && firma !== coop.firma;
+  coop.firma = firma;
+  if (nuevas) for (const p of coop.jugadores.values()) p.listo = false;
+  enviar(nuevas ? Object.assign(mensajeSala(), { nuevas: 1 }) : mensajeSala());
   if (coop.alSala) coop.alSala();
 }
 /** Invitado: marca si está listo. */
 export function ponerListo(v) {
-  coop.listo = !!v;
+  coop.listo = !!v; coop.reglasNuevas = false;
   enviar({ t: 'listo', v: coop.listo, pt: Versus.v.partida || undefined });
   if (coop.alSala) coop.alSala();
 }
@@ -250,7 +272,7 @@ function cablear() {
   coop.anfitrionSalio = false;
   coop.anfitrionCallado = false;
   coop.enPartida = false;
-  coop.listo = false;
+  coop.listo = false; coop.reglasNuevas = false; coop.firma = coop.host ? firmaReglas() : undefined;
   s.on('peer-join', (p) => {
     if (!p || p.id === coop.myId) return;
     const f = coop.jugadores.get(p.id) || fichaNueva(p.id, p.name);
@@ -370,6 +392,7 @@ function recibir(m, from) {
       if (m.vidas !== undefined) coop.vidas = Versus.vidasValidas(m.vidas);
       if (m.max) coop.max = Math.max(2, Math.min(MAX_JUGADORES, m.max | 0));
       ponerGuerra(m);
+      if (m.nuevas) { coop.reglasNuevas = coop.listo; coop.listo = false; }
       if (m.listos && typeof m.listos === 'object') for (const id in m.listos) { const x = coop.jugadores.get(id); if (x) x.listo = !!m.listos[id]; }
       if (coop.alSala) coop.alSala();
       return;
@@ -439,7 +462,7 @@ export function empezar() {
   if (!coop.host || !coop.s) return false;
   if (!alcanzan()) return false;
   coop.s.setLocked(true);
-  const m = { t: 'start', modo: coop.modo, mixto: coop.mixto, wave: 1, esc: Esc.idActual() };
+  const m = { t: 'start', modo: coop.modo, mixto: coop.mixto, wave: 1, esc: Esc.idSala() };
   if (coop.modo === 'zonas') m.q = Zonas.cuota(1, total());
   else if (coop.modo === 'cuarto') {
     const eq = repartoEquipos();
@@ -487,7 +510,7 @@ export function volverASala() {
   // Los "listo" se borran al empezar la partida, no aquí: un invitado puede volver a la sala y marcarse listo
   // antes que el anfitrión, y no debe perderse.
   coop.anfitrionEnSala = false;
-  if (coop.host && coop.s) { coop.listo = false; coop.s.setLocked(false); coop.s.guardarPuesto(0); inicio = null; enviar(mensajeSala()); }
+  if (coop.host && coop.s) { coop.listo = false; coop.s.setLocked(false); coop.s.guardarPuesto(ESPERA_SALA_MS, true); inicio = null; enviar(mensajeSala()); }
 }
 
 export function pedirAyuda() {

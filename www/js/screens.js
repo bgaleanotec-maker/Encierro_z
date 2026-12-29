@@ -221,10 +221,11 @@ function selectorIdiomaRapido(pant) {
 
 /** "Cómo jugar" (Ajustes y Pausa): repite el tutorial y vuelve a donde estaba. */
 export function comoJugar() {
-  const volver = actual === 'pPausa' ? 'pPausa' : 'pTitulo';
+  const volver = actual === 'pPausa' || actual === 'pSala' ? actual : 'pTitulo';
   const det = $('ajustesTitulo');
   if (det) det.open = false;
-  tutorial(() => mostrar(volver));
+  // En la sala, el amigo puede salirse o empezar la partida mientras se lee: solo se vuelve si la sala sigue ahí.
+  tutorial(() => { if (volver === 'pSala' && Co.coop.enPartida) return; mostrar(volver === 'pSala' && !Co.coop.s ? 'pTitulo' : volver); if (volver !== 'pSala' || !Co.coop.s) return; if (Co.coop.anfitrionSalio) Co.coop.alAnfitrionSalio(false); else { estadoInvitado(); Lobby.pintarSala(); } });
 }
 
 // ------------------------------------------------------------ calibrar piso
@@ -789,6 +790,7 @@ async function enviarNombre(ev) {
     texto(boton, vencida ? 'nombre.pedirEnlace' : 'nombre.reintentar');
   } finally { clearTimeout(lento); if (mio === intento) { estadoBuscar(''); codigoMio = ''; } }
 }
+let toqueCerrar = -1e9;
 let codigoMio = ''; // la sala que se vuelve a abrir (Co.salaPendiente)
 
 // txt: clave de i18n o función que arma el texto (se repinta si cambia el idioma).
@@ -825,9 +827,16 @@ function salaInvitado() {
   $('salaCodigo').textContent = Co.coop.codigo;
   $('btnSalaRed').hidden = true; $('btnWhatsapp').hidden = true; $('btnCopiar').hidden = true; $('btnEmpezar').hidden = true;
   texto($('btnSalaCancelar'), 'sala.salir');
-  estadoSala(() => t('sala.conectado', { jugador: Co.coop.comp.nombre || t('sala.tuCompanero') }), 'ok');
+  estadoInvitado();
   Lobby.pintarSala();
   mostrar('pSala');
+}
+
+// Lo que le toca hacer al invitado: marcar «Estoy listo» o esperar.
+function estadoInvitado() {
+  const c = Co.coop;
+  if (c.host || c.anfitrionSalio) return;
+  estadoSala(() => t(Co.coop.listo ? 'sala.conectado' : Co.coop.reglasNuevas ? 'sala.reglasNuevas' : 'sala.tocaListo', { jugador: Co.coop.comp.nombre || t('sala.tuCompanero') }), Co.coop.listo ? 'ok' : '');
 }
 
 async function copiarEnlace() {
@@ -901,6 +910,7 @@ export function iniciarPantallas() {
   // ni empieza la prueba (juega la sala con lo básico; las armas de la app le ofrecen descargarla).
   if (!INVITADO) TiendaUI.iniciar().catch((e) => console.error(e));
   Lobby.permisos.maximo = (tipo) => TiendaUI.maximoSala(tipo);
+  Lobby.permisos.comoJugar = comoJugar;
   Lobby.permisos.estilo = INVITADO ? null : TiendaUI.estilo;
   TiendaUI.alCerrar(() => { if (actual === 'pSala') Lobby.pintarSala(); });
   Lobby.permisos.pedirPase = (tipo, n) => TiendaUI.salaBloqueada(tipo, n);
@@ -949,7 +959,11 @@ export function iniciarPantallas() {
     const go = () => conCamaraLista(() => { if (Co.alcanzan()) Co.empezar(); });
     conTutorial(go);
   });
-  $('btnSalaCancelar').addEventListener('click', salirAlMenu);
+  $('btnSalaCancelar').addEventListener('click', () => {
+    // Con amigos adentro, cerrar la sala los saca a todos: dos toques, como el botón Atrás.
+    if (Co.coop.host && Co.conectado() && performance.now() - toqueCerrar > 3000) { toqueCerrar = performance.now(); H.avisoGlobal(t('sala.confirmaCerrar'), 3000); return; }
+    salirAlMenu();
+  });
   $('btnSeguir').addEventListener('click', seguirJugando);
   $('btnComoPausa').addEventListener('click', comoJugar); // a un toque, sin abrir Ajustes
   $('btnSalir').addEventListener('click', () => {
@@ -1009,6 +1023,7 @@ export function iniciarPantallas() {
     if (G.estado === 'fin') { pintarRevancha(); return; }
     if (actual !== 'pSala') return;
     if (confirmarInicio) { confirmarInicio = false; texto($('btnEmpezar'), 'sala.empezar'); estadoSala('sala.entro', 'ok', { jugador: Co.coop.comp.nombre }); }
+    if (!Co.coop.host) estadoInvitado();
     Lobby.pintarSala();
     if (Co.coop.host) $('btnEmpezar').disabled = !Co.conectado();
   };
@@ -1033,6 +1048,7 @@ export function iniciarPantallas() {
   };
   Co.coop.alError = (e) => { H.avisoGlobal(mensajeError(e), e && e.code === 'amigo-sin-ruta' ? 9000 : 3600); };
   Co.coop.alEmpezar = () => {
+    Permisos.soltarParaJugar($('cam'));
     mostrar(null); avisarPunteria();
     if (retomando) { retomando = false; setTimeout(() => { if (G.estado === 'juego' && pausar()) { sinSensores = true; mostrar('pPausa'); } }, 0); }
   };
