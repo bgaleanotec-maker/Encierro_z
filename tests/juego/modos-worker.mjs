@@ -40,6 +40,7 @@ function botJugador() {
   G.gatillo = !G.gatillo;
   if (!antes && G.gatillo) tirosBlanco++;
 }
+Vs.entrada.activa = false; // la presentación tiene su prueba (tests/guerra/entrada.mjs)
 setInterval(() => {
   for (let i = 0; i < 4; i++) {
     if (G.estado === 'juego' && !G.caido) { if (blanco) botJugador(); else if (bot) botZombis(); }

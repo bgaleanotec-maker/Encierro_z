@@ -1,5 +1,5 @@
 {
-  "packageId": "co.cumpliasoft.encierroz",
+  "packageId": "com.encierroz.juego",
   "host": "{{HOST}}",
   "name": "{{NOMBRE}}",
   "launcherName": "{{NOMBRE_CORTO}}",

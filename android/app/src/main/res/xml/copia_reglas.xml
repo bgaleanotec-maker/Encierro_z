@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 en adelante. Sin <include>, se copia lo de siempre; sin cifrado, no se copia nada a la nube.
+     El paso directo de un celular a otro no cambia. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true" />
+</data-extraction-rules>

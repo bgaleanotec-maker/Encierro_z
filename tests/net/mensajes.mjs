@@ -12,7 +12,7 @@ process.on('uncaughtException', (e) => { fallos++; console.log('  ✗ error sin 
 async function crudo(code, saluda = true) {
   const p = new PeerFalso({}); const l = [];
   await new Promise((r) => p.on('open', r));
-  const c = p.connect('co-cumpliasoft-encierroz-' + code);
+  const c = p.connect('com-encierroz-juego-' + code);
   c.on('data', (x) => l.push(JSON.parse(x))); c.on('close', () => l.push({ t: 'CERRADO' }));
   await new Promise((r) => c.on('open', r));
   const put = (m) => c.send(typeof m === 'string' || m instanceof ArrayBuffer ? m : JSON.stringify(m));

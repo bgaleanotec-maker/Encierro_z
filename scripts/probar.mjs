@@ -18,6 +18,8 @@ const PIEZAS = /-worker\.mjs$|\/dom(-real)?\.mjs$|\/net\/escenario(-sala)?\.mjs$
 const faltaRed = !existsSync(join(RAIZ, 'server/node_modules')) || !existsSync(join(RAIZ, 'tests/net/node_modules'));
 const OMITIR = {
   'tests/net/test-local.mjs': 'necesita un navegador (Chromium con Playwright)',
+  'tests/net/puente.mjs': 'necesita el motor de Cloudflare (ver las primeras líneas del archivo)',
+  'tests/net/salas-navegador.mjs': 'necesita un navegador y el motor de Cloudflare (ver las primeras líneas del archivo)',
   'tests/juego/capturas-navegador.mjs': 'necesita un navegador (Chromium con Playwright)',
 };
 const ARGS = { 'tests/net/test-node.mjs': ['--local'] };

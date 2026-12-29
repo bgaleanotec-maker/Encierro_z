@@ -21,7 +21,8 @@
 @media (orientation: landscape) and (max-height: 480px) { .pol-botones { left: auto; right: calc(4vw + var(--sa-r, 0px)); bottom: 50%; transform: translateY(50%); width: 40vw; } }
 .pol-botones .btn.texto { grid-column: 1 / -1; }
 /* nivel del arma en la barra: "Nv 3" y una rayita con el avance */
-.arma .nv { position: absolute; left: 5px; top: 2px; font-size: 9px; font-weight: 800; color: #ffcf4a; letter-spacing: .02em; }
+/* en una placa sobre la esquina, fuera del dibujo del arma (encima de la pistola no se leía ni dejaba verla) */
+.arma .nv { position: absolute; right: -3px; top: -7px; padding: 0 4px; border-radius: 6px; background: rgba(8,10,12,.88); font-size: 9px; line-height: 13px; font-weight: 800; color: #ffcf4a; letter-spacing: .02em; text-shadow: none; pointer-events: none; }
 .arma .nv:empty { display: none; }
 .arma .xp { position: absolute; left: 6px; right: 6px; bottom: 1px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
 .arma .xp i { display: block; height: 100%; width: calc(var(--xp, 0) * 100%); background: #ffcf4a; }

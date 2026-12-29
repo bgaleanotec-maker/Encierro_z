@@ -1,0 +1,3 @@
+Detección de personas de Encierro Z (Guerra en el mismo cuarto). Todo pasa en el celular.
+MediaPipe Tasks Vision 0.10.21 (Apache-2.0, ver LICENSE-mediapipe.txt), EfficientDet-Lite0 int8 y BlazePose Lite (Apache-2.0, Google).
+Bajado con scripts/deteccion.mjs, que verifica cada archivo.

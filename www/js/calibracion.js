@@ -180,6 +180,9 @@ function estilos() {
 .cal-texto{margin:0;font-size:16px;line-height:1.35}
 .cal-dist{margin:0;font-size:24px;font-weight:800;color:#ffcf4a;min-height:1.2em}
 .cal-dist.mal{font-size:15px;font-weight:600;color:#ff8a7a}
+.cal-dist.avisa{animation:cal-avisa .45s ease-out 2}
+@keyframes cal-avisa{50%{transform:scale(1.08);color:#fff}}
+@media (prefers-reduced-motion:reduce){.cal-dist.avisa{animation:none}}
 .cal-fila{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .cal-fila .btn{flex:1 1 40%;min-height:46px}`;
   document.head.appendChild(s);
@@ -208,13 +211,21 @@ function crearCapa() {
   pintar();
 }
 
+function avisarDistancia() {
+  const el = txt && txt.dist;
+  if (!el || !el.classList) return;
+  el.classList.remove('avisa');
+  void el.offsetWidth; // reinicia la animación si se toca dos veces seguidas
+  el.classList.add('avisa');
+}
+
 function vibrarCorto() { try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) { /* nada */ } }
 
 /** Marca con la puntería actual (desde los botones o las pruebas). */
 export function tocarMarcar(esPuerta) {
   if (!cal.activa) return null;
   const d = marcar(aim.yaw, aim.pitch, OJO, esPuerta);
-  if (d === null) { cal.mensaje = 'cal.masAbajo'; pintar(); return null; }
+  if (d === null) { cal.mensaje = 'cal.masAbajo'; pintar(); avisarDistancia(); return null; }
   cal.mensaje = esPuerta ? 'cal.puertaLista' : 'cal.paredLista';
   cal.marca = d;
   vibrarCorto();
@@ -227,8 +238,9 @@ function pintar() {
   const n = paredesMedidas();
   txt.paso.textContent = t('cal.paso', { n: Math.min(MAX_PAREDES, n + 1), max: MAX_PAREDES });
   let base = !aim.giro ? t('cal.sinGiro') : t(n === 0 ? 'cal.instruccion' : 'cal.otraPared');
-  if (aim.giro && cal.mensaje === 'cal.masAbajo') base = t('cal.masAbajo');
-  else if (aim.giro && cal.mensaje) base = t(cal.mensaje, { d: fmt(cal.marca) }) + ' ' + base;
+  // «Apunta más abajo» ya sale en la línea roja de la distancia: arriba no se repite (salía dos veces).
+  // Al tocar Marcar con la mira alta, la línea roja parpadea para que se note.
+  if (aim.giro && cal.mensaje && cal.mensaje !== 'cal.masAbajo') base = t(cal.mensaje, { d: fmt(cal.marca) }) + ' ' + base;
   txt.texto.textContent = base;
   txt.marcar.textContent = t('cal.marcar');
   txt.puerta.textContent = t('cal.puerta');

@@ -16,18 +16,19 @@ export function enlaceJuego(base) {
 
 /**
  * Texto que acompaña la imagen (o que va solo por WhatsApp).
- * d: { puntos, bajas, versus, modo (texto), esc (texto), enlace }
+ * d: { puntos, bajas, versus, modo (texto), esc (texto), enlace, paga (quién perdió y qué le toca, o '') }
  */
 export function textoCompartir(d, t) {
   const p = { puntos: d.puntos | 0, bajas: d.bajas | 0, modo: d.modo || '', esc: d.esc || '', enlace: d.enlace || '' };
-  return t(d.versus ? 'crec.compartir.textoBajas' : 'crec.compartir.texto', p);
+  const x = t(d.versus ? 'crec.compartir.textoBajas' : 'crec.compartir.texto', p);
+  return d.paga ? `${d.paga}\n${x}` : x;
 }
 
 export function urlWhatsappTexto(texto) { return `https://wa.me/?text=${encodeURIComponent(texto)}`; }
 
 /**
  * Dibuja la tarjeta. g: contexto 2D de un canvas ANCHO×ALTO.
- * d: { titulo, valor, etiqueta, modo, esc, oleada (texto), pie (enlace corto), color, foto (CanvasImageSource|null) }
+ * d: { titulo, valor, etiqueta, modo, esc, paga (penitencia, texto), oleada (texto), pie (enlace corto), color, foto (CanvasImageSource|null) }
  */
 export function dibujarTarjeta(g, d) {
   const W = ANCHO, H = ALTO, prim = d.color || CONFIG.colorPrimario || '#c8102e';
@@ -65,11 +66,19 @@ export function dibujarTarjeta(g, d) {
   g.fillStyle = '#d7dadc'; g.font = '700 32px system-ui, sans-serif';
   g.fillText([d.modo, d.esc].filter(Boolean).join(' · '), W / 2, 680);
   if (d.oleada) { g.fillStyle = '#9aa3a8'; g.font = '600 28px system-ui, sans-serif'; g.fillText(String(d.oleada), W / 2, 726); }
-  g.fillStyle = prim; g.fillRect(W / 2 - 40, 770, 80, 6);
+  if (d.paga) renglones(g, d.paga, W / 2, d.oleada ? 756 : 722, W - 90);
+  else { g.fillStyle = prim; g.fillRect(W / 2 - 40, 770, 80, 6); }
   g.fillStyle = '#ffffff'; g.font = '700 30px system-ui, sans-serif';
   g.fillText(String(d.reto || ''), W / 2, 822);
   g.fillStyle = '#9aa3a8'; g.font = '600 26px system-ui, sans-serif';
   g.fillText(String(d.pie || ''), W / 2, 866);
+}
+
+// La penitencia, en ámbar y hasta en dos renglones.
+function renglones(g, txt, x, y, ancho) {
+  g.fillStyle = '#ffb52e'; g.font = '800 30px system-ui, sans-serif';
+  const L = ['']; for (const p of String(txt).split(' ')) { const u = L.length - 1, q = L[u] ? L[u] + ' ' + p : p; if (g.measureText(q).width > ancho && L[u] && L.length < 2) L.push(p); else L[u] = q; }
+  L.forEach((l, i) => g.fillText(l, x, y + i * 36));
 }
 
 // Silueta de zombi: cabeza caída hacia adelante, brazos estirados, piernas abiertas.

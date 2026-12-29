@@ -45,6 +45,7 @@ function entrada(p) {
   if (p.da && p.da.ventaja) e.ventaja = p.da.ventaja;
   if (p.da && p.da.contenido) e.contenido = Object.freeze({ ...p.da.contenido });
   if (p.da && p.da.aspecto) { e.cosmetico = true; e.colores = Object.freeze({ ...p.da.aspecto }); }
+  if (p.da && p.da.sello) { e.cosmetico = true; e.sello = p.da.sello; }
   return Object.freeze(e);
 }
 export const CATALOGO = Object.freeze(Object.fromEntries(COBRO.productos.map((p) => [p.id, entrada(p)])));
@@ -213,7 +214,8 @@ function avisar() {
 }
 
 // ---------- paquetes, consumibles y aspectos (caché local) ----------
-// { activos: { municionInfinita: hastaMs }, consumibles: { kit: cargas }, aspectos: [ids], aspecto: id|null,
+// { activos: { municionInfinita: hastaMs }, consumibles: { kit: cargas }, aspectos: [ids comprados, también los sellos],
+//   aspecto: id|null (el de las armas), sello: id|null (el de victoria),
 //   entregados: [tokens de consumibles ya dados], ausentes: { id de aspecto: desde cuándo Google no lo lista } }
 function tienda(d = leerJSON(KEY_TIENDA)) {
   if (!d || typeof d !== 'object') d = {};
@@ -221,11 +223,12 @@ function tienda(d = leerJSON(KEY_TIENDA)) {
   if (d.activos && typeof d.activos === 'object') for (const [k, v] of Object.entries(d.activos)) if (Number.isFinite(v)) activos[k] = v;
   if (d.consumibles && typeof d.consumibles === 'object') for (const [k, v] of Object.entries(d.consumibles)) if (Number.isInteger(v) && v > 0) consumibles[k] = v;
   const aspectos = Array.isArray(d.aspectos) ? d.aspectos.filter((x) => CATALOGO[x] && CATALOGO[x].cosmetico) : [];
-  const aspecto = aspectos.includes(d.aspecto) ? d.aspecto : null;
+  const aspecto = aspectos.includes(d.aspecto) && CATALOGO[d.aspecto].colores ? d.aspecto : null;
+  const sello = aspectos.includes(d.sello) && CATALOGO[d.sello].sello ? d.sello : null;
   const entregados = Array.isArray(d.entregados) ? d.entregados.filter((x) => typeof x === 'string').slice(-60) : [];
   const ausentes = {};
   if (d.ausentes && typeof d.ausentes === 'object') for (const x of aspectos) if (d.ausentes[x] > 0) ausentes[x] = d.ausentes[x];
-  return { activos, consumibles, aspectos, aspecto, entregados, ausentes };
+  return { activos, consumibles, aspectos, aspecto, sello, entregados, ausentes };
 }
 function guardarTienda(s) { escribirJSON(KEY_TIENDA, s); avisar(); }
 
@@ -261,8 +264,28 @@ export function gastarConsumible(id, modo) {
 export function aspectos() { const s = tienda(); return { comprados: s.aspectos.slice(), puesto: s.aspecto }; }
 export function ponerAspecto(id) {
   const s = tienda();
-  if (id !== null && !s.aspectos.includes(id)) return false;
+  if (id !== null && (!s.aspectos.includes(id) || !CATALOGO[id].colores)) return false;
   s.aspecto = id; guardarTienda(s); return true;
+}
+// Sello de victoria (modos/sello.js): la animación que ve tu rival cuando le ganas. Solo se ve, no da ventaja.
+// 'cerco' es de todos; los demás se compran. El orden no se cambia: el duelo que espera guarda el número en el enlace.
+export const SELLOS = Object.freeze(['cerco', 'sirena', 'cuarentena', 'garra']);
+// El sello del mes no se vende: se gana con las misiones (carrera/). Su id dice el mes y el metal: 'mes12.2' = diciembre, plata.
+const SELLO_MES = /^mes(0[1-9]|1[0-2])\.[1-3]$/, KEY_SELLO_MES = 'sv.sello.mes.v1';
+export function esSelloMes(id) { return typeof id === 'string' && SELLO_MES.test(id); }
+export function selloValido(id) { return SELLOS.includes(id) || esSelloMes(id) ? id : 'cerco'; }
+/** El sello que llevo puesto: uno comprado, el del mes o, si no hay, 'cerco'. */
+export function selloPuesto() { const s = tienda(), g = s.sello ? '' : leerJSON(KEY_SELLO_MES); return s.sello ? selloValido(CATALOGO[s.sello].sello) : selloValido(g); }
+/** Lo guardado: null si nunca se ha puesto uno, '' si se lo quitó. */
+export function selloMes() { const g = leerJSON(KEY_SELLO_MES); return g === '' || esSelloMes(g) ? g : null; }
+/** Se pone el sello del mes en lugar del comprado, que se puede volver a poner cuando quiera. '' se lo quita. */
+export function ponerSelloMes(id) { if (id && !esSelloMes(id)) return false; if (id) ponerSello(null); escribirJSON(KEY_SELLO_MES, id || ''); avisar(); return true; }
+/** Id del producto del sello puesto, o null. */
+export function selloComprado() { return tienda().sello; }
+export function ponerSello(id) {
+  const s = tienda();
+  if (id !== null && (!s.aspectos.includes(id) || !CATALOGO[id].sello)) return false;
+  s.sello = id; guardarTienda(s); return true;
 }
 /** Colores del aspecto puesto ({ cuerpo, detalle }) o null. Cosmético: vale en todos los modos. */
 export function aspectoArma(modo) {
@@ -295,7 +318,7 @@ export function otorgar(id, info = {}, ahora = hora()) {
     s.consumibles[p.ventaja] = (s.consumibles[p.ventaja] | 0) + p.cargas;
   } else if (p.cosmetico) {
     if (!s.aspectos.includes(id)) s.aspectos.push(id);
-    if (!s.aspecto) s.aspecto = id;
+    if (p.sello) { if (!s.sello) s.sello = id; } else if (!s.aspecto) s.aspecto = id;
   }
   guardarTienda(s);
   return true;
@@ -318,13 +341,16 @@ export function escenarioPermitido(id, ahora = hora()) {
 }
 /** ¿Puede jugar este modo por su cuenta? Unirse por invitación siempre es gratis. */
 export function modoPermitido(id, ahora = hora()) {
-  return REGLAS.modosGratis.includes(id) || (id === 'guerra' && REGLAS.guerraGratis === true) || todoDesbloqueado(ahora);
+  return REGLAS.modosGratis.includes(id) || (id === 'guerra' && REGLAS.guerraGratisHasta >= 2) || todoDesbloqueado(ahora);
 }
-/** ¿Puede CREAR salas? Tras la prueba vienen con el Pase (las de Guerra, gratis si guerraGratis). modo: 'zombis' | 'guerra'. */
-export function salaPermitida(ahora = hora(), modo = 'zombis') {
-  if (modo === 'guerra' && REGLAS.guerraGratis === true) return true;
-  return REGLAS.crearSalaGratis === true || todoDesbloqueado(ahora);
+/** De cuántos jugadores puede CREAR una sala ahora mismo (0 = ninguna). modo: 'zombis' | 'guerra'. */
+export function maximoSala(modo = 'zombis', ahora = hora()) {
+  if (todoDesbloqueado(ahora)) return 8;
+  if (modo === 'guerra') return REGLAS.guerraGratisHasta >= 2 ? Math.min(8, REGLAS.guerraGratisHasta) : 0;
+  return REGLAS.crearSalaGratis === true ? 8 : 0;
 }
+/** ¿Puede CREAR salas? Tras la prueba vienen con el Pase, menos el duelo de Guerra (guerraGratisHasta). */
+export function salaPermitida(ahora = hora(), modo = 'zombis', jugadores = 2) { return maximoSala(modo, ahora) >= jugadores; }
 
 // ---------- proveedores de compra ----------
 const NO_CONFIG = Object.freeze({ ok: false, reason: 'no-configurado' });
@@ -337,6 +363,8 @@ export function proveedorPagos() { return proveedores.pagos; }
 /** Lo llama www/js/tienda.js al detectar dónde corre el juego. null = sin proveedor. */
 export function usarProveedorPagos(p) { proveedores.pagos = p || null; }
 
+/** Meses de un periodo de Google: 'P1Y' = 12, 'P3M' = 3. */
+export function mesesDe(periodo) { const m = /^P(\d+)([YM])$/.exec(periodo || ''); return m ? m[1] * (m[2] === 'Y' ? 12 : 1) : 0; }
 function sumarMeses(ms, n) {
   const d = new Date(ms);
   const dia = d.getUTCDate();
@@ -359,9 +387,9 @@ export function crearProveedorSimulado({ confirmar, ahora = () => Date.now() } =
       const ok = typeof confirmar === 'function' ? await confirmar(p) : false;
       if (!ok) return { ok: false, reason: 'cancelado' };
       const info = { fuente: 'simulado' };
-      if (p.tipo === 'suscripcion') { // comprarlo otra vez suma 3 meses al final, como hace Google
+      if (p.tipo === 'suscripcion') { // comprarlo otra vez suma otro periodo al final, como hace Google
         const t = ahora(), v = getPase();
-        info.expira = sumarMeses(paseVigente(v, t) && v.expira > t ? v.expira : t, 3);
+        info.expira = sumarMeses(paseVigente(v, t) && v.expira > t ? v.expira : t, mesesDe(p.periodo));
       }
       return { ok: true, info };
     },
@@ -572,6 +600,7 @@ function revisarAusentes(presentes, ahora = hora()) {
     s.aspectos = s.aspectos.filter((x) => x !== id);
     delete s.ausentes[id];
     if (s.aspecto === id) s.aspecto = null;
+    if (s.sello === id) s.sello = null;
     cambio = true;
   }
   if (cambio) guardarTienda(s);

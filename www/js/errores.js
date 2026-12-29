@@ -21,7 +21,7 @@
     if (n.length >= 2) s = s.split(n).join('<nombre>');
     return s
       .replace(/([?&]sala=)[^&\s"')]*/gi, '$1<sala>')
-      .replace(/(encierroz|survivor)-[A-Z0-9]{4,8}\b/gi, '$1-<sala>')
+      .replace(/(encierroz|juego|survivor)-[A-Z0-9]{4,8}\b/g, '$1-<sala>')
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
       .replace(/[^\s@"'<>]+@[^\s@"'<>]+\.[a-z]{2,}/gi, '<correo>')
       .replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, '<ip>')

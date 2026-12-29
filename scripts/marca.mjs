@@ -15,7 +15,7 @@
 //   docs/**/*.tpl.md                     -> docs/**/*.md con {{clave}} reemplazado
 //   www/privacidad.html                  política de privacidad pública (desde docs/play-store/privacidad.html)
 //
-// El namespace/paquete Java de Android NO cambia (co.cumpliasoft.survivor): es interno.
+// El namespace/paquete Java de Android NO cambia (com.encierroz.juego): es interno.
 // Lo que Play usa como identidad es applicationId.
 
 import fs from 'node:fs';
@@ -46,7 +46,7 @@ for (const k of ['nombre', 'nombreCorto', 'appId', 'version', 'versionCode', 'co
   if (marca[k] === undefined || marca[k] === '') fallar(`falta "${k}"`);
 }
 if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(marca.appId)) {
-  fallar(`appId "${marca.appId}" inválido. Use minúsculas, números y _ separados por puntos (ej. co.cumpliasoft.mijuego).`);
+  fallar(`appId "${marca.appId}" inválido. Use minúsculas, números y _ separados por puntos (ej. com.ejemplo.mijuego).`);
 }
 if (!Number.isInteger(marca.versionCode) || marca.versionCode < 1) fallar('versionCode debe ser entero >= 1 y subir en cada publicación');
 if (!/^\d+\.\d+\.\d+$/.test(String(marca.version))) fallar('version debe ser tipo 1.0.0');

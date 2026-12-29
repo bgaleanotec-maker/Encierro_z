@@ -2,6 +2,8 @@
 // fusil y etiqueta con nombre y vida). Se distinguen de los zombis por la postura erguida, el casco y el color.
 // maquetar(av, a, d): a = ángulo relativo a la cámara (mismo marco que los zombis), d = distancia en metros.
 // Deja en av las formas de impacto en pantalla: cabeza (hx, hy, hr) y cuerpo (bx0, by0, bx1, by1).
+import { sombraPiso } from './enemies.js';
+import { placas } from './cubrirse.js';
 import { cam, proyectar, direccionPantalla, OJO } from './world.js';
 
 export const ALTO = 1.8;
@@ -27,13 +29,39 @@ export function maquetar(av, a, d) {
   return true;
 }
 
-/** ¿El punto de pantalla (px, py) da en el avatar? Devuelve 'cabeza', 'cuerpo' o ''. */
+const PARAPETO = 1.12, ANCHO_PARAPETO = 0.62; // m: la barricada de quien se cubre (alto y media anchura)
+/** ¿El punto de pantalla (px, py) da en el avatar? Devuelve 'cabeza', 'cuerpo', 'cubierta' (dio en su barricada) o ''. */
 export function impacto(av, px, py) {
   if (!av.vis) return '';
+  if (av.cub) return Math.abs(px - av.sx) <= ANCHO_PARAPETO * av.u && py <= av.sy && py >= av.sy - PARAPETO * av.u ? 'cubierta' : '';
   const dx = px - av.hx, dy = py - av.hy;
   if (dx * dx + dy * dy <= av.hr * av.hr) return 'cabeza';
   if (px >= av.bx0 && px <= av.bx1 && py >= av.by0 && py <= av.by1) return 'cuerpo';
   return '';
+}
+
+// Combatientes en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
+// vez (cada uno con sus datos en av.o3); pintar(ctx, av) copia uno y dice si pudo; boca(av): punta del rifle en pantalla.
+const PISO = { T: { ancho: 0.55 }, wx: 0, wz: 0, a: 0 };
+// foto(ctx, av): lo que sale sin 3D (guerra/foto-rival.js); devuelve la boca del rifle, o null si no pudo.
+export const capaAvatar = { cuadro: null, pintar: null, boca: null, punto: null, foto: null, n: 0 }; // n: cuántos se ven
+/** Antes de dibujar los avatares de un cuadro. */
+export function preparar(ctx, lista) {
+  capaAvatar.n = lista.length;
+  if (!capaAvatar.cuadro) return;
+  try { capaAvatar.cuadro(lista, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaAvatar.cuadro = capaAvatar.pintar = null; }
+}
+// fogonazo del rival: núcleo, lenguas que cambian en cada tiro y resplandor
+function fogonazo(ctx, p, n) {
+  const R = 0.25 * p.s, g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R); let s = (n * 7919) % 2147483647 || 1; const az = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.addColorStop(0, 'rgba(255,214,130,0.75)'); g.addColorStop(0.35, 'rgba(255,170,70,0.28)'); g.addColorStop(1, 'rgba(255,120,30,0)');
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 6.2832); ctx.fill();
+  const giro = az() * 6.28;
+  for (const [k, c] of [[1, 'rgba(255,150,50,0.5)'], [0.62, 'rgba(255,238,190,0.95)']]) {
+    ctx.fillStyle = c; ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = giro + i * 1.0472 + (az() - 0.5) * 0.5, l = R * k * (0.42 + 0.5 * az()), b = 0.17 + 0.08 * az(); ctx.lineTo(p.x + Math.cos(a - b) * l * 0.32, p.y + Math.sin(a - b) * l * 0.32); ctx.lineTo(p.x + Math.cos(a) * l, p.y + Math.sin(a) * l); ctx.lineTo(p.x + Math.cos(a + b) * l * 0.32, p.y + Math.sin(a + b) * l * 0.32); }
+    ctx.closePath(); ctx.fill();
+  }
 }
 
 function rr(ctx, x, y, w, h, r) {
@@ -45,10 +73,23 @@ function rr(ctx, x, y, w, h, r) {
 
 /**
  * o: { color, nombre, hp (0-100), frente (true: me mira), lado (-1/1: hacia dónde apunta el arma),
- *      flash, muerto, tm (0-1 caída), inv (invulnerable), t (tiempo), enemigo, paso (0-1 animación) }
+ *      golpe (acaba de confirmar un impacto), senal (texto: '' o "sin señal"),
+ *      cub (0-1: agachado detrás de su barricada),
+ *      rel (rumbo respecto a mirarme), vx, vz (m/s, a su derecha y hacia su frente), flash, muerto, tm (0-1 caída), inv (invulnerable), t (tiempo), enemigo, paso (0-1 animación) }
  */
 export function dibujar(ctx, av, o) {
   if (!av.vis) return;
+  if (!(o.cub > 0.02) || o.muerto) { figura(ctx, av, o); if (!o.muerto && o.nombre) etiqueta(ctx, av, o); return; }
+  const u = av.u, w = ANCHO_PARAPETO * 2 * u, h = PARAPETO * u * o.cub;
+  ctx.save(); // se agacha: baja y el piso lo tapa
+  ctx.beginPath(); ctx.rect(av.sx - 3 * u, av.sy - 4 * u, 6 * u, 4 * u); ctx.clip();
+  ctx.translate(0, 0.72 * u * o.cub);
+  figura(ctx, av, o);
+  ctx.restore();
+  placas(ctx, av.sx - w / 2, av.sy - h, w, h, u / 260, 1, 1);
+  if (o.nombre) etiqueta(ctx, av, o);
+}
+function figura(ctx, av, o) {
   const u = av.u, x = av.sx, y = av.sy;
   const color = o.color || '#3b82f6';
   ctx.save();
@@ -57,6 +98,16 @@ export function dibujar(ctx, av, o) {
   if (o.muerto) alpha = Math.max(0, 1 - Math.max(0, (o.tm || 0) - 0.6) * 2.5);
   if (alpha <= 0.01) { ctx.restore(); return; }
   ctx.globalAlpha = alpha;
+  if (capaAvatar.cuadro && !o.muerto) { PISO.wx = av.wx; PISO.wz = av.wz; PISO.a = av.ca; sombraPiso(ctx, PISO, alpha, 0.8); ctx.globalAlpha = alpha; }
+  if (capaAvatar.pintar && capaAvatar.pintar(ctx, av)) { // la figura 3D trae su propia sombra
+    const b = o.flash && !o.muerto && capaAvatar.boca ? capaAvatar.boca(av) : null; if (b) fogonazo(ctx, b, Math.round((o.t || 0) * 30) + 1);
+    ctx.restore();
+    return;
+  }
+  if (capaAvatar.foto) {
+    let b = null; try { b = capaAvatar.foto(ctx, av); } catch (err) { capaAvatar.foto = null; }
+    if (b) { if (o.flash && !o.muerto) fogonazo(ctx, b, Math.round((o.t || 0) * 30) + 1); ctx.restore(); return; }
+  }
   // sombra
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath(); ctx.ellipse(x, y, 0.42 * u, 0.09 * u, 0, 0, 6.2832); ctx.fill();
@@ -138,27 +189,28 @@ export function dibujar(ctx, av, o) {
   ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, 0.02 * u);
   rr(ctx, -0.27 * u, -1.49 * u, 0.54 * u, 0.64 * u, 0.1 * u); ctx.stroke();
   ctx.restore();
-  if (!o.muerto && o.nombre) etiqueta(ctx, av, o);
 }
 
-function etiqueta(ctx, av, o) {
+export function etiqueta(ctx, av, o) {
   const x = av.sx, y = av.sy - 1.95 * av.u - 6;
   const fs = Math.round(Math.max(11, Math.min(16, 9 + av.u * 0.035)));
   ctx.save();
   ctx.font = `700 ${fs}px system-ui, sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const mt = ctx.measureText(o.nombre);
-  const w = Math.max(48, ((mt && mt.width) || o.nombre.length * fs * 0.6) + 14), h = fs + 10;
+  const nombre = o.senal ? `${o.nombre} · ${o.senal}` : o.nombre;
+  const mt = ctx.measureText(nombre);
+  const w = Math.max(48, ((mt && mt.width) || nombre.length * fs * 0.6) + 14), h = fs + 10;
   ctx.globalAlpha = 0.9;
-  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillStyle = o.senal ? 'rgba(120,80,0,0.75)' : 'rgba(0,0,0,0.55)';
   rr(ctx, x - w / 2, y - h, w, h, 6); ctx.fill();
   ctx.strokeStyle = o.color || '#fff'; ctx.lineWidth = 2;
   rr(ctx, x - w / 2, y - h, w, h, 6); ctx.stroke();
   ctx.fillStyle = '#fff';
-  ctx.fillText(o.nombre, x, y - h / 2 - 1);
+  ctx.fillText(nombre, x, y - h / 2 - 1);
   const v = Math.max(0, Math.min(1, (o.hp == null ? 100 : o.hp) / 100));
-  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x - w / 2 + 4, y - 4, w - 8, 3);
-  ctx.fillStyle = v > 0.3 ? '#35c46a' : '#e23b2e'; ctx.fillRect(x - w / 2 + 4, y - 4, (w - 8) * v, 3);
+  const g = o.golpe ? 6 : 3; // golpe confirmado: la barra se engorda un momento, para ver cuánto le queda
+  ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fillRect(x - w / 2 + 4, y - 4, w - 8, g);
+  ctx.fillStyle = v > 0.3 ? '#35c46a' : '#e23b2e'; ctx.fillRect(x - w / 2 + 4, y - 4, (w - 8) * v, g);
   ctx.restore();
 }
 

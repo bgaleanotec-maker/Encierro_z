@@ -13,7 +13,7 @@ npm run marca     # propaga a www/js/config.js, www/manifest.webmanifest, capaci
 npm run iconos    # íconos, splash y gráfico destacado de Play con el nombre nuevo (Python + Pillow)
 ```
 
-Ambos son idempotentes. El paquete Java (`co.cumpliasoft.survivor`) es interno y fijo; la identidad en Play es `appId` y no se puede cambiar tras la primera publicación.
+Ambos son idempotentes. El paquete Java (`com.encierroz.juego`) es interno y fijo; la identidad en Play es `appId` y no se puede cambiar tras la primera publicación.
 
 ## Compilar
 

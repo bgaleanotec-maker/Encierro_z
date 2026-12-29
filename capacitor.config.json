@@ -1,5 +1,5 @@
 {
-  "appId": "co.cumpliasoft.encierroz",
+  "appId": "com.encierroz.juego",
   "appName": "Encierro Z",
   "webDir": "dist",
   "android": {
@@ -9,5 +9,11 @@
   },
   "server": {
     "errorPath": "actualiza.html"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_aviso",
+      "iconColor": "#c8102e"
+    }
   }
 }

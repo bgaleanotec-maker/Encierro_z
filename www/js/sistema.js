@@ -10,7 +10,7 @@ import { guardarYa } from './armas-niveles.js';
 import { esNativa, esInvitadoWeb, urlPlayStore } from './acceso.js';
 import { roomFromUrl } from './net.js';
 import { CONFIG } from './config.js';
-import { entrarConSala } from './screens.js';
+import { entrarConSala, entrarConReto } from './screens.js';
 import { llamar } from './puente.js';
 import { texto } from './i18n.js';
 
@@ -80,9 +80,10 @@ export async function permisoReal() {
 }
 
 // ---------------------------------------------------------------- enlaces de invitación
-/** App: ¿la abrió un enlace https://sitio/?sala=XXXXX? El código se entrega una sola vez. */
+/** App: ¿la abrió un enlace https://sitio/?sala=XXXXX o un reto https://sitio/#reto=XXXX? Se entrega una sola vez. */
 export async function pedirEnlace() {
   const r = await llamar('enlace');
+  if (r && r.reto && !r.sala) return entrarConReto(String(r.reto));
   return r && r.sala ? entrarConSala(r.sala) : false;
 }
 /** Dirección que abre la app instalada desde Chrome aunque los enlaces no estén verificados todavía. */

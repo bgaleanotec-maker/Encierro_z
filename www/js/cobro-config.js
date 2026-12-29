@@ -74,11 +74,13 @@ export const COBRO = congelar({
     escenariosGratis: ['casa', 'apagon', 'niebla'],
     // Modos que se pueden jugar gratis tras la prueba. Unirse a una sala por invitación: siempre.
     modosGratis: ['zombis', 'poligono'],
-    // ¿Se pueden crear salas gratis tras la prueba? No: vienen con el Pase. Entrar a la de un amigo, siempre.
-    crearSalaGratis: false,
-    // ¿Guerra queda gratis tras la prueba (jugarla y crear sus salas)? Pendiente de la decisión de Brian.
-    // Es el ÚNICO valor que hay que cambiar: true = Guerra gratis siempre; false = con el Pase tras la prueba.
-    guerraGratis: false,
+    // Crear salas de Zombis es gratis siempre, de hasta 8 (Brian, 26 dic: traen amigos nuevos). Entrar a la de un amigo,
+    // siempre. Las de Guerra van en guerraGratisHasta. El invitado de la web sigue sin poder crear partidas.
+    crearSalaGratis: true,
+    // Guerra gratis para siempre hasta con este número de jugadores en la sala (Brian, 26 dic: el duelo de 2 es
+    // gratis para que cada jugador traiga a otro). De ahí hasta 8, crear la sala viene con el Pase. 0 = Guerra solo
+    // con el Pase; 8 = Guerra gratis del todo. Entrar a la sala de un amigo es gratis siempre, sean los que sean.
+    guerraGratisHasta: 2,
     // Tras la prueba, armas en la sala de un amigo: las mismas que lleva el invitado de la web, para que
     // instalar la app nunca deje a nadie con menos.
     armasSalaAjena: ['pistola', 'escopeta'],
@@ -92,11 +94,12 @@ export const COBRO = congelar({
   productos: [
     {
       id: 'pase_encierro', tipo: 'suscripcion', activo: true, orden: 10, clave: 'pase',
-      // Plan PREPAGO: un solo pago por 3 meses, no se renueva solo (así lo decidió Brian: «la habilitación
-      // de los 3 meses»). Comprarlo otra vez suma 3 meses. Dejar UN solo plan base activo en Play Console.
-      // Para vender uno con renovación automática: crear otro plan base (p. ej. 'renueva-3m'), poner aquí
-      // su id y renovable: true. Los textos de la tienda cambian solos.
-      plan: { id: 'prepago-3m', renovable: false, periodo: 'P3M' },
+      // Plan PREPAGO: un solo pago por un año, no se renueva solo (Brian, 26 dic; antes eran 3 meses). Comprarlo otra
+      // vez suma otro año. Dejar UN solo plan base activo en Play Console.
+      // Para cambiar la duración: periodo ('P1M', 'P3M', 'P6M' o 'P1Y', las que admite un plan prepago) y un id nuevo;
+      // la tienda dice la duración sola y solo hay que cambiar el nombre en FICHAS_PLAY. Para renovación automática:
+      // crear otro plan base, poner aquí su id y renovable: true.
+      plan: { id: 'prepago-1a', renovable: false, periodo: 'P1Y' },
       ofertas: [], // los planes prepagos no admiten ofertas
       da: { nivel: 'completo' }, // todas las armas, modos y escenarios mientras esté vigente
     },
@@ -113,6 +116,10 @@ export const COBRO = congelar({
     { id: 'aspecto_oxido', tipo: 'permanente', activo: true, orden: 40, clave: 'skinOxido', da: { aspecto: { cuerpo: '#7a4a2a', detalle: '#c46a2e' } } },
     { id: 'aspecto_camuflaje', tipo: 'permanente', activo: true, orden: 41, clave: 'skinCamuflaje', da: { aspecto: { cuerpo: '#4b5a3a', detalle: '#8a8a5c' } } },
     { id: 'aspecto_oro', tipo: 'permanente', activo: true, orden: 42, clave: 'skinOro', da: { aspecto: { cuerpo: '#b8902c', detalle: '#f2d16b' } } },
+    // Sellos de victoria (modos/sello.js): la animación que ve tu rival cuando le ganas. Solo se ven: no dan ventaja.
+    { id: 'sello_sirena', tipo: 'permanente', activo: true, orden: 50, clave: 'selloSirena', da: { sello: 'sirena' } },
+    { id: 'sello_cuarentena', tipo: 'permanente', activo: true, orden: 51, clave: 'selloCuarentena', da: { sello: 'cuarentena' } },
+    { id: 'sello_garra', tipo: 'permanente', activo: true, orden: 52, clave: 'selloGarra', da: { sello: 'garra' } },
   ],
 });
 
@@ -122,8 +129,8 @@ export const COBRO = congelar({
 // beneficios de 40 caracteres que no mencionan precio ni prueba gratis.
 export const FICHAS_PLAY = /* @__PURE__ */ congelar({
   pase_encierro: {
-    es: { nombre: 'Pase Encierro 3 meses', beneficios: ['Todas las armas', 'Todos los modos, Guerra incluida', 'Todos los escenarios', 'Crea salas para tus amigos'] },
-    en: { nombre: 'Encierro Pass 3 months', beneficios: ['Every weapon', 'Every mode, War included', 'Every scenario', 'Create rooms for your friends'] },
+    es: { nombre: 'Pase Encierro 1 año', beneficios: ['Guerra de 3 a 8 jugadores', 'Todas las armas', 'Todos los lugares'] },
+    en: { nombre: 'Encierro Pass 1 year', beneficios: ['War with 3 to 8 players', 'Every weapon', 'Every place'] },
   },
   municion_ilimitada: {
     es: { nombre: 'Munición ilimitada 24 h', descripcion: 'Dispara sin recargar y sin quedarte sin balas durante 24 horas desde la compra. Solo en Zombis. Si ya está activa, suma 24 h. No se renueva.' },
@@ -145,29 +152,43 @@ export const FICHAS_PLAY = /* @__PURE__ */ congelar({
     es: { nombre: 'Aspecto Oro', descripcion: 'Acabado dorado para todas tus armas, para siempre. Solo se ve: no da ventaja.' },
     en: { nombre: 'Gold skin', descripcion: 'Gold finish for all your weapons, forever. Looks only: no advantage.' },
   },
+  sello_sirena: {
+    es: { nombre: 'Sello Sirena', descripcion: 'Cuando ganas en Guerra, tu rival ve la alarma del encierro con tu nombre. Para siempre. Solo se ve: no da ventaja.' },
+    en: { nombre: 'Siren seal', descripcion: 'When you win in War, your rival sees the lockdown alarm with your name. Forever. Looks only: no advantage.' },
+  },
+  sello_cuarentena: {
+    es: { nombre: 'Sello Cuarentena', descripcion: 'Cuando ganas en Guerra, la pantalla de tu rival queda clausurada con cintas y tu nombre. Para siempre. Solo se ve: no da ventaja.' },
+    en: { nombre: 'Quarantine seal', descripcion: 'When you win in War, your rival’s screen gets sealed with tape and your name. Forever. Looks only: no advantage.' },
+  },
+  sello_garra: {
+    es: { nombre: 'Sello Garra', descripcion: 'Cuando ganas en Guerra, tres zarpazos rasgan la pantalla de tu rival. Para siempre. Solo se ve: no da ventaja.' },
+    en: { nombre: 'Claw seal', descripcion: 'When you win in War, three claw marks tear your rival’s screen. Forever. Looks only: no advantage.' },
+  },
 });
 
 // ---------------------------------------------------------------------------------------- PRECIOS
 // inicio-precios-referencia
 // Demo web (proveedor simulado o web pública). Siempre se muestra con «Precio de referencia».
 export const PRECIOS_REFERENCIA = congelar({
-  COP: { pase_encierro: 9900, municion_ilimitada: 5000, kit_supervivencia: 5000, aspecto_oxido: 3900, aspecto_camuflaje: 3900, aspecto_oro: 3900 },
-  USD: { pase_encierro: 4.99, municion_ilimitada: 1.99, kit_supervivencia: 1.99, aspecto_oxido: 1.49, aspecto_camuflaje: 1.49, aspecto_oro: 1.49 },
+  COP: { pase_encierro: 9000, municion_ilimitada: 5000, kit_supervivencia: 5000, aspecto_oxido: 3900, aspecto_camuflaje: 3900, aspecto_oro: 3900, sello_sirena: 3900, sello_cuarentena: 3900, sello_garra: 3900 },
+  USD: { pase_encierro: 4.99, municion_ilimitada: 1.99, kit_supervivencia: 1.99, aspecto_oxido: 1.49, aspecto_camuflaje: 1.49, aspecto_oro: 1.49, sello_sirena: 1.49, sello_cuarentena: 1.49, sello_garra: 1.49 },
 });
 // Sugeridos para escribir en Play Console por país (la app no lee esta tabla). pase / paquete
-// (munición y kit) / aspecto. Colombia y el Pase en dólares: decisión de Brian; el resto, sugerencia.
+// (munición y kit) / aspecto (de arma o sello). Los sellos: precio por decidir por Brian; aquí van como los aspectos. El Pase es decisión de
+// Brian (26 dic): 9.000 pesos en Colombia y el equivalente a 5 dólares en los demás países, redondeado con el cambio
+// del 24 de diciembre de 2026 (19,85 MXN, 5,68 BRL, 3,49 PEN y 1.013 CLP por dólar). El resto, sugerencia.
 // porConfirmar: no abrir ese país hasta revisarlo (impuesto o moneda).
 export const PRECIOS_PLAY_CONSOLE = /* @__PURE__ */ congelar([
-  { pais: 'CO', nombre: 'Colombia', moneda: 'COP', pase: 9900, paquete: 5000, aspecto: 3900 },
+  { pais: 'CO', nombre: 'Colombia', moneda: 'COP', pase: 9000, paquete: 5000, aspecto: 3900 },
   { pais: 'US', nombre: 'Estados Unidos', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
   { pais: 'EC', nombre: 'Ecuador', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
   { pais: 'PA', nombre: 'Panamá', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
   { pais: 'SV', nombre: 'El Salvador', moneda: 'USD', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
-  { pais: 'MX', nombre: 'México', moneda: 'MXN', pase: 69, paquete: 35, aspecto: 25 },
-  { pais: 'CL', nombre: 'Chile', moneda: 'CLP', pase: 3490, paquete: 1790, aspecto: 1290 },
-  { pais: 'BR', nombre: 'Brasil', moneda: 'BRL', pase: 16.9, paquete: 8.9, aspecto: 6.9 },
+  { pais: 'MX', nombre: 'México', moneda: 'MXN', pase: 99, paquete: 35, aspecto: 25 },
+  { pais: 'CL', nombre: 'Chile', moneda: 'CLP', pase: 4990, paquete: 1790, aspecto: 1290 },
+  { pais: 'BR', nombre: 'Brasil', moneda: 'BRL', pase: 28.9, paquete: 8.9, aspecto: 6.9 },
   { pais: 'ES', nombre: 'España y zona euro', moneda: 'EUR', pase: 4.99, paquete: 1.99, aspecto: 1.49 },
-  { pais: 'PE', nombre: 'Perú', moneda: 'PEN', pase: 12.9, paquete: 6.9, aspecto: 4.9, porConfirmar: true },
+  { pais: 'PE', nombre: 'Perú', moneda: 'PEN', pase: 17.9, paquete: 6.9, aspecto: 4.9, porConfirmar: true },
 ]);
 // fin-precios-referencia
 
@@ -223,7 +244,7 @@ export function revisar(cfg = COBRO, fichas = FICHAS_PLAY) {
       for (const o of p.ofertas || []) if (!ID_PLAN.test(o.id || '')) e.push(`${p.id}: oferta inválida ${o.id}`);
     }
     if (p.tipo === 'consumible' && !(p.horas > 0) && !(p.cargas > 0)) e.push(`${p.id}: consumible sin horas ni cargas`);
-    if (p.tipo === 'permanente' && !(p.da && p.da.aspecto)) e.push(`${p.id}: permanente sin aspecto`);
+    if (p.tipo === 'permanente' && !(p.da && (p.da.aspecto || p.da.sello))) e.push(`${p.id}: permanente sin aspecto ni sello`);
     const f = fichas[p.id];
     if (!f) { e.push(`${p.id}: falta su ficha de Play Console`); continue; }
     for (const l of ['es', 'en']) {

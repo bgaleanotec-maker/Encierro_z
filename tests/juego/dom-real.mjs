@@ -304,6 +304,11 @@ export function instalar(opts = {}) {
   Object.defineProperty(g, 'navigator', { value: { vibrate: () => true, clipboard: { writeText: async () => {} }, userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile', language: opts.idioma || 'es-CO', languages: [opts.idioma || 'es-CO'], onLine: true, mediaDevices: opts.camara || undefined }, configurable: true });
   g.matchMedia = (q) => ({ matches: /coarse/.test(q), addEventListener() {}, addListener() {} });
   g.open = () => ({}); g.isSecureContext = true;
+  // sin red en las pruebas: el puente de salas (CONFIG.servidor) no se llama de verdad; con el reloj virtual, el fetch de Node se rompe
+  if (!g.__fetchReal) g.__fetchReal = g.fetch;
+  g.fetch = opts.fetch || ((u, o) => (/^(https?|wss?):/i.test(String(u)) ? Promise.reject(new TypeError('sin red en las pruebas')) : g.__fetchReal(u, o)));
+  if (!('__wsReal' in g)) g.__wsReal = g.WebSocket;
+  g.WebSocket = opts.WebSocket; // ni el WebSocket de Node (usa sus propios relojes): sin él, la sala va directo como sin puente
   g.Capacitor = opts.nativo ? { isNativePlatform: () => true } : undefined;
   g.DeviceOrientationEvent = function () {};
   g.screen = { orientation: { angle: 0, addEventListener() {}, lock: () => Promise.reject(new Error('no')), unlock() {} } };

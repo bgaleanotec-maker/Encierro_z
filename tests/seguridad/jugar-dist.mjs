@@ -58,7 +58,7 @@ if (que === 'publicado') { // tal como se publica: sin window.__juego, solo lo q
   el('btnCoop').click(); el('inNombre').value = 'Ana';
   el('formNombre').dispatch('submit');
   for (let i = 0; i < 80 && !el('salaCodigo').textContent; i++) await espera(25);
-  ok(/^[A-Z2-9]{5}$/.test(el('salaCodigo').textContent), `abre una sala (${el('salaCodigo').textContent})`);
+  ok(/^[A-Z2-9]{8}$/.test(el('salaCodigo').textContent), `abre una sala (${el('salaCodigo').textContent})`);
   // otro jugador con el código SIN construir entra: la app y la web se entienden
   const { Worker } = await import('node:worker_threads');
   const w = new Worker(new URL('./invitado-dist.mjs', import.meta.url), { workerData: { codigo: el('salaCodigo').textContent }, execArgv: ['--no-warnings'] });

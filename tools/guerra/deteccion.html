@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Prueba de la detección de personas en un navegador de verdad (el motor y los archivos del juego, sin jugar).
+     Abrir con ?img=<foto>&W=412&H=915. La foto se muestra como la cámara (llena y recortada) con las cajas encima. -->
+<html lang="es"><meta charset="utf-8"><title>Detección de personas</title>
+<style>body{margin:0;background:#111;color:#fff;font:14px system-ui}#m{position:relative;overflow:hidden}#m img{width:100%;height:100%;object-fit:cover}#m canvas{position:absolute;inset:0}pre{white-space:pre-wrap;padding:8px}</style>
+<div id="m"><img id="i" crossorigin="anonymous" alt=""><canvas id="c"></canvas></div><pre id="r">cargando…</pre>
+<script type="module">
+import * as Det from '../../www/js/deteccion/personas.js';
+const q = new URLSearchParams(location.search), W = +q.get('W') || 412, H = +q.get('H') || 915;
+const m = document.getElementById('m'), i = document.getElementById('i'), c = document.getElementById('c'), r = document.getElementById('r');
+m.style.width = W + 'px'; m.style.height = H + 'px'; c.width = W; c.height = H;
+const base = new URL('../../www/vendor/deteccion/', location.href).href, t0 = performance.now();
+try {
+  i.src = q.get('img') || '../../www/modelos/fotos/soldados.webp'; await i.decode();
+  const hay = await Det.disponible(base), listo = await Det.activar({ base }), carga = Math.round(performance.now() - t0);
+  const k = 320 / Math.max(i.naturalWidth, i.naturalHeight), w = Math.round(i.naturalWidth * k), h = Math.round(i.naturalHeight * k);
+  const ms = [];
+  for (let n = 0; n < 6; n++) { await Det.analizar(await createImageBitmap(i, { resizeWidth: w, resizeHeight: h }), w, h, i.naturalWidth, i.naturalHeight); ms.push(Math.round(Det.det.ms)); }
+  const cajas = Det.cajasPantalla(W, H), x = c.getContext('2d'); x.strokeStyle = '#ffcf4a'; x.lineWidth = 3;
+  for (const b of cajas) x.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+  r.textContent = JSON.stringify({ hay, listo, error: Det.det.error, carga, ms, foto: [i.naturalWidth, i.naturalHeight], cajas: cajas.map((b) => [b.x0, b.y0, b.x1, b.y1].map(Math.round).concat(+b.score.toFixed(2))) });
+} catch (e) { r.textContent = 'ERROR ' + (e && e.stack || e) + ' ' + Det.det.error; }
+</script></html>

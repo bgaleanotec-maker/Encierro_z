@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lo único que Capacitor comparte con otra app: la foto que él mismo pide para un campo de archivo
+     (BridgeWebChromeClient), que va en la carpeta Pictures de la app. Antes daba todo el almacenamiento. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <external-files-path name="fotos" path="Pictures/" />
 </paths>

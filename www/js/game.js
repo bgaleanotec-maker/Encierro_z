@@ -2,13 +2,13 @@
 import { aim, actualizarPunteria, centrarArrastre, wrap } from './aim.js';
 import { cam, ponerCamara, proyectar } from './world.js';
 import * as Z from './enemies.js';
-import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
-import { dibujarArma, forzarCalidadArma, luzEscena, rehacerDibujos as dibujosArma } from './gun.js';
-import { dibujarFondo, rehacerDibujos as dibujosFondo } from './bg.js';
-import { camara } from './camera.js';
+import { actualizarFx, dibujarFx, limpiarFx, textoFlotante, dibujarTextos, dibujarSuelo, Des, ponerSangrado, ponerEscudo, danoDesde, rehacerDibujos as dibujosFx } from './fx.js';
+import { dibujarArma, forzarCalidadArma, luzEscena, capa3d, rehacerDibujos as dibujosArma } from './gun.js';
+import { dibujarFondo, esconderLugar, hayLugar, rehacerDibujos as dibujosFondo } from './bg.js';
+import { camara, zoomCamara } from './camera.js';
 import { WEAPONS, crearInventario, reponerMunicion, disponibilidad, esApp } from './weapons.js';
 import * as S from './audio.js';
-import { settings, record, guardarRecord, vibrar } from './settings.js';
+import { settings, guardar, record, guardarRecord, vibrar } from './settings.js';
 import * as H from './hud.js';
 import { t } from './i18n.js';
 import * as Cb from './combate.js';
@@ -21,10 +21,28 @@ import * as Niv from './armas-niveles.js';
 import * as FJ from './fisica-juego.js';
 import * as Rend from './rendimiento.js';
 import * as Comodo from './comodo.js';
+import * as Guia from './guia.js';
+import * as Cub from './cubrirse.js';
+import { precalentar as precalentarArma } from './gun.js';
+import { precalentar as precalentarFx } from './fx.js';
 import { aspectoArma, onEntitlementChange } from './cuenta.js';
 
 const D2R = Math.PI / 180;
 const FOV_HIP = 70 * D2R, FOV_ADS = 48 * D2R;
+// La mira con aumento (mira.js) se descarga al empezar a jugar; mientras llega se apunta con la mira del arma.
+let Mira = null, miraPedida = false;
+function traerMira() { if (miraPedida) return Promise.resolve(Mira); miraPedida = true; return import('./mira.js').then((m) => { Mira = m; }).catch(() => { miraPedida = false; }); }
+// La destrucción y la sensación del disparo (destruccion/): igual que la mira, llegan ya empezada la primera partida.
+// ?destruccion=no la deja apagada, para comparar.
+let desPedida = false;
+function traerDestruccion() {
+  if (desPedida || /[?&]destruccion=no\b/.test(location.search)) return Promise.resolve();
+  desPedida = true;
+  return import('./destruccion/index.js').then((m) => { m.enganchar(); if (G.oleada > 0 && G.estado === 'juego') m.capa.oleada(G.oleada); if (G.modo && G.modo.alLlegarDestruccion) G.modo.alLlegarDestruccion(); }).catch(() => { desPedida = false; });
+}
+/** Cuánto se acerca lo que se ve ahora mismo (1 = nada): el arrastre con el dedo se frena igual. */
+export function acercado() { return Mira ? Mira.mira.aum : 1; }
+export function cambiarAumento() { const w = armaActual(); if (!Mira || !w || !Mira.tiene(w.def.id)) return 0; S.sfxMecanica('selector'); haptico('recarga'); return Mira.alternar(w.def.id); }
 
 export const G = {
   estado: 'titulo', coop: false, app: esApp(),
@@ -58,6 +76,13 @@ function leerSkin() { try { skinTienda = aspectoArma(); } catch (e) { skinTienda
 leerSkin();
 try { onEntitlementChange(leerSkin); } catch (e) { /* nada */ }
 
+/** Infección, siendo zombi: sin armas ni granadas; DISPARAR ataca con las garras. */
+export function sinArma() { const m = G.modo; return !!(m && m.sinArma && m.sinArma()); }
+export function sinGranadas() { return !!(G.modo && G.modo.sinGranadas) || sinArma() || enEspera(); }
+/** ¿La partida aún no arranca (presentación y cuenta de Guerra)? Se puede apuntar, no disparar. */
+function enEspera() { return !!(G.modo && G.modo.espera && G.modo.espera()); }
+const armaPermitida = (id) => !(G.modo && G.modo.armas && !G.modo.armas.includes(id));
+
 // ------------------------------------------------------------ partida
 // Reglas de armas del modo. Zombis y Polígono: las mejoras de nivel ayudan, hay golpe y flash. Guerra: mismas
 // cifras para todos, sin golpe y sin flash (los jugadores pueden estar en el mismo cuarto).
@@ -83,15 +108,17 @@ export function nuevaPartida(coop) {
   G.combo = 0; G.comboT = 0; G.mult = 1;
   armasPara('zombis');
   G.inv = crearInventario(); G.cur = 0; G.cambioK = 0; G.recargaT = -1; G.fuegoCd = 0;
-  G.gatillo = false; G.latch = false; G.apuntando = false; G.ads = 0;
+  G.gatillo = false; G.latch = false; G.apuntando = false; G.ads = 0; if (Mira) Mira.cerrar(); G.listaMira = traerMira(); G.listaDestruccion = traerDestruccion();
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
   G.municionLibre = false;
   centrarArrastre();
   // Zombis al frente (contra el mareo): el frente se fija con el primer zombi de la partida.
+  G.ayuda = false; Z.mundo.calma = 1;
   Z.mundo.frente = null; Z.mundo.arco = Comodo.arcoAjuste(settings.giro);
   Comodo.reiniciar(); G.descansoPendiente = false;
-  Z.limpiar(); limpiarFx(); FJ.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos();
+  Guia.cancelar();
+  Z.limpiar(); limpiarFx(); FJ.vaciar(); if (Des.m) Des.m.vaciar(); Gp.reiniciarGolpe(); reiniciarHapticos(); Cub.reiniciar();
   Cb.reiniciar(Cb.VIDAS); Gr.reiniciar();
   G.estado = 'juego';
   H.resetHud();
@@ -115,7 +142,9 @@ export function iniciarOleada(n) {
   }
   const prev = G.oleada;
   G.oleada = n;
+  calmar();
   prepararZombis(n, !!(G.modo && G.modo.sinFin));
+  if (Des.m && !Guia.guia.activa) Des.m.oleada(n);
   if (n > 1) {
     reponerMunicion(G.inv);
     G.hp = Math.min(G.max, G.hp + 15);
@@ -124,17 +153,25 @@ export function iniciarOleada(n) {
   S.sfxOleada();
   // armas nuevas
   let sub = t(n === 1 ? 'juego.aguanta' : 'juego.recibiste');
+  let armaNueva = false;
   for (const w of G.inv) {
     if (w.def.oleada === n && n > 1 && prev < n) {
-      if (disponibilidad(w.def, n, G.app) === 'ok') sub = t('juego.nuevaArma', { arma: w.def.nombre });
+      if (disponibilidad(w.def, n, G.app) === 'ok') { sub = t('juego.nuevaArma', { arma: w.def.nombre }); armaNueva = true; }
       else if (w.def.soloApp && !G.app) sub = t('juego.armaEnApp', { arma: w.def.nombre });
     }
   }
   const ban = G.modo && G.modo.banner ? G.modo.banner(n, sub) : null;
   if (ban) H.hudBanner(ban[0], ban[1], 2600);
   else H.hudBanner(t('hud.oleada', { n }), sub, 2200);
+  if (armaNueva) { const pista = Guia.pistaCambio(); if (pista) setTimeout(() => { if (G.estado === 'juego') H.hudAviso(pista, 4200); }, 2400); }
   actualizarHud();
 }
+
+// Ayuda tras dos partidas cortas seguidas (carrera/ayuda-zombis.js la pide): los zombis caminan más despacio y salen
+// más espaciados. Se va sola: completa hasta la oleada 3, a la mitad en la 4 y nada desde la 5.
+export const CALMA = 0.8;
+function calmar() { Z.mundo.calma = !G.ayuda || G.coop || G.modo || G.oleada > 4 ? 1 : G.oleada > 3 ? (1 + CALMA) / 2 : CALMA; }
+export function ponerAyuda() { G.ayuda = true; calmar(); }
 
 // Composición de zombis del nivel n. sinFin: se generan sin parar (el modo decide cuándo termina).
 export function prepararZombis(n, sinFin) {
@@ -169,7 +206,7 @@ function generarTick(dt) {
   if (Z.generar(tipo, aim.yaw, rango, 18, 28) && !G.sinFin) {
     G.gen[tipo]--; G.porGenerar--;
   }
-  G.genT = Math.max(0.45, 2.1 - G.oleada * 0.13) * (0.7 + Math.random() * 0.6);
+  G.genT = Math.max(0.45, 2.1 - G.oleada * 0.13) * (0.7 + Math.random() * 0.6) / Z.mundo.calma;
 }
 
 function revisarFinOleada(dt) {
@@ -208,7 +245,7 @@ export function pasarASolo() {
 
 export function pausar() {
   if (G.estado !== 'juego') return false;
-  G.estado = 'pausa';
+  G.estado = 'pausa'; if (Mira) Mira.cerrar();
   G.gatillo = false; G.apuntando = false;
   return true;
 }
@@ -219,11 +256,12 @@ export function seguir() {
 }
 
 export function salir() {
-  G.estado = 'titulo';
+  Guia.cancelar();
+  G.estado = 'titulo'; if (Mira) { Mira.cerrar(); Mira.soltar(); }
   G.coop = false;
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
   G.modo = null; G.sinFin = false;
-  Z.limpiar(); limpiarFx(); FJ.vaciar();
+  Z.limpiar(); limpiarFx(); FJ.vaciar(); if (Des.m) Des.m.vaciar();
   Niv.guardarYa();
 }
 
@@ -290,7 +328,7 @@ export function matarJugador() { if (G.estado === 'juego' && !G.caido) { G.hp = 
 
 export function finPartida() {
   if (G.estado === 'fin' || G.estado === 'titulo') return;
-  G.estado = 'fin';
+  G.estado = 'fin'; if (Mira) Mira.cerrar();
   G.gatillo = false; G.apuntando = false;
   H.hudVida(Math.max(0, G.hp), G.max); // al morir la vida se ve en 0 (el HUD se refresca cada 0,1 s y aquí se detiene)
   const best = record();
@@ -310,7 +348,7 @@ export function armaActual() { return G.inv[G.cur]; }
 export function cambiarArma(i) {
   if (G.estado !== 'juego' || G.caido) return;
   const w = G.inv[i];
-  if (!w) return;
+  if (!w || !armaPermitida(w.def.id) || sinArma()) return;
   const disp = disponibilidad(w.def, oleadaEf(), appEf());
   if (disp === 'app' || disp === 'pase') { if (G.ui) G.ui.app(w.def, disp); return; } // 'pase': lo ofrece la tienda
   if (disp === 'oleada') { H.hudAviso(t('juego.armaBloqueada', { arma: w.def.nombre, n: w.def.oleada })); return; }
@@ -331,19 +369,20 @@ export function ciclarArma(dir) {
   const n = G.inv.length;
   for (let k = 1; k < n; k++) {
     const i = (G.cur + dir * k + n * 4) % n;
-    if (disponibilidad(G.inv[i].def, oleadaEf(), appEf()) === 'ok') { cambiarArma(i); return; }
+    if (armaPermitida(G.inv[i].def.id) && disponibilidad(G.inv[i].def, oleadaEf(), appEf()) === 'ok') { cambiarArma(i); return; }
   }
   H.hudAviso(t('juego.sinOtraArma'));
 }
 
 export function recargar() {
-  if (G.estado !== 'juego' || G.caido) return;
+  if (G.estado !== 'juego' || G.caido || sinArma()) return;
   const w = armaActual();
   if (G.recargaT >= 0 || G.cambioK < 1) return;
   if (w.cargador >= w.def.cargador) { H.hudAviso(t('juego.cargadorLleno'), 1200); return; }
   if (w.reserva <= 0) { H.hudAviso(t('juego.sinReserva'), 2000); return; }
   G.recargaT = 0; G.recargaFase = 0;
   S.sfxRecarga(0);
+  Guia.alRecargar();
 }
 
 function disparar() {
@@ -352,6 +391,7 @@ function disparar() {
   if (!(G.municionLibre && !enGuerra())) w.cargador--;
   G.fuegoCd = def.cadencia;
   G.kick = 1;
+  Guia.alDisparar();
   // retroceso con patrón propio de cada arma (sube y se va de lado; la empuñadura lo reduce fuera de Guerra)
   const kR = Niv.factorRetroceso(def.id) * (1 - 0.5 * G.ads);
   if (G.t - (w.ultimoT || -9) > Math.max(0.35, def.cadencia * 2.5)) w.racha = 0;
@@ -370,6 +410,7 @@ function disparar() {
     const ax = gauss() * spread, ay = gauss() * spread;
     // brazo herido: la mira se mece y la bala sale por donde está la mira
     const px = cam.cx + G.retX + Cb.C.swayX + Math.tan(ax) * f, py = cam.cy + G.retY + Cb.C.swayY + Math.tan(ay) * f;
+    if (Des.m && !(md && md.sinCapa) && Des.m.tapa(px, py, def)) continue; // lo paró un barril, una caja o un muro
     if (md && md.disparo(px, py, def)) continue; // el perdigón dio en otro jugador
     Z.disparo(px, py, def.perfora, def.dano, def.empuje, cbImpacto);
   }
@@ -448,9 +489,20 @@ export function iniciarBucle(canvas) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) rehacerDibujos(); });
   ultimo = performance.now();
   requestAnimationFrame(cuadro);
+  precalentar();
 }
 
-export function rehacerDibujos() { dibujosFx(); dibujosArma(); dibujosFondo(); Z.rehacerDibujos(); Gr.rehacerDibujos(); }
+// Lo que se arma una sola vez (modelos de las armas, dibujos del fogonazo, la sangre y las explosiones) se hace de a
+// poco en los ratos libres del menú, no de golpe en el primer cuadro de la partida, el primer tiro o el primer impacto.
+function precalentar() {
+  const pasos = [() => precalentarArma(), precalentarFx, Gr.precalentar,
+    ...WEAPONS.map((d) => () => precalentarArma(d.modelo, Niv.aspecto(d.id, skinTienda)))];
+  const libre = typeof requestIdleCallback === 'function' ? (f) => requestIdleCallback(f, { timeout: 2000 }) : (f) => setTimeout(f, 60);
+  const uno = () => { const p = pasos.shift(); if (!p) return; try { p(); } catch (e) { /* se hará al usarlo */ } libre(uno); };
+  libre(uno);
+}
+
+export function rehacerDibujos() { if (Mira) Mira.soltar(); if (Des.m) Des.m.soltarDibujos(); dibujosFx(); dibujosArma(); dibujosFondo(); Z.rehacerDibujos(); Gr.rehacerDibujos(); }
 
 // Calidad: el gobernador baja / sube la resolución, partículas, sombreado del arma y sombras.
 Rend.alCambiar((q) => { forzarCalidadArma(q.arma); if (G.canvas) redimensionar(); });
@@ -544,7 +596,7 @@ function medirFps(dt) {
   fps.t += dt; fps.n++; fps.peor = Math.max(fps.peor, dt);
   if (fps.t >= 0.5) {
     fps.valor = Math.round(fps.n / fps.t);
-    fps.el.textContent = `${fps.valor} fps · ${Math.round(fps.peor * 1000)} ms · ${Rend.rend.escalon}/${Rend.MINIMO} · x${G.dpr}`;
+    fps.el.textContent = `${fps.valor} fps · ${Math.round(fps.peor * 1000)} ms · ${Rend.rend.escalon}/${Rend.MINIMO} · x${G.dpr}${capa3d.activa ? ' · 3D' : ''}`;
     fps.t = 0; fps.n = 0; fps.peor = 0;
   }
 }
@@ -559,10 +611,14 @@ function enPausaConOtros(dt) {
 function actualizar(dt) {
   const w = armaActual();
   // aim down sights
-  const objetivo = G.apuntando && G.recargaT < 0 && !G.caido && !Cb.C.curando ? 1 : 0;
+  const garras = sinArma();
+  cubrirse(dt, w);
+  const objetivo = G.apuntando && G.recargaT < 0 && !G.caido && !Cb.C.curando && !garras && !Cub.cub.abajo ? 1 : 0;
   G.ads += (objetivo - G.ads) * Math.min(1, dt * 12);
+  if (Mira) { Mira.actualizar(dt, w.def.id, G.ads, objetivo === 1 && G.cambioK >= 1); if (Mira.mira.abierta && G.ads < 0.8) G.ads = 0.8; } // el arma baja cuando la compuerta ya cerró
   if (G.cambioK < 1) G.cambioK = Math.min(1, G.cambioK + dt / 0.32);
   if (G.fuegoCd > 0) G.fuegoCd -= dt;
+  if (enEspera()) { G.latch = true; G.fuegoCd = 0.05; }
   if (!G.gatillo || !w.def.automatica) w.bloom = Math.max(0, w.bloom - dt * 0.12);
 
   // recarga
@@ -579,7 +635,9 @@ function actualizar(dt) {
   }
 
   // disparo
-  if (G.gatillo && !G.caido && !Cb.C.curando && !Gr.mano.activo && Gp.anim.t < 0 && G.recargaT < 0 && G.cambioK >= 1 && G.fuegoCd <= 0) {
+  if (garras) { if (G.gatillo && !G.caido) G.modo.atacar(); G.latch = true; }
+  else if (Cub.cub.abajo) G.latch = true; // con el celular abajo no se dispara; al subir hay que volver a apretar
+  else if (G.gatillo && !G.caido && !Cb.C.curando && !Gr.mano.activo && Gp.anim.t < 0 && G.recargaT < 0 && G.cambioK >= 1 && G.fuegoCd <= 0) {
     if (w.cargador > 0) {
       if (w.def.automatica || !G.latch) { disparar(); G.latch = true; }
     } else if (!G.latch) {
@@ -588,8 +646,13 @@ function actualizar(dt) {
     }
   }
   if (!G.gatillo) G.latch = false;
-  // recarga automática
-  if (w.cargador === 0 && w.reserva > 0 && G.recargaT < 0 && G.fuegoCd <= 0 && G.cambioK >= 1) recargar();
+  // recarga automática (la primera vez, una pista de cómo hacerlo a mano)
+  if (!garras && w.cargador === 0 && w.reserva > 0 && G.recargaT < 0 && G.fuegoCd <= 0 && G.cambioK >= 1) {
+    const pista = !G.modo && !G.coop ? Guia.pistaRecarga() : null;
+    if (pista) H.hudAviso(pista, 4200);
+    recargar();
+  }
+  Guia.actualizar(dt);
 
   // combo
   if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) { G.combo = 0; G.mult = 1; } }
@@ -613,11 +676,30 @@ function actualizar(dt) {
   S.tick3D(Z.enemigos, dt);
   revisarFinOleada(dt);
   if (G.modo && G.modo.actualizar) G.modo.actualizar(dt);
-  actualizarFx(dt);
+  actualizarFx(dt); if (Des.m) Des.m.actualizar(dt);
   S.latidoSalud(G.caido ? 0 : G.hp, G.max);
 
   hudT -= dt;
   if (hudT <= 0) { hudT = 0.1; actualizarHud(); }
+}
+
+// Bajar el celular (cubrirse.js): en Guerra pone una barricada; en todos lados recarga.
+function protegeAqui() { return !!(G.modo && G.modo.protege && G.modo.protege()); }
+function cubrirse(dt, w) {
+  const vale = !G.modo || !!G.modo.protege || G.modo.id === 'zonas';
+  const ev = Cub.actualizar(dt, { puede: vale && !G.caido && !Cb.C.curando && !Gr.mano.activo, protege: protegeAqui() });
+  if (!ev) return;
+  if (ev === 'baja') {
+    if (Cub.cub.activo) { S.sfxBarricada(0, 0.8); haptico('recarga'); }
+    if (settings.pistaCubrirse !== 9) { settings.pistaCubrirse = 9; guardar(); } // ya lo sabe hacer: no se le vuelve a decir
+    if (!sinArma() && G.recargaT < 0 && G.cambioK >= 1 && w.cargador < w.def.cargador && w.reserva > 0 && !(G.municionLibre && !enGuerra())) recargar();
+  } else if (ev === 'rota') { S.sfxBarricada(0, 1); vibrar([40, 30, 40]); H.hudAviso(t('cub.rota'), 1600); }
+}
+/** Al empezar una partida de Guerra: cómo cubrirse. Hasta tres veces, o hasta que lo haga. */
+export function pistaCubrirse() {
+  if (settings.cubrirse === false || settings.pistaCubrirse >= 3) return;
+  settings.pistaCubrirse++; guardar();
+  setTimeout(() => { if (G.estado === 'juego' && !G.caido && protegeAqui()) H.hudAviso(t('cub.pista'), 4500); }, 5200);
 }
 
 export function actualizarHud() {
@@ -625,7 +707,7 @@ export function actualizarHud() {
   H.hudPuntos(G.puntos, G.mult);
   if (G.modo && G.modo.hud) G.modo.hud(quedan());
   else H.hudOleada(Math.max(1, G.oleada), quedan());
-  H.hudArmas(G.inv, G.cur, oleadaEf(), appEf(), G.municionLibre && !enGuerra());
+  H.hudArmas(G.inv, G.cur, oleadaEf(), appEf(), G.municionLibre && !enGuerra(), G.modo && G.modo.armas);
   H.hudMunicion(armaActual(), G.municionLibre && !enGuerra());
   H.hudVidas(Cb.C);
   H.hudEquipo(Cb.C, Gr.inv, Gr.mano.activo);
@@ -638,6 +720,11 @@ export function tiempoRecarga(w) { return w.def.recarga * Cb.factorRecarga(); }
 // Pantalla de título: zombis lejanos que deambulan (no atacan).
 function atraer(dt) {
   Z.mundo.frente = null; // en el título no hay frente fijo
+  if (G.sinAdorno && G.sinAdorno()) { // sala de Guerra (screens.js)
+    if (Z.enemigos.length) { Z.limpiar(); FJ.vaciar(); }
+    actualizarFx(dt);
+    return;
+  }
   if (!aim.giro) aim.dragYaw = wrap(aim.dragYaw + dt * 0.04);
   let n = 0;
   for (let i = 0; i < Z.enemigos.length; i++) {
@@ -669,18 +756,22 @@ function dibujar(dt) {
   const lowHp = G.estado === 'juego' && !G.caido && G.hp < 30 ? 0.25 + 0.15 * Math.sin(G.t * 6) : 0;
   H.hudDolor(Math.max(G.dolor * 0.9, lowHp));
 
-  const fov = FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
+  const porMira = Mira && Mira.mira.abierta && (G.estado === 'juego' || G.estado === 'pausa') && !G.caido;
+  let fov = porMira ? 2 * Math.atan(Math.tan(FOV_HIP / 2) / Mira.mira.aum) : FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
+  const escena = G.modo && G.modo.camara ? G.modo.camara(fov, aim.yaw, aim.pitch, W, Hh) : null; // presentación y final de Guerra: la cámara la lleva la escena
+  if (escena) fov = escena.fov;
   // Contra el mareo (comodo.js): el retroceso y la sacudida ya no mueven el mundo, que con cámara se
   // despegaba de la imagen real. El retroceso sube la mira (la bala sale por ahí) y la sacudida va al arma, al 30 %.
-  ponerCamara(aim.yaw, aim.pitch, W, Hh, fov, 0, 0);
-  Esc.alinearVideo(fov, FOV_HIP, 0, 0); // el video hace el mismo zoom que el mundo
+  ponerCamara(escena ? escena.yaw : aim.yaw, escena ? escena.pitch : aim.pitch, W, Hh, fov, 0, 0);
+  Esc.alinearVideo(fov, FOV_HIP, 0, 0, zoomCamara.puesto); // el video hace el mismo zoom que el mundo
+  H.hudMira(porMira ? Mira.mira.aum : 0);
   retrocesoEnPantalla();
   const sac = settings.temblor !== false ? (G.shake + Z.temblorActual()) * Comodo.SACUDIDA_ARMA : 0;
   G.sacX = (Math.random() - 0.5) * sac; G.sacY = (Math.random() - 0.5) * sac * 0.8;
 
   ctx.setTransform(G.dpr, 0, 0, G.dpr, 0, 0);
-  if (Esc.verCamara()) ctx.clearRect(0, 0, W, Hh);
-  else if (G.modo && G.modo.fondo) G.modo.fondo(ctx, G.t); // polígono: campo de tiro
+  if (Esc.verCamara()) { esconderLugar(); ctx.clearRect(0, 0, W, Hh); }
+  else if (G.modo && G.modo.fondo) { esconderLugar(); G.modo.fondo(ctx, G.t); } // polígono: campo de tiro
   else dibujarFondo(ctx, G.t);
 
   Z.maquetar();
@@ -688,42 +779,53 @@ function dibujar(dt) {
   // Con cámara, el mundo se gira como la imagen real cuando el celular se inclina
   // (horizonte nivelado con la gravedad, en vertical u horizontal). Gira alrededor de la
   // mira, así lo que se ve bajo la mira sigue siendo lo que se le dispara.
-  const giro = Esc.verCamara() ? aim.roll : 0;
+  const giro = Esc.verCamara() && !(escena && escena.sola) ? aim.roll : 0;
   if (giro) { ctx.save(); ctx.translate(cam.cx, cam.cy); ctx.rotate(giro); ctx.translate(-cam.cx, -cam.cy); }
   Esc.dibujarMundo(ctx); // malla del piso al calibrar
-  if (jugando0 || G.estado === 'fin') { dibujarSuelo(ctx, dt); Gr.dibujarLuces(ctx); }
+  if (jugando0 || G.estado === 'fin') { dibujarSuelo(ctx, dt); if (Des.m) Des.m.dibujarSuelo(ctx, dt); Gr.dibujarLuces(ctx); }
   if (jugando0 || G.estado === 'fin') FJ.dibujar(ctx); // casquillos y escombros en el piso
+  if (G.modo && G.modo.antesDeZombis && (jugando0 || G.estado === 'fin')) G.modo.antesDeZombis(ctx); // rivales intercalados con los zombis
+  if (Des.m) Des.m.intercalar(dt);
   Z.dibujar(ctx);
+  if (Des.m) Des.m.despues(ctx);
+  if (jugando0) Guia.dibujar(ctx); // blanco de práctica de la primera partida
   const jugando = G.estado === 'juego' || G.estado === 'pausa';
   if (G.modo && G.modo.dibujar && (jugando || G.estado === 'fin')) G.modo.dibujar(ctx, dt);
   dibujarFx(ctx);
   if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx);
   if (giro) ctx.restore();
-  if (!(G.modo && G.modo.sinCapa)) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
+  if (!(G.modo && G.modo.sinCapa) && !hayLugar()) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
   if (jugando0) Comodo.dibujar(ctx, W, Hh); // viñeta al girar rápido (contra el mareo)
   luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
 
-  if (jugando) {
+  if (jugando && !(escena && escena.sola)) {
     Z.indicadores(ctx);
     if (G.modo && G.modo.indicadores) G.modo.indicadores(ctx);
-    if (!G.caido) {
+    if (!G.caido && sinArma()) G.modo.dibujarManos(ctx, W, Hh);
+    else if (!G.caido) {
       const w = armaActual();
-      const baja = Cb.bajarArma(dt, Gr.mano.activo); // curándose o con la granada: el arma baja
+      const baja = Math.max(Cub.cub.v, Cb.bajarArma(dt, Gr.mano.activo)); // curándose o con la granada: el arma baja
       dibujarArma(ctx, {
         id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: Niv.aspecto(w.def.id, skinTienda),
         recarga: G.recargaT >= 0 ? G.recargaT / tiempoRecarga(w) : -1,
         cambio: Math.min(G.cambioK, 1 - 0.75 * baja), t: G.t,
         swayX: Math.max(-0.02, Math.min(0.02, -aim.deltaYaw * 0.6)) + Math.sin(G.t * 0.9) * 0.002 + (Cb.C.swayX + G.sacX) * 0.0006,
         swayY: Math.max(-0.02, Math.min(0.02, aim.deltaPitch * 0.6)) - (Cb.C.swayY + G.sacY) * 0.0006,
-        flash: G.flashT > 0,
+        flash: G.flashT > 0, oculta: porMira,
       });
-      dibujarMira(ctx, w);
+      if (porMira) {
+        if (G.kick > 0.95) Mira.sacudir(0.5 + 0.2 * w.def.retroceso);
+        Mira.dibujar(ctx, w, { dt, dpr: G.dpr, x: W / 2 + G.retX + Cb.C.swayX, y: Hh / 2 + G.retY + Cb.C.swayY, hp: G.hp, lagX: -aim.deltaYaw, lagY: aim.deltaPitch, marca: G.marcaT, muerte: G.marcaMuerte, modo: G.modo, libre: G.municionLibre && !enGuerra(), quieto: false });
+        if (Cb.C.curando) dibujarMira(ctx, w);
+      } else { if (!Cub.cub.abajo) dibujarMira(ctx, w); if (G.cambioK < 0.5 && Mira && Mira.tiene(w.def.id)) Mira.precalentar(G.dpr); }
       Gr.dibujarMano(ctx, W, Hh, W / 2 + Cb.C.swayX, Hh / 2 + Cb.C.swayY);
+      if (Cub.cub.v > 0) { const p = protegeAqui(); Cub.dibujar(ctx, W, Hh, { protege: p, letrero: t(!p ? 'cub.recarga' : Cub.cub.roto ? 'cub.rotaCorto' : 'cub.sube') }); }
     }
     ponerSangrado(Cb.C.sangrado && !G.caido ? 1 : 0);
     ponerEscudo(!G.caido && (Cb.invulnerable() || (G.modo && G.modo.invulnerable && G.modo.invulnerable())) ? 1 : 0);
     dibujarTextos(ctx, G.estado === 'juego' ? dt : 0, Math.max(0.8, Math.min(W, Hh) / 600));
   }
+  if (G.modo && G.modo.encima) G.modo.encima(ctx, dt, W, Hh);
 }
 
 // Dónde queda en pantalla la dirección del retroceso (mira + retroceso), con el mundo quieto.
@@ -745,10 +847,11 @@ function dibujarMira(ctx, w) {
   const a = 1 - G.ads * 0.75;
   ctx.lineWidth = 2;
   ctx.strokeStyle = `rgba(0,0,0,${0.45 * a})`;
-  ctx.beginPath(); ctx.arc(cx, cy, r + 1, 0, 6.2832); ctx.stroke();
-  ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.2832); ctx.stroke();
+  // cuatro arcos abiertos, el mismo signo de los botones y del visor
+  const arcos = () => { ctx.beginPath(); for (let i = 0; i < 4; i++) { const m = Math.PI / 4 + i * Math.PI / 2; ctx.moveTo(cx + Math.cos(m - 0.5) * r, cy + Math.sin(m - 0.5) * r); ctx.arc(cx, cy, r, m - 0.5, m + 0.5); } ctx.stroke(); };
+  ctx.lineWidth = 3.6; arcos();
+  ctx.strokeStyle = `rgba(255,255,255,${0.88 * a})`;
+  ctx.lineWidth = 1.7; arcos();
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
   ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, 6.2832); ctx.fill();
   ctx.fillStyle = G.marcaT > 0 && G.marcaMuerte ? '#ff3b30' : '#ffffff';

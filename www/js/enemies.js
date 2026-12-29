@@ -1,7 +1,7 @@
 // Zombis: tipos, generación, movimiento, impacto y dibujo procedimental.
 import { cam, proyectar, direccionPantalla, OJO, luzAmbiente } from './world.js';
 import { wrap, aim } from './aim.js';
-import { sangre, impactoSuelo, marcaImpacto, danoDesde } from './fx.js';
+import { sangre, impactoSuelo, marcaImpacto, danoDesde, Des } from './fx.js';
 import { haptico } from './fx-haptics.js';
 import { sfxPisada } from './audio.js';
 import { settings } from './settings.js';
@@ -24,10 +24,12 @@ export const TIPOS = {
 // aparicion(yaw, rnd): distancia al aparecer; puerta(): dirección preferida o null.
 export const mundo = {
   sala: false, limite: null, aparicion: null, puerta: null,
-  velMult: 1, rangoMin: 0, bata: 0, ocultar: false, desvanecerPies: false,
+  velMult: 1, calma: 1, rangoMin: 0, bata: 0, ocultar: false, desvanecerPies: false,
   // Arco de aparición contra el mareo (comodo.js): frente = yaw fijo de la partida (null = sin fijar),
   // arco = medio ángulo máximo (Math.PI = todo alrededor). Lo pone game.js al empezar la partida.
   frente: null, arco: Math.PI,
+  // sin cámara, en un lugar 3D: acomodar(e, cabe) corre al que va a salir a un rumbo despejado (mundo3d/vista.js)
+  acomodar: null,
 };
 
 function limitado() { return mundo.frente !== null && mundo.frente !== undefined && mundo.arco < Math.PI - 1e-3; }
@@ -63,6 +65,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   if (pu !== null && pu !== undefined && dentroDelArco(pu) && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
   else e.a = wrap(c + (Math.random() * 2 - 1) * r);
   e.d = mundo.sala && mundo.aparicion ? mundo.aparicion(e.a, Math.random()) : dMin + Math.random() * (dMax - dMin);
+  if (!mundo.sala && mundo.acomodar && e.d > 6) mundo.acomodar(e, dentroDelArco);
   e.entra = mundo.sala ? 0.6 : 0; // aparece desde la pared (se desvanece hacia adentro)
   e.bata = Math.random() < mundo.bata;
   e.hp = T.hp;
@@ -81,13 +84,20 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.vis = false;
   e.ropa = (Math.random() * 3) | 0;
   e.tilt = (Math.random() - 0.5) * 0.35;
-  e.pacifico = false;
-  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false;
+  e.pacifico = false; e.titere = false;
+  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false; e.her = null;
   e.pierna = false; e.brazo = false; // heridas por zona (combate v2): cojea / pega más suave
   e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
   e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
   e.rag = null;          // muñeco de 3 puntos mientras cae (fisica-juego.js); false = sin cupo
   enemigos.push(e);
+  return e;
+}
+
+/** Zombi que lleva otro jugador (Infección): infeccion.js le pone a, d y fase; aquí solo se anima, se dibuja y cae. */
+export function titere() {
+  const e = generar('walker', 0, 0, 10, 10);
+  if (e) { e.titere = true; e.entra = 0; }
   return e;
 }
 
@@ -107,9 +117,16 @@ export function actualizar(dt, t, cb, pacificos) {
       if (e.tm > 1.7) { enemigos.splice(i, 1); if (e.rag) FJ.soltarCaida(e.rag); e.rag = null; pool.push(e); }
       continue;
     }
+    if (e.titere) {
+      if (e.golpe > 0) e.golpe -= dt;
+      if (e.lunge > 0) e.lunge -= dt;
+      e.gem -= dt;
+      if (e.gem <= 0) { e.gem = 3 + Math.random() * 4; if (e.d < 24) cb.gemido(e, Math.sin(wrap(e.a - cam.yaw)), 0.5 * (1 - e.d / 26)); }
+      continue;
+    }
     if (e.kvx || e.kvz) empujar(e, dt);
     const T = e.T;
-    let v = T.vel * mundo.velMult;
+    let v = T.vel * mundo.velMult * mundo.calma;
     if (e.entra > 0) { e.entra -= dt; v = 0; }
     if (e.golpe > 0) e.golpe -= dt;
     if (e.aturdido > 0) { e.aturdido -= dt; v *= 0.25; }
@@ -151,10 +168,10 @@ export function actualizar(dt, t, cb, pacificos) {
   // separación simple para que no se encimen
   for (let i = 0; i < enemigos.length; i++) {
     const a = enemigos[i];
-    if (a.muerto) continue;
+    if (a.muerto || a.titere) continue;
     for (let j = i + 1; j < enemigos.length; j++) {
       const b = enemigos[j];
-      if (b.muerto) continue;
+      if (b.muerto || b.titere) continue;
       if (Math.abs(a.d - b.d) > 0.9) continue;
       const da = wrap(a.a - b.a);
       const sep = (a.T.ancho + b.T.ancho) * 0.6 / Math.max(1.5, (a.d + b.d) * 0.5);
@@ -206,7 +223,7 @@ function caer(e) {
 
 // Nunca más lejos que la pared del cuarto (modo cámara).
 function limitar(e) {
-  if (!mundo.sala || !mundo.limite) return;
+  if (!mundo.sala || !mundo.limite || e.titere) return;
   const lim = mundo.limite(e.a);
   if (e.d > lim) e.d = lim;
 }
@@ -247,13 +264,21 @@ export function maquetar() {
   enemigos.sort(porProfundidad);
 }
 
+// Heridas que se quedan en el modelo 3D: dónde pegó, en metros sobre la figura de pie (x a su derecha, frente en -z). Las últimas cuatro.
+function herir(e, zona, x, y, dano) {
+  const r = 0.028 + Math.min(0.03, dano / 2500) + Math.random() * 0.012, l = x < 0 ? 1 : -1, c = (v, a, b) => Math.max(a, Math.min(b, v)); let h;
+  if (zona === 'cabeza') h = [c(-x, -0.055, 0.055), 1.62 + Math.random() * 0.09, -0.10]; else if (zona === 'pierna') h = [l * 0.12, c(y * 1.78, 0.35, 0.85), -0.075];
+  else if (zona === 'brazo') h = [l * 0.27, 1.27 + Math.random() * 0.05, -0.04]; else h = [c(-x, -0.15, 0.15), c(y * 1.78, 1.02, 1.42), -0.125];
+  h.push(r); if (!e.her) e.her = []; if (e.her.length > 3) e.her.shift(); e.her.push(h);
+}
+
 // Disparo en coordenadas de pantalla. Devuelve número de impactos.
 // cb.impacto(e, cabeza, muerto, dano)
 export function disparo(px, py, perfora, dano, empuje, cb) {
   let hits = 0;
   for (let i = enemigos.length - 1; i >= 0 && hits < perfora; i--) { // cerca -> lejos
     const e = enemigos[i];
-    if (e.muerto || !e.vis || e.pacifico) continue;
+    if (e.muerto || !e.vis || e.pacifico || e.titere) continue;
     const dx = px - e.hx, dy = py - e.hy;
     const cabeza = dx * dx + dy * dy <= e.hr * e.hr;
     const cuerpo = !cabeza && px >= e.bx0 && px <= e.bx1 && py >= e.by0 && py <= e.by1;
@@ -268,12 +293,13 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     if (zona === 'pierna') e.pierna = true; else if (zona === 'brazo') e.brazo = true;
     const d = dano * (cabeza ? 2.2 : zona === 'pierna' ? 0.75 : zona === 'brazo' ? 0.8 : 1);
     e.hp -= d;
-    e.flash = 0.07;
+    e.flash = Des.m ? 0.03 : 0.07; // con la destrucción, el golpe se ve en la sangre y el polvo, no en el blanco
     const ux = Math.sin(e.a), uz = Math.cos(e.a);
     empujon(e, ux * empuje * e.T.empujeRes * 8, uz * empuje * e.T.empujeRes * 8);
     e.aturdido = Math.max(e.aturdido, 0.12 * e.T.empujeRes + (cabeza ? 0.1 : 0));
     e.golpe = 0.22; e.golpeCab = cabeza;
     e.golpeLado = px < e.sx ? 1 : -1;
+    herir(e, zona, (px - e.sx) / e.s, (e.sy - py) / e.sv / e.T.alto, dano);
     const hy = cabeza ? -OJO + e.T.alto * 0.88 : -OJO + e.T.alto * (0.45 + Math.random() * 0.3);
     const k = (e.d - 0.25) / e.d;
     sangre(e.wx * k, hy, e.wz * k, cabeza ? 16 : 8, e.wx / e.d, e.wz / e.d, cabeza);
@@ -281,19 +307,20 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     if (e.hp <= 0) {
       e.muerto = true; e.tm = 0; murio = true; e.muerteCab = cabeza; e.lado = e.golpeLado;
       // cae hacia atrás (más con armas pesadas) y hacia el lado del golpe
-      const v = (cabeza ? 1.5 : 1.0) + empuje * 4;
+      const v = (cabeza ? 1.5 : 1.0) + empuje * (Des.m ? 7 : 4); // con la destrucción, la escopeta y la magnum los mandan más lejos
       e.kx = ux * v - uz * 0.5 * e.golpeLado; e.kz = uz * v + ux * 0.5 * e.golpeLado;
     }
     marcaImpacto(cabeza, murio);
     if (cabeza) haptico('cabeza'); else if (murio) haptico('baja');
     cb.impacto(e, cabeza, murio, d, zona);
   }
-  if (hits === 0) fallo(px, py);
+  if (hits === 0) fallo(px, py, Math.max(0.6, Math.min(2.2, dano / 34)));
   return hits;
 }
 
 // Bala perdida: polvo y chispas donde el rayo toca el suelo.
-function fallo(px, py) {
+function fallo(px, py, fuerza) {
+  if (Des.m && Des.m.fallo(px, py, fuerza)) return;
   const a = (px - cam.cx) / cam.focal, b = -(py - cam.cy) / cam.focal;
   const dx = cam.fx + cam.rx * a + cam.ux * b;
   const dy = cam.fy + cam.uy * b;
@@ -372,16 +399,31 @@ function gradientes(ctx, pal, T) {
 
 function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }
 
+// Zombis en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
+// vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
+export const capaZombi = { cuadro: null, pintar: null, foto: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
+
+// Otras figuras del mundo que se intercalan con los zombis por profundidad (rivales en Guerra con zombis):
+// lista = figuras con .prof (misma medida que los zombis), pintar(ctx, figura). Sin esto, un rival lejano
+// se pintaba encima de un zombi cercano. hecho = true cuando dibujar() ya las pintó en este cuadro.
+export const intercalar = { lista: null, pintar: null, hecho: false };
+
 export function dibujar(ctx) {
   if (mundo.ocultar) return;
+  capaZombi.n = enemigos.length;
+  if (capaZombi.cuadro) try { capaZombi.cuadro(enemigos, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaZombi.cuadro = capaZombi.pintar = null; try { console.warn('[figuras 3D] zombis apagados por un error:', err && err.message); } catch (e) { /* nada */ } }
   const k = luzAmbiente.contraste;
+  const otras = intercalar.lista && intercalar.pintar ? intercalar.lista : null; // ordenadas de lejos a cerca
+  let j = 0;
   for (let i = 0; i < enemigos.length; i++) {
     const e = enemigos[i];
     if (!e.vis) continue;
+    if (otras) while (j < otras.length && otras[j].prof >= e.prof) intercalar.pintar(ctx, otras[j++]);
     if (k > 0.02 && !e.muerto) halo(ctx, e, k);
     if (mundo.desvanecerPies && !e.muerto && e.d < 2.4 && piesDesvanecidos(ctx, e)) continue;
     dibujarUno(ctx, e);
   }
+  if (otras) { while (j < otras.length) intercalar.pintar(ctx, otras[j++]); intercalar.hecho = true; }
 }
 
 // Sobre un fondo oscuro (cámara con poca luz) un zombi oscuro se pierde: un halo claro y suave detrás de la
@@ -417,12 +459,12 @@ function piesDesvanecidos(ctx, e) {
   // con el celular inclinado, el mundo dibujado gira y entra parte de lo que queda fuera
   const sobra = 8 + Math.abs(Math.sin(aim.roll)) * Math.max(cam.W, cam.H) * 0.5;
   if (y0 > cam.H + sobra) return false; // los pies no se ven: se dibuja directo
-  const medio = e.T.ancho * 1.25 * e.s;
+  const medio = e.T.ancho * (capaZombi.cuadro ? 4 : 1.25) * e.s; // en 3D el brazo estirado pasa por delante y más afuera
   const x0 = Math.floor(Math.max(-sobra, e.sx - medio)), x1 = Math.ceil(Math.min(cam.W + sobra, e.sx + medio));
   // hasta donde llega la mancha del piso, que sale hacia el jugador
   const kp = Math.max(0, 1 - e.T.ancho * 1.75 / e.d);
   const hayMancha = proyectar(e.wx * kp, -OJO, e.wz * kp, tmp, 0.1);
-  const y1 = Math.ceil(Math.min(cam.H + sobra, hayMancha ? Math.max(tmp.y, e.sy + 0.35 * e.s) : cam.H + sobra));
+  const y1 = Math.ceil(Math.min(cam.H + sobra, hayMancha && !capaZombi.cuadro ? Math.max(tmp.y, e.sy + 0.35 * e.s) : cam.H + sobra));
   if (x1 <= x0 || y1 <= y0) return false;
   if (!lienzoPies) {
     if (lienzoPies === null) try { lienzoPies = document.createElement('canvas'); lienzoPies.id = 'lienzoPies'; } catch (err) { lienzoPies = null; }
@@ -459,7 +501,7 @@ function piesDesvanecidos(ctx, e) {
 // zombi (perspectiva y giro correctos), más oscuro bajo los pies, y una mancha tenue.
 const qc = { x: 0, y: 0, d: 0, s: 0 }, ql = { x: 0, y: 0, d: 0, s: 0 }, qr = { x: 0, y: 0, d: 0, s: 0 };
 let gradSombra = null, gradMancha = null;
-function sombraPiso(ctx, e, alpha) {
+export function sombraPiso(ctx, e, alpha, a3 = 1) { // a3: menos fuerte si la figura 3D además proyecta la suya
   const T = e.T, X = e.wx, Z = e.wz, sa = Math.sin(e.a), ca = Math.cos(e.a);
   const r = T.ancho * 0.8;
   if (!proyectar(X, -OJO, Z, qc, 0.1)) return false;
@@ -477,12 +519,12 @@ function sombraPiso(ctx, e, alpha) {
   }
   ctx.save();
   ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y);
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = alpha * a3;
   ctx.fillStyle = gradSombra;
   ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill();
   // oclusión bajo cada pie
   ctx.beginPath(); ctx.ellipse(-0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.ellipse(0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.fill();
-  if (mundo.sala) { // mancha arrastrada hacia el jugador
+  if (mundo.sala && e.seed !== undefined) { // mancha arrastrada hacia el jugador
     ctx.globalAlpha = alpha * 0.8;
     ctx.fillStyle = gradMancha;
     ctx.translate((e.seed - 0.5) * 0.5, -0.9);
@@ -531,7 +573,7 @@ function dibujarUno(ctx, e) {
   if (e.entra > 0) alpha *= 1 - e.entra / 0.6;
   if (alpha <= 0.01) return;
   // sombra en el piso, en perspectiva
-  if (!(sombras() && sombraPiso(ctx, e, alpha))) {
+  if (!(sombras() && sombraPiso(ctx, e, alpha, capaZombi.cuadro ? 0.7 : 1))) {
     const rx = T.ancho * 0.85 * e.s;
     const ry = rx * Math.max(0.08, Math.min(0.5, OJO / e.d * 0.4));
     ctx.globalAlpha = 0.38 * alpha;
@@ -539,11 +581,13 @@ function dibujarUno(ctx, e) {
     ctx.beginPath(); ctx.ellipse(e.sx, e.sy, rx, ry, 0, 0, 6.2832); ctx.fill();
   }
   ctx.globalAlpha = alpha;
+  if (capaZombi.pintar && capaZombi.pintar(ctx, e)) { ctx.globalAlpha = 1; return; }
 
   ctx.save();
   ctx.translate(e.sx, e.sy + dy);
   if (rot) ctx.rotate(rot);
   ctx.scale(e.s, sv);
+  if (capaZombi.foto && capaZombi.foto(ctx, e)) { ctx.restore(); ctx.globalAlpha = 1; return; } // foto del modelo 3D (armas3d/fotos.js)
 
   const H = T.alto, w = T.ancho / 2, ph = e.fase;
   const bob = Math.abs(Math.sin(ph)) * 0.03 * (T.id === 'runner' ? 2 : 1);

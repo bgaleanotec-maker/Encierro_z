@@ -25,7 +25,7 @@ setInterval(() => { G.gatillo = tirar && ++n % 2 === 0; for (const f of globalTh
 const cuando = async (f, ms) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await espera(30); return !!f(); };
 
 el('btnCoop').click(); el('inNombre').value = 'Ana'; el('formNombre').dispatch('submit');
-await cuando(() => /^[A-Z2-9]{5}$/.test(el('salaCodigo').textContent), 5000);
+await cuando(() => /^[A-Z2-9]{8}$/.test(el('salaCodigo').textContent), 5000);
 const cod = el('salaCodigo').textContent;
 const B = lanzar(`http://localhost:8080/?sala=${cod}&net=local`); await B.listo;
 ok(await B.js(`await Co.unirse('${cod}', 'Beto'); await espera(200); return coop.modo + coop.vidas;`) === 'todos2', `Beto (www/) entra a la sala ${cod} de Ana (construido) y ve Guerra con 2 vidas`);

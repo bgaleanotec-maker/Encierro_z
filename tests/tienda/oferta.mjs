@@ -1,0 +1,37 @@
+// La tarjeta de la tienda al terminar una partida de Guerra: cuándo sale, qué ofrece y que nunca insista.
+import { pathToFileURL } from 'node:url';
+import { instalar } from '../juego/dom.mjs';
+instalar({ W: 412, H: 915, url: 'http://localhost:8080/?app=1', storage: { 'sv.idioma.v1': 'es', 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true }) } });
+const base = new URL('../../www/js/', import.meta.url).pathname, imp = (p) => import(pathToFileURL(base + p).href);
+let mal = 0; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) mal++; };
+await imp('main.js');
+const TU = await imp('tienda-ui.js'), C = await imp('cuenta.js'), R = await imp('guerra/resultado.js');
+for (let i = 0; i < 60 && !TU._estado().precios.size; i++) await new Promise((r) => setTimeout(r, 50));
+C._sinCobroParaPruebas(false);
+const gane = { razon: 'ultimo', sello: { id: 'cerco', nombre: 'Ana', mio: true } }, perdi = { razon: 'ultimo', sello: { id: 'sirena', nombre: 'Leo', mio: false } };
+const vuelta = (st, n) => Array.from({ length: n }, () => TU.ofertaGuerra(st));
+ok(TU.ofertaGuerra(gane) === null, 'nunca en la primera partida');
+const l = vuelta(gane, 9), hay = l.filter(Boolean);
+ok(l.every((x, i) => !!x === (i % 2 === 0)), `después, en una de cada dos (${l.map((x) => (x ? 1 : 0)).join('')})`);
+ok(new Set(hay.map((x) => x.id)).size >= 3, `va cambiando: ${hay.map((x) => x.id).join(', ')}`);
+ok(hay.every((x) => /\d/.test(x.precio)), 'siempre con su precio');
+ok(!hay.some((x) => /municion|kit/.test(x.id)), 'en Guerra no se ofrece nada que dé ventaja');
+ok(hay.every((x) => !/\{/.test(x.titulo)) && !hay.some((x) => /oferta|descuento|última|solo hoy|queda/i.test(x.titulo)), 'sin apuros ni descuentos inventados');
+ok(TU.ofertaGuerra({ razon: 'solos' }) === null && TU.ofertaGuerra({ razon: 'anfitrion' }) === null, 'si la partida se cortó, nada');
+let o = null; while (!o) o = TU.ofertaGuerra(perdi);
+ok(o.id === 'sello_sirena' && /^Leo/.test(o.titulo), `si te firmaron con un sello, ese: «${o.titulo}»`);
+C.otorgar('sello_sirena', { fuente: 'simulado' }); o = null; while (!o) o = TU.ofertaGuerra(perdi);
+ok(o.id !== 'sello_sirena', 'nunca lo que ya tienes');
+for (let i = 0; i < 3; i++) TU.cerrarOferta();
+ok(vuelta(gane, 12).filter(Boolean).length === 2, 'tres «ahora no»: una de cada seis');
+TU.verOferta({ id: 'aspecto_oro' }); ok(TU._estado().abierta, '«Ver» abre la tienda en ese producto'); TU.cerrar();
+ok(vuelta(gane, 4).filter(Boolean).length === 2, 'y vuelve a una de cada dos');
+C.otorgar('pase_encierro', { fuente: 'simulado', expira: Date.now() + 9e9 });
+ok(!vuelta(gane, 20).some((x) => x && x.id === 'pase_encierro'), 'con el Pase, no se ofrece el Pase');
+for (const id of C.ORDEN_TIENDA) if (C.CATALOGO[id].cosmetico) C.otorgar(id, { fuente: 'simulado' });
+ok(!vuelta(perdi, 12).some(Boolean), 'con todo comprado, nada');
+
+const h = { tiros: 20, aciertos: 12, cabezas: 2, racha: 3, lejos: 14.2, dano: 310.4 };
+ok(R.medallas(h, { frags: 3, muertes: 0 }).map((m) => m.n).join() === '0,3,2', 'medallas: lo mejor primero');
+ok(R.medallas({ tiros: 3, aciertos: 0, cabezas: 0, racha: 0, lejos: 0, dano: 0 }, { frags: 0, muertes: 3 }).length === 1, 'sin bajas también muestra algo, sin inventar');
+process.exit(mal ? 1 : 0);

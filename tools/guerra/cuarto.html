@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Dos celulares en el mismo cuarto, en una sola página: el juego de verdad en dos marcos, con una cámara simulada (un
+     soldado de foto en una pared) y las cajas que daría la detección. Para mirar la pantalla sin dos teléfonos.
+     ?paso=ver|listo|pelea|movido|sin   (dónde se detiene). -->
+<html lang="es"><meta charset="utf-8"><title>Mismo cuarto</title>
+<style>body{margin:0;background:#222;color:#fff;font:13px system-ui;display:flex;gap:12px}iframe{width:390px;height:780px;border:0;background:#000;flex:none}pre{white-space:pre-wrap;margin:0}</style>
+<iframe id="a"></iframe><iframe id="b"></iframe><pre id="r">…</pre>
+<script type="module">
+const paso = new URLSearchParams(location.search).get('paso') || 'pelea', r = document.getElementById('r');
+const espera = (ms) => new Promise((f) => setTimeout(f, ms));
+const sol = new Image(); sol.crossOrigin = 'anonymous'; sol.src = '../../www/modelos/fotos/soldados.webp'; await sol.decode();
+const par = new Image(); par.crossOrigin = 'anonymous'; par.src = '../../www/mundo/casa/franja.avif'; await par.decode();
+async function celular(id, src) {
+  const f = document.getElementById(id); f.src = src; await new Promise((ok) => { f.onload = ok; });
+  const w = f.contentWindow, d = w.document, lienzo = d.createElement('canvas'); lienzo.width = 720; lienzo.height = 1440;
+  const p = { w, d, f, x: 0.5, ancho: 0.34, sin: false, imp: (m) => w.eval(`import('${new URL('../../www/js/' + m, location.href).href}')`) };
+  const pintar = () => { const c = lienzo.getContext('2d'); c.drawImage(par, 700, 0, 326, 652, 0, 0, 720, 1440); if (!p.sin) { const an = p.ancho * 720 * 1.5, al = an * 804 / 496; c.drawImage(sol, id === 'a' ? 20 : 510, 0, 460, 804, p.x * 720 - an / 2, 1130 - al, an, al); } };
+  pintar(); w.setInterval(pintar, 60);
+  w.navigator.mediaDevices.getUserMedia = async () => { if (p.negada) { const e = new Error('no'); e.name = 'NotAllowedError'; throw e; } return lienzo.captureStream(20); };
+  p.Det = await p.imp('deteccion/personas.js');
+  p.Det.ponerFabrica(() => ({ detectar: async (img) => { if (p.sin) return []; const k = img.width / 720, an = p.ancho * 720 * 1.5, al = an * 804 / 496; return [{ x: (p.x * 720 - an * 0.36) * k, y: (1130 - al * 0.99) * k, w: an * 0.72 * k, h: al * 0.96 * k, score: 0.8 }]; } }));
+  [p.Co, p.Cu, p.G, p.aim, p.Perm, p.cam, p.Cb] = await Promise.all(['coop.js', 'modos/guerra-cuarto.js', 'game.js', 'aim.js', 'crecimiento/permisos.js', 'camera.js', 'combate.js'].map(p.imp));
+  return p;
+}
+try {
+  localStorage.setItem('sv.ajustes.v1', JSON.stringify({ tutorialVisto: true, avisoLuz: true })); localStorage.setItem('sv.idioma.v1', 'es');
+  const A = await celular('a', '../../www/index.html?origen=app&net=local'), cod = await A.Co.crear('Brian', { modo: 'cuarto', max: 2, vidas: 3, reglas: 'todos', tiempo: 300 });
+  const B = await celular('b', `../../www/index.html?sala=${cod}&net=local`); await B.Co.unirse(cod, 'Leo');
+  B.negada = paso === 'sin';
+  for (const p of [A, B]) { p.Perm.activar(p.d.getElementById('cam')); await espera(900); }
+  await espera(600); A.Co.empezar(); await espera(1500);
+  for (const p of [A, B]) { p.d.querySelectorAll('.pantalla').forEach((e) => { e.hidden = true; }); p.Cu.entendido(); }
+  if (paso === 'ver') { A.sin = true; await espera(5000); }
+  await espera(1500);
+  if (paso !== 'ver' && paso !== 'listo' && paso !== 'sin') { A.Cu.loVeo(); B.Cu.loVeo(); await espera(5200); }
+  if (paso === 'movido') { for (let i = 0; i < 20; i++) { A.x += 0.012; await espera(60); } await espera(300); }
+  r.textContent = JSON.stringify([A, B].map((p) => ({ fase: p.Cu.cu.fase, ve: p.Cu.cu.ve, razon: p.Cu.cu.razon, cam: p.cam.camara.activa, error: p.cam.camara.error, estado: p.G.G.estado, marcos: p.Cu.enPantalla().length })), null, 1);
+} catch (e) { r.textContent = 'ERROR ' + (e && e.stack || e); }
+</script></html>

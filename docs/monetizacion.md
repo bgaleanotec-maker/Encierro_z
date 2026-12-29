@@ -1,16 +1,18 @@
 # Cobro de Encierro Z
 
-Revisado el 22 dic 2026. **Hoy la tienda es simulada: no se cobra nada.** Falta la cuenta de Play Console.
+Revisado el 26 dic 2026. **Hoy la tienda es simulada: no se cobra nada.** Falta la cuenta de Play Console.
 
 Este es el único documento del cobro. Las cuentas de ingresos y costos se llevan fuera del repositorio, que es público. No es asesoría tributaria.
 
 ## Qué se vende
 
 - **Prueba gratis de 3 días:** armas, modos y escenarios abiertos, con munición normal. Empieza en la primera partida, no al instalar. Sin tarjeta y sin cobro al terminar.
-- **Pase de 3 meses:** abre armas, modos, escenarios y crear salas. **Es un solo pago y no se renueva solo.** Comprarlo otra vez suma 3 meses.
+- **Duelo de Guerra de 2, gratis siempre:** con todas las armas, por enlace o en el mismo cuarto. Es la puerta de entrada: quien juega trae a otro.
+- **Pase de 1 año:** Guerra de 3 a 8 jugadores, crear salas, todas las armas y todos los lugares. **Es un solo pago y no se renueva solo.** Comprarlo otra vez suma otro año.
 - **Munición ilimitada 24 horas:** no se acaba ni hay que recargar. Cuenta desde la compra; otra compra suma 24 horas.
 - **Kit de supervivencia:** en 3 partidas, +2 granadas, +1 botiquín y +1 vida.
-- **Aspectos:** Óxido, Camuflaje y Oro, para todas las armas y para siempre. Solo cambian el color.
+- **Aspectos:** Óxido, Camuflaje y Oro, para todas las armas y para siempre. Cambian el dibujo y el brillo del arma, nada más.
+- **Sellos de victoria:** Sirena, Cuarentena y Garra. Los ve el rival cuando pierde en Guerra. Para siempre.
 
 | | Prueba (3 días) | Gratis después | Con Pase |
 |---|---|---|---|
@@ -18,13 +20,16 @@ Este es el único documento del cobro. Las cuentas de ingresos y costos se lleva
 | Escenarios | Todos | Tu casa, Apagón y Noche de niebla | Todos |
 | Polígono | Sí | Sí, con todas las armas | Sí |
 | Entrar a la sala de un amigo | Sí | Sí | Sí |
-| Crear salas y jugar Guerra | Sí | No | Sí |
-| Munición, kit y aspectos | Se compran aparte | Se compran aparte | Se compran aparte |
+| Duelo de Guerra de 2, crear la sala incluida | Sí | Sí, con todas las armas | Sí |
+| Crear salas de Guerra de 3 a 8 | Sí | No | Sí |
+| Crear salas de Zombis | Sí | Sí, de hasta 8 | Sí |
+| Munición, kit, aspectos y sellos | Se compran aparte | Se compran aparte | Se compran aparte |
 
 Reglas fijas:
 
 - La munición y el kit funcionan solo en Zombis. En Guerra todos llevan las mismas armas, hayan pagado o no.
 - El invitado en el navegador no ve tienda, no gasta prueba y no crea partidas.
+- Al terminar una partida de Guerra puede salir una tarjeta con un aspecto, un sello o el Pase: con su precio, debajo de «Revancha», se cierra con un toque y sale como mucho en una de cada dos partidas.
 - La tienda no se abre sola en medio de una partida. Lo que estaba abierto o activo al empezar dura hasta que la partida termine.
 - No hay cajas sorpresa.
 
@@ -36,7 +41,8 @@ Todo está en **`www/js/cobro-config.js`**.
 |---|---|
 | Encender el cobro | `proveedor: 'play'` (antes, «Pasar de simulado a real») |
 | Alargar la prueba | `prueba.dias`. Los textos se ajustan solos |
-| Cambiar lo que queda gratis | `reglas.armasGratis`, `escenariosGratis`, `modosGratis`, `crearSalaGratis` |
+| Cambiar lo que queda gratis | `reglas.armasGratis`, `escenariosGratis`, `modosGratis`, `crearSalaGratis` (Zombis) y `guerraGratisHasta` (jugadores de Guerra gratis: 0, 2 u 8) |
+| Cambiar lo que dura el Pase | `plan.periodo` y un `plan.id` nuevo, y el nombre en `FICHAS_PLAY`. Los textos de la tienda se ajustan solos |
 | Cambiar el kit o las horas de la munición | `da.contenido`, `cargas` u `horas`, y su texto en `FICHAS_PLAY` y `www/i18n` |
 | Vender un Pase con renovación automática | Otro plan base en Play Console, y aquí su `id` con `renovable: true`. La tienda cambia sus textos sola |
 | Agregar un producto | Una entrada en `productos`, su ficha, sus textos y su precio de referencia |
@@ -82,15 +88,14 @@ Los pasos 3 y 4, más un servidor que cumpla el contrato de abajo, con su direcc
 Google no deja cambiar ni reutilizar un identificador. Por eso no llevan precio ni duración.
 
 <!-- productos:inicio (lo escribe npm run cobro:lista) -->
-**Suscripción** `pase_encierro`, con un solo plan base: `prepago-3m`, **prepago**, 3 meses, sin ofertas.
+**Suscripción** `pase_encierro`, con un solo plan base: `prepago-1a`, **prepago**, 1 año, sin ofertas.
 
 | | Español | Inglés |
 |---|---|---|
-| Nombre | Pase Encierro 3 meses | Encierro Pass 3 months |
-| Beneficio 1 | Todas las armas | Every weapon |
-| Beneficio 2 | Todos los modos, Guerra incluida | Every mode, War included |
-| Beneficio 3 | Todos los escenarios | Every scenario |
-| Beneficio 4 | Crea salas para tus amigos | Create rooms for your friends |
+| Nombre | Pase Encierro 1 año | Encierro Pass 1 year |
+| Beneficio 1 | Guerra de 3 a 8 jugadores | War with 3 to 8 players |
+| Beneficio 2 | Todas las armas | Every weapon |
+| Beneficio 3 | Todos los lugares | Every place |
 
 **Productos únicos**, cada uno con una opción de compra «Comprar» (no «Alquilar»).
 
@@ -101,22 +106,25 @@ Google no deja cambiar ni reutilizar un identificador. Por eso no llevan precio 
 | `aspecto_oxido` | Aspecto Óxido | Rust skin | Acabado oxidado para todas tus armas, para siempre. Solo se ve: no da ventaja. | Rusty finish for all your weapons, forever. Looks only: no advantage. |
 | `aspecto_camuflaje` | Aspecto Camuflaje | Camo skin | Camuflaje verde para todas tus armas, para siempre. Solo se ve: no da ventaja. | Green camo for all your weapons, forever. Looks only: no advantage. |
 | `aspecto_oro` | Aspecto Oro | Gold skin | Acabado dorado para todas tus armas, para siempre. Solo se ve: no da ventaja. | Gold finish for all your weapons, forever. Looks only: no advantage. |
+| `sello_sirena` | Sello Sirena | Siren seal | Cuando ganas en Guerra, tu rival ve la alarma del encierro con tu nombre. Para siempre. Solo se ve: no da ventaja. | When you win in War, your rival sees the lockdown alarm with your name. Forever. Looks only: no advantage. |
+| `sello_cuarentena` | Sello Cuarentena | Quarantine seal | Cuando ganas en Guerra, la pantalla de tu rival queda clausurada con cintas y tu nombre. Para siempre. Solo se ve: no da ventaja. | When you win in War, your rival’s screen gets sealed with tape and your name. Forever. Looks only: no advantage. |
+| `sello_garra` | Sello Garra | Claw seal | Cuando ganas en Guerra, tres zarpazos rasgan la pantalla de tu rival. Para siempre. Solo se ve: no da ventaja. | When you win in War, three claw marks tear your rival’s screen. Forever. Looks only: no advantage. |
 
 | País | Moneda | Pase | Munición y kit (cada uno) | Cada aspecto |
 |---|---|---:|---:|---:|
-| Colombia | COP | 9.900 | 5.000 | 3.900 |
+| Colombia | COP | 9.000 | 5.000 | 3.900 |
 | Estados Unidos | USD | 4,99 | 1,99 | 1,49 |
 | Ecuador | USD | 4,99 | 1,99 | 1,49 |
 | Panamá | USD | 4,99 | 1,99 | 1,49 |
 | El Salvador | USD | 4,99 | 1,99 | 1,49 |
-| México | MXN | 69 | 35 | 25 |
-| Chile | CLP | 3.490 | 1.790 | 1.290 |
-| Brasil | BRL | 16,90 | 8,90 | 6,90 |
+| México | MXN | 99 | 35 | 25 |
+| Chile | CLP | 4.990 | 1.790 | 1.290 |
+| Brasil | BRL | 28,90 | 8,90 | 6,90 |
 | España y zona euro | EUR | 4,99 | 1,99 | 1,49 |
-| Perú (no abrir todavía) | PEN | 12,90 | 6,90 | 4,90 |
+| Perú (no abrir todavía) | PEN | 17,90 | 6,90 | 4,90 |
 <!-- productos:fin -->
 
-- Decidido por Brian: los precios de Colombia y los 5 dólares del Pase. El resto son sugerencias: revísalas con el conversor de Play Console.
+- Decidido por Brian: los precios de Colombia y el Pase de un año a 9.000 pesos o 5 dólares (26 dic 2026). En los demás países el Pase es el equivalente a 5 dólares con el cambio del 24 de diciembre de 2026, redondeado. El resto son sugerencias: revísalas con el conversor de Play Console.
 - **Perú:** no abrir las ventas hasta que el contador confirme el IGV, que ahí declara el desarrollador.
 - Los países que no están en la tabla usan la conversión automática de Google desde el precio en dólares.
 
@@ -148,18 +156,20 @@ Recomendación: aceptarlo al lanzar y medirlo.
 
 ### Servidor de comprobación
 
-Opcional en la app actual, obligatorio en la TWA. **No está creado.** Opción sugerida: Cloudflare Workers, gratis hasta 100.000 solicitudes al día y luego desde 5 USD al mes. Render gratis no sirve aquí: se duerme y tarda cerca de un minuto en despertar, justo al pagar. Hace falta una cuenta de Cloudflare y una cuenta de servicio de Google con permiso para ver y administrar pedidos. Las claves viven solo en ese servidor.
+Opcional en la app actual, obligatorio en la TWA. **Escrito y probado con un Google de mentira en `servidor-compras/`; sin desplegar.** Está en Python, no guarda nada y no usa archivo de clave. Cómo publicarlo: `servidor-compras/README.md`.
 
 ```
 POST {verificarUrl}
-{ "paquete": "co.cumpliasoft.encierroz", "itemId": "pase_encierro", "purchaseToken": "…",
-  "tipo": "suscripcion" | "consumible" | "permanente", "jugador": "id anónimo" }
+{ "paquete": "com.encierroz.juego", "itemId": "pase_encierro", "purchaseToken": "…", "tipo": "suscripcion" | "consumible" | "permanente" }
 
 200 { "ok": true, "expira": 1808222400000 }      // ms, o null si no vence
 200 { "ok": false, "razon": "pendiente" | "reembolsada" | "invalida" }
+otro código                                       // no se sabe: el juego vuelve a preguntar después
 ```
 
-El servidor consulta `purchases.subscriptionsv2.get` (Pase) o `purchases.products.get` (lo demás), confirma la compra y guarda el comprobante para que no se use dos veces.
+El servidor consulta `purchases.subscriptionsv2.get` (Pase) o `purchases.products.get` (lo demás) y confirma el Pase y los aspectos. Los paquetes los gasta la app después de guardarlos.
+
+Google recomienda además guardar cada comprobante para detectar el que se usa en muchos celulares. Este servidor no lo hace, para no guardar datos de nadie: agrégalo solo si se ve ese abuso.
 
 ## Qué cambia en las declaraciones de Play Store
 
@@ -177,6 +187,8 @@ El servidor consulta `purchases.subscriptionsv2.get` (Pase) o `purchases.product
 - En Colombia el desarrollador declara el IVA de las ventas a compradores del país. Si no es responsable de IVA, Google suma 19 % de IVA sobre su comisión.
 - Para ser «no responsable», el parágrafo 3 del artículo 437 del Estatuto Tributario pide, entre otras cosas, no superar 3.500 UVT y no explotar intangibles. Hay que definir si vender un juego cae en esa última condición.
 - Cómo se atiende el derecho de retracto en contenido digital, y las compras hechas por menores.
+- El texto «Cómo pedir una devolución» de la tienda (`devol.*` en `www/i18n`). Lo que dice de Google sale de su ayuda, leída el 26 de diciembre de 2026: [48 horas y después el desarrollador](https://support.google.com/googleplay/answer/15574908?hl=es-419), [pasos y tiempo de respuesta](https://support.google.com/googleplay/answer/15574897?hl=es) y [cobros no autorizados, 120 días](https://support.google.com/googleplay/answer/2479637?hl=es-419). Falta que un abogado diga si hay que nombrar el retracto de 5 días hábiles, qué plazo propio damos después de las 48 horas y si basta con la frase sobre la ley de cada país.
+- La ficha de Google Play debe tener el correo de contacto antes de cobrar: el texto manda a los jugadores allá.
 
 ## Archivos y pruebas
 
@@ -197,11 +209,12 @@ node tests/tienda/prueba.test.mjs         # los 3 días y el reloj
 node tests/tienda/ui.mjs                  # la tienda dentro del juego
 node tests/tienda/ui-fin.mjs              # al terminar la prueba
 node tests/tienda/ui-app.mjs              # el juego como app, con el cobro encendido y una tienda imitada
+python3 servidor-compras/prueba_main.py   # el servidor de comprobación
 ```
 
 ## Fuentes
 
-- Plan prepago de 3 meses y límites de texto: https://support.google.com/googleplay/android-developer/answer/140504?hl=en
+- Plan prepago de 1 año (Google admite de 1 día a 1 año) y límites de texto: https://support.google.com/googleplay/android-developer/answer/140504?hl=en
 - Productos únicos: https://support.google.com/googleplay/android-developer/answer/1153481 · Comprar y alquilar: https://support.google.com/googleplay/android-developer/answer/16430488
 - Confirmar compras y planes prepagos: https://developer.android.com/google/play/billing/subscriptions · https://developer.android.com/google/play/billing/integrate
 - Cobro en la app con Chrome: https://developer.chrome.com/docs/android/trusted-web-activity/receive-payments-play-billing

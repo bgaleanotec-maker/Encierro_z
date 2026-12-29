@@ -10,6 +10,7 @@
 // En modo AR (WebXR) no hay forma de prender el LED: ahí queda la luz de la pantalla.
 import { settings, guardar } from '../settings.js';
 import { enMinimo } from '../rendimiento.js';
+import { ajustarPista } from '../camera.js';
 
 export const MAX_POR_SEGUNDO = 3;
 const SEPARACION = 340;      // ms: con esto nunca caben 4 en un segundo
@@ -130,7 +131,7 @@ async function mandar() {
   try {
     while (led.pista && led.quiere !== led.tiene) {
       const pista = led.pista, v = led.quiere, t0 = reloj();
-      await pista.applyConstraints({ advanced: [{ torch: v }] });
+      await ajustarPista(pista, { torch: v });
       if (pista !== led.pista) continue;
       const ms = reloj() - t0;
       led.retraso = led.medidas ? led.retraso + (ms - led.retraso) * 0.4 : ms;

@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Solo para revisar pantallas: abre el juego con la tienda de demostración (no cobra) y va directo a una pantalla.
+     ?ver=tienda|final|derrota|sala &fondo=000000 (color detrás del panel, para recortarlo) &oferta=id del producto &co=1 (precios de Colombia) -->
+<html lang="es"><head><meta charset="utf-8"><base href="../../www/"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Demostración</title></head>
+<body><script type="module">
+const q = new URLSearchParams(location.search);
+if (q.get('co')) { const ro = Intl.DateTimeFormat.prototype.resolvedOptions; Intl.DateTimeFormat.prototype.resolvedOptions = function () { return Object.assign(ro.call(this), { timeZone: 'America/Bogota' }); }; Object.defineProperty(navigator, 'language', { get: () => 'es-CO' }); }
+document.head.insertAdjacentHTML('beforeend', '<style>::-webkit-scrollbar{display:none}*{scrollbar-width:none}</style>');
+const $ = (id) => document.getElementById(id), R = new URL('../../www/', location.href.split('?')[0]).href;
+const doc = new DOMParser().parseFromString(await (await fetch(R + 'index.html')).text(), 'text/html');
+for (const l of doc.querySelectorAll('head link[rel=stylesheet], head style')) document.head.appendChild(document.importNode(l, true));
+document.body.innerHTML = doc.body.innerHTML; document.body.className = doc.body.className;
+for (const k of ['sv.origen.v1']) { localStorage.removeItem(k); sessionStorage.removeItem(k); }
+localStorage.setItem('sv.oferta.v1', '{"p":1,"n":0,"no":0}');
+const imp = (p) => import(R + 'js/' + p);
+(await imp('config.js')).CONFIG.tiendaSimulada = true;
+const C = await imp('cuenta.js'); C._sinCobroParaPruebas(false);
+await imp('main.js');
+const TU = await imp('tienda-ui.js'), S = await imp('screens.js'), F = await imp('guerra/resultado.js'), L = await imp('lobby.js');
+const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+if (!TU._capas().capa) await TU.iniciar(); // sin ?origen=app el juego se cree invitado y no la abre
+for (let i = 0; i < 100 && !TU._estado().precios.size; i++) await espera(50);
+await espera(400);
+const ver = q.get('ver');
+if (ver === 'tienda') { TU.abrir({ seccion: q.get('seccion') || '' }); const c = document.querySelector('#pTienda .tarjeta'); if (q.get('baja')) c.scrollTop = +q.get('baja'); }
+if (ver === 'final' || ver === 'derrota') {
+  const mal = ver === 'derrota', yo = { id: 'a', nombre: 'Brian', frags: mal ? 2 : 3, muertes: mal ? 3 : 1, equipo: 0, vidas: mal ? 0 : 2 }, el = { id: 'b', nombre: 'Leo', frags: mal ? 3 : 1, muertes: mal ? 2 : 3, equipo: 0, vidas: mal ? 1 : 0 };
+  const de = (n, x, a, b) => ({ n, x, de: a, a: b, k: (x - a) / (b - a), jugadas: 4, ganadas: 2 });
+  const st = { versus: true, modo: 'todos', tabla: mal ? [el, yo] : [yo, el], yo: 'a', razon: 'ultimo', vidas: 3, pen: 'ninguna', titulo: mal ? 'vs.gano' : 'vs.ganaste', ganador: mal ? 'Leo' : 'Brian',
+    hechos: mal ? { tiros: 30, aciertos: 14, cabezas: 1, racha: 2, lejos: 11, dano: 214 } : { tiros: 24, aciertos: 15, cabezas: 2, racha: 3, lejos: 14, dano: 306 }, sello: mal ? { id: 'sirena', nombre: 'Leo', mio: false } : { id: 'cerco', nombre: 'Brian', mio: true },
+    rango: { sumo: mal ? 65 : 140, antes: mal ? de(1, 340, 200, 600) : de(0, 130, 0, 200), ahora: mal ? de(1, 405, 200, 600) : de(1, 270, 200, 600) } };
+  document.body.style.background = '#' + (q.get('fondo') || '000'); for (const x of ['view', 'cam', 'tinte', 'vineta', 'hud']) if ($(x)) $(x).style.display = 'none';
+  $('finTitulo').textContent = L.tituloFin(st); L.fin(st); $('btnOtraVez').className = 'btn primario grande'; $('btnOtraVez').textContent = 'Revancha'; $('btnInvitarFin').className = 'btn secundario'; $('btnInvitarFin').textContent = 'Volver a la sala';
+  let f = null; for (let i = 0; i < 40 && !f; i++) { f = TU.ofertaGuerra(st); if (f && q.get('oferta') && f.id !== q.get('oferta')) f = null; }
+  F.pintar(st, { oferta: f, ver: TU.verOferta, noGracias: TU.cerrarOferta }); S.mostrar('pFin');
+}
+document.title = 'listo';
+</script></body></html>

@@ -18,6 +18,95 @@
 <link rel="stylesheet" href="css/combate.css">
 <link rel="stylesheet" href="css/poligono.css">
 <link rel="stylesheet" href="css/armas.css">
+<!-- precarga: node scripts/precarga.mjs -->
+<link rel="modulepreload" href="i18n/en.js">
+<link rel="modulepreload" href="i18n/es.js">
+<link rel="modulepreload" href="i18n/index.js">
+<link rel="modulepreload" href="js/acceso.js">
+<link rel="modulepreload" href="js/aim.js">
+<link rel="modulepreload" href="js/armas-niveles.js">
+<link rel="modulepreload" href="js/armas/audio3d.js">
+<link rel="modulepreload" href="js/armas/aviso.js">
+<link rel="modulepreload" href="js/armas/calidad.js">
+<link rel="modulepreload" href="js/armas/destello.js">
+<link rel="modulepreload" href="js/armas/golpe.js">
+<link rel="modulepreload" href="js/armas/sintesis.js">
+<link rel="modulepreload" href="js/armas3d/encender-figuras.js">
+<link rel="modulepreload" href="js/armas3d/encender.js">
+<link rel="modulepreload" href="js/armas3d/figuras.js">
+<link rel="modulepreload" href="js/armas3d/fotos.js">
+<link rel="modulepreload" href="js/armas3d/luz.js">
+<link rel="modulepreload" href="js/armas3d/poses.js">
+<link rel="modulepreload" href="js/armas3d/visor.js">
+<link rel="modulepreload" href="js/atras.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/avatares.js">
+<link rel="modulepreload" href="js/bg.js">
+<link rel="modulepreload" href="js/calibracion.js">
+<link rel="modulepreload" href="js/camera.js">
+<link rel="modulepreload" href="js/cobro-config.js">
+<link rel="modulepreload" href="js/combate.js">
+<link rel="modulepreload" href="js/comodo.js">
+<link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/coop.js">
+<link rel="modulepreload" href="js/crecimiento/almacen.js">
+<link rel="modulepreload" href="js/crecimiento/amigos.js">
+<link rel="modulepreload" href="js/crecimiento/compartir.js">
+<link rel="modulepreload" href="js/crecimiento/estilos.js">
+<link rel="modulepreload" href="js/crecimiento/index.js">
+<link rel="modulepreload" href="js/crecimiento/invitaciones.js">
+<link rel="modulepreload" href="js/crecimiento/metricas.js">
+<link rel="modulepreload" href="js/crecimiento/permisos.js">
+<link rel="modulepreload" href="js/crecimiento/post-partida.js">
+<link rel="modulepreload" href="js/crecimiento/reto-diario.js">
+<link rel="modulepreload" href="js/cubrirse.js">
+<link rel="modulepreload" href="js/cuenta.js">
+<link rel="modulepreload" href="js/deteccion/personas.js">
+<link rel="modulepreload" href="js/enemies.js">
+<link rel="modulepreload" href="js/entorno.js">
+<link rel="modulepreload" href="js/escenarios-ui.js">
+<link rel="modulepreload" href="js/escenarios.js">
+<link rel="modulepreload" href="js/fisica-juego.js">
+<link rel="modulepreload" href="js/fisica.js">
+<link rel="modulepreload" href="js/fx-haptics.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/game.js">
+<link rel="modulepreload" href="js/granadas.js">
+<link rel="modulepreload" href="js/guia.js">
+<link rel="modulepreload" href="js/gun.js">
+<link rel="modulepreload" href="js/hud.js">
+<link rel="modulepreload" href="js/i18n.js">
+<link rel="modulepreload" href="js/input.js">
+<link rel="modulepreload" href="js/invitado.js">
+<link rel="modulepreload" href="js/lobby.js">
+<link rel="modulepreload" href="js/luz.js">
+<link rel="modulepreload" href="js/modos-ui.js">
+<link rel="modulepreload" href="js/modos/duelo.js">
+<link rel="modulepreload" href="js/modos/guerra-cuarto-calculo.js">
+<link rel="modulepreload" href="js/modos/guerra-cuarto.js">
+<link rel="modulepreload" href="js/modos/infeccion.js">
+<link rel="modulepreload" href="js/modos/penitencias.js">
+<link rel="modulepreload" href="js/modos/qr.js">
+<link rel="modulepreload" href="js/modos/registro.js">
+<link rel="modulepreload" href="js/modos/tarjeta.js">
+<link rel="modulepreload" href="js/modos/versus.js">
+<link rel="modulepreload" href="js/modos/zonas.js">
+<link rel="modulepreload" href="js/mundo3d/vista.js">
+<link rel="modulepreload" href="js/net.js">
+<link rel="modulepreload" href="js/orientacion.js">
+<link rel="modulepreload" href="js/prueba.js">
+<link rel="modulepreload" href="js/puente.js">
+<link rel="modulepreload" href="js/rendimiento.js">
+<link rel="modulepreload" href="js/screens.js">
+<link rel="modulepreload" href="js/settings.js">
+<link rel="modulepreload" href="js/sistema.js">
+<link rel="modulepreload" href="js/tienda-app.js">
+<link rel="modulepreload" href="js/tienda-ui.js">
+<link rel="modulepreload" href="js/tienda.js">
+<link rel="modulepreload" href="js/version.js">
+<link rel="modulepreload" href="js/weapons.js">
+<link rel="modulepreload" href="js/world.js">
+<!-- /precarga -->
 </head>
 <body>
 <video id="cam" muted playsinline autoplay aria-hidden="true"></video>
@@ -73,6 +162,7 @@
     <button id="btnRecargar" class="btn-control recargar" aria-label="Recargar" data-i18n-aria="hud.recargar"><span class="recarga-ico"></span></button>
     <button id="btnGranada" class="btn-equipo granada" aria-label="Granada (mantén y suelta para lanzar)" data-i18n-aria="equipo.granadaAria"><span class="ico-granada"></span><b id="granadasN">2</b></button>
     <button id="btnBengala" class="btn-equipo bengala" aria-label="Bengala" data-i18n-aria="equipo.bengalaAria"><span class="ico-bengala"></span><b id="bengalasN">1</b></button>
+    <button id="btnAumento" class="btn-control aumento" aria-label="Cambiar aumento de la mira" data-i18n-aria="mira.aumento">4×</button>
     <button id="btnDisparar" class="btn-control disparar" aria-label="Disparar" data-i18n-aria="hud.dispararAria"><span class="gatillo-ico"></span><small data-i18n="hud.disparar">DISPARAR</small></button>
   </div>
 </div>
@@ -114,6 +204,7 @@
   <div class="tarjeta">
     <h2 id="pausaTitulo" data-i18n="pausa.titulo">Pausa</h2>
     <button id="btnSeguir" class="btn primario grande" data-i18n="pausa.seguir">Seguir jugando</button>
+    <button id="btnComoPausa" class="btn secundario" data-i18n="ajustes.comoJugar">Cómo jugar</button>
     <div class="ajustes-cuerpo" data-ajustes></div>
     <button id="btnSalir" class="btn texto" data-i18n="pausa.salir">Salir al menú</button>
   </div>
@@ -140,8 +231,10 @@
     <p id="nombreTexto"></p>
     <label for="inNombre" data-i18n="nombre.label">Tu nombre</label>
     <input id="inNombre" maxlength="14" placeholder="Jugador" data-i18n-placeholder="nombre.defecto" enterkeyhint="go">
+    <p id="nombreEstado" class="estado" role="status" hidden></p>
     <p id="nombreError" class="error" role="alert"></p>
     <button id="btnNombreOk" type="submit" class="btn primario grande"></button>
+    <button id="btnNombreRed" type="button" class="btn texto" data-i18n="redp.abrir" hidden>¿Por qué no conecta?</button>
     <button id="btnNombreVolver" type="button" class="btn texto" data-i18n="nombre.volver">Volver</button>
   </form>
 </section>
@@ -149,12 +242,14 @@
 <section id="pSala" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="salaTitulo" hidden>
   <div class="tarjeta">
     <h2 id="salaTitulo" data-i18n="sala.titulo">Tu sala</h2>
-    <p class="codigo-label" data-i18n="sala.codigo">Código</p>
-    <p class="codigo" id="salaCodigo">····</p>
+    <!-- Lo primero: si falta alguien o ya entró, y qué hacer. Las opciones de la partida van después (lobby.js). -->
+    <p class="estado sala-falta" id="salaEstado" role="status"><span class="girando"></span></p>
+    <button id="btnEmpezar" class="btn primario grande" disabled data-i18n="sala.empezar">Empezar</button>
     <button id="btnWhatsapp" class="btn whatsapp grande" data-i18n="sala.whatsapp">Invitar por WhatsApp</button>
     <button id="btnCopiar" class="btn secundario" data-i18n="sala.copiar">Copiar enlace</button>
-    <p class="estado" id="salaEstado" role="status"><span class="girando"></span></p>
-    <button id="btnEmpezar" class="btn primario grande" disabled data-i18n="sala.empezar">Empezar</button>
+    <p class="codigo-label" id="salaCodigoTitulo" data-i18n="sala.codigo">Código</p>
+    <p class="codigo" id="salaCodigo">····</p>
+    <button id="btnSalaRed" type="button" class="btn texto" data-i18n="redp.abrirSala" hidden>¿Un amigo no puede entrar?</button>
     <button id="btnSalaCancelar" class="btn texto"></button>
   </div>
 </section>
@@ -166,6 +261,11 @@
     <a id="btnDescargar" class="btn primario grande" target="_blank" rel="noopener" data-i18n="app.descargar">Descargar la app</a>
     <button id="btnAppCerrar" class="btn texto" data-i18n="app.ahoraNo">Ahora no</button>
   </div>
+</section>
+
+<!-- El duelo que espera: el contenido lo pone www/js/modos/reto-ui.js -->
+<section id="pReto" class="pantalla menu" role="dialog" aria-modal="true" aria-labelledby="retoTitulo" hidden>
+  <div class="tarjeta" id="retoCaja"><h2 id="retoTitulo">…</h2></div>
 </section>
 
 <!-- Sin la app (web pública): presentación sin enlace de sala y descarga al terminar (www/js/invitado.js) -->

@@ -200,7 +200,8 @@ async function cerrarCapas() { // tarjetas de permiso, calibración y tutorial: 
 
 async function dobles() {
   let n = 0;
-  const luces = doc.querySelector('.aviso-luces'); if (luces) { tocar(luces.querySelectorAll('button')[1]); }
+  const edad = doc.querySelector('.edad-capa'); if (edad) { tocar(edad.querySelectorAll('button')[0]); await avanzar(100, 34); } // «Sí, tengo 18 o más»
+  const luces = doc.querySelector('.aviso-luces:not(.edad-capa)'); if (luces) { tocar(luces.querySelectorAll('button')[1]); }
   // Un toque rápido después de otro no puede perderse (disparar a toques y tocar Pausa, por ejemplo).
   const uno = async (b, donde) => {
     const oy = []; const q = () => oy.push(1);
@@ -239,9 +240,9 @@ async function alTitulo() {
     const c = capaArriba();
     if (c && c.id === 'pTitulo') { const a = $('ajustesTitulo'); if (a) a.open = false; return; }
     if (c) {
-      const b = c.querySelector('[data-pol="menu"]') || c.querySelector('[data-pol="volver"]') || c.querySelector('[data-acc="dlg-no"]') || c.querySelector('[data-acc="fin-gratis"]') || c.querySelector('[data-acc="cerrar"]')
+      const b = c.querySelector('[data-pol="menu"]') || c.querySelector('[data-pol="volver"]') || c.querySelector('[data-acc="dlg-no"]') || c.querySelector('[data-acc="fin-gratis"]') || c.querySelector('[data-acc="cerrar"]') || c.querySelector('[data-carr="cerrar"]')
         || (c.classList.contains('crec-capa') || c.classList.contains('aviso-luces') ? c.querySelector('.btn.primario') : null) || (c.classList.contains('cal-capa') ? $('calSaltar') : null)
-        || { pTutorial: $('tutSaltar'), pPausa: $('btnSalir'), pFin: $('btnMenuFin'), pNombre: $('btnNombreVolver'), pSala: $('btnSalaCancelar'), pApp: $('btnAppCerrar'), hud: $('btnPausa') }[c.id];
+        || { pTutorial: $('tutSaltar'), pPausa: $('btnSalir'), pFin: $('btnMenuFin'), pNombre: $('btnNombreVolver'), pSala: $('btnSalaCancelar'), pApp: $('btnAppCerrar'), pReto: c.querySelector('.btn.texto'), hud: $('btnPausa') }[c.id];
       if (b) tocar(b);
     }
     await avanzar(300, 50);

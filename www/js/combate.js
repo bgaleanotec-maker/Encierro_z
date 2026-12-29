@@ -93,7 +93,7 @@ export function darBotiquin() {
 // Probabilidad de herida por golpe: [sangrado, brazo, pierna].
 const PROB = {
   walker: [0.2, 0.12, 0.12], runner: [0.26, 0.14, 0.08], brute: [0.4, 0.2, 0.28],
-  cabeza: [0.35, 0, 0], cuerpo: [0.3, 0.22, 0], pierna: [0.12, 0, 0.6], granada: [0.6, 0.2, 0.35],
+  cabeza: [0.35, 0, 0], cuerpo: [0.3, 0.1, 0], brazo: [0.12, 0.6, 0], pierna: [0.12, 0, 0.6], granada: [0.6, 0.2, 0.35],
 };
 /**
  * Un golpe puede dejar una herida nueva (como mucho una por golpe). fuente: tipo de zombi o zona del impacto

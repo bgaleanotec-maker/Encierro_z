@@ -2,7 +2,7 @@
 
 *Policy and programs > App content > Data safety*. Google pide este formulario desde la prueba cerrada. Es una declaración de Brian: la revisa y la envía él.
 
-Revisado contra la versión con la mejora de Guerra (PR 40), que Brian aprobó el 28 de diciembre de 2026, con el servidor de salas propio, la carrera, los avisos de misiones y el reconocimiento de personas. **Las respuestas no cambian**: siguen siendo tres tipos de datos. Si el juego cambia lo que envía, hay que revisarlo otra vez.
+Revisado el 29 de diciembre de 2026 contra la 1.0.15 (`main` 3d19c0b) y contra los arreglos del PR 42, que salen en la 1.0.16, con el servidor de salas propio, la carrera, los avisos de misiones y el reconocimiento de personas. **Las respuestas no cambian**: siguen siendo tres tipos de datos. Si el juego cambia lo que envía, hay que revisarlo otra vez.
 
 ## Lo que marcas
 
@@ -47,7 +47,7 @@ No marques ubicación, fotos y videos, audio, contactos, archivos, información 
 | Foto en la tarjeta de resultado | Solo si la persona marca la casilla y la comparte | `crecimiento/compartir.js` | No: la envía ella, a quien ella elige |
 | Reto grabado (`#reto=`): nombre, movimientos, disparos, momentos cubierto, escenario, penitencia y sello | **Sí**, en el enlace que la persona envía | `modos/reto-codigo.js`, `modos/reto-ui.js`. Se empaca sin cifrar: quien tenga el enlace puede leerlo. Va después de `#`, así que el navegador no lo manda a Render | **Sí**, en Nombre y Otras acciones. Lo comparte ella a propósito; declararlo es lo prudente |
 | Mensaje e imagen del resultado: nombres, marcador, penitencia | Solo si la persona los comparte | `modos/reto-ui.js`, `crecimiento/compartir.js` | No: los envía ella, a quien ella elige |
-| Nota para volver tras recargar: sala, llave al azar, nombre, munición | La llave y el nombre, al celular del anfitrión | `coop.js`, `net.js`. Queda en la pestaña y sirve unos 30 segundos | El nombre ya está declarado |
+| Nota para volver tras recargar: sala, llave al azar, nombre, munición | La llave y el nombre, al celular del anfitrión | `coop.js`, `net.js`. Queda en la pestaña y sirve unos 30 segundos. Desde la 1.0.16 (PR 42), la llave y el código de la sala quedan también en el celular y sirven una hora; «Borrar mis datos» los quita | El nombre ya está declarado |
 | Respuesta «tengo 18 años o más» | No | `armas/aviso.js`: solo guarda que respondió que sí. No pide fecha de nacimiento | No |
 | Copia de seguridad de Android | A la cuenta de Google del propio jugador, si la tiene activa | `copia_reglas.xml` y `copia_reglas_11.xml`: solo cifrada y desde Android 9 | No: no la recibimos ni podemos leerla. Va explicada en la política |
 | Color y luz del cuarto para iluminar las armas | No | `armas3d/luz.js`, con la misma muestra de 32 × 18 puntos | No |

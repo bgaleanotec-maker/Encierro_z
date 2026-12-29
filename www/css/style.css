@@ -25,7 +25,7 @@ html, body {
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; touch-action: none; }
 
-#cam, #view, #tinte, #vineta, #dolor, #toque { position: fixed; inset: 0; width: 100%; height: 100%; }
+#cam, #mundo, #view, #tinte, #vineta, #dolor, #toque { position: fixed; inset: 0; width: 100%; height: 100%; }
 #cam { object-fit: cover; background: #000; opacity: 0; transition: opacity .4s; }
 body.con-camara #cam { opacity: 1; }
 #view { display: block; }
@@ -38,6 +38,8 @@ body.con-camara #tinte { display: block; }
 /* ------------------------------------------------------------------ HUD */
 #hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
 #hud button, #hud .hud-tc { pointer-events: auto; }
+/* Presentación y final de Guerra (guerra/teatro.js): sin barras ni botones del juego encima */
+body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
 .hud-tl { position: absolute; top: calc(10px + var(--sa-t)); left: calc(12px + var(--sa-l)); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
 .btn-icono { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: var(--panel); display: grid; place-items: center; }
 .pausa-ico { width: 14px; height: 16px; border-left: 5px solid var(--texto); border-right: 5px solid var(--texto); }
@@ -170,18 +172,24 @@ label { text-align: left; font-weight: 700; font-size: 14px; color: var(--suave)
 input[type=text], input:not([type]) { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--borde); background: rgba(255,255,255,0.08); color: var(--texto); user-select: text; -webkit-user-select: text; touch-action: manipulation; }
 .error { color: #ff8a80 !important; min-height: 1.2em; font-size: 14px; }
 .codigo-label { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
-.codigo { font-size: 44px; font-weight: 900; letter-spacing: .22em; color: var(--texto) !important; font-variant-numeric: tabular-nums; margin: -4px 0 4px !important; }
+.codigo { font-size: min(40px, 9vw); font-weight: 900; letter-spacing: .12em; color: var(--texto) !important; font-variant-numeric: tabular-nums; margin: -4px 0 4px !important; }
 .estado { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
 .estado.ok { color: #8ee6a4 !important; }
 .girando { width: 14px; height: 14px; border: 2px solid var(--suave); border-top-color: transparent; border-radius: 50%; animation: gira 0.9s linear infinite; }
 .estado.ok .girando, .estado.error .girando { display: none; }
+/* Sala: lo primero que se lee. Ámbar mientras falta alguien, verde cuando ya entró. */
+.sala-falta { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid #b98324; background: rgba(185,131,36,.16); color: #ffe2ad !important; font-size: 16px; line-height: 1.35; text-align: left; }
+.sala-falta.ok { border-color: #1f9d55; background: rgba(31,157,85,.18); font-weight: 700; }
+.sala-falta .girando { flex: none; }
+#pSala #btnEmpezar:disabled { display: none; }
+#pSala .codigo { font-size: clamp(22px, 7vw, 30px); }
 @keyframes gira { to { transform: rotate(360deg); } }
 
 @media (max-height: 420px) {
   .tarjeta { padding: 14px 18px; gap: 7px; }
   .tarjeta h2 { font-size: 20px; }
   .btn.grande { padding: 11px 18px; font-size: 16px; }
-  .codigo { font-size: 34px; }
+  .codigo { font-size: min(32px, 9vw); }
   .titulo h1 { font-size: clamp(40px, 9vw, 80px); }
   .arma { height: 46px; }
   .arma svg { height: 18px; }
@@ -312,6 +320,8 @@ body.zurdo .municion { right: auto; left: calc(100% + 14px); text-align: left; }
 /* ------------------------------------------------- B1: reconectando con el anfitrión */
 .reconectando { position: fixed; z-index: 26; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 16px; background: var(--panel-fuerte); border: 1px solid var(--borde); box-shadow: 0 10px 40px rgba(0,0,0,.55); }
 .reconectando p { margin: 0; font-weight: 800; }
+.reconectando.llena { inset: 0; transform: none; flex-direction: column; justify-content: center; border: 0; border-radius: 0; background: rgba(8,10,12,.94); }
+.reconectando.llena .btn { margin-top: 10px; }
 
 /* ------------------------------------------------- A3: aviso sin cámara con "Activar cámara" */
 .crec-cam-aviso { position: fixed; z-index: 24; left: 50%; bottom: calc(14px + var(--sa-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(560px, 94vw); padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--panel-fuerte); border: 1px solid var(--borde); font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
@@ -376,3 +386,37 @@ body:has(#inNombre:focus) .girar { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ------------------------------------------------- 24 dic: título de pie en una línea
+   «ENCIERRO Z» se partía en dos («ENCIERRO» / «Z») en celulares de 360-420 px y empujaba Guerra y Zombis hacia abajo. */
+@media (orientation: portrait) {
+  .titulo h1 { white-space: nowrap; font-size: min(11vw, 96px); letter-spacing: .02em; }
+  .titulo-marca { margin-top: max(7vh, 60px); }
+  .titulo-acciones { margin-top: 14px; }
+}
+/* «Juegas sin cámara»: con left:50% se encogía a media pantalla y salía una palabra por línea encima de la guía. */
+.crec-cam-aviso { width: max-content; }
+@media (orientation: portrait) { body.jugando .crec-cam-aviso { top: calc(318px + var(--sa-t)); } }
+/* «¿Tienes 18 años o más?»: encima de todo, también de la sala o el reto que abre un enlace */
+.aviso-luces.edad-capa { z-index: 200; background: rgba(4,6,8,.96); }
+
+/* Aviso «Gira el celular» en el menú de lado: abajo a la derecha, donde no tapa las tarjetas de Guerra y Zombis
+   (en el centro quedaba encima del texto de Guerra). En partida sigue en el centro. */
+@media (orientation: landscape) {
+  body.en-titulo .girar {
+    left: auto; top: auto; transform: none;
+    right: max(16px, env(safe-area-inset-right)); bottom: max(34px, calc(env(safe-area-inset-bottom) + 24px));
+    max-width: max(180px, calc(100vw - 430px)); padding: 8px 12px;
+  }
+  body.en-titulo .girar p { white-space: normal; font-size: 14px; line-height: 1.25; }
+}
+
+/* La tarjeta de la cámara sale encima del tutorial la primera vez: el tutorial queda listo debajo, pero oculto,
+   para que sus botones no asomen detrás de la tarjeta. */
+body.perm-abierta #pTutorial { visibility: hidden; }
+/* Ajustes del menú: fondo sólido y encima del resto, para que no se lean las tarjetas ni la versión a través. */
+.ajustes { z-index: 3; }
+.ajustes[open] .ajustes-cuerpo { background: #0c0e11; box-shadow: 0 12px 36px rgba(0,0,0,.55); }
+
+/* Versión y estado del 3D al final de Ajustes (para leerlo o fotografiarlo si algo se ve raro) */
+.ajustes-info { margin: 8px 0 4px; font-size: 12px; line-height: 1.4; color: var(--suave); text-align: left; user-select: text; -webkit-user-select: text; }

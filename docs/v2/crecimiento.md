@@ -10,7 +10,7 @@ Todo es local (localStorage), sin servidor y sin datos personales. ~49 KB de có
 |---|---|
 | `permisos.js` | Tarjeta previa a la cámara y caminos de negación (ver `docs/v2/ux-revision.md`). |
 | `invitaciones.js` | Premio por invitar: +1 día de prueba completa para los dos, más insignia de reclutador (bronce 1, plata 3, oro 10 amigos). |
-| `reto-diario.js` | Reto del día, igual en todos los teléfonos (sale de un hash de la fecha), con racha de días seguidos. |
+| `reto-diario.js` | Reto del día, igual en todos los teléfonos (sale de un hash de la fecha), y cuántos lleva cumplidos. Rangos, misiones y medallas: `docs/v2/carrera.md`. |
 | `amigos.js` | "Tu tabla con amigos": mejor puntaje y bajas de cada compañero de sala (máx. 20). |
 | `compartir.js` | Tarjeta de resultado (imagen 720×900 en canvas) por la hoja de compartir del celular; si no se puede, texto por WhatsApp. |
 | `post-partida.js` | Panel del fin: premio, reto con barra, tabla con amigos, Compartir; **Invitar a alguien** primero y en verde. Aviso del reto en el título (al tocarlo elige el escenario del reto). |
@@ -26,7 +26,7 @@ Todo es local (localStorage), sin servidor y sin datos personales. ~49 KB de có
 - **Límite honesto:** borrando datos se puede repetir. Antes de que el premio valga dinero hay que validarlo en un servidor: id firmado por instalación (Play Integrity en la app), registro de la partida en el servidor de salas y tope por cuenta de Google.
 
 ### Reto diario
-Tipos (con peso): eliminar N con pistola/escopeta en un escenario (4), eliminar N en un escenario (2), llegar a la oleada N (2), jugar una partida con un amigo (1, empuja a invitar). Rifle y magnum no salen porque son de la app. El progreso suma entre partidas del día; la racha sube si se cumplió ayer y se rompe si se salta un día. Las bajas se atribuyen al arma en la mano en ese momento (una granada cuenta para el arma en la mano: aceptable).
+Tipos (con peso): eliminar N con pistola en un escenario (4), eliminar N en un escenario (2), llegar a la oleada N (2), jugar una partida con un amigo (1, empuja a invitar). Solo pide armas y lugares que siguen gratis después de la prueba. El progreso suma entre partidas del día; los cumplidos se acumulan y no se pierden por faltar. Las bajas se atribuyen al arma en la mano en ese momento (una granada cuenta para el arma en la mano: aceptable).
 
 ### Compartir
 - Texto: "Hice 2450 puntos en Apagón (Solo) en Encierro Z. ¿Me superas? Juega desde el celular, sin instalar: …/?ref=tarjeta".

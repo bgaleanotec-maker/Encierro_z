@@ -6,14 +6,15 @@ export const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c
 export const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const ws = [];
 export function lanzar(url, extra) {
-  const w = new Worker(new URL('./jugador-worker.mjs', import.meta.url), { workerData: { url, reloj: Math.floor(Math.random() * 4e6), ...extra }, resourceLimits: { maxOldGenerationSizeMb: 512 }, execArgv: ['--no-warnings'] });
+  const reloj = extra && extra.reloj || Math.floor(Math.random() * 4e6); // para simular una recarga: el mismo del celular que recarga
+  const w = new Worker(new URL('./jugador-worker.mjs', import.meta.url), { workerData: { url, ...extra, reloj }, resourceLimits: { maxOldGenerationSizeMb: 512 }, execArgv: ['--no-warnings'] });
   ws.push(w);
   let n = 0; const pend = new Map();
   const listo = new Promise((r) => w.on('message', (m) => { if (m.listo) r(); else { pend.get(m.id)(m.r); pend.delete(m.id); } }));
   w.on('error', (e) => { console.error('hilo', e); fallos++; });
   const js = (codigo) => new Promise((r) => { const id = ++n; pend.set(id, r); w.postMessage({ id, js: codigo }); })
     .then((x) => { if (x && x.error) ok(false, 'error en la página: ' + x.error.split('\n').slice(0, 3).join(' ')); return x; });
-  return { listo, js, w };
+  return { listo, js, w, reloj };
 }
 export async function hasta(p, expr, ms) {
   const t = Date.now(); let r;

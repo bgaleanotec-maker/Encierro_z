@@ -1,14 +1,15 @@
 // Reto diario: el mismo para todos los teléfonos en la misma fecha (sale de un hash de la fecha),
-// con progreso que se suma entre partidas del día y racha de días seguidos cumplidos.
-// Las funciones puras (retoDelDia, aplicarPartida, rachaVigente) no tocan el almacenamiento: se prueban solas.
-import { leer, escribir, fechaLocal, sumarDias, hash } from './almacen.js';
+// con progreso que se suma entre partidas del día y la cuenta de retos cumplidos. Antes había una racha de días seguidos
+// que volvía a cero al faltar un día: se quitó (dic 2026) porque castiga no entrar y, rota, desanima (docs/v2/carrera.md).
+// Las funciones puras (retoDelDia, aplicarPartida) no tocan el almacenamiento: se prueban solas.
+import { leer, escribir, fechaLocal, hash } from './almacen.js';
 
 const KEY = 'sv.crec.reto.v1';
 
-// Deben existir en Esc.ORDEN (todos menos 'casa', que se agregó después) y coincidir con las armas que tiene cualquiera en el navegador
-// (rifle y magnum son de la app y no salen en retos). Lo revisa tests/crecimiento/reto.mjs.
-export const ESCENARIOS = ['apagon', 'cuarentena', 'hospital', 'niebla']; // sin 'casa': así el reto de cada día no cambió al agregarlo
-export const ARMAS_RETO = ['pistola', 'escopeta'];
+// Solo lo que queda gratis después de la prueba (cobro-config.js: escenariosGratis y armasGratis): el reto de hoy nunca
+// pide algo que haya que comprar. Lo revisa tests/crecimiento/reto.mjs.
+export const ESCENARIOS = ['apagon', 'niebla', 'casa'];
+export const ARMAS_RETO = ['pistola'];
 
 // Tipos con peso (más peso = sale más seguido). n: metas posibles.
 const TIPOS = [
@@ -58,11 +59,11 @@ export function aporte(reto, partida) {
 }
 
 /** Estado vacío para la fecha. */
-export function estadoInicial() { return { fecha: '', id: '', valor: 0, hecho: false, racha: 0, mejorRacha: 0, ultimaCumplida: '' }; }
+export function estadoInicial() { return { fecha: '', id: '', valor: 0, hecho: false, total: 0, ultimaCumplida: '' }; }
 
 /**
  * Suma una partida. Devuelve { estado, reto, recienCumplido }. No muta el estado recibido.
- * Si cambió el día, el progreso vuelve a 0 (la racha se conserva y se valida aparte).
+ * Si cambió el día, el progreso vuelve a 0 (los cumplidos se conservan).
  */
 export function aplicarPartida(estado, partida, hoy) {
   const reto = retoDelDia(hoy);
@@ -74,22 +75,11 @@ export function aplicarPartida(estado, partida, hoy) {
   if (!e.hecho && e.valor >= reto.n) {
     e.hecho = true;
     recienCumplido = true;
-    if (e.ultimaCumplida === reto.fecha) { /* ya contado */ }
-    else if (e.ultimaCumplida && e.ultimaCumplida === sumarDias(reto.fecha, -1)) e.racha = (e.racha | 0) + 1;
-    else e.racha = 1;
+    if (e.ultimaCumplida !== reto.fecha) e.total = (e.total | 0) + 1;
     e.ultimaCumplida = reto.fecha;
-    e.mejorRacha = Math.max(e.mejorRacha | 0, e.racha);
   }
   e.valor = Math.min(e.valor, 9999);
   return { estado: e, reto, recienCumplido };
-}
-
-/** Racha que se muestra hoy: se rompe si ayer no se cumplió (hoy aún se puede cumplir). */
-export function rachaVigente(estado, hoy) {
-  const e = estado || {};
-  if (!e.ultimaCumplida) return 0;
-  const f = hoy || fechaLocal();
-  return e.ultimaCumplida === f || e.ultimaCumplida === sumarDias(f, -1) ? (e.racha | 0) : 0;
 }
 
 /** Progreso de hoy (0 si el guardado es de otro día). */
@@ -97,13 +87,14 @@ export function progresoHoy(estado, hoy) {
   const reto = retoDelDia(hoy);
   const e = estado || {};
   const mismo = e.fecha === reto.fecha && e.id === reto.id;
-  return { reto, valor: mismo ? Math.min(e.valor | 0, reto.n) : 0, hecho: mismo && !!e.hecho, racha: rachaVigente(e, reto.fecha) };
+  return { reto, valor: mismo ? Math.min(e.valor | 0, reto.n) : 0, hecho: mismo && !!e.hecho, total: e.total | 0 };
 }
 
 // ---------- con almacenamiento ----------
 export function cargar() {
   const e = Object.assign(estadoInicial(), leer(KEY, {}));
-  for (const k of ['valor', 'racha', 'mejorRacha']) e[k] = Math.max(0, e[k] | 0);
+  e.total = Math.max(e.total | 0, e.mejorRacha | 0); delete e.racha; delete e.mejorRacha; // guardado por una versión con racha
+  for (const k of ['valor', 'total']) e[k] = Math.max(0, e[k] | 0);
   for (const k of ['fecha', 'id', 'ultimaCumplida']) if (typeof e[k] !== 'string') e[k] = '';
   return e;
 }

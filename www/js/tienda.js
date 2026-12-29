@@ -52,7 +52,7 @@ function esAppSinPuente() {
 /**
  * Verificador de compras con el servidor propio (COBRO.verificarUrl). null si no hay.
  * Contrato (docs/monetizacion.md):
- *   POST verificarUrl { paquete, itemId, purchaseToken, tipo, jugador }
+ *   POST verificarUrl { paquete, itemId, purchaseToken, tipo }  (sin nada del jugador: el servidor no lo necesita)
  *   Sin respuesta: { ok: false, razon: 'sin-conexion' } (el pago ya se hizo: se vuelve a preguntar después).
  *   200 { ok: true, expira: ms|null } · 200 { ok: false, razon: 'pendiente'|'reembolsada'|'invalida' }
  */
@@ -66,7 +66,7 @@ export function crearVerificador(cobro = COBRO, fetchFn = globalThis.fetch, appI
     try {
       const r = await fetchFn(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: corte ? corte.signal : undefined,
-        body: JSON.stringify({ paquete: appId, itemId, purchaseToken, tipo, jugador: Cuenta.getPlayer().id }),
+        body: JSON.stringify({ paquete: appId, itemId, purchaseToken, tipo }),
       });
       if (!r || !r.ok) return { ok: false, razon: 'sin-conexion' };
       const d = await r.json();

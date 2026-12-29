@@ -11,7 +11,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 async function hasta(f, ms, que) { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw new Error('no pasó: ' + que); await espera(10); } }
 function oir(s) {
   const l = [];
-  for (const e of ['peer-join', 'peer-leave', 'message', 'error', 'host-left', 'host-silent', 'host-back']) s.on(e, (d, from) => l.push({ e, d: d instanceof Error ? d.code : d, from }));
+  for (const e of ['peer-join', 'peer-leave', 'message', 'error', 'host-left', 'host-silent', 'host-back', 'peer-back']) s.on(e, (d, from) => l.push({ e, d: d instanceof Error ? d.code : d, from }));
   l.de = (e) => l.filter((x) => x.e === e);
   l.juego = () => l.filter((x) => x.e === 'message').map((x) => x.d.n);
   return l;
@@ -26,7 +26,7 @@ async function sala(n, max) {
 async function crudo(code) {
   const p = new PeerFalso({}); const l = [];
   await new Promise((r) => p.on('open', r));
-  const c = p.connect('co-cumpliasoft-encierroz-' + code);
+  const c = p.connect('com-encierroz-juego-' + code);
   c.on('data', (x) => l.push(JSON.parse(x))); c.on('close', () => l.push({ t: 'CERRADO' }));
   await new Promise((r) => c.on('open', r));
   return { p, c, l, put: (m) => c.send(typeof m === 'string' ? m : JSON.stringify(m)) };
@@ -175,7 +175,7 @@ await caso('invitado anterior (sin número ni llave): entra, y un corte lo saca 
   A.close(); await espera(260);
 });
 await caso('anfitrión anterior (bienvenida sin número): el invitado entra', async () => {
-  const p = new PeerFalso('co-cumpliasoft-encierroz-VIEJA'); await new Promise((r) => p.on('open', r));
+  const p = new PeerFalso('com-encierroz-juego-VIEJA'); await new Promise((r) => p.on('open', r));
   p.on('connection', (c) => c.on('data', (x) => { if (JSON.parse(x).t === 'h') c.send(JSON.stringify({ t: 'w', id: 'j1', name: 'Ana', max: 8, roster: [{ id: 'host', name: 'Ana', isHost: true }] })); }));
   const s = await net.joinRoom('vieja', { name: 'B' }); assert.equal(s.myId, 'j1'); const l = oir(s);
   cortar(0); await hasta(() => l.de('host-left').length, 100, 'sin reconexión, termina de una vez');
@@ -187,7 +187,7 @@ await caso('versión distinta: mensaje claro según quién esté atrasado', asyn
   assert.deepEqual(c.l[0], { t: 'ver', v: net.PROTOCOLO }); assert.deepEqual(la.de('error').map((x) => x.d), ['version-anfitrion']); assert.equal(A.players().length, 1);
   A.close(); await espera(260);
   for (const [resp, code] of [[{ t: 'ver', v: net.PROTOCOLO + 1 }, 'version-vieja'], [{ t: 'ver', v: 0 }, 'version-sala'], [{ t: 'w', id: 'j1', name: 'A', v: net.PROTOCOLO + 1 }, 'version-vieja']]) {
-    const p = new PeerFalso('co-cumpliasoft-encierroz-OTRAV'); await new Promise((r) => p.on('open', r));
+    const p = new PeerFalso('com-encierroz-juego-OTRAV'); await new Promise((r) => p.on('open', r));
     p.on('connection', (k) => k.on('data', () => k.send(JSON.stringify(resp))));
     await assert.rejects(net.joinRoom('OTRAV', { name: 'B' }), (e) => e.code === code && /distintas/.test(e.message));
     p.destroy(); await espera(20);
@@ -195,12 +195,49 @@ await caso('versión distinta: mensaje claro según quién esté atrasado', asyn
 });
 await caso('servidor de salas caído con la partida andando: la sala sigue y avisa una sola vez', async () => {
   const { A, G: [g], la } = await sala(1);
-  const p = red.salas.get('co-cumpliasoft-encierroz-' + A.code);
+  const p = red.salas.get('com-encierroz-juego-' + A.code);
   red.servidor = false; p.emit('error', { type: 'network' }); p.soltar();
   await espera(2300); p.emit('error', { type: 'network' });
   g.send({ t: 'k', n: 1 }); await espera(40);
   assert.deepEqual(la.juego(), [1]); assert.deepEqual(la.de('error').map((x) => x.d), ['sin-servidor']);
   red.servidor = true; A.close(); await espera(260);
+});
+
+await caso('recarga la página en plena partida: con el puesto guardado vuelve con su mismo id y una sesión limpia', async () => {
+  const { A, G: [g, h], la, lg: [, lh] } = await sala(2);
+  A.setLocked(true); A.guardarPuesto(600);
+  const id = g.myId, tk = g.llave;
+  for (const n of rango(1, 5)) { A.send({ t: 'k', n }); g.send({ t: 'k', n }); }
+  await espera(40); g.close(true); await espera(200);
+  assert.equal(la.de('peer-leave').length, 0, 'no se le da por ido');
+  A.send({ t: 'k', n: 6 }); // mientras no está
+  const g2 = await net.joinRoom(A.code, { name: 'G1', vuelta: tk }), l2 = oir(g2);
+  assert.equal(g2.myId, id); assert.equal(g2.volvio, true);
+  assert.deepEqual(la.de('peer-back').map((x) => x.d.id), [id]);
+  assert.deepEqual(g2.players().map((p) => p.id).sort(), A.players().map((p) => p.id).sort());
+  A.send({ t: 'k', n: 7 }); g2.send({ t: 'k', n: 8 }); h.send({ t: 'k', n: 9 }); await espera(60);
+  assert.deepEqual(l2.juego(), [7, 9], 'recibe desde que volvió');
+  assert.deepEqual(la.juego(), [1, 2, 3, 4, 5, 8, 9]); assert.ok(lh.juego().includes(8));
+  assert.equal(lh.de('peer-leave').length + lh.de('peer-join').filter((x) => x.d.id === id).length, 1, 'el otro invitado no lo ve salir ni entrar');
+  // y un corte normal después de volver también se recupera
+  cortar(); g2.send({ t: 'k', n: 10 }); await hasta(() => l2.de('host-back').length, 1500, 'vuelve del corte');
+  await espera(60); assert.ok(la.juego().includes(10));
+  // sale con el botón: de una vez. Y si no vuelve a tiempo, sale
+  g2.close(); await espera(60); assert.equal(la.de('peer-leave').length, 1);
+  h.close(true); await espera(350); assert.equal(la.de('peer-leave').length, 1); await espera(400); assert.equal(la.de('peer-leave').length, 2);
+  await assert.rejects(net.joinRoom(A.code, { name: 'G1', vuelta: tk }), (e) => e.code === 'partida-empezada');
+  A.close(); await espera(260);
+});
+await caso('canal atascado: las posiciones no se encolan, lo demás llega completo y en orden', async () => {
+  const { A, G: [g], la } = await sala(1);
+  const dc = [...red.canales].filter((c) => c.peer && c.provider.id.startsWith('inv-')).pop();
+  dc.dataChannel = { bufferedAmount: 50000 };
+  for (const n of rango(1, 5)) { g.send({ t: 'ps', n: 100 + n }); g.send({ t: 'k', n }); }
+  g.send({ c: 1, t: 'ps', n: 6 }); // cayó o reapareció: esa no se salta
+  await espera(40); assert.deepEqual(la.juego(), rango(1, 6));
+  dc.dataChannel.bufferedAmount = 0; g.send({ t: 'ps', n: 200 }); await espera(40); assert.deepEqual(la.juego(), [...rango(1, 6), 200]);
+  cortar(); g.send({ t: 'k', n: 7 }); await espera(700); assert.deepEqual(la.juego(), [...rango(1, 6), 200, 7], 'y la cuenta para reconectar sigue bien');
+  A.close(); await espera(260);
 });
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\nTodo bien');

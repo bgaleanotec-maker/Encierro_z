@@ -14,7 +14,7 @@ export async function escenario(abrir, { modo, conSilencio = true, esperaInexist
   const A = await abrir(), B = await abrir(), C = await abrir();
   try {
     const sala = await A.run('create', 'Ana', 2); // sala de pareja (máximo 2)
-    assert.equal(sala.isHost, true); assert.equal(sala.myId, 'host'); assert.equal(sala.max, 2); assert.match(sala.code, /^[A-Z2-9]{5}$/);
+    assert.equal(sala.isHost, true); assert.equal(sala.myId, 'host'); assert.equal(sala.max, 2); assert.match(sala.code, /^[A-Z2-9]{8}$/);
     ok(`sala creada ${sala.code}`);
 
     const l = await A.run('links', sala.code);

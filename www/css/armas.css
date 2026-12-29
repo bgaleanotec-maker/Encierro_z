@@ -21,3 +21,54 @@ body.zurdo .btn-golpe{right:auto;left:calc(22px + var(--sa-l,0px) + max(104px,va
   .btn-golpe{width:76px;height:76px;right:auto;left:calc(26px + var(--sa-l,0px) + clamp(78px,22vw,112px));bottom:calc(28px + var(--sa-b,0px))}
   body.zurdo .btn-golpe{left:auto;right:calc(26px + var(--sa-r,0px) + clamp(78px,22vw,112px))}
 }
+
+/* ================================================================ controles en pantalla: «el cerco»
+   Un solo signo en todo el juego: cuatro arcos abiertos. En los botones se cierran al tocar; en la mira se cierran
+   sobre el blanco. Sin placas ni marcos: la cámara y el arma son lo que se ve. Todo lo claro lleva sombra oscura,
+   para leerse igual sobre una pared blanca o de noche. */
+:root{--ambar:#ffb52e;--cerco:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='none' stroke='%23f6f1e4' stroke-width='2' vector-effect='non-scaling-stroke' pathLength='100' stroke-linecap='round' stroke-dasharray='16 9' stroke-dashoffset='-4.5'/%3E%3C/svg%3E");--cerrado:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='none' stroke='%23ffb52e' stroke-width='3' vector-effect='non-scaling-stroke' pathLength='100' stroke-linecap='round'/%3E%3C/svg%3E");--rojo-cerco:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='none' stroke='%23ff5a45' stroke-width='2' vector-effect='non-scaling-stroke' pathLength='100' stroke-linecap='round' stroke-dasharray='16 9' stroke-dashoffset='-4.5'/%3E%3C/svg%3E")}
+#hud{font-family:system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.7)}
+#hud .btn-control,#hud .btn-equipo,.btn-golpe{border:0;background:var(--cerco) center/100% 100% no-repeat,radial-gradient(closest-side,rgba(8,10,12,.34) 88%,rgba(8,10,12,.10) 97%,transparent)}
+#hud .btn-control.activo,#hud .btn-equipo.activo,#hud .btn-equipo.cura.activo{background:var(--cerrado) center/100% 100% no-repeat,radial-gradient(closest-side,rgba(255,150,30,.34),rgba(255,150,30,.16) 96%,transparent)}
+.btn-golpe{background:var(--rojo-cerco) center/100% 100% no-repeat,radial-gradient(closest-side,rgba(150,30,18,.72) 94%,transparent)}
+#hud .btn-control small{font-weight:700;letter-spacing:.10em;color:rgba(246,241,228,.82)}
+#hud .btn-equipo>span{filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
+#hud .btn-equipo>b{right:-1px;top:-1px;border:0;background:rgba(8,10,12,.82);color:#fff3da}
+/* APUNTAR: las cuatro esquinas de la retícula */
+.mira-ico{border:0;border-radius:0;width:26px;height:26px;background:linear-gradient(var(--texto) 0 0) 0 0/9px 2px,linear-gradient(var(--texto) 0 0) 0 0/2px 9px,linear-gradient(var(--texto) 0 0) 100% 0/9px 2px,linear-gradient(var(--texto) 0 0) 100% 0/2px 9px,linear-gradient(var(--texto) 0 0) 0 100%/9px 2px,linear-gradient(var(--texto) 0 0) 0 100%/2px 9px,linear-gradient(var(--texto) 0 0) 100% 100%/9px 2px,linear-gradient(var(--texto) 0 0) 100% 100%/2px 9px,radial-gradient(circle,var(--ambar) 0 2.5px,transparent 3px) center;background-repeat:no-repeat}
+.mira-ico::before,.mira-ico::after{display:none}
+/* DISPARAR lleva las balas alrededor: un trazo por bala, y no hay que buscar el número */
+#hud .disparar{background:radial-gradient(closest-side,rgba(8,10,12,.36) 86%,transparent 87%)}
+#hud .disparar.activo{background:radial-gradient(closest-side,rgba(226,59,46,.55),rgba(226,59,46,.22) 86%,transparent 87%)}
+.disparar::before{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;--v:calc(280deg/var(--tot,30));background:conic-gradient(from 220deg,var(--ambar) calc(var(--bal,1)*280deg),rgba(246,241,228,.26) 0 280deg,transparent 0);-webkit-mask:repeating-conic-gradient(from 220deg,#000 0 calc(var(--v)*.64),transparent 0 var(--v)),radial-gradient(closest-side,transparent calc(100% - 9px),#000 calc(100% - 8px) calc(100% - 1px),transparent);-webkit-mask-composite:source-in;mask:repeating-conic-gradient(from 220deg,#000 0 calc(var(--v)*.64),transparent 0 var(--v)),radial-gradient(closest-side,transparent calc(100% - 9px),#000 calc(100% - 8px) calc(100% - 1px),transparent);mask-composite:intersect}
+.disparar.poca::before{background:conic-gradient(from 220deg,#ff5a45 calc(var(--bal,1)*280deg),rgba(255,90,69,.30) 0 280deg,transparent 0)}
+.gatillo-ico{width:22px;height:22px;border:0;background:radial-gradient(circle,#ff5a45 0 5px,transparent 6px),radial-gradient(circle,transparent 8.5px,var(--texto) 9px 10.5px,transparent 11px)}
+.recarga-ico{border-width:2.5px}
+/* arriba: sin placas */
+#hud .btn-icono,#hud .oleada{background:none;border-color:transparent}
+#hud::before{content:"";position:absolute;inset:0 0 auto;height:112px;pointer-events:none;background:linear-gradient(rgba(6,8,9,.58),rgba(6,8,9,.4) 55%,transparent)} /* se lee también contra una pared blanca o al sol */
+@media (orientation:portrait){#hud::before{height:196px}}
+#hud .municion{border-radius:14px;box-shadow:0 0 16px 12px rgba(6,8,9,.34);background:rgba(6,8,9,.34)}
+.pausa-ico{border-width:0 4px;filter:drop-shadow(0 0 2px rgba(0,0,0,.9))}
+#hud .hud-tl .vida-barra{height:6px;border:0;border-radius:3px;background:rgba(246,241,228,.26);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+#hud .hud-tl .vida-barra i{background:#f6f1e4}
+#hud .hud-tl .vida-barra i.poca{background:#ff5a45}
+#hud .arma{background:none;border-color:transparent;opacity:.74}
+#hud .arma svg{fill:#f6f1e4;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.95))}
+#hud .arma small{color:#f6f1e4}
+#hud .arma.activa{opacity:1;box-shadow:none;background:linear-gradient(var(--ambar) 0 0) 50% 100%/58% 2px no-repeat,radial-gradient(closest-side,rgba(8,10,12,.42),transparent)}
+#hud .arma.bloqueada{opacity:.5}
+#hud .municion>span{display:none} /* el nombre y la reserva ya están en la barra de armas */
+#hud .municion b{font-size:25px;font-weight:800}
+#hud .municion div span{font-size:14px;opacity:.8}
+/* mirando por el visor: solo lo que se usa ahí */
+.aumento{right:8%;bottom:calc(100% + 86px);width:58px;height:58px;font:800 17px/1 "sans-serif-condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;color:var(--ambar)}
+#hud .aumento{visibility:hidden}
+body.en-mira #hud .aumento{visibility:visible}
+#hud::before,#hud .hud-tl,#hud .hud-tc,#hud .hud-tr,#hud .hud-cura,#hud .municion,#hud .granada,#hud .bengala{transition:opacity .12s}
+body.en-mira #hud::before,body.en-mira :is(.hud-tl,.hud-tc,.hud-tr,.hud-cura,.municion,.granada,.bengala,.btn-golpe){opacity:0;pointer-events:none!important}
+body.en-mira :is(.hud-tl,.hud-tc,.hud-cura,.granada,.bengala,.btn-golpe) button,body.en-mira #hud :is(.granada,.bengala){pointer-events:none}
+body.zurdo .aumento{right:auto;left:8%}
+@media (max-height:420px){.aumento{width:50px;height:50px;right:calc(8% + 6px);bottom:calc(100% + 84px)}body.zurdo .aumento{left:calc(8% + 6px)}}
+@media (max-height:340px){.aumento{bottom:calc(100% + 66px)}}
+@media (orientation:portrait){.aumento{right:0;bottom:calc(100% + 12px);width:clamp(48px,13vw,58px);height:clamp(48px,13vw,58px)}body.zurdo .aumento{right:auto;left:0}}

@@ -6,8 +6,8 @@
 # Aquí se repite solo lo que rompería el juego en silencio si alguna dejara de venir.
 
 # Los puentes propios: Capacitor busca los métodos por nombre y por anotación en tiempo de ejecución.
--keep public class co.cumpliasoft.survivor.OrientacionPlugin { *; }
--keep public class co.cumpliasoft.survivor.SistemaPlugin { *; }
+-keep public class com.encierroz.juego.OrientacionPlugin { *; }
+-keep public class com.encierroz.juego.SistemaPlugin { *; }
 
 # Anotaciones que Capacitor lee por reflexión (@CapacitorPlugin, @PluginMethod, @Permission…).
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault,InnerClasses,EnclosingMethod,Signature

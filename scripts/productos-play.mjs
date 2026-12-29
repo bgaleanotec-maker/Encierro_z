@@ -10,10 +10,11 @@ const activos = COBRO.productos.filter((p) => p.activo).sort((a, b) => a.orden -
 const unicos = activos.filter((p) => p.tipo !== 'suscripcion'), pase = activos.find((p) => p.tipo === 'suscripcion');
 const cifra = (n) => (Number.isInteger(n) ? n.toLocaleString('es-CO') : n.toFixed(2).replace('.', ','));
 
+const DURA = { P1M: '1 mes', P3M: '3 meses', P6M: '6 meses', P1Y: '1 año' };
 export function tablas() {
   const f = FICHAS_PLAY[pase.id];
   const l = [
-    `**Suscripción** \`${pase.id}\`, con un solo plan base: \`${pase.plan.id}\`, ${pase.plan.renovable ? 'de renovación automática' : '**prepago**'}, 3 meses, sin ofertas.`, '',
+    `**Suscripción** \`${pase.id}\`, con un solo plan base: \`${pase.plan.id}\`, ${pase.plan.renovable ? 'de renovación automática' : '**prepago**'}, ${DURA[pase.plan.periodo] || pase.plan.periodo}, sin ofertas.`, '',
     '| | Español | Inglés |', '|---|---|---|',
     `| Nombre | ${f.es.nombre} | ${f.en.nombre} |`,
     ...f.es.beneficios.map((b, i) => `| Beneficio ${i + 1} | ${b} | ${f.en.beneficios[i]} |`), '',

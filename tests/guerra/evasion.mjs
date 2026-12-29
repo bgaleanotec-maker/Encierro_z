@@ -11,7 +11,7 @@ const golpe = (id) => A.js(`Co.enviarA('${id}', { t: 'hit', d: 40, h: 0, z: 'gra
 const vida = async (p) => Math.round((await p.js('return G.hp;')));
 const sano = (p) => p.js('G.hp = 100; v.yo.invulT = 0; Cb.C.invulT = 0; Cb.curarTodo(); return 1;');
 const vencer = (p) => p.js(`cu.protegidoHasta = performance.now() - 1; await espera(250); return 1;`);
-const listo = 'Cu.entendido(); Cu.sincronizar(); return Cu.enMiLugar();';
+const listo = 'Cu.entendido(); await verAlguien(); Cu.loVeo(); Cu.sincronizar(); return Cu.enMiLugar();';
 
 console.log('resincronizar sin terminar');
 await empezar(P, { modo: 'cuarto', reglas: 'todos', vidas: 3 });

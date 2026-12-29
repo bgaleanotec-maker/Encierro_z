@@ -1,5 +1,8 @@
 // Versión mínima: si algún día una versión vieja de la app deja de servir (p. ej. ya no se entiende con las
-// salas nuevas), pide actualizarla. Solo en la app de Android; la web siempre está al día.
+// salas nuevas), pide actualizarla. Solo en la app de Android.
+// En la web: si el navegador guardó archivos de una versión anterior (pasa con el sitio agregado a la pantalla de
+// inicio), al abrir se nota porque version.json dice un número mayor que el de este código; entonces se vuelven a
+// pedir los archivos al sitio y se recarga una sola vez, sin borrar nada del jugador (ver refrescarWeb).
 //
 // Cómo funciona: al abrir se lee <webUrl>/version.json, que `npm run marca` escribe desde marca.json. Si el
 // versionCode de esta app es menor que versionMinima, sale una pantalla con un solo botón a Google Play.
@@ -21,6 +24,8 @@ export const LIMITE_MS = 4000;
 const REPETIR_MS = 6 * 3600 * 1000;
 const MAXIMO = 2100000000; // tope de versionCode en Google Play
 let capa = null, bloquea = false, pedidoEn = 0;
+/** versionCode que publica el sitio (0 = no se sabe). Ajustes avisa si es mayor que el de esta app. */
+export let versionSitio = 0;
 
 const entero = (n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= MAXIMO;
 
@@ -31,6 +36,12 @@ export function leerMinima(dato) {
   if (!d || typeof d !== 'object' || !entero(d.versionMinima) || !entero(d.versionCode)) return null;
   // Exigir una versión que ni siquiera existe dejaría a todos por fuera: es un error de quien publicó.
   return d.versionMinima <= d.versionCode ? d.versionMinima : null;
+}
+
+function anotarSitio(dato) {
+  let d = dato;
+  try { if (typeof d === 'string' && d.length < 2000) d = JSON.parse(d); } catch (e) { return; }
+  if (d && entero(d.versionCode)) versionSitio = d.versionCode;
 }
 
 /** ¿Esta app debe actualizarse? */
@@ -45,7 +56,7 @@ export function consultar(limite = LIMITE_MS) {
   const pedido = llamar('request', {
     url, method: 'GET', headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' }, responseType: 'json',
     connectTimeout: limite, readTimeout: limite, disableRedirects: true,
-  }, 'CapacitorHttp').then((r) => (r && r.status === 200 ? leerMinima(r.data) : null));
+  }, 'CapacitorHttp').then((r) => { if (!r || r.status !== 200) return null; anotarSitio(r.data); return leerMinima(r.data); });
   return Promise.race([pedido, new Promise((ok) => { const x = setTimeout(() => ok(null), limite); if (x && x.unref) x.unref(); })]);
 }
 
@@ -84,8 +95,33 @@ export async function revisarVersion(limite) {
   return bloquea;
 }
 
+const REFRESCO = 'sv.refresco';
+/**
+ * Web: si el sitio ya tiene una versión más nueva que el código que está corriendo, vuelve a pedir al sitio los
+ * archivos de la página (los que index.html precarga, más los estilos) saltándose lo guardado, y recarga una vez.
+ * No toca localStorage: nombre, récords, compras y ajustes se quedan. Si algo falla o tarda, se juega con lo que hay.
+ * doc, loc, pedir y recargar: para las pruebas.
+ */
+export async function refrescarWeb(o = {}) {
+  const doc = o.doc || globalThis.document, loc = o.loc || globalThis.location, pedir = o.pedir || ((u, op) => fetch(u, op));
+  const recargar = o.recargar || (() => loc.reload()), ses = o.ses || globalThis.sessionStorage, limite = o.limite || LIMITE_MS;
+  try {
+    const r = await Promise.race([pedir('version.json?t=' + Date.now(), { cache: 'no-store' }).then((x) => (x && x.ok ? x.json() : null)), new Promise((ok) => { const x = setTimeout(() => ok(null), limite); if (x && x.unref) x.unref(); })]);
+    if (!r || !entero(r.versionCode)) return 'sin-dato';
+    versionSitio = r.versionCode;
+    if (r.versionCode <= CONFIG.versionCode) return 'al-dia';
+    if (ses && ses.getItem(REFRESCO) === String(r.versionCode)) return 'ya-intento'; // una sola vez: nunca en bucle
+    if (ses) ses.setItem(REFRESCO, String(r.versionCode));
+    const urls = [...doc.querySelectorAll('link[rel="modulepreload"], link[rel="stylesheet"], script[type="module"][src]')].map((e) => e.getAttribute('href') || e.getAttribute('src')).filter(Boolean);
+    urls.push(loc.pathname || 'index.html');
+    await Promise.race([Promise.all(urls.map((u) => pedir(u, { cache: 'reload' }).catch(() => null))), new Promise((ok) => { const x = setTimeout(ok, limite * 2); if (x && x.unref) x.unref(); })]);
+    recargar();
+    return 'recarga';
+  } catch (e) { return 'error'; }
+}
+
 export function iniciarVersion() {
-  if (!esNativa()) return null;
+  if (!esNativa()) { if (typeof fetch === 'function' && !/[?&](sala|reto)=/.test((globalThis.location && location.search) || '')) refrescarWeb(); return null; }
   aplicar(minimaGuardada());
   const iv = setInterval(() => { if (bloquea) pintar(); }, 1000); // espera a que termine la partida
   if (iv && iv.unref) iv.unref();
