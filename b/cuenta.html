@@ -1,0 +1,826 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root {
+  --primario: #e23b2e;
+  --primario-texto: #ff8a80; /* textos pequeños en el tono de la marca: el rojo de la marca no se lee sobre fondo oscuro (3,1:1) */
+  --texto: #f2f1ec;
+  --suave: rgba(242, 241, 236, 0.66);
+  --panel: rgba(10, 12, 14, 0.62);
+  --panel-fuerte: rgba(12, 14, 17, 0.9);
+  --borde: rgba(255, 255, 255, 0.12);
+  --ok: #46c46a;
+  --peligro: #ff3b30;
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+  --u: min(1vh, 1vw);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #050607; color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  overscroll-behavior: none; position: fixed; inset: 0;
+}
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; touch-action: none; }
+
+#cam, #mundo, #view, #tinte, #vineta, #dolor, #toque { position: fixed; inset: 0; width: 100%; height: 100%; }
+#cam { object-fit: cover; background: #000; opacity: 0; transition: opacity .4s; }
+body.con-camara #cam { opacity: 1; }
+#view { display: block; }
+#tinte { pointer-events: none; background: rgba(8, 18, 14, 0.14); display: none; } /* antes 0,28: con poca luz dejaba la imagen casi negra */
+body.con-camara #tinte { display: block; }
+#vineta { pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 52%, rgba(0,0,0,0.38) 85%, rgba(0,0,0,0.65) 100%); }
+#dolor { pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(160,0,0,0) 35%, rgba(170,0,0,0.75) 100%); }
+#toque { z-index: 2; }
+
+/* ------------------------------------------------------------------ HUD */
+#hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+#hud button, #hud .hud-tc { pointer-events: auto; }
+/* Presentación y final de Guerra (guerra/teatro.js): sin barras ni botones del juego encima */
+body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
+.hud-tl { position: absolute; top: calc(10px + var(--sa-t)); left: calc(12px + var(--sa-l)); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.btn-icono { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: var(--panel); display: grid; place-items: center; }
+.pausa-ico { width: 14px; height: 16px; border-left: 5px solid var(--texto); border-right: 5px solid var(--texto); }
+.vida { display: flex; align-items: center; gap: 8px; }
+.vida-barra { width: clamp(120px, 20vw, 220px); height: 12px; border-radius: 6px; background: rgba(0,0,0,0.55); border: 1px solid var(--borde); overflow: hidden; }
+.vida-barra i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #b8241b, #e4473a); transform-origin: left; transition: transform .15s; }
+.vida-barra.peque { width: 140px; height: 8px; }
+#vidaTexto { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2.5em; text-shadow: 0 1px 2px #000; }
+.puntos { grid-column: 2; font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+.puntos b { margin-left: 8px; color: #ffcf4a; font-size: 16px; }
+
+.hud-tc { position: absolute; top: calc(8px + var(--sa-t)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.arma { position: relative; width: clamp(64px, 9vw, 92px); height: 54px; border-radius: 12px; border: 1px solid var(--borde); background: var(--panel); padding: 4px 6px 3px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+.arma svg { width: 100%; height: 22px; fill: var(--suave); }
+.arma small { font-size: 11px; font-weight: 700; color: var(--suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arma.activa { border-color: var(--primario); background: rgba(20, 8, 8, 0.75); box-shadow: 0 0 0 1px var(--primario) inset; }
+.arma.activa svg { fill: var(--texto); }
+.arma.activa small { color: var(--texto); }
+.arma.bloqueada svg { fill: rgba(255,255,255,0.22); }
+.arma.app { border-style: dashed; border-color: rgba(255, 207, 74, 0.6); }
+.arma.app small { color: #ffcf4a; }
+.arma .candado { position: absolute; top: 3px; right: 5px; width: 9px; height: 8px; border-radius: 2px; background: #ffcf4a; }
+.arma .candado::before { content: ""; position: absolute; left: 1.5px; top: -5px; width: 6px; height: 6px; border: 1.5px solid #ffcf4a; border-bottom: 0; border-radius: 4px 4px 0 0; box-sizing: border-box; }
+.arma.bloqueada:not(.app) .candado { background: rgba(255,255,255,0.4); }
+.arma.bloqueada:not(.app) .candado::before { border-color: rgba(255,255,255,0.4); }
+
+.hud-tr { position: absolute; top: calc(10px + var(--sa-t)); right: calc(12px + var(--sa-r)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.oleada { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 6px 12px; text-align: right; }
+.oleada span { display: block; font-weight: 800; font-size: 16px; letter-spacing: .02em; }
+.oleada small { color: var(--suave); font-size: 12px; font-variant-numeric: tabular-nums; }
+.companero { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 6px 10px; display: grid; gap: 4px; min-width: 160px; }
+.comp-fila { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.comp-fila small { margin-left: auto; color: var(--suave); }
+.comp-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.comp-punto.mal { background: #f0a020; }
+.comp-punto.off { background: #777; }
+.companero > small { font-size: 12px; color: var(--suave); }
+.companero.caido { border-color: var(--peligro); }
+.equipo { font-size: 12px; color: var(--suave); background: var(--panel); padding: 3px 10px; border-radius: 10px; }
+
+.aviso { position: absolute; top: calc(72px + var(--sa-t)); left: 50%; transform: translateX(-50%); max-width: 80vw; padding: 6px 14px; border-radius: 10px; background: var(--panel-fuerte); font-size: 14px; opacity: 0; transition: opacity .25s; text-align: center; pointer-events: none; }
+.aviso.ver { opacity: 1; }
+.aviso.global { position: fixed; z-index: 20; top: auto; bottom: calc(14px + var(--sa-b)); }
+.banner { position: absolute; top: 30%; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity .3s, transform .3s; transform: scale(.96); pointer-events: none; }
+.banner.ver { opacity: 1; transform: none; }
+.banner b { display: block; font-size: clamp(34px, 7vw, 64px); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 3px 18px rgba(0,0,0,.8), 0 0 30px rgba(226,59,46,.35); }
+.banner span { display: block; margin-top: 4px; color: var(--suave); font-size: 16px; text-shadow: 0 1px 4px #000; }
+.alerta { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); background: #d32f24; color: #fff; font-weight: 800; padding: 10px 18px; border-radius: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+.alerta.ver { opacity: 1; animation: latido .5s ease-in-out 3; }
+@keyframes latido { 50% { transform: translateX(-50%) scale(1.06); } }
+.caido { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: rgba(40, 0, 0, 0.45); gap: 6px; }
+.caido b { font-size: 40px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.caido span { color: var(--suave); }
+
+.btn-control { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,0.28); background: rgba(10,12,14,0.45); display: grid; place-content: center; justify-items: center; gap: 2px; }
+.btn-control small { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--suave); }
+.btn-control.activo { background: rgba(226, 59, 46, 0.45); border-color: var(--primario); }
+.apuntar { left: calc(22px + var(--sa-l)); bottom: calc(22px + var(--sa-b)); width: calc(var(--u) * 21); height: calc(var(--u) * 21); min-width: 84px; min-height: 84px; }
+.mira-ico { width: 26px; height: 26px; border: 2px solid var(--texto); border-radius: 50%; position: relative; }
+.mira-ico::before, .mira-ico::after { content: ""; position: absolute; background: var(--texto); }
+.mira-ico::before { left: 50%; top: -6px; bottom: -6px; width: 2px; transform: translateX(-50%); }
+.mira-ico::after { top: 50%; left: -6px; right: -6px; height: 2px; transform: translateY(-50%); }
+.btn-ayuda { position: absolute; left: calc(22px + var(--sa-l)); bottom: calc(22px + var(--sa-b) + max(84px, var(--u) * 21) + 14px); padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,59,48,.6); background: rgba(60, 8, 8, 0.6); font-weight: 800; font-size: 14px; min-height: 44px; }
+
+.hud-br { position: absolute; right: calc(22px + var(--sa-r)); bottom: calc(22px + var(--sa-b)); width: calc(var(--u) * 26); height: calc(var(--u) * 26); min-width: 104px; min-height: 104px; }
+.disparar { right: 0; bottom: 0; width: 100%; height: 100%; border-color: rgba(226, 59, 46, 0.8); background: rgba(120, 18, 12, 0.38); }
+.gatillo-ico { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, var(--texto) 0 4px, transparent 5px), conic-gradient(from 45deg, transparent 0 10%, var(--texto) 10% 15%, transparent 15% 35%, var(--texto) 35% 40%, transparent 40% 60%, var(--texto) 60% 65%, transparent 65% 85%, var(--texto) 85% 90%, transparent 90%); border: 2px solid var(--texto); }
+.recargar { right: 8%; bottom: calc(100% + 14px); width: 62px; height: 62px; }
+.recarga-ico { width: 24px; height: 24px; border: 3px solid var(--texto); border-top-color: transparent; border-radius: 50%; position: relative; }
+.recarga-ico::after { content: ""; position: absolute; top: -5px; right: -2px; border: 5px solid transparent; border-left-color: var(--texto); transform: rotate(-30deg); }
+.municion { position: absolute; right: calc(100% + 14px); bottom: 6px; text-align: right; white-space: nowrap; text-shadow: 0 1px 4px #000; }
+.municion span { display: block; font-size: 13px; color: var(--suave); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.municion b { font-size: 40px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.municion b.bajo { color: #ff6a5a; }
+.municion div span { display: inline; font-size: 18px; margin-left: 4px; text-transform: none; }
+
+/* ------------------------------------------------------------- pantallas */
+.pantalla { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: calc(16px + var(--sa-t)) calc(16px + var(--sa-r)) calc(16px + var(--sa-b)) calc(16px + var(--sa-l)); touch-action: none; }
+.pantalla.menu { background: rgba(4, 5, 6, 0.6); }
+.tarjeta { background: var(--panel-fuerte); border: 1px solid var(--borde); border-radius: 20px; padding: 22px 26px; width: min(440px, 92vw); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.5); touch-action: pan-y; }
+.tarjeta h2 { margin: 0 0 4px; font-size: 24px; font-weight: 900; letter-spacing: .02em; }
+.tarjeta p { margin: 0; color: var(--suave); line-height: 1.4; }
+.fila { display: flex; gap: 10px; justify-content: space-between; margin-top: 6px; }
+
+.btn { appearance: none; border: 1px solid var(--borde); border-radius: 14px; padding: 12px 18px; font-weight: 800; font-size: 16px; background: rgba(255,255,255,0.06); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--texto); }
+.btn.grande { padding: 15px 22px; font-size: 18px; }
+.btn.primario { background: var(--primario); border-color: transparent; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.btn.secundario { background: rgba(255,255,255,0.1); }
+.btn.texto { background: none; border-color: transparent; color: var(--suave); }
+.btn.whatsapp { background: #137a3b; border-color: transparent; color: #fff; }
+.btn:disabled { opacity: .45; }
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.titulo { background: linear-gradient(90deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.1) 100%); justify-content: space-between; align-items: stretch; flex-direction: column; padding-left: calc(6vw + var(--sa-l)); }
+.titulo-marca { margin-top: 4vh; }
+.titulo h1 { margin: 0; font-size: clamp(48px, 11vw, 120px); line-height: .9; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: var(--texto); text-shadow: 0 4px 30px rgba(0,0,0,.6); }
+.titulo h1::after { content: ""; display: block; width: 1.6em; height: 6px; margin-top: 14px; background: var(--primario); border-radius: 3px; }
+.lema { margin: 12px 0 0; font-size: clamp(15px, 2.2vw, 20px); color: var(--suave); max-width: 32em; }
+.titulo-acciones { display: flex; flex-direction: column; gap: 10px; width: min(320px, 60vw); }
+.record { margin: 2px 0 0; color: var(--suave); font-size: 14px; }
+.pie { position: absolute; right: calc(16px + var(--sa-r)); bottom: calc(10px + var(--sa-b)); margin: 0; font-size: 11px; color: rgba(255,255,255,0.6); }
+
+.ajustes { position: absolute; right: calc(16px + var(--sa-r)); top: calc(14px + var(--sa-t)); width: min(300px, 40vw); }
+.ajustes summary { list-style: none; cursor: pointer; text-align: right; font-weight: 800; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--borde); margin-left: auto; width: max-content; }
+.ajustes summary::-webkit-details-marker { display: none; }
+.ajustes[open] .ajustes-cuerpo { margin-top: 8px; background: var(--panel-fuerte); border: 1px solid var(--borde); border-radius: 14px; padding: 6px 14px; }
+.ajustes-cuerpo { display: flex; flex-direction: column; text-align: left; }
+.opcion { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borde); font-size: 15px; }
+.opcion:last-child { border-bottom: 0; }
+.opcion input[type=checkbox] { appearance: none; width: 46px; height: 26px; border-radius: 13px; background: rgba(255,255,255,0.2); position: relative; flex: none; transition: background .15s; }
+.opcion input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.opcion input[type=checkbox]:checked { background: var(--primario); }
+.opcion input[type=checkbox]:checked::after { transform: translateX(20px); }
+.opcion input[type=range] { width: 120px; accent-color: var(--primario); touch-action: pan-x; }
+.opcion select { flex: none; min-width: 120px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--borde); background: rgba(255,255,255,0.08); color: inherit; font: inherit; font-size: 14px; }
+.opcion select option { color: #111; }
+
+.tutorial { background: rgba(4,5,6,.65); }
+.tutorial canvas { width: 100%; height: auto; border-radius: 12px; background: #0d1012; }
+.paso { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--primario-texto) !important; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0; }
+.stats div { background: rgba(255,255,255,0.06); border-radius: 12px; padding: 8px; }
+.stats small { display: block; color: var(--suave); font-size: 12px; }
+.stats b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.nuevo { color: #ffcf4a !important; font-weight: 800; }
+
+label { text-align: left; font-weight: 700; font-size: 14px; color: var(--suave); }
+input[type=text], input:not([type]) { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--borde); background: rgba(255,255,255,0.08); color: var(--texto); user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+.error { color: #ff8a80 !important; min-height: 1.2em; font-size: 14px; }
+.codigo-label { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+.codigo { font-size: min(40px, 9vw); font-weight: 900; letter-spacing: .12em; color: var(--texto) !important; font-variant-numeric: tabular-nums; margin: -4px 0 4px !important; }
+.estado { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
+.estado.ok { color: #8ee6a4 !important; }
+.girando { width: 14px; height: 14px; border: 2px solid var(--suave); border-top-color: transparent; border-radius: 50%; animation: gira 0.9s linear infinite; }
+.estado.ok .girando, .estado.error .girando { display: none; }
+/* Sala: lo primero que se lee. Ámbar mientras falta alguien, verde cuando ya entró. */
+.sala-falta { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid #b98324; background: rgba(185,131,36,.16); color: #ffe2ad !important; font-size: 16px; line-height: 1.35; text-align: left; }
+.sala-falta.ok { border-color: #1f9d55; background: rgba(31,157,85,.18); font-weight: 700; }
+.sala-falta .girando { flex: none; }
+#pSala #btnEmpezar:disabled { display: none; }
+#pSala .codigo { font-size: clamp(22px, 7vw, 30px); }
+@keyframes gira { to { transform: rotate(360deg); } }
+
+@media (max-height: 420px) {
+  .tarjeta { padding: 14px 18px; gap: 7px; }
+  .tarjeta h2 { font-size: 20px; }
+  .btn.grande { padding: 11px 18px; font-size: 16px; }
+  .codigo { font-size: min(32px, 9vw); }
+  .titulo h1 { font-size: clamp(40px, 9vw, 80px); }
+  .arma { height: 46px; }
+  .arma svg { height: 18px; }
+}
+
+/* ------------------------------------------------- aviso "gira el celular"
+   No bloquea: solo aparece si la pantalla no está como se eligió en Ajustes. */
+.girar { position: fixed; z-index: 25; left: 50%; top: 58%; transform: translate(-50%, -50%); display: none; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 14px; background: var(--panel-fuerte); border: 1px solid var(--borde); pointer-events: none; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+body.orientacion-distinta .girar { display: flex; }
+.girar p { margin: 0; color: var(--texto); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.girar-ico { flex: none; width: 18px; height: 30px; border: 2.5px solid var(--texto); border-radius: 5px; }
+.girar.a-horizontal .girar-ico { animation: a-horizontal 2s ease-in-out infinite; }
+.girar.a-vertical .girar-ico { animation: a-vertical 2s ease-in-out infinite; }
+@keyframes a-horizontal { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@keyframes a-vertical { 0%, 20% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0); } }
+
+/* ------------------------------------------------- zurdos: controles en espejo */
+body.zurdo .apuntar, body.zurdo .btn-ayuda { left: auto; right: calc(22px + var(--sa-r)); }
+body.zurdo .hud-br { right: auto; left: calc(22px + var(--sa-l)); }
+body.zurdo .recargar { right: auto; left: 8%; }
+body.zurdo .municion { right: auto; left: calc(100% + 14px); text-align: left; }
+
+/* ------------------------------------------------- VERTICAL (por defecto)
+   Celular de pie como un arma real: la mano que dispara lo sostiene desde abajo y su
+   pulgar cae sobre DISPARAR (abajo a la derecha; a la izquierda para zurdos). Arriba,
+   compactos: vida y puntos, oleada, armas y la lista del equipo. */
+@media (orientation: portrait) {
+  .hud-tl { top: calc(8px + var(--sa-t)); left: calc(10px + var(--sa-l)); gap: 4px 8px; }
+  .vida { gap: 6px; }
+  .vida-barra { width: clamp(80px, 26vw, 150px); height: 10px; }
+  #vidaTexto { font-size: 14px; }
+  .puntos { font-size: 17px; }
+  .puntos b { font-size: 14px; }
+
+  /* Debajo de vida, puntos y corazones (llegan hasta ≈ 104 px): antes, a 78 px, las armas tapaban las vidas y las heridas. */
+  .hud-tc { top: calc(106px + var(--sa-t)); left: calc(10px + var(--sa-l)); transform: none; gap: 4px; }
+  .arma { width: min(64px, calc(14.5vw - 3px)); height: 46px; padding: 3px 3px 2px; border-radius: 10px; }
+  .arma svg { height: 18px; }
+  .arma small { font-size: 10px; }
+
+  .hud-tr { top: calc(8px + var(--sa-t)); right: calc(10px + var(--sa-r)); width: 34vw; max-width: 190px; gap: 6px; align-items: stretch; }
+  .oleada { padding: 5px 10px; }
+  .oleada span { font-size: 15px; }
+  .oleada small { font-size: 11px; }
+  .companero { min-width: 0; padding: 5px 8px; }
+  .comp-fila { font-size: 12px; }
+  .vida-barra.peque { width: 100%; height: 6px; }
+  .equipo { text-align: right; }
+  #hud .hud-tr .md-tarjeta { min-width: 0; max-width: none; width: 100%; }
+
+  .aviso { top: calc(158px + var(--sa-t)); max-width: 92vw; font-size: 13px; }
+  .banner { top: 24%; }
+  .banner b { font-size: clamp(30px, 10vw, 54px); }
+  .alerta { top: 30%; max-width: 90vw; text-align: center; }
+
+  .apuntar { left: calc(16px + var(--sa-l)); bottom: calc(28px + var(--sa-b)); width: clamp(78px, 22vw, 112px); height: clamp(78px, 22vw, 112px); min-width: 0; min-height: 0; }
+  .btn-ayuda { left: calc(16px + var(--sa-l)); bottom: calc(28px + var(--sa-b) + clamp(78px, 22vw, 112px) + 12px); }
+  .hud-br { right: calc(16px + var(--sa-r)); bottom: calc(28px + var(--sa-b)); width: clamp(108px, 31vw, 150px); height: clamp(108px, 31vw, 150px); min-width: 0; min-height: 0; }
+  .recargar { right: calc(100% - 6px); bottom: 74%; width: clamp(56px, 16vw, 70px); height: clamp(56px, 16vw, 70px); }
+  .municion { right: 0; bottom: calc(100% + 12px); }
+  .municion b { font-size: 34px; }
+  body.zurdo .apuntar, body.zurdo .btn-ayuda { left: auto; right: calc(16px + var(--sa-r)); }
+  body.zurdo .hud-br { right: auto; left: calc(16px + var(--sa-l)); }
+  body.zurdo .recargar { right: auto; left: calc(100% - 6px); }
+  body.zurdo .municion { right: auto; left: 0; text-align: left; }
+
+  .titulo { padding-left: calc(7vw + var(--sa-l)); padding-right: calc(7vw + var(--sa-r)); background: linear-gradient(180deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.3) 45%, rgba(0,0,0,.72) 100%); }
+  .titulo-marca { margin-top: 12vh; }
+  .titulo h1 { font-size: clamp(44px, 15vw, 96px); }
+  .titulo-acciones { width: 100%; max-width: 380px; margin-bottom: 6vh; }
+  .ajustes { width: min(340px, calc(100vw - 32px)); }
+  .tarjeta { width: min(440px, 94vw); max-height: 90vh; }
+  .stats b { font-size: 22px; }
+}
+
+/* ------------------------------------------------- C1: horizontal angosto (≈ 800-1100 px)
+   La barra de armas centrada tapaba el número de vida: barra de vida y armas más compactas. */
+@media (orientation: landscape) and (max-width: 1100px) {
+  .vida-barra { width: clamp(84px, 13vw, 160px); }
+  .arma { width: clamp(52px, 6.6vw, 80px); }
+  .hud-tc { gap: 4px; }
+}
+
+/* ------------------------------------------------- C2: título que cabe o se desliza (360 x 640)
+   El título crece con los modos y escenarios: si no cabe, se desliza en vez de cortar los botones. */
+.pantalla.titulo { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+.pantalla.titulo > * { flex-shrink: 0; }
+.pantalla.titulo button, .pantalla.titulo .btn, .pantalla.titulo a { touch-action: pan-y; }
+@media (orientation: portrait) and (max-height: 720px) {
+  .titulo-marca { margin-top: 5vh; }
+  .titulo h1 { font-size: clamp(36px, 12vw, 64px); }
+  .titulo h1::after { margin-top: 8px; height: 5px; }
+  .lema { margin-top: 8px; font-size: 14px; }
+  .titulo-acciones { gap: 7px; margin-bottom: 3vh; margin-top: 12px; }
+  #pTitulo .esc-lista { gap: 6px; }
+  #pTitulo .esc-op { min-height: 0; padding: 6px 9px; }
+  #pTitulo .esc-op small { display: none; }
+  #pTitulo .esc-op b { font-size: 13px; }
+  #pTitulo .ms-modo { padding: 9px; gap: 6px; }
+  #pTitulo .ms-txt b { font-size: 17px; }
+  #pTitulo .ms-txt small { font-size: 12px; }
+  #pTitulo .ms-bts .btn { min-height: 42px; padding: 9px 12px; }
+}
+
+/* ------------------------------------------------- presentación / descarga del invitado (invitado.js) */
+.presenta { background: radial-gradient(ellipse at top, rgba(40,8,10,.85), rgba(4,5,6,.94) 70%); overflow-y: auto; touch-action: pan-y; align-items: flex-start; }
+.presenta .btn, .presenta a { touch-action: pan-y; }
+.presenta-caja { width: min(560px, 100%); margin: auto; display: flex; flex-direction: column; align-items: stretch; gap: 12px; text-align: center; padding: 12px 0; }
+.presenta h1 { margin: 0; font-size: clamp(40px, 13vw, 84px); line-height: .95; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+.presenta h1::after { content: ""; display: block; width: 1.4em; height: 6px; margin: 12px auto 0; background: var(--primario); border-radius: 3px; }
+.presenta .lema { margin: 4px auto 0; }
+.pres-mensaje { margin: 4px 0; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.pres-aviso { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,59,48,.14); border: 1px solid rgba(255,59,48,.5); color: #ffb3ab; font-size: 14px; }
+.pres-fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pres-foto { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.pres-foto canvas { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--borde); background: #0d1012; }
+.pres-foto figcaption { font-size: 12.5px; color: var(--suave); line-height: 1.25; }
+@media (max-width: 420px) { .pres-fotos { grid-template-columns: 1fr 1fr; } .pres-foto:last-child { grid-column: span 2; } }
+.btn-play.pronto, .btn.pronto { background: rgba(255,255,255,.08); color: var(--suave); box-shadow: none; border: 1px dashed rgba(255,255,255,.3); cursor: default; }
+
+/* ------------------------------------------------- pausa: confirmación de salida, cámara, ajustes extra */
+.confirma { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,59,48,.55); background: rgba(60,8,8,.45); }
+.confirma p { color: var(--texto) !important; font-weight: 700; }
+.btn.peligro { background: #d32f24; border-color: transparent; color: #fff; }
+.ajustes-extra { flex-wrap: wrap; justify-content: flex-start; }
+.ajustes-extra .btn { padding: 7px 12px; font-size: 14px; }
+
+/* ------------------------------------------------- B1: reconectando con el anfitrión */
+.reconectando { position: fixed; z-index: 26; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 16px; background: var(--panel-fuerte); border: 1px solid var(--borde); box-shadow: 0 10px 40px rgba(0,0,0,.55); }
+.reconectando p { margin: 0; font-weight: 800; }
+.reconectando.llena { inset: 0; transform: none; flex-direction: column; justify-content: center; border: 0; border-radius: 0; background: rgba(8,10,12,.94); }
+.reconectando.llena .btn { margin-top: 10px; }
+
+/* ------------------------------------------------- A3: aviso sin cámara con "Activar cámara" */
+.crec-cam-aviso { position: fixed; z-index: 24; left: 50%; bottom: calc(14px + var(--sa-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(560px, 94vw); padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--panel-fuerte); border: 1px solid var(--borde); font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+.crec-cam-aviso .btn { padding: 8px 12px; font-size: 14px; flex: none; }
+
+/* Luz de la cámara (luz.js): con poca luz se quita el tinte y se aclara la viñeta; aviso con linterna. */
+body.poca-luz #tinte { display: none; }
+body.poca-luz #vineta { opacity: .3; }
+body.camara-virtual #cam { visibility: hidden; }
+.poca-luz-aviso { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); top: calc(64px + var(--sa-t, 0px)); display: flex; align-items: center; gap: 10px; max-width: min(92vw, 460px); padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(10, 14, 16, .82); color: #fff; font: 600 14px/1.3 system-ui, sans-serif; pointer-events: auto; }
+.poca-luz-aviso[hidden] { display: none; }
+.poca-luz-aviso .btn { min-height: 40px; white-space: nowrap; }
+.poca-luz-aviso .btn[hidden] { display: none; }
+.poca-luz-aviso .cerrar { background: none; border: 0; color: rgba(255,255,255,.75); font-size: 22px; width: 40px; height: 40px; }
+/* Contador de cuadros (Ajustes > Mostrar FPS) */
+#fps { position: fixed; z-index: 60; left: calc(6px + var(--sa-l, 0px)); bottom: calc(6px + var(--sa-b, 0px)); padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.6); color: #9f9; font: 600 11px/1.3 ui-monospace, monospace; pointer-events: none; }
+#fps[hidden] { display: none; }
+/* ES | EN en la pantalla de título */
+.idioma-rapido { position: absolute; top: calc(10px + var(--sa-t, 0px)); right: calc(10px + var(--sa-r, 0px)); display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(0,0,0,.45); color: rgba(255,255,255,.55); font: 700 13px/1 system-ui, sans-serif; z-index: 5; }
+.idioma-rapido button { min-width: 40px; min-height: 36px; border: 0; border-radius: 999px; background: none; color: rgba(255,255,255,.75); font: inherit; letter-spacing: .04em; }
+.idioma-rapido button[aria-pressed="true"] { background: rgba(255,255,255,.92); color: #111; }
+/* En el título, ES | EN va a la izquierda del botón Ajustes (los dos arriba a la derecha: antes lo tapaba y no se podía abrir). */
+.pantalla.titulo .idioma-rapido { right: calc(124px + var(--sa-r, 0px)); }
+.idioma-rapido button { min-height: 40px; }
+@media (orientation: portrait) and (max-height: 720px) { .titulo-marca { margin-top: max(5vh, 44px); } }
+
+/* Deslizar empezando sobre un botón: dentro de un cuadro los botones no frenan el gesto. */
+.tarjeta button, .tarjeta .btn, .pol-panel button, .aviso-luces button { touch-action: pan-y; }
+.pol-panel, .aviso-luces > div { touch-action: pan-y; overscroll-behavior: contain; }
+.tarjeta { overscroll-behavior: contain; }
+
+/* Durante la partida los avisos van bajo la barra de armas, no encima de DISPARAR y APUNTAR
+   ("Activar cámara" quedaba 9 s sobre los dos botones y se llevaba los toques). */
+body.jugando .crec-cam-aviso { bottom: auto; top: calc(112px + var(--sa-t)); }
+body.jugando .aviso.global { bottom: auto; top: calc(72px + var(--sa-t)); }
+@media (orientation: portrait) {
+  body.jugando .crec-cam-aviso { top: calc(196px + var(--sa-t)); }
+  body.jugando .aviso.global { top: calc(158px + var(--sa-t)); }
+  .poca-luz-aviso { top: calc(158px + var(--sa-t, 0px)); }
+}
+
+/* Horizontal bajito (celulares de lado): vida, corazones, ¡Ayuda! y curas sin pisarse. */
+@media (max-height: 420px) {
+  .estado-j { margin-left: 8px; }
+  .btn-ayuda { left: calc(84px + var(--sa-l)); }
+  body.zurdo .btn-ayuda { left: auto; right: calc(84px + var(--sa-r)); }
+  .tutorial canvas { width: auto; height: 104px; margin: 0 auto; } /* con el dibujo grande, "Siguiente" quedaba fuera */
+}
+@media (max-height: 340px) {
+  .recargar { width: 54px; height: 54px; bottom: calc(100% + 6px); }
+  .granada, .bengala { bottom: calc(100% + 8px); }
+}
+@media (orientation: landscape) and (max-width: 600px) { .hud-tc { left: calc(50% + 30px); } }
+
+/* Escribir el nombre: el cuadro sube para que "Entrar" no quede debajo del teclado, y si el teclado achica la
+   ventana (más ancha que alta) no sale "Gira el celular". */
+.pantalla:has(#inNombre:focus) { align-items: flex-start; }
+body:has(#inNombre:focus) .girar { display: none; }
+.pantalla h2:focus { outline: none; }
+
+/* "Quitar animaciones" encendido en el celular. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* ------------------------------------------------- 24 dic: título de pie en una línea
+   «ENCIERRO Z» se partía en dos («ENCIERRO» / «Z») en celulares de 360-420 px y empujaba Guerra y Zombis hacia abajo. */
+@media (orientation: portrait) {
+  .titulo h1 { white-space: nowrap; font-size: min(11vw, 96px); letter-spacing: .02em; }
+  .titulo-marca { margin-top: max(7vh, 60px); }
+  .titulo-acciones { margin-top: 14px; }
+}
+/* «Juegas sin cámara»: con left:50% se encogía a media pantalla y salía una palabra por línea encima de la guía. */
+.crec-cam-aviso { width: max-content; }
+@media (orientation: portrait) { body.jugando .crec-cam-aviso { top: calc(318px + var(--sa-t)); } }
+/* «¿Tienes 18 años o más?»: encima de todo, también de la sala o el reto que abre un enlace */
+.aviso-luces.edad-capa { z-index: 200; background: rgba(4,6,8,.96); }
+
+/* Aviso «Gira el celular» en el menú de lado: abajo a la derecha, donde no tapa las tarjetas de Guerra y Zombis
+   (en el centro quedaba encima del texto de Guerra). En partida sigue en el centro. */
+@media (orientation: landscape) {
+  body.en-titulo .girar {
+    left: auto; top: auto; transform: none;
+    right: max(16px, env(safe-area-inset-right)); bottom: max(34px, calc(env(safe-area-inset-bottom) + 24px));
+    max-width: max(180px, calc(100vw - 430px)); padding: 8px 12px;
+  }
+  body.en-titulo .girar p { white-space: normal; font-size: 14px; line-height: 1.25; }
+}
+
+/* La tarjeta de la cámara sale encima del tutorial la primera vez: el tutorial queda listo debajo, pero oculto,
+   para que sus botones no asomen detrás de la tarjeta. */
+body.perm-abierta #pTutorial { visibility: hidden; }
+/* Ajustes del menú: fondo sólido y encima del resto, para que no se lean las tarjetas ni la versión a través. */
+.ajustes { z-index: 3; }
+.ajustes[open] .ajustes-cuerpo { background: #0c0e11; box-shadow: 0 12px 36px rgba(0,0,0,.55); }
+
+/* Versión y estado del 3D al final de Ajustes (para leerlo o fotografiarlo si algo se ve raro) */
+.ajustes-info { margin: 8px 0 4px; font-size: 12px; line-height: 1.4; color: var(--suave); text-align: left; user-select: text; -webkit-user-select: text; }
+</style><style>
+.esc-lista{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin:0 0 4px}
+.esc-op{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,14,.55);color:#fff;font:inherit;cursor:pointer;min-height:56px}
+.esc-op b{font-size:15px;display:flex;align-items:center;gap:7px}
+.esc-op b i{width:9px;height:9px;border-radius:50%;flex:none}
+.esc-op small{font-size:12px;line-height:1.25;opacity:.72}
+.esc-op.sel{border-color:var(--primario,#c8102e);background:rgba(200,16,46,.22);box-shadow:0 0 0 1px var(--primario,#c8102e) inset}
+.opcion .esc-val{font-weight:700;color:#ffcf4a;margin-left:6px}
+.opcion .btn.peque{padding:7px 12px;font-size:14px;flex:none}
+.opcion.columna{flex-wrap:wrap}
+body.sin-video #cam,body.sin-video #tinte{display:none}
+@media (max-height:520px){.esc-lista{gap:6px}.esc-op small{display:none}.esc-op{min-height:0;padding:6px 9px}.esc-op b{font-size:13px}}</style><style>
+.tnd-capa{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(4,5,6,.93);padding:calc(12px + var(--sa-t,0px)) calc(12px + var(--sa-r,0px)) calc(12px + var(--sa-b,0px)) calc(12px + var(--sa-l,0px));touch-action:pan-y}
+.tnd-capa[hidden]{display:none}
+.tnd-capa .tarjeta{width:min(560px,96vw);max-height:94vh;text-align:left;gap:12px}
+.tnd-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tnd-cab h2{margin:0}
+.tnd-x{min-width:44px;min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font-size:20px;cursor:pointer}
+.tnd-aviso{margin:0;padding:9px 12px;border-radius:12px;background:rgba(255,207,74,.13);border:1px solid rgba(255,207,74,.4);color:#ffe7a3;font-size:14px;line-height:1.35}
+.tnd-estado{margin:0;font-weight:700;color:#fff}
+.tnd-activos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px;color:#9fe0b0}
+.tnd-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:620px){.tnd-lista{grid-template-columns:1fr 1fr}}
+.tnd-item{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,14,.55)}
+.tnd-item.enfoque{border-color:var(--primario,#c8102e);box-shadow:0 0 0 1px var(--primario,#c8102e) inset}
+.tnd-fila{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.tnd-fila b{font-size:16px}
+.tnd-precio{font-size:18px;font-weight:900;white-space:nowrap}
+.tnd-item p{margin:0;font-size:14px;line-height:1.35;color:var(--suave,#c9cdd0)}
+.tnd-item small{font-size:12.5px;opacity:.8}
+.tnd-ref{font-style:italic}
+.tnd-item .btn{min-height:44px;margin-top:auto}
+.tnd-uno{grid-template-columns:1fr!important}
+.tnd-pase{position:relative;padding-left:92px;border-color:rgba(255,181,46,.6);background:linear-gradient(100deg,rgba(255,181,46,.16),rgba(10,12,14,.55) 60%)}
+.tnd-pase .tnd-ico{position:absolute;left:14px;top:14px;width:62px;height:62px}
+.tnd-ico{width:56px;height:56px;fill:none;stroke:#ffb52e;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.tnd-vista{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#0b0e0f}
+.tnd-sec{margin:10px 0 0;font-size:19px;font-weight:900}
+.tnd-secx{margin:-6px 0 0!important;font-size:14px;color:var(--suave,#c9cdd0)}
+.tnd-legal{font-size:12.5px!important;opacity:.85}
+.tnd-dev summary{min-height:44px;display:flex;align-items:center;font-size:14.5px;font-weight:700;color:#ffcf4a;cursor:pointer}
+.tnd-dev ul{margin:0;padding-left:18px;display:grid;gap:7px;font-size:14px;line-height:1.4;color:var(--suave,#c9cdd0)}
+.tnd-msg{position:sticky;top:0;z-index:1;margin:0;padding:9px 12px;border-radius:12px;font-size:14.5px;line-height:1.35;font-weight:700;color:#d6f5de;background:#17341f;border:1px solid #2f6b40}
+.tnd-msg:empty{display:none}
+.tnd-acciones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.tnd-dlg{position:fixed;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px}
+.tnd-dlg .tarjeta{width:min(420px,94vw);text-align:center}
+.tnd-titulo-linea{margin:4px 0 0;font-size:13.5px;line-height:1.35;color:#ffe7a3;text-align:center}
+.tnd-fin ul{margin:0;padding-left:20px;text-align:left;color:var(--suave,#c9cdd0);line-height:1.5}
+.tnd-fin .tarjeta{text-align:left}</style><style>
+.ms-lista{display:grid;gap:10px;width:100%;max-width:440px}
+.ms-modo{display:grid;grid-template-columns:1fr;gap:10px;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,14,.62);text-align:left;min-width:0}
+.ms-modo.ult{border-color:var(--primario,#c8102e);box-shadow:0 0 0 1px var(--primario,#c8102e) inset}
+.ms-txt{display:grid;gap:3px;min-width:0}
+.ms-txt b{font:900 24px/1.05 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase}
+.ms-txt small{font-size:14px;line-height:1.3;opacity:.82}
+.ms-lock{font-style:normal;font-size:12px;color:#ffcf4a}
+.ms-bts .btn{flex-direction:column;gap:2px}
+.ms-lock-b{font-weight:600}
+.ms-bts{display:flex;flex-wrap:wrap;gap:8px}
+.ms-bts .btn{flex:1 1 40%;min-height:52px;margin:0;font-size:16px;white-space:nowrap;padding-left:8px;padding-right:8px}
+.ms-modo[data-modo="guerra"] .ms-bts .btn[data-con="reto"]{flex-basis:100%;min-height:44px;font-size:15px}
+/* Polígono y lo que tenga un solo botón: una fila baja, para que Guerra y Zombis queden a la vista */
+.ms-modo.ms-mini{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px}
+.ms-mini .ms-txt b{font-size:17px;text-transform:none;letter-spacing:.01em}
+.ms-mini .ms-txt small{font-size:13px}
+.ms-mini .ms-bts .btn{min-height:44px;flex:none;padding:0 18px;font-size:15px}
+.ms-esc{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:pan-y}
+.ms-esc span{font-size:13px;opacity:.75}
+.ms-esc b{flex:1;display:flex;align-items:center;gap:7px;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-esc b i{width:9px;height:9px;border-radius:50%;flex:none}
+.ms-esc em{font-style:normal;font-size:13px;font-weight:700;color:#ffcf4a}
+.ms-esc[aria-expanded="true"] em{opacity:.6}
+.ms-escaja:empty{display:none}
+.ms-escaja .esc-lista{margin:8px 0 0}
+@media (orientation:landscape) and (max-height:500px){.ms-lista{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-width:none}.ms-modo{padding:8px}.ms-txt b{font-size:18px}.ms-bts .btn{min-height:44px;font-size:15px}}
+</style><style>
+.crec-capa{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,5,6,.78);touch-action:none}
+.crec-perm{gap:12px}
+.crec-perm .crec-nota{font-size:13px;opacity:.85}
+.crec-perm-ico{width:64px;height:64px;margin:0 auto 2px;border-radius:18px;border:2px solid var(--primario,#c8102e);position:relative}
+.crec-perm-ico::before{content:"";position:absolute;left:14px;top:20px;width:36px;height:24px;border-radius:6px;background:var(--primario,#c8102e)}
+.crec-perm-ico::after{content:"";position:absolute;left:25px;top:25px;width:14px;height:14px;border-radius:50%;background:#0b0b0d;box-shadow:0 0 0 3px #fff inset}
+.crec-perm-ico.movimiento::before{left:22px;top:12px;width:20px;height:40px}
+.crec-perm-ico.movimiento::after{display:none}
+.crec-perm-ico.NotAllowedError,.crec-perm-ico.PermissionDeniedError,.crec-perm-ico.SecurityError{border-color:#ffcf4a}
+.crec-fin{display:flex;flex-direction:column;gap:8px;text-align:left}
+.crec-premio{padding:9px 12px;border-radius:12px;background:rgba(70,196,106,.16);border:1px solid rgba(70,196,106,.5);color:var(--texto);font-weight:700;font-size:14px;line-height:1.35}
+.crec-reto{padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.06)}
+.crec-reto small{display:block;color:var(--suave);font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.crec-reto b{display:block;font-size:15px;margin:2px 0 6px}
+.crec-barra{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.crec-barra i{display:block;height:100%;background:var(--primario,#c8102e);border-radius:4px}
+.crec-reto.hecho .crec-barra i{background:var(--ok,#46c46a)}
+.crec-reto .crec-linea{display:flex;justify-content:space-between;font-size:13px;color:var(--suave);margin-top:4px;font-variant-numeric:tabular-nums}
+.crec-tabla{width:100%;border-collapse:collapse;font-size:14px}
+.crec-tabla th{font-size:11px;color:var(--suave);font-weight:800;text-transform:uppercase;letter-spacing:.06em;text-align:right;padding:3px 4px}
+.crec-tabla th:first-child,.crec-tabla td:first-child{text-align:left}
+.crec-tabla td{padding:4px;text-align:right;font-variant-numeric:tabular-nums;border-top:1px solid rgba(255,255,255,.08)}
+.crec-tabla tr.yo td{color:#ffcf4a;font-weight:800}
+.crec-titulo-sec{margin:2px 0 0 !important;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.crec-compartir{display:flex;flex-direction:column;gap:6px}
+.crec-foto{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--suave)}
+.crec-foto input{width:20px;height:20px;accent-color:var(--primario,#c8102e)}
+.crec-aviso-foto{font-size:13px !important;color:#ffcf4a !important}
+.crec-reto-chip{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;padding:8px 11px;border-radius:12px;border:1px dashed rgba(255,207,74,.55);background:rgba(10,12,14,.55);color:var(--texto);font:inherit;cursor:pointer}
+.crec-reto-chip small{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ffcf4a}
+.crec-reto-chip span{font-size:14px;line-height:1.3}
+#pFin .btn.whatsapp{order:0}
+@media (max-height:560px){.crec-fin{gap:6px}.crec-reto{padding:6px 10px}.crec-reto-chip span{font-size:13px}}</style><style>
+.carr-ins{display:block;flex:none}
+.carr-junto{display:inline-flex;gap:2px;vertical-align:middle;margin-right:5px}
+.md-lista li b .carr-junto{margin-right:6px}
+.crec-reto-chip.carr-chip{flex-direction:row;align-items:center;gap:10px;min-height:52px;border-style:solid;border-color:rgba(255,181,46,.4)}
+.carr-chip>span{flex:1;min-width:0;display:grid}
+.carr-chip b{font-size:16px;line-height:1.2}
+.carr-chip small{font-size:13px!important;letter-spacing:0!important;text-transform:none!important;font-weight:600!important;color:var(--suave)!important}
+.carr-chip em{font-style:normal;font-size:13px;font-weight:700;color:#ffcf4a}
+.carr-fin{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);text-align:left}
+.carr-fin.subio{background:rgba(255,181,46,.14);box-shadow:0 0 0 1px rgba(255,181,46,.5) inset}
+.carr-fin>div{flex:1;min-width:0;display:grid;gap:5px}
+.carr-fin b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:16px;line-height:1.2}
+.carr-fin b i{font-style:normal;color:#ffcf4a;font-variant-numeric:tabular-nums;white-space:nowrap}
+.carr-fin small,.carr-mision{color:var(--suave);font-size:13px;line-height:1.35}
+.crec-barra.carr-oro i{background:#ffb52e}
+.carr-mision{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.06);text-align:left;font-size:14px}
+.carr-mision span{color:var(--texto)}
+.carr-mision b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.carr-mision .crec-barra{grid-column:1/3;height:6px}
+.carr-mision.ok b{color:#6fdc8f}
+.carr-descanso{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:rgba(90,170,220,.14);border:1px solid rgba(120,190,235,.4);text-align:left}
+.carr-descanso p{margin:0;font-size:14px}
+.carr .tarjeta{gap:9px;padding:18px 16px;background:#0f1215}
+.carr h3{margin:8px 0 0;font-size:16px;font-weight:800}
+.carr p{font-size:14px}
+.carr .carr-nota{font-size:13px}
+.carr-link{padding:8px 4px;margin:-8px 0;border:0;background:none;color:#ffcf4a;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.carr-evento,.carr-sello{display:grid;gap:7px;padding:11px 12px;border-radius:12px;background:rgba(200,16,46,.16);border:1px solid rgba(255,80,90,.45);text-align:left}
+.carr-sello{background:rgba(255,255,255,.06);border-color:transparent}
+.carr-evento p{margin:0}.carr-evento small,.carr-sello small{font-size:13px;color:var(--suave)}
+.carr .tnd-acciones .btn{flex:1;min-height:44px;white-space:normal}
+.carr-avisos{flex:none;display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.carr-avisos span{flex:1;min-width:0;display:grid;gap:3px}
+.carr-avisos b{font-size:15px;line-height:1.25}.carr-avisos small{font-size:13px;line-height:1.35;color:var(--suave)}
+.carr-avisos i{flex:none;width:46px;height:28px;border-radius:14px;background:#5b636b;position:relative;transition:background .15s}
+.carr-avisos i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.carr-avisos[aria-checked="true"] i{background:#2e9e55}.carr-avisos[aria-checked="true"] i::after{transform:translateX(18px)}
+.ms-esc.carr-finde{border-color:rgba(255,80,90,.6);background:rgba(200,16,46,.2)}
+.ms-esc.carr-finde span{flex:1;min-width:0;display:grid;opacity:1}
+.ms-esc.carr-finde b{white-space:normal}.ms-esc.carr-finde small{font-size:13px;opacity:.85}
+.carr details{margin:-5px 0}.carr details .carr-mision{margin-top:8px}
+.carr summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#ffcf4a;cursor:pointer}
+.carr summary::after{content:"";width:8px;height:8px;margin:-4px 0 0 9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.carr details[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+.carr-camino{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.carr-camino div{display:grid;justify-items:center;gap:3px;padding:8px 4px;border-radius:12px;background:rgba(255,255,255,.04);text-align:center}
+.carr-camino b{font-size:14px}.carr-camino small{font-size:12.5px;color:var(--suave)}
+.carr-camino .ya small{color:#6fdc8f}
+.carr-vitrina{display:flex;flex-wrap:wrap;gap:8px}
+.carr-vitrina button{display:grid;justify-items:center;gap:3px;min-width:72px;padding:8px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:inherit;font:inherit;cursor:pointer}
+.carr-vitrina button[aria-pressed="true"]{border-color:#ffb52e;background:rgba(255,181,46,.14)}
+.carr-vitrina small{font-size:12.5px}</style><style>
+.md-tarjeta{background:var(--panel,rgba(10,12,14,.62));border:1px solid var(--borde,rgba(255,255,255,.14));border-radius:12px;padding:6px 8px;display:grid;gap:3px;min-width:170px;max-width:min(46vw,240px);font:12px/1.25 system-ui,sans-serif;color:#fff;pointer-events:none}
+.md-tarjeta .md-tit{font-weight:700;font-size:12px;opacity:.85;display:flex;justify-content:space-between;gap:8px}
+.md-fila{display:grid;grid-template-columns:8px 1fr auto;align-items:center;gap:6px}
+.md-fila b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.md-fila.yo b{color:#ffcf4a}
+.md-fila small{opacity:.8;font-variant-numeric:tabular-nums}
+.md-fila .md-p{width:8px;height:8px;border-radius:50%;background:#35c46a}
+.md-fila.caido .md-p,.md-fila.muerto .md-p{background:#e23b2e}
+.md-fila.off{opacity:.45}.md-fila.off .md-p{background:#777}
+.md-fila.lento .md-p{background:#f0b429}
+.md-fila .md-v{grid-column:2/4;height:3px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
+.md-fila .md-v i{display:block;height:100%;background:#35c46a;transform-origin:left}
+.md-fila.caido .md-v i,.md-fila.muerto .md-v i{background:#e23b2e}
+.md-panel{display:grid;gap:8px;margin:6px 0;text-align:left}
+.md-modos{display:grid;grid-template-columns:1fr;gap:6px}
+.md-modo{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.md-modo input{grid-row:1/3}
+.md-modo b{font-size:15px}.md-modo small{opacity:.75;font-size:12px}
+.md-modo.sel{border-color:var(--primario,#e23b2e);background:rgba(226,59,46,.14)}
+.md-op{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.md-op select{font:inherit;padding:4px 6px;border-radius:8px}
+.md-lista{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:40vh;overflow:auto}
+.md-lista li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.05);font-size:14px}
+.md-lista li .md-eq{width:10px;height:10px;border-radius:50%}
+.md-lista li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.md-lista li small{opacity:.8}
+.md-lista li.ok small{color:#35c46a;opacity:1}
+.md-cuenta{font-size:13px;opacity:.8}
+.md-tabla{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.md-tabla th,.md-tabla td{padding:4px 6px;text-align:right}
+.md-tabla th:first-child,.md-tabla td:first-child{text-align:left}
+.md-tabla tr.yo td{color:#ffcf4a;font-weight:700}
+.md-lado{position:fixed;bottom:calc(150px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);display:flex;gap:56px;z-index:4;pointer-events:none}
+.md-lado button{pointer-events:auto;width:54px;height:54px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 22px system-ui;touch-action:none;user-select:none;-webkit-user-select:none}
+.md-lado button:active,.md-lado button.on{background:rgba(255,255,255,.22)}
+.md-lado[hidden]{display:none}
+body:not(.jugando) .md-lado{display:none}
+.md-reloj{font-variant-numeric:tabular-nums}
+</style><style>
+.md-pills{display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.md-pill{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);font-size:13px;cursor:pointer}
+.md-pill input{position:absolute;opacity:0;pointer-events:none}
+.md-pill.sel{border-color:var(--primario,#e23b2e);background:rgba(226,59,46,.18);font-weight:700}
+.md-qr{display:grid;justify-items:center;gap:4px;margin:6px 0}
+.md-qr canvas{width:180px;height:180px;image-rendering:pixelated;border-radius:8px;background:#fff}
+.md-qr[hidden]{display:none}
+.md-pen select{max-width:60%}
+.md-estilo{width:100%;min-height:48px;padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.md-estilo b{display:block;font-size:14px}.md-estilo span{font-size:13px}.md-estilo em{font-style:normal;font-weight:700;color:#ffb52e}
+/* En un celular de pie (unos 360-420 px) todo cabe en el ancho: la penitencia más larga ya no ensancha el formulario
+   ni deja Duración, Área y Máximo sin su lista a la vista. */
+#mdOpciones,#mdSala{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+#mdOpciones .md-op,#mdSala .md-op{min-width:0}
+#mdOpciones .md-op>span:first-child,#mdSala .md-op>span:first-child{flex:1 1 auto;min-width:0}
+#mdOpciones .md-op select,#mdSala .md-op select{flex:0 0 54%;width:54%;min-width:0;max-width:54%;text-overflow:ellipsis;background:#1c2125;color:#f3f5f6;border:1px solid rgba(255,255,255,.22);min-height:38px}
+#mdOpciones .md-modo,#mdSala .md-modo{min-width:0}
+#mdOpciones .md-modo small,#mdSala .md-modo small{overflow-wrap:anywhere}
+#mdOpciones .md-pills,#mdSala .md-pills{flex:0 1 auto;min-width:0}
+#mdOpciones .md-pill,#mdSala .md-pill{min-height:34px}
+</style><style>*{animation-play-state:paused!important}</style></head><body class="vertical jugando">
+
+<img src="data:image/jpeg;base64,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" style="position:fixed;inset:0;width:100%;height:100%;z-index:0">
+<div id="tinte" aria-hidden="true"></div>
+<div id="vineta" aria-hidden="true"></div>
+<div id="dolor" aria-hidden="true" style="opacity:0;"></div>
+<div id="toque" aria-hidden="true"></div>
+
+
+<div id="hud">
+  <div class="hud-tl">
+    <button id="btnPausa" aria-label="Pausar" data-i18n-aria="hud.pausar" class="btn-icono"><span class="pausa-ico"></span></button>
+    <div role="group" aria-label="Vida" data-i18n-aria="hud.vida" class="vida">
+      <div class="vida-barra"><i id="vidaRelleno" style="transform:scaleX(1);"></i></div>
+      <span id="vidaTexto">100</span>
+    </div>
+    <div class="puntos"><span id="puntosTexto">0</span><b id="comboTexto"></b></div>
+    <div class="estado-j"><span id="vidasIco" role="img" aria-label="Vidas: 1 de 1" data-i18n-aria="hud.vidas" class="vidas-ico"><i></i></span><span id="heridasIco" role="status" aria-label="" class="heridas-ico"></span></div>
+  </div>
+  <ul id="killFeed" aria-live="polite" class="kill-feed"></ul>
+
+  <div id="barraArmas" role="toolbar" aria-label="Armas" data-i18n-aria="hud.armas" class="hud-tc"><button data-i="0" aria-label="Pistola, 12/∞" class="arma activa"><svg viewBox="0 0 40 20" aria-hidden="true"><path d="M6 6h26l2 2v4H20l-2 2v6h-6l1-6H6z"></path></svg><small>12/∞</small><i hidden="" class="candado"></i><b class="nv"></b><span class="xp" style="--xp:0;"><i></i></span></button><button data-i="1" aria-label="Escopeta, 6/18" class="arma"><svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 7h36v3H24v2h-8l-3 6H7l2-6H2z M26 12h10v2H26z"></path></svg><small>6/18</small><i hidden="" class="candado"></i><b class="nv"></b><span class="xp" style="--xp:0;"><i></i></span></button><button data-i="2" aria-label="Rifle, 30/90" class="arma"><svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 8h10V5h8v3h18v3H26l-2 2h-4v6h-5l1-6h-4l-3 3H5l2-3H2z"></path></svg><small>30/90</small><i hidden="" class="candado"></i><b class="nv"></b><span class="xp" style="--xp:0;"><i></i></span></button><button data-i="3" aria-label="Magnum, 6/12" class="arma"><svg viewBox="0 0 40 20" aria-hidden="true"><path d="M4 6h28v4H22a5 5 0 0 1-10 0h-2l-3 10H3l2-10H4z"></path></svg><small>6/12</small><i hidden="" class="candado"></i><b class="nv"></b><span class="xp" style="--xp:0;"><i></i></span></button></div>
+
+  <div class="hud-tr">
+    <div class="oleada"><span id="oleadaTexto">Bajas 0/15</span><small id="quedanTexto">Quedan 3:00</small></div>
+    <div id="companero" hidden="" class="companero">
+      <div class="comp-fila"><span id="compPunto" class="comp-punto"></span><b id="compNombre"></b><small id="compEstado"></small></div>
+      <div class="vida-barra peque"><i id="compVida"></i></div>
+      <small id="compBajas"></small>
+    </div>
+    <div id="equipoPuntos" hidden="" class="equipo"></div>
+  <div id="mdTarjeta" aria-live="off" class="md-tarjeta"><div class="md-tit"><span>Todos contra todos</span><span class="md-reloj">3:00</span></div><div class="md-fila ok yo"><span class="md-p" style="background:#f59e0b"></span><b>Ana</b><small>0/0</small><span class="md-v"><i style="transform:scaleX(1)"></i></span></div><div class="md-fila ok"><span class="md-p" style="background:#f59e0b"></span><b>Beto</b><small>0/0</small><span class="md-v"><i style="transform:scaleX(1)"></i></span></div></div></div>
+
+  <div id="aviso" role="status" aria-live="polite" class="aviso"></div>
+  <div id="banner" aria-live="polite" class="banner"><b id="bannerTitulo"></b><span id="bannerSub"></span></div>
+  <div id="alerta" role="alert" class="alerta"></div>
+  <div id="reaparicion" hidden="" class="reaparicion"><b id="reapTitulo"></b><span id="reapSub"></span><span id="reapVidas" class="vidas-ico"></span><button id="btnObservar" hidden="" data-i18n="vs.observarOtro" class="btn secundario">Ver a otro jugador</button></div>
+  <div id="caido" hidden="" class="caido"><b data-i18n="hud.caido">Caíste</b><span data-i18n="hud.caidoSub">Vuelves cuando tu equipo sume 5 bajas o libere la zona.</span></div>
+
+  <button id="btnApuntar" aria-label="Apuntar (mantén)" data-i18n-aria="hud.apuntarAria" class="btn-control apuntar"><span class="mira-ico"></span><small data-i18n="hud.apuntar">APUNTAR</small></button>
+  <button id="btnAyuda" hidden="" data-i18n="hud.ayuda" class="btn-ayuda">¡Ayuda!</button>
+  <div class="hud-cura">
+    <button id="btnVendar" aria-label="Vendar (mantén)" data-i18n-aria="equipo.vendarAria" class="btn-equipo cura"><span class="ico-venda"></span><b id="vendasN">2</b></button>
+    <button id="btnBotiquin" aria-label="Botiquín (mantén)" data-i18n-aria="equipo.botiquinAria" class="btn-equipo cura"><span class="ico-botiquin"></span><b id="botiquinesN">1</b></button>
+  </div>
+
+  <div class="hud-br">
+    <div aria-live="off" class="municion">
+      <span id="armaNombre">Pistola</span>
+      <div><b id="cargadorTexto">12</b><span id="reservaTexto">/ ∞</span></div>
+    </div>
+    <button id="btnRecargar" aria-label="Recargar" data-i18n-aria="hud.recargar" class="btn-control recargar"><span class="recarga-ico"></span></button>
+    <button id="btnGranada" aria-label="Granada (mantén y suelta para lanzar)" data-i18n-aria="equipo.granadaAria" class="btn-equipo granada"><span class="ico-granada"></span><b id="granadasN">2</b></button>
+    <button id="btnBengala" aria-label="Bengala" data-i18n-aria="equipo.bengalaAria" class="btn-equipo bengala"><span class="ico-bengala"></span><b id="bengalasN">1</b></button>
+    <button id="btnAumento" aria-label="Cambiar aumento de la mira" data-i18n-aria="mira.aumento" class="btn-control aumento">4×</button>
+    <button id="btnDisparar" aria-label="Disparar" data-i18n-aria="hud.dispararAria" class="btn-control disparar" style="--tot:12;--bal:1;"><span class="gatillo-ico"></span><small data-i18n="hud.disparar">DISPARAR</small></button>
+  </div>
+<button id="btnGolpe" type="button" hidden="" aria-label="Golpear al zombi que está encima" class="btn-golpe"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 14c0-2 3-2.4 3-.4V9.6c0-2.4 3.4-2.4 3.4 0V8.4c0-2.6 3.6-2.6 3.6 0v1.2c0-2.4 3.4-2.4 3.4 0v2c0-2 3.1-2 3.1.2V19c0 4.6-3 7-7.4 7h-2.2C9.2 26 7 22.6 7 19z" fill="#fff"></path><path d="M27 5l-3 3M29.5 11H26M22 2.5V6" stroke="#ffcf4a" stroke-width="2.2" stroke-linecap="round"></path></svg><small>GOLPE</small></button></div>
+
+
+<section id="pTitulo" hidden="" class="pantalla titulo">
+  <div class="titulo-marca">
+    <h1 id="tituloNombre">Encierro Z</h1>
+    <p id="tituloLema" class="lema">Guerra entre amigos o zombis en tu casa. Apunta moviendo el celular.</p>
+  </div>
+  <div class="titulo-acciones">
+    <div id="modosSel" role="group" aria-label="Elige cómo jugar" class="ms-lista"><div data-modo="guerra" class="ms-modo ult"><div class="ms-txt"><b>Guerra</b><small>Contra personas reales: aquí mismo o desde lejos.</small></div><div class="ms-bts"><button type="button" data-modo="guerra" data-con="cuarto" class="btn secundario">Mismo cuarto</button><button type="button" data-modo="guerra" data-con="remoto" class="btn primario">A distancia</button><button type="button" data-modo="guerra" data-con="reto" class="btn secundario">Dejar un reto</button></div></div><div data-modo="zombis" class="ms-modo"><div class="ms-txt"><b>Zombis</b><small>Aguanta las oleadas en tu casa, solo o en equipo.</small></div><div class="ms-bts"><button type="button" data-modo="zombis" data-con="solo" class="btn secundario">Solo</button><button type="button" data-modo="zombis" data-con="amigos" class="btn secundario">Con amigos</button></div><button type="button" data-escabre="" aria-expanded="false" aria-controls="escenarios" class="ms-esc"><span>Escenario</span><b><i style="background:#9fb4b8"></i>Noche de niebla</b><em>Cambiar</em></button><div class="ms-escaja"><div id="escenarios" role="radiogroup" aria-label="Escenario" data-i18n-aria="esc.titulo" hidden="" class="esc-lista"><button type="button" data-esc="casa" role="radio" aria-checked="false" class="esc-op"><b><i style="background:#7fc8ff"></i>Tu casa</b><small>Tu cuarto tal cual, con buena luz. El de siempre.</small></button><button type="button" data-esc="apagon" role="radio" aria-checked="false" class="esc-op"><b><i style="background:#ffcf4a"></i>Apagón</b><small>Solo tu linterna. Más lentos y difíciles de ver.</small></button><button type="button" data-esc="cuarentena" role="radio" aria-checked="false" class="esc-op"><b><i style="background:#ff3b30"></i>Cuarentena</b><small>Luces de emergencia y sirena. Más corredores.</small></button><button type="button" data-esc="hospital" role="radio" aria-checked="false" class="esc-op"><b><i style="background:#5fd38a"></i>Hospital tomado</b><small>Neblina verde, pacientes en bata y más brutos.</small></button><button type="button" data-esc="niebla" role="radio" aria-checked="true" class="esc-op sel"><b><i style="background:#9fb4b8"></i>Noche de niebla</b><small>Afuera, en la niebla. Sin cámara.</small></button></div></div></div><div data-modo="poligono" class="ms-modo ms-mini"><div class="ms-txt"><b>Polígono</b><small>Practica con todas las armas. Gratis siempre.</small></div><div class="ms-bts"><button type="button" data-modo="poligono" data-con="solo" class="btn secundario">Entrar</button></div></div></div>
+    <button id="btnSolo" data-i18n="titulo.solo" hidden="" class="btn primario grande">Jugar solo</button>
+    <button id="btnCoop" data-i18n="titulo.coop" hidden="" class="btn secundario grande">Jugar con alguien</button><button type="button" aria-label="Tu carrera: Recluta. Misiones del mes: 0 de 12" class="crec-reto-chip carr-chip"><img src="data:," alt="" width="34" height="34" class="carr-ins"><span><b>Recluta</b><small>Misiones del mes: 0 de 12</small></span><em>Ver</em></button><button id="btnTienda" type="button" class="btn secundario">Tienda</button><p id="tndPrueba" role="status" hidden="" class="tnd-titulo-linea">Prueba gratis: tu primera partida activa 3 días con todo desbloqueado. Sin tarjeta.</p>
+    <a id="btnAR" href="ar.html" hidden="" class="btn secundario">Modo AR</a>
+    <p class="record"><span data-i18n="titulo.record">Récord:</span> <b id="recordTexto">0</b></p>
+  </div>
+  <details id="ajustesTitulo" class="ajustes">
+    <summary data-i18n="titulo.ajustes">Ajustes</summary>
+    <div data-ajustes="" class="ajustes-cuerpo"><label class="opcion"><span>Sonido</span><input type="checkbox" checked=""></label><label class="opcion"><span>Vibración</span><input type="checkbox" checked=""></label><label class="opcion"><span>Flash del celular</span><input type="checkbox" checked=""></label><label class="opcion"><span>Destellos en pantalla</span><input type="checkbox" checked=""></label><label class="opcion"><span>Sonido con dirección (audífonos)</span><input type="checkbox" checked=""></label><label class="opcion"><span>Sacudir para recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Bajar el celular para cubrirte y recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Temblor de pantalla</span><input type="checkbox" checked=""></label><label class="opcion"><span>Cámara lenta en el tiro que decide</span><input type="checkbox" checked=""></label><label class="opcion"><span>Fondo borroso al recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Oscurecer los bordes al girar (menos mareo)</span><input type="checkbox" checked=""></label><label class="opcion"><span>Números de daño</span><input type="checkbox"></label><label class="opcion"><span>Mostrar FPS</span><input type="checkbox"></label><label class="opcion"><span>Sensibilidad al arrastrar</span><input type="range" min="0.4" max="2.2" step="0.1" value="1" aria-label="Sensibilidad al arrastrar"></label><label class="opcion"><span>Brillo de la cámara</span><input type="range" min="0.7" max="1.6" step="0.05" value="1" aria-label="Brillo de la cámara"></label><label class="opcion"><span>Orientación</span><select aria-label="Orientación"><option value="vertical" selected="">Vertical</option><option value="horizontal">Horizontal</option><option value="auto">Automática</option></select></label><label class="opcion"><span>Mano que dispara</span><select aria-label="Mano que dispara"><option value="der" selected="">Derecha</option><option value="izq">Izquierda</option></select></label><label class="opcion"><span>Calidad</span><select aria-label="Calidad"><option value="auto" selected="">Automática</option><option value="alta">Alta</option><option value="ahorro">Ahorro de batería</option></select></label><label class="opcion"><span>Zombis desde</span><select aria-label="Zombis desde"><option value="90">Solo al frente (90°)</option><option value="120" selected="">Al frente (120°, recomendado)</option><option value="180">Frente y lados (180°)</option><option value="360">Todo alrededor (360°)</option></select></label><label class="opcion"><span>Idioma</span><select aria-label="Idioma"><option value="es" selected="">Español</option><option value="en">English</option></select></label><label class="opcion"><span>Altura del celular<b class="esc-val">1,4 m</b></span><input type="range" min="0.9" max="1.8" step="0.05" value="1.35" aria-label="Altura del celular"></label><div class="opcion"><span>Piso<b class="esc-val">sin calibrar</b></span><button type="button" class="btn secundario peque">Calibrar piso</button></div><div class="opcion ajustes-extra"><button type="button" class="btn secundario peque">Cómo jugar</button><button type="button" class="btn texto peque">Copiar informe de fallos</button><button type="button" class="btn texto peque">Borrar mis datos</button><a href="privacidad.html" class="btn texto peque">Política de privacidad</a></div><p data-info3d="" class="ajustes-info">Versión 1.0.15 (16) · Armas en 3D: se prueba al jugar · Zombis en 3D: se prueba al jugar</p></div>
+  </details>
+  <p id="pieVersion" class="pie">v1.0.15</p>
+<div role="group" aria-label="Idioma" class="idioma-rapido"><button type="button" data-lang="es" aria-pressed="true">ES</button><span aria-hidden="true">|</span><button type="button" data-lang="en" aria-pressed="false">EN</button></div></section>
+
+<section id="pTutorial" role="dialog" aria-modal="true" aria-labelledby="tutTitulo" hidden="" class="pantalla tutorial">
+  <div class="tarjeta">
+    <div id="tutDibujo" width="640" height="360" aria-hidden="true" data-lienzo></div>
+    <p id="tutPaso" class="paso"></p>
+    <h2 id="tutTitulo"></h2>
+    <p id="tutTexto"></p>
+    <div class="fila">
+      <button id="tutSaltar" data-i18n="tut.saltar" class="btn texto">Saltar</button>
+      <button id="tutSiguiente" class="btn primario"></button>
+    </div>
+  </div>
+</section>
+
+<section id="pPausa" role="dialog" aria-modal="true" aria-labelledby="pausaTitulo" hidden="" class="pantalla menu">
+  <div class="tarjeta">
+    <h2 id="pausaTitulo" data-i18n="pausa.titulo">Pausa</h2>
+    <button id="btnSeguir" data-i18n="pausa.seguir" class="btn primario grande">Seguir jugando</button><button id="btnTiendaPausa" type="button" class="btn secundario">Tienda</button><button id="btnCamPausa" type="button" hidden="" class="btn secundario"></button><button id="btnMareo" type="button" class="btn secundario">Me mareo</button>
+    <button id="btnComoPausa" data-i18n="ajustes.comoJugar" class="btn secundario">Cómo jugar</button>
+    <div data-ajustes="" class="ajustes-cuerpo"><label class="opcion"><span>Sonido</span><input type="checkbox" checked=""></label><label class="opcion"><span>Vibración</span><input type="checkbox" checked=""></label><label class="opcion"><span>Flash del celular</span><input type="checkbox" checked=""></label><label class="opcion"><span>Destellos en pantalla</span><input type="checkbox" checked=""></label><label class="opcion"><span>Sonido con dirección (audífonos)</span><input type="checkbox" checked=""></label><label class="opcion"><span>Sacudir para recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Bajar el celular para cubrirte y recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Temblor de pantalla</span><input type="checkbox" checked=""></label><label class="opcion"><span>Cámara lenta en el tiro que decide</span><input type="checkbox" checked=""></label><label class="opcion"><span>Fondo borroso al recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Oscurecer los bordes al girar (menos mareo)</span><input type="checkbox" checked=""></label><label class="opcion"><span>Números de daño</span><input type="checkbox"></label><label class="opcion"><span>Mostrar FPS</span><input type="checkbox"></label><label class="opcion"><span>Sensibilidad al arrastrar</span><input type="range" min="0.4" max="2.2" step="0.1" value="1" aria-label="Sensibilidad al arrastrar"></label><label class="opcion"><span>Brillo de la cámara</span><input type="range" min="0.7" max="1.6" step="0.05" value="1" aria-label="Brillo de la cámara"></label><label class="opcion"><span>Orientación</span><select aria-label="Orientación"><option value="vertical" selected="">Vertical</option><option value="horizontal">Horizontal</option><option value="auto">Automática</option></select></label><label class="opcion"><span>Mano que dispara</span><select aria-label="Mano que dispara"><option value="der" selected="">Derecha</option><option value="izq">Izquierda</option></select></label><label class="opcion"><span>Calidad</span><select aria-label="Calidad"><option value="auto" selected="">Automática</option><option value="alta">Alta</option><option value="ahorro">Ahorro de batería</option></select></label><label class="opcion"><span>Zombis desde</span><select aria-label="Zombis desde"><option value="90">Solo al frente (90°)</option><option value="120" selected="">Al frente (120°, recomendado)</option><option value="180">Frente y lados (180°)</option><option value="360">Todo alrededor (360°)</option></select></label><label class="opcion"><span>Idioma</span><select aria-label="Idioma"><option value="es" selected="">Español</option><option value="en">English</option></select></label><label class="opcion"><span>Altura del celular<b class="esc-val">1,4 m</b></span><input type="range" min="0.9" max="1.8" step="0.05" value="1.35" aria-label="Altura del celular"></label><div class="opcion"><span>Piso<b class="esc-val">sin calibrar</b></span><button type="button" class="btn secundario peque">Calibrar piso</button></div><div class="opcion ajustes-extra"><button type="button" class="btn secundario peque">Cómo jugar</button><button type="button" class="btn texto peque">Copiar informe de fallos</button><button type="button" class="btn texto peque">Borrar mis datos</button><a href="privacidad.html" class="btn texto peque">Política de privacidad</a></div><p data-info3d="" class="ajustes-info">Versión 1.0.15 (16) · Armas en 3D: se prueba al jugar · Zombis en 3D: se prueba al jugar</p></div>
+    <button id="btnSalir" data-i18n="pausa.salir" class="btn texto">Salir al menú</button><div id="confirmaSalir" hidden="" role="alertdialog" class="confirma"><p>Si sales, termina la partida de todos. ¿Salir?</p><button type="button" class="btn peligro">Salir</button><button type="button" class="btn secundario">Seguir en la partida</button></div>
+  </div>
+</section>
+
+<section id="pFin" role="dialog" aria-modal="true" aria-labelledby="finTitulo" hidden="" class="pantalla menu">
+  <div class="tarjeta">
+    <h2 id="finTitulo"></h2>
+    <div class="stats">
+      <div><small></small><b id="finPuntos">0</b></div>
+      <div><small data-i18n="fin.oleada">Oleada</small><b id="finOleada">1</b></div>
+      <div><small data-i18n="fin.record">Récord</small><b id="finRecord">0</b></div>
+    </div>
+    <p id="finNuevo" hidden="" data-i18n="fin.nuevo" class="nuevo">¡Nuevo récord!</p>
+    <button id="btnOtraVez" data-i18n="fin.otraVez" class="btn primario grande">Otra vez</button>
+    <button id="btnInvitarFin" class="btn secundario"></button>
+    <button id="btnMenuFin" data-i18n="fin.menu" class="btn texto">Menú</button>
+  </div>
+</section>
+
+<section id="pNombre" role="dialog" aria-modal="true" aria-labelledby="nombreTitulo" hidden="" class="pantalla menu">
+  <form id="formNombre" autocomplete="off" class="tarjeta">
+    <h2 id="nombreTitulo" tabindex="-1">Guerra a distancia</h2>
+    <p id="nombreTexto">Crea una sala de hasta 8 y envía el enlace por WhatsApp. Tus rivales entran desde el navegador, sin instalar nada.</p>
+    <label for="inNombre" data-i18n="nombre.label">Tu nombre</label>
+    <input id="inNombre" maxlength="14" placeholder="Jugador" data-i18n-placeholder="nombre.defecto" enterkeyhint="go" value="Ana">
+    <p id="nombreEstado" role="status" hidden="" class="estado"></p>
+    <div id="mdOpciones" class="md-panel"><div role="radiogroup" aria-label="Modo de juego" class="md-modos"><label class="md-modo"><input type="radio" name="mdModo" value="zonas"><b>Liberar zonas</b><small>En equipo contra los zombis, zona por zona.</small></label><label class="md-modo sel"><input type="radio" name="mdModo" value="guerra" checked=""><b>Guerra</b><small>Contra otros jugadores, con vidas, heridas y granadas.</small></label><div class="md-op"><span>Dónde</span><span class="md-pills"><label class="md-pill"><input type="radio" name="mdModoLugar" value="cuarto"><span>Mismo cuarto</span></label><label class="md-pill sel"><input type="radio" name="mdModoLugar" value="remoto" checked=""><span>A distancia</span></label></span></div><p class="md-cuenta">Cada uno en su casa: le disparas a un soldado con el nombre de tu rival. Si están juntos, elijan Mismo cuarto.</p><div class="md-op"><span>Reglas</span><span class="md-pills"><label class="md-pill sel"><input type="radio" name="mdModoReglas" value="todos" checked=""><span>Todos contra todos</span></label><label class="md-pill"><input type="radio" name="mdModoReglas" value="equipos"><span>Equipos</span></label><label class="md-pill"><input type="radio" name="mdModoReglas" value="infeccion"><span>Infección</span></label></span></div></div><label class="md-op"><span>Mixto: también salen zombis</span><input type="checkbox" id="mdMixto"></label><label class="md-op"><span>Vidas por jugador</span><select id="mdVidas"><option value="0">Sin límite (gana por bajas)</option><option value="1">1</option><option value="2">2</option><option value="3" selected="">3</option><option value="4">4</option><option value="5">5</option></select></label><label class="md-op"><span>Duración</span><select id="mdTiempo"><option value="180">3 min</option><option value="300" selected="">5 min</option><option value="600">10 min</option></select></label><label class="md-op md-pen"><span>El que pierde</span><select id="mdPen"><option value="ninguna" selected="">No paga nada</option><option value="cantar">canta en nota de voz el coro que escoja el ganador</option><option value="zombi">imita a un zombi en un video de 10 segundos</option><option value="halago">dice tres cosas buenas del ganador</option><option value="chiste">cuenta un chiste en nota de voz</option><option value="emojis">responde solo con emojis durante una hora</option><option value="baile">baila 10 segundos en video</option></select></label><label class="md-op"><span>Máximo de jugadores</span><select id="mdMax"><option value="2" selected="">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label></div><p id="nombreError" role="alert" class="error"></p>
+    <button id="btnNombreOk" type="submit" class="btn primario grande">Crear sala</button>
+    <button id="btnNombreRed" type="button" data-i18n="redp.abrir" hidden="" class="btn texto">¿Por qué no conecta?</button>
+    <button id="btnNombreVolver" type="button" data-i18n="nombre.volver" class="btn texto">Volver</button>
+  </form>
+</section>
+
+<section id="pSala" role="dialog" aria-modal="true" aria-labelledby="salaTitulo" hidden="" class="pantalla menu">
+  <div class="tarjeta">
+    <h2 id="salaTitulo" data-i18n="sala.titulo" tabindex="-1">Tu sala</h2>
+    
+    <p id="salaEstado" role="status" class="estado sala-falta ok"><span class="girando"></span>Conectado con Ana. Espera a que empiece…</p>
+    <button id="btnEmpezar" data-i18n="sala.empezar" hidden="" class="btn primario grande">Empezar igual</button>
+    <button id="btnWhatsapp" data-i18n="sala.whatsapp" hidden="" class="btn whatsapp grande">Invitar por WhatsApp</button>
+    <button id="btnCopiar" data-i18n="sala.copiar" hidden="" class="btn secundario">Copiar enlace</button>
+    <p id="salaCodigoTitulo" data-i18n="sala.codigo" class="codigo-label">Código</p>
+    <p id="salaCodigo" class="codigo">K7QX2M9P</p>
+    <div id="mdSala" class="md-panel"><p class="md-cuenta">Guerra · A distancia · Todos contra todos · Vidas: 3 · 3 min · Noche de niebla</p><p class="md-cuenta">Cada uno en su casa: le disparas a un soldado con el nombre de tu rival. Si están juntos, elijan Mismo cuarto.</p><p class="md-cuenta">2 de 2 jugadores · <b id="mdListos">1 de 2 listos</b></p><ul class="md-lista"><li class="ok"><span class="md-eq" style="background:#35c46a"></span><b>Ana</b><small>Anfitrión · unión por el servidor</small></li><li><span class="md-eq" style="background:#777"></span><b><span role="img" aria-label="Recluta" title="Recluta" class="carr-junto"><img src="data:," alt="" width="21" height="21" class="carr-ins"></span>Beto (tú)</b><small>Preparándose · unión por el servidor</small></li></ul><button type="button" id="mdEstilo" class="md-op md-estilo"><span>Tu estilo<b>Armas de fábrica · Sello Cerco</b></span><em>Cambiar</em></button><button type="button" id="mdListo" class="btn primario">Estoy listo</button></div><button id="btnSalaRed" type="button" data-i18n="redp.abrirSala" hidden="" class="btn texto">¿Un amigo no puede entrar?</button>
+    <button id="btnSalaCancelar" class="btn texto">Salir</button>
+  </div>
+</section>
+
+<section id="pApp" role="dialog" aria-modal="true" aria-labelledby="appTitulo" hidden="" class="pantalla menu">
+  <div class="tarjeta">
+    <h2 id="appTitulo"></h2>
+    <p id="appTexto"></p>
+    <a id="btnDescargar" rel="noopener" data-i18n="app.descargar" aria-disabled="true" role="note" class="btn primario grande pronto">Descargar la app</a>
+    <button id="btnAppCerrar" data-i18n="app.ahoraNo" class="btn texto">Ahora no</button>
+  </div>
+</section>
+
+
+<section id="pReto" role="dialog" aria-modal="true" aria-labelledby="retoTitulo" hidden="" class="pantalla menu">
+  <div id="retoCaja" class="tarjeta"><h2 id="retoTitulo">…</h2></div>
+</section>
+
+
+<section id="pPresenta" hidden="" class="pantalla presenta">
+  <div class="presenta-caja">
+    <h1 id="presNombre"></h1>
+    <p id="presLema" class="lema"></p>
+    <p id="presAviso" role="status" hidden="" class="pres-aviso"></p>
+    <p id="presMensaje" class="pres-mensaje"></p>
+    <div id="presFotos" class="pres-fotos"></div>
+    <a id="btnPlay" target="_blank" rel="noopener" class="btn primario grande btn-play"></a>
+    <button id="btnPresSala" type="button" hidden="" class="btn secundario grande">Volver a la sala</button>
+    <button id="btnPresEnlace" type="button" hidden="" class="btn whatsapp">Pedir otro enlace</button>
+    <a id="presPrivacidad" hidden="" href="privacidad.html" target="_blank" rel="noopener" class="btn texto"></a>
+  </div>
+<div role="group" aria-label="Idioma" class="idioma-rapido"><button type="button" data-lang="es" aria-pressed="true">ES</button><span aria-hidden="true">|</span><button type="button" data-lang="en" aria-pressed="false">EN</button></div></section>
+
+<div id="reconectando" role="status" aria-live="polite" hidden="" class="reconectando"><span class="girando"></span><p id="reconectandoTexto"></p></div>
+
+<div id="girar" role="status" aria-live="polite" class="girar a-vertical"><div aria-hidden="true" class="girar-ico"></div><p id="girarTexto"></p></div>
+<div id="avisoGlobal" role="status" aria-live="polite" class="aviso global">Beto se unió</div>
+
+
+
+<section id="pTienda" hidden="" role="dialog" aria-modal="true" aria-labelledby="tndTitulo" class="tnd-capa"><div class="tarjeta"></div></section><section id="pFinPrueba" hidden="" class="tnd-capa tnd-fin"></section><div id="mdLado" class="md-lado"><button type="button" aria-label="Moverse a la izquierda">◀</button><button type="button" aria-label="Moverse a la derecha">▶</button></div></body></html>

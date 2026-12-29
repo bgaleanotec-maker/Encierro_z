@@ -1,0 +1,826 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root {
+  --primario: #e23b2e;
+  --primario-texto: #ff8a80; /* textos pequeños en el tono de la marca: el rojo de la marca no se lee sobre fondo oscuro (3,1:1) */
+  --texto: #f2f1ec;
+  --suave: rgba(242, 241, 236, 0.66);
+  --panel: rgba(10, 12, 14, 0.62);
+  --panel-fuerte: rgba(12, 14, 17, 0.9);
+  --borde: rgba(255, 255, 255, 0.12);
+  --ok: #46c46a;
+  --peligro: #ff3b30;
+  --sa-t: env(safe-area-inset-top, 0px);
+  --sa-r: env(safe-area-inset-right, 0px);
+  --sa-b: env(safe-area-inset-bottom, 0px);
+  --sa-l: env(safe-area-inset-left, 0px);
+  --u: min(1vh, 1vw);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #050607; color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  overscroll-behavior: none; position: fixed; inset: 0;
+}
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; touch-action: none; }
+
+#cam, #mundo, #view, #tinte, #vineta, #dolor, #toque { position: fixed; inset: 0; width: 100%; height: 100%; }
+#cam { object-fit: cover; background: #000; opacity: 0; transition: opacity .4s; }
+body.con-camara #cam { opacity: 1; }
+#view { display: block; }
+#tinte { pointer-events: none; background: rgba(8, 18, 14, 0.14); display: none; } /* antes 0,28: con poca luz dejaba la imagen casi negra */
+body.con-camara #tinte { display: block; }
+#vineta { pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 52%, rgba(0,0,0,0.38) 85%, rgba(0,0,0,0.65) 100%); }
+#dolor { pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(160,0,0,0) 35%, rgba(170,0,0,0.75) 100%); }
+#toque { z-index: 2; }
+
+/* ------------------------------------------------------------------ HUD */
+#hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+#hud button, #hud .hud-tc { pointer-events: auto; }
+/* Presentación y final de Guerra (guerra/teatro.js): sin barras ni botones del juego encima */
+body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
+.hud-tl { position: absolute; top: calc(10px + var(--sa-t)); left: calc(12px + var(--sa-l)); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.btn-icono { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: var(--panel); display: grid; place-items: center; }
+.pausa-ico { width: 14px; height: 16px; border-left: 5px solid var(--texto); border-right: 5px solid var(--texto); }
+.vida { display: flex; align-items: center; gap: 8px; }
+.vida-barra { width: clamp(120px, 20vw, 220px); height: 12px; border-radius: 6px; background: rgba(0,0,0,0.55); border: 1px solid var(--borde); overflow: hidden; }
+.vida-barra i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #b8241b, #e4473a); transform-origin: left; transition: transform .15s; }
+.vida-barra.peque { width: 140px; height: 8px; }
+#vidaTexto { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2.5em; text-shadow: 0 1px 2px #000; }
+.puntos { grid-column: 2; font-weight: 800; font-size: 20px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+.puntos b { margin-left: 8px; color: #ffcf4a; font-size: 16px; }
+
+.hud-tc { position: absolute; top: calc(8px + var(--sa-t)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.arma { position: relative; width: clamp(64px, 9vw, 92px); height: 54px; border-radius: 12px; border: 1px solid var(--borde); background: var(--panel); padding: 4px 6px 3px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+.arma svg { width: 100%; height: 22px; fill: var(--suave); }
+.arma small { font-size: 11px; font-weight: 700; color: var(--suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arma.activa { border-color: var(--primario); background: rgba(20, 8, 8, 0.75); box-shadow: 0 0 0 1px var(--primario) inset; }
+.arma.activa svg { fill: var(--texto); }
+.arma.activa small { color: var(--texto); }
+.arma.bloqueada svg { fill: rgba(255,255,255,0.22); }
+.arma.app { border-style: dashed; border-color: rgba(255, 207, 74, 0.6); }
+.arma.app small { color: #ffcf4a; }
+.arma .candado { position: absolute; top: 3px; right: 5px; width: 9px; height: 8px; border-radius: 2px; background: #ffcf4a; }
+.arma .candado::before { content: ""; position: absolute; left: 1.5px; top: -5px; width: 6px; height: 6px; border: 1.5px solid #ffcf4a; border-bottom: 0; border-radius: 4px 4px 0 0; box-sizing: border-box; }
+.arma.bloqueada:not(.app) .candado { background: rgba(255,255,255,0.4); }
+.arma.bloqueada:not(.app) .candado::before { border-color: rgba(255,255,255,0.4); }
+
+.hud-tr { position: absolute; top: calc(10px + var(--sa-t)); right: calc(12px + var(--sa-r)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.oleada { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 6px 12px; text-align: right; }
+.oleada span { display: block; font-weight: 800; font-size: 16px; letter-spacing: .02em; }
+.oleada small { color: var(--suave); font-size: 12px; font-variant-numeric: tabular-nums; }
+.companero { background: var(--panel); border: 1px solid var(--borde); border-radius: 12px; padding: 6px 10px; display: grid; gap: 4px; min-width: 160px; }
+.comp-fila { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.comp-fila small { margin-left: auto; color: var(--suave); }
+.comp-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.comp-punto.mal { background: #f0a020; }
+.comp-punto.off { background: #777; }
+.companero > small { font-size: 12px; color: var(--suave); }
+.companero.caido { border-color: var(--peligro); }
+.equipo { font-size: 12px; color: var(--suave); background: var(--panel); padding: 3px 10px; border-radius: 10px; }
+
+.aviso { position: absolute; top: calc(72px + var(--sa-t)); left: 50%; transform: translateX(-50%); max-width: 80vw; padding: 6px 14px; border-radius: 10px; background: var(--panel-fuerte); font-size: 14px; opacity: 0; transition: opacity .25s; text-align: center; pointer-events: none; }
+.aviso.ver { opacity: 1; }
+.aviso.global { position: fixed; z-index: 20; top: auto; bottom: calc(14px + var(--sa-b)); }
+.banner { position: absolute; top: 30%; left: 0; right: 0; text-align: center; opacity: 0; transition: opacity .3s, transform .3s; transform: scale(.96); pointer-events: none; }
+.banner.ver { opacity: 1; transform: none; }
+.banner b { display: block; font-size: clamp(34px, 7vw, 64px); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 3px 18px rgba(0,0,0,.8), 0 0 30px rgba(226,59,46,.35); }
+.banner span { display: block; margin-top: 4px; color: var(--suave); font-size: 16px; text-shadow: 0 1px 4px #000; }
+.alerta { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); background: #d32f24; color: #fff; font-weight: 800; padding: 10px 18px; border-radius: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+.alerta.ver { opacity: 1; animation: latido .5s ease-in-out 3; }
+@keyframes latido { 50% { transform: translateX(-50%) scale(1.06); } }
+.caido { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: rgba(40, 0, 0, 0.45); gap: 6px; }
+.caido b { font-size: 40px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.caido span { color: var(--suave); }
+
+.btn-control { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,0.28); background: rgba(10,12,14,0.45); display: grid; place-content: center; justify-items: center; gap: 2px; }
+.btn-control small { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--suave); }
+.btn-control.activo { background: rgba(226, 59, 46, 0.45); border-color: var(--primario); }
+.apuntar { left: calc(22px + var(--sa-l)); bottom: calc(22px + var(--sa-b)); width: calc(var(--u) * 21); height: calc(var(--u) * 21); min-width: 84px; min-height: 84px; }
+.mira-ico { width: 26px; height: 26px; border: 2px solid var(--texto); border-radius: 50%; position: relative; }
+.mira-ico::before, .mira-ico::after { content: ""; position: absolute; background: var(--texto); }
+.mira-ico::before { left: 50%; top: -6px; bottom: -6px; width: 2px; transform: translateX(-50%); }
+.mira-ico::after { top: 50%; left: -6px; right: -6px; height: 2px; transform: translateY(-50%); }
+.btn-ayuda { position: absolute; left: calc(22px + var(--sa-l)); bottom: calc(22px + var(--sa-b) + max(84px, var(--u) * 21) + 14px); padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,59,48,.6); background: rgba(60, 8, 8, 0.6); font-weight: 800; font-size: 14px; min-height: 44px; }
+
+.hud-br { position: absolute; right: calc(22px + var(--sa-r)); bottom: calc(22px + var(--sa-b)); width: calc(var(--u) * 26); height: calc(var(--u) * 26); min-width: 104px; min-height: 104px; }
+.disparar { right: 0; bottom: 0; width: 100%; height: 100%; border-color: rgba(226, 59, 46, 0.8); background: rgba(120, 18, 12, 0.38); }
+.gatillo-ico { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, var(--texto) 0 4px, transparent 5px), conic-gradient(from 45deg, transparent 0 10%, var(--texto) 10% 15%, transparent 15% 35%, var(--texto) 35% 40%, transparent 40% 60%, var(--texto) 60% 65%, transparent 65% 85%, var(--texto) 85% 90%, transparent 90%); border: 2px solid var(--texto); }
+.recargar { right: 8%; bottom: calc(100% + 14px); width: 62px; height: 62px; }
+.recarga-ico { width: 24px; height: 24px; border: 3px solid var(--texto); border-top-color: transparent; border-radius: 50%; position: relative; }
+.recarga-ico::after { content: ""; position: absolute; top: -5px; right: -2px; border: 5px solid transparent; border-left-color: var(--texto); transform: rotate(-30deg); }
+.municion { position: absolute; right: calc(100% + 14px); bottom: 6px; text-align: right; white-space: nowrap; text-shadow: 0 1px 4px #000; }
+.municion span { display: block; font-size: 13px; color: var(--suave); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.municion b { font-size: 40px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
+.municion b.bajo { color: #ff6a5a; }
+.municion div span { display: inline; font-size: 18px; margin-left: 4px; text-transform: none; }
+
+/* ------------------------------------------------------------- pantallas */
+.pantalla { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: calc(16px + var(--sa-t)) calc(16px + var(--sa-r)) calc(16px + var(--sa-b)) calc(16px + var(--sa-l)); touch-action: none; }
+.pantalla.menu { background: rgba(4, 5, 6, 0.6); }
+.tarjeta { background: var(--panel-fuerte); border: 1px solid var(--borde); border-radius: 20px; padding: 22px 26px; width: min(440px, 92vw); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.5); touch-action: pan-y; }
+.tarjeta h2 { margin: 0 0 4px; font-size: 24px; font-weight: 900; letter-spacing: .02em; }
+.tarjeta p { margin: 0; color: var(--suave); line-height: 1.4; }
+.fila { display: flex; gap: 10px; justify-content: space-between; margin-top: 6px; }
+
+.btn { appearance: none; border: 1px solid var(--borde); border-radius: 14px; padding: 12px 18px; font-weight: 800; font-size: 16px; background: rgba(255,255,255,0.06); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--texto); }
+.btn.grande { padding: 15px 22px; font-size: 18px; }
+.btn.primario { background: var(--primario); border-color: transparent; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.btn.secundario { background: rgba(255,255,255,0.1); }
+.btn.texto { background: none; border-color: transparent; color: var(--suave); }
+.btn.whatsapp { background: #137a3b; border-color: transparent; color: #fff; }
+.btn:disabled { opacity: .45; }
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.titulo { background: linear-gradient(90deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.1) 100%); justify-content: space-between; align-items: stretch; flex-direction: column; padding-left: calc(6vw + var(--sa-l)); }
+.titulo-marca { margin-top: 4vh; }
+.titulo h1 { margin: 0; font-size: clamp(48px, 11vw, 120px); line-height: .9; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: var(--texto); text-shadow: 0 4px 30px rgba(0,0,0,.6); }
+.titulo h1::after { content: ""; display: block; width: 1.6em; height: 6px; margin-top: 14px; background: var(--primario); border-radius: 3px; }
+.lema { margin: 12px 0 0; font-size: clamp(15px, 2.2vw, 20px); color: var(--suave); max-width: 32em; }
+.titulo-acciones { display: flex; flex-direction: column; gap: 10px; width: min(320px, 60vw); }
+.record { margin: 2px 0 0; color: var(--suave); font-size: 14px; }
+.pie { position: absolute; right: calc(16px + var(--sa-r)); bottom: calc(10px + var(--sa-b)); margin: 0; font-size: 11px; color: rgba(255,255,255,0.6); }
+
+.ajustes { position: absolute; right: calc(16px + var(--sa-r)); top: calc(14px + var(--sa-t)); width: min(300px, 40vw); }
+.ajustes summary { list-style: none; cursor: pointer; text-align: right; font-weight: 800; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--borde); margin-left: auto; width: max-content; }
+.ajustes summary::-webkit-details-marker { display: none; }
+.ajustes[open] .ajustes-cuerpo { margin-top: 8px; background: var(--panel-fuerte); border: 1px solid var(--borde); border-radius: 14px; padding: 6px 14px; }
+.ajustes-cuerpo { display: flex; flex-direction: column; text-align: left; }
+.opcion { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borde); font-size: 15px; }
+.opcion:last-child { border-bottom: 0; }
+.opcion input[type=checkbox] { appearance: none; width: 46px; height: 26px; border-radius: 13px; background: rgba(255,255,255,0.2); position: relative; flex: none; transition: background .15s; }
+.opcion input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.opcion input[type=checkbox]:checked { background: var(--primario); }
+.opcion input[type=checkbox]:checked::after { transform: translateX(20px); }
+.opcion input[type=range] { width: 120px; accent-color: var(--primario); touch-action: pan-x; }
+.opcion select { flex: none; min-width: 120px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--borde); background: rgba(255,255,255,0.08); color: inherit; font: inherit; font-size: 14px; }
+.opcion select option { color: #111; }
+
+.tutorial { background: rgba(4,5,6,.65); }
+.tutorial canvas { width: 100%; height: auto; border-radius: 12px; background: #0d1012; }
+.paso { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--primario-texto) !important; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0; }
+.stats div { background: rgba(255,255,255,0.06); border-radius: 12px; padding: 8px; }
+.stats small { display: block; color: var(--suave); font-size: 12px; }
+.stats b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.nuevo { color: #ffcf4a !important; font-weight: 800; }
+
+label { text-align: left; font-weight: 700; font-size: 14px; color: var(--suave); }
+input[type=text], input:not([type]) { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--borde); background: rgba(255,255,255,0.08); color: var(--texto); user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+.error { color: #ff8a80 !important; min-height: 1.2em; font-size: 14px; }
+.codigo-label { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+.codigo { font-size: min(40px, 9vw); font-weight: 900; letter-spacing: .12em; color: var(--texto) !important; font-variant-numeric: tabular-nums; margin: -4px 0 4px !important; }
+.estado { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; }
+.estado.ok { color: #8ee6a4 !important; }
+.girando { width: 14px; height: 14px; border: 2px solid var(--suave); border-top-color: transparent; border-radius: 50%; animation: gira 0.9s linear infinite; }
+.estado.ok .girando, .estado.error .girando { display: none; }
+/* Sala: lo primero que se lee. Ámbar mientras falta alguien, verde cuando ya entró. */
+.sala-falta { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid #b98324; background: rgba(185,131,36,.16); color: #ffe2ad !important; font-size: 16px; line-height: 1.35; text-align: left; }
+.sala-falta.ok { border-color: #1f9d55; background: rgba(31,157,85,.18); font-weight: 700; }
+.sala-falta .girando { flex: none; }
+#pSala #btnEmpezar:disabled { display: none; }
+#pSala .codigo { font-size: clamp(22px, 7vw, 30px); }
+@keyframes gira { to { transform: rotate(360deg); } }
+
+@media (max-height: 420px) {
+  .tarjeta { padding: 14px 18px; gap: 7px; }
+  .tarjeta h2 { font-size: 20px; }
+  .btn.grande { padding: 11px 18px; font-size: 16px; }
+  .codigo { font-size: min(32px, 9vw); }
+  .titulo h1 { font-size: clamp(40px, 9vw, 80px); }
+  .arma { height: 46px; }
+  .arma svg { height: 18px; }
+}
+
+/* ------------------------------------------------- aviso "gira el celular"
+   No bloquea: solo aparece si la pantalla no está como se eligió en Ajustes. */
+.girar { position: fixed; z-index: 25; left: 50%; top: 58%; transform: translate(-50%, -50%); display: none; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 14px; background: var(--panel-fuerte); border: 1px solid var(--borde); pointer-events: none; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+body.orientacion-distinta .girar { display: flex; }
+.girar p { margin: 0; color: var(--texto); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.girar-ico { flex: none; width: 18px; height: 30px; border: 2.5px solid var(--texto); border-radius: 5px; }
+.girar.a-horizontal .girar-ico { animation: a-horizontal 2s ease-in-out infinite; }
+.girar.a-vertical .girar-ico { animation: a-vertical 2s ease-in-out infinite; }
+@keyframes a-horizontal { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@keyframes a-vertical { 0%, 20% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0); } }
+
+/* ------------------------------------------------- zurdos: controles en espejo */
+body.zurdo .apuntar, body.zurdo .btn-ayuda { left: auto; right: calc(22px + var(--sa-r)); }
+body.zurdo .hud-br { right: auto; left: calc(22px + var(--sa-l)); }
+body.zurdo .recargar { right: auto; left: 8%; }
+body.zurdo .municion { right: auto; left: calc(100% + 14px); text-align: left; }
+
+/* ------------------------------------------------- VERTICAL (por defecto)
+   Celular de pie como un arma real: la mano que dispara lo sostiene desde abajo y su
+   pulgar cae sobre DISPARAR (abajo a la derecha; a la izquierda para zurdos). Arriba,
+   compactos: vida y puntos, oleada, armas y la lista del equipo. */
+@media (orientation: portrait) {
+  .hud-tl { top: calc(8px + var(--sa-t)); left: calc(10px + var(--sa-l)); gap: 4px 8px; }
+  .vida { gap: 6px; }
+  .vida-barra { width: clamp(80px, 26vw, 150px); height: 10px; }
+  #vidaTexto { font-size: 14px; }
+  .puntos { font-size: 17px; }
+  .puntos b { font-size: 14px; }
+
+  /* Debajo de vida, puntos y corazones (llegan hasta ≈ 104 px): antes, a 78 px, las armas tapaban las vidas y las heridas. */
+  .hud-tc { top: calc(106px + var(--sa-t)); left: calc(10px + var(--sa-l)); transform: none; gap: 4px; }
+  .arma { width: min(64px, calc(14.5vw - 3px)); height: 46px; padding: 3px 3px 2px; border-radius: 10px; }
+  .arma svg { height: 18px; }
+  .arma small { font-size: 10px; }
+
+  .hud-tr { top: calc(8px + var(--sa-t)); right: calc(10px + var(--sa-r)); width: 34vw; max-width: 190px; gap: 6px; align-items: stretch; }
+  .oleada { padding: 5px 10px; }
+  .oleada span { font-size: 15px; }
+  .oleada small { font-size: 11px; }
+  .companero { min-width: 0; padding: 5px 8px; }
+  .comp-fila { font-size: 12px; }
+  .vida-barra.peque { width: 100%; height: 6px; }
+  .equipo { text-align: right; }
+  #hud .hud-tr .md-tarjeta { min-width: 0; max-width: none; width: 100%; }
+
+  .aviso { top: calc(158px + var(--sa-t)); max-width: 92vw; font-size: 13px; }
+  .banner { top: 24%; }
+  .banner b { font-size: clamp(30px, 10vw, 54px); }
+  .alerta { top: 30%; max-width: 90vw; text-align: center; }
+
+  .apuntar { left: calc(16px + var(--sa-l)); bottom: calc(28px + var(--sa-b)); width: clamp(78px, 22vw, 112px); height: clamp(78px, 22vw, 112px); min-width: 0; min-height: 0; }
+  .btn-ayuda { left: calc(16px + var(--sa-l)); bottom: calc(28px + var(--sa-b) + clamp(78px, 22vw, 112px) + 12px); }
+  .hud-br { right: calc(16px + var(--sa-r)); bottom: calc(28px + var(--sa-b)); width: clamp(108px, 31vw, 150px); height: clamp(108px, 31vw, 150px); min-width: 0; min-height: 0; }
+  .recargar { right: calc(100% - 6px); bottom: 74%; width: clamp(56px, 16vw, 70px); height: clamp(56px, 16vw, 70px); }
+  .municion { right: 0; bottom: calc(100% + 12px); }
+  .municion b { font-size: 34px; }
+  body.zurdo .apuntar, body.zurdo .btn-ayuda { left: auto; right: calc(16px + var(--sa-r)); }
+  body.zurdo .hud-br { right: auto; left: calc(16px + var(--sa-l)); }
+  body.zurdo .recargar { right: auto; left: calc(100% - 6px); }
+  body.zurdo .municion { right: auto; left: 0; text-align: left; }
+
+  .titulo { padding-left: calc(7vw + var(--sa-l)); padding-right: calc(7vw + var(--sa-r)); background: linear-gradient(180deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.3) 45%, rgba(0,0,0,.72) 100%); }
+  .titulo-marca { margin-top: 12vh; }
+  .titulo h1 { font-size: clamp(44px, 15vw, 96px); }
+  .titulo-acciones { width: 100%; max-width: 380px; margin-bottom: 6vh; }
+  .ajustes { width: min(340px, calc(100vw - 32px)); }
+  .tarjeta { width: min(440px, 94vw); max-height: 90vh; }
+  .stats b { font-size: 22px; }
+}
+
+/* ------------------------------------------------- C1: horizontal angosto (≈ 800-1100 px)
+   La barra de armas centrada tapaba el número de vida: barra de vida y armas más compactas. */
+@media (orientation: landscape) and (max-width: 1100px) {
+  .vida-barra { width: clamp(84px, 13vw, 160px); }
+  .arma { width: clamp(52px, 6.6vw, 80px); }
+  .hud-tc { gap: 4px; }
+}
+
+/* ------------------------------------------------- C2: título que cabe o se desliza (360 x 640)
+   El título crece con los modos y escenarios: si no cabe, se desliza en vez de cortar los botones. */
+.pantalla.titulo { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+.pantalla.titulo > * { flex-shrink: 0; }
+.pantalla.titulo button, .pantalla.titulo .btn, .pantalla.titulo a { touch-action: pan-y; }
+@media (orientation: portrait) and (max-height: 720px) {
+  .titulo-marca { margin-top: 5vh; }
+  .titulo h1 { font-size: clamp(36px, 12vw, 64px); }
+  .titulo h1::after { margin-top: 8px; height: 5px; }
+  .lema { margin-top: 8px; font-size: 14px; }
+  .titulo-acciones { gap: 7px; margin-bottom: 3vh; margin-top: 12px; }
+  #pTitulo .esc-lista { gap: 6px; }
+  #pTitulo .esc-op { min-height: 0; padding: 6px 9px; }
+  #pTitulo .esc-op small { display: none; }
+  #pTitulo .esc-op b { font-size: 13px; }
+  #pTitulo .ms-modo { padding: 9px; gap: 6px; }
+  #pTitulo .ms-txt b { font-size: 17px; }
+  #pTitulo .ms-txt small { font-size: 12px; }
+  #pTitulo .ms-bts .btn { min-height: 42px; padding: 9px 12px; }
+}
+
+/* ------------------------------------------------- presentación / descarga del invitado (invitado.js) */
+.presenta { background: radial-gradient(ellipse at top, rgba(40,8,10,.85), rgba(4,5,6,.94) 70%); overflow-y: auto; touch-action: pan-y; align-items: flex-start; }
+.presenta .btn, .presenta a { touch-action: pan-y; }
+.presenta-caja { width: min(560px, 100%); margin: auto; display: flex; flex-direction: column; align-items: stretch; gap: 12px; text-align: center; padding: 12px 0; }
+.presenta h1 { margin: 0; font-size: clamp(40px, 13vw, 84px); line-height: .95; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; }
+.presenta h1::after { content: ""; display: block; width: 1.4em; height: 6px; margin: 12px auto 0; background: var(--primario); border-radius: 3px; }
+.presenta .lema { margin: 4px auto 0; }
+.pres-mensaje { margin: 4px 0; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.pres-aviso { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgba(255,59,48,.14); border: 1px solid rgba(255,59,48,.5); color: #ffb3ab; font-size: 14px; }
+.pres-fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pres-foto { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.pres-foto canvas { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--borde); background: #0d1012; }
+.pres-foto figcaption { font-size: 12.5px; color: var(--suave); line-height: 1.25; }
+@media (max-width: 420px) { .pres-fotos { grid-template-columns: 1fr 1fr; } .pres-foto:last-child { grid-column: span 2; } }
+.btn-play.pronto, .btn.pronto { background: rgba(255,255,255,.08); color: var(--suave); box-shadow: none; border: 1px dashed rgba(255,255,255,.3); cursor: default; }
+
+/* ------------------------------------------------- pausa: confirmación de salida, cámara, ajustes extra */
+.confirma { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,59,48,.55); background: rgba(60,8,8,.45); }
+.confirma p { color: var(--texto) !important; font-weight: 700; }
+.btn.peligro { background: #d32f24; border-color: transparent; color: #fff; }
+.ajustes-extra { flex-wrap: wrap; justify-content: flex-start; }
+.ajustes-extra .btn { padding: 7px 12px; font-size: 14px; }
+
+/* ------------------------------------------------- B1: reconectando con el anfitrión */
+.reconectando { position: fixed; z-index: 26; left: 50%; top: 40%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: 16px; background: var(--panel-fuerte); border: 1px solid var(--borde); box-shadow: 0 10px 40px rgba(0,0,0,.55); }
+.reconectando p { margin: 0; font-weight: 800; }
+.reconectando.llena { inset: 0; transform: none; flex-direction: column; justify-content: center; border: 0; border-radius: 0; background: rgba(8,10,12,.94); }
+.reconectando.llena .btn { margin-top: 10px; }
+
+/* ------------------------------------------------- A3: aviso sin cámara con "Activar cámara" */
+.crec-cam-aviso { position: fixed; z-index: 24; left: 50%; bottom: calc(14px + var(--sa-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(560px, 94vw); padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--panel-fuerte); border: 1px solid var(--borde); font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+.crec-cam-aviso .btn { padding: 8px 12px; font-size: 14px; flex: none; }
+
+/* Luz de la cámara (luz.js): con poca luz se quita el tinte y se aclara la viñeta; aviso con linterna. */
+body.poca-luz #tinte { display: none; }
+body.poca-luz #vineta { opacity: .3; }
+body.camara-virtual #cam { visibility: hidden; }
+.poca-luz-aviso { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); top: calc(64px + var(--sa-t, 0px)); display: flex; align-items: center; gap: 10px; max-width: min(92vw, 460px); padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(10, 14, 16, .82); color: #fff; font: 600 14px/1.3 system-ui, sans-serif; pointer-events: auto; }
+.poca-luz-aviso[hidden] { display: none; }
+.poca-luz-aviso .btn { min-height: 40px; white-space: nowrap; }
+.poca-luz-aviso .btn[hidden] { display: none; }
+.poca-luz-aviso .cerrar { background: none; border: 0; color: rgba(255,255,255,.75); font-size: 22px; width: 40px; height: 40px; }
+/* Contador de cuadros (Ajustes > Mostrar FPS) */
+#fps { position: fixed; z-index: 60; left: calc(6px + var(--sa-l, 0px)); bottom: calc(6px + var(--sa-b, 0px)); padding: 2px 6px; border-radius: 6px; background: rgba(0,0,0,.6); color: #9f9; font: 600 11px/1.3 ui-monospace, monospace; pointer-events: none; }
+#fps[hidden] { display: none; }
+/* ES | EN en la pantalla de título */
+.idioma-rapido { position: absolute; top: calc(10px + var(--sa-t, 0px)); right: calc(10px + var(--sa-r, 0px)); display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(0,0,0,.45); color: rgba(255,255,255,.55); font: 700 13px/1 system-ui, sans-serif; z-index: 5; }
+.idioma-rapido button { min-width: 40px; min-height: 36px; border: 0; border-radius: 999px; background: none; color: rgba(255,255,255,.75); font: inherit; letter-spacing: .04em; }
+.idioma-rapido button[aria-pressed="true"] { background: rgba(255,255,255,.92); color: #111; }
+/* En el título, ES | EN va a la izquierda del botón Ajustes (los dos arriba a la derecha: antes lo tapaba y no se podía abrir). */
+.pantalla.titulo .idioma-rapido { right: calc(124px + var(--sa-r, 0px)); }
+.idioma-rapido button { min-height: 40px; }
+@media (orientation: portrait) and (max-height: 720px) { .titulo-marca { margin-top: max(5vh, 44px); } }
+
+/* Deslizar empezando sobre un botón: dentro de un cuadro los botones no frenan el gesto. */
+.tarjeta button, .tarjeta .btn, .pol-panel button, .aviso-luces button { touch-action: pan-y; }
+.pol-panel, .aviso-luces > div { touch-action: pan-y; overscroll-behavior: contain; }
+.tarjeta { overscroll-behavior: contain; }
+
+/* Durante la partida los avisos van bajo la barra de armas, no encima de DISPARAR y APUNTAR
+   ("Activar cámara" quedaba 9 s sobre los dos botones y se llevaba los toques). */
+body.jugando .crec-cam-aviso { bottom: auto; top: calc(112px + var(--sa-t)); }
+body.jugando .aviso.global { bottom: auto; top: calc(72px + var(--sa-t)); }
+@media (orientation: portrait) {
+  body.jugando .crec-cam-aviso { top: calc(196px + var(--sa-t)); }
+  body.jugando .aviso.global { top: calc(158px + var(--sa-t)); }
+  .poca-luz-aviso { top: calc(158px + var(--sa-t, 0px)); }
+}
+
+/* Horizontal bajito (celulares de lado): vida, corazones, ¡Ayuda! y curas sin pisarse. */
+@media (max-height: 420px) {
+  .estado-j { margin-left: 8px; }
+  .btn-ayuda { left: calc(84px + var(--sa-l)); }
+  body.zurdo .btn-ayuda { left: auto; right: calc(84px + var(--sa-r)); }
+  .tutorial canvas { width: auto; height: 104px; margin: 0 auto; } /* con el dibujo grande, "Siguiente" quedaba fuera */
+}
+@media (max-height: 340px) {
+  .recargar { width: 54px; height: 54px; bottom: calc(100% + 6px); }
+  .granada, .bengala { bottom: calc(100% + 8px); }
+}
+@media (orientation: landscape) and (max-width: 600px) { .hud-tc { left: calc(50% + 30px); } }
+
+/* Escribir el nombre: el cuadro sube para que "Entrar" no quede debajo del teclado, y si el teclado achica la
+   ventana (más ancha que alta) no sale "Gira el celular". */
+.pantalla:has(#inNombre:focus) { align-items: flex-start; }
+body:has(#inNombre:focus) .girar { display: none; }
+.pantalla h2:focus { outline: none; }
+
+/* "Quitar animaciones" encendido en el celular. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* ------------------------------------------------- 24 dic: título de pie en una línea
+   «ENCIERRO Z» se partía en dos («ENCIERRO» / «Z») en celulares de 360-420 px y empujaba Guerra y Zombis hacia abajo. */
+@media (orientation: portrait) {
+  .titulo h1 { white-space: nowrap; font-size: min(11vw, 96px); letter-spacing: .02em; }
+  .titulo-marca { margin-top: max(7vh, 60px); }
+  .titulo-acciones { margin-top: 14px; }
+}
+/* «Juegas sin cámara»: con left:50% se encogía a media pantalla y salía una palabra por línea encima de la guía. */
+.crec-cam-aviso { width: max-content; }
+@media (orientation: portrait) { body.jugando .crec-cam-aviso { top: calc(318px + var(--sa-t)); } }
+/* «¿Tienes 18 años o más?»: encima de todo, también de la sala o el reto que abre un enlace */
+.aviso-luces.edad-capa { z-index: 200; background: rgba(4,6,8,.96); }
+
+/* Aviso «Gira el celular» en el menú de lado: abajo a la derecha, donde no tapa las tarjetas de Guerra y Zombis
+   (en el centro quedaba encima del texto de Guerra). En partida sigue en el centro. */
+@media (orientation: landscape) {
+  body.en-titulo .girar {
+    left: auto; top: auto; transform: none;
+    right: max(16px, env(safe-area-inset-right)); bottom: max(34px, calc(env(safe-area-inset-bottom) + 24px));
+    max-width: max(180px, calc(100vw - 430px)); padding: 8px 12px;
+  }
+  body.en-titulo .girar p { white-space: normal; font-size: 14px; line-height: 1.25; }
+}
+
+/* La tarjeta de la cámara sale encima del tutorial la primera vez: el tutorial queda listo debajo, pero oculto,
+   para que sus botones no asomen detrás de la tarjeta. */
+body.perm-abierta #pTutorial { visibility: hidden; }
+/* Ajustes del menú: fondo sólido y encima del resto, para que no se lean las tarjetas ni la versión a través. */
+.ajustes { z-index: 3; }
+.ajustes[open] .ajustes-cuerpo { background: #0c0e11; box-shadow: 0 12px 36px rgba(0,0,0,.55); }
+
+/* Versión y estado del 3D al final de Ajustes (para leerlo o fotografiarlo si algo se ve raro) */
+.ajustes-info { margin: 8px 0 4px; font-size: 12px; line-height: 1.4; color: var(--suave); text-align: left; user-select: text; -webkit-user-select: text; }
+</style><style>
+.esc-lista{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin:0 0 4px}
+.esc-op{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,14,.55);color:#fff;font:inherit;cursor:pointer;min-height:56px}
+.esc-op b{font-size:15px;display:flex;align-items:center;gap:7px}
+.esc-op b i{width:9px;height:9px;border-radius:50%;flex:none}
+.esc-op small{font-size:12px;line-height:1.25;opacity:.72}
+.esc-op.sel{border-color:var(--primario,#c8102e);background:rgba(200,16,46,.22);box-shadow:0 0 0 1px var(--primario,#c8102e) inset}
+.opcion .esc-val{font-weight:700;color:#ffcf4a;margin-left:6px}
+.opcion .btn.peque{padding:7px 12px;font-size:14px;flex:none}
+.opcion.columna{flex-wrap:wrap}
+body.sin-video #cam,body.sin-video #tinte{display:none}
+@media (max-height:520px){.esc-lista{gap:6px}.esc-op small{display:none}.esc-op{min-height:0;padding:6px 9px}.esc-op b{font-size:13px}}</style><style>
+.tnd-capa{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(4,5,6,.93);padding:calc(12px + var(--sa-t,0px)) calc(12px + var(--sa-r,0px)) calc(12px + var(--sa-b,0px)) calc(12px + var(--sa-l,0px));touch-action:pan-y}
+.tnd-capa[hidden]{display:none}
+.tnd-capa .tarjeta{width:min(560px,96vw);max-height:94vh;text-align:left;gap:12px}
+.tnd-cab{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tnd-cab h2{margin:0}
+.tnd-x{min-width:44px;min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;font-size:20px;cursor:pointer}
+.tnd-aviso{margin:0;padding:9px 12px;border-radius:12px;background:rgba(255,207,74,.13);border:1px solid rgba(255,207,74,.4);color:#ffe7a3;font-size:14px;line-height:1.35}
+.tnd-estado{margin:0;font-weight:700;color:#fff}
+.tnd-activos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px;color:#9fe0b0}
+.tnd-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:620px){.tnd-lista{grid-template-columns:1fr 1fr}}
+.tnd-item{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,14,.55)}
+.tnd-item.enfoque{border-color:var(--primario,#c8102e);box-shadow:0 0 0 1px var(--primario,#c8102e) inset}
+.tnd-fila{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.tnd-fila b{font-size:16px}
+.tnd-precio{font-size:18px;font-weight:900;white-space:nowrap}
+.tnd-item p{margin:0;font-size:14px;line-height:1.35;color:var(--suave,#c9cdd0)}
+.tnd-item small{font-size:12.5px;opacity:.8}
+.tnd-ref{font-style:italic}
+.tnd-item .btn{min-height:44px;margin-top:auto}
+.tnd-uno{grid-template-columns:1fr!important}
+.tnd-pase{position:relative;padding-left:92px;border-color:rgba(255,181,46,.6);background:linear-gradient(100deg,rgba(255,181,46,.16),rgba(10,12,14,.55) 60%)}
+.tnd-pase .tnd-ico{position:absolute;left:14px;top:14px;width:62px;height:62px}
+.tnd-ico{width:56px;height:56px;fill:none;stroke:#ffb52e;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.tnd-vista{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#0b0e0f}
+.tnd-sec{margin:10px 0 0;font-size:19px;font-weight:900}
+.tnd-secx{margin:-6px 0 0!important;font-size:14px;color:var(--suave,#c9cdd0)}
+.tnd-legal{font-size:12.5px!important;opacity:.85}
+.tnd-dev summary{min-height:44px;display:flex;align-items:center;font-size:14.5px;font-weight:700;color:#ffcf4a;cursor:pointer}
+.tnd-dev ul{margin:0;padding-left:18px;display:grid;gap:7px;font-size:14px;line-height:1.4;color:var(--suave,#c9cdd0)}
+.tnd-msg{position:sticky;top:0;z-index:1;margin:0;padding:9px 12px;border-radius:12px;font-size:14.5px;line-height:1.35;font-weight:700;color:#d6f5de;background:#17341f;border:1px solid #2f6b40}
+.tnd-msg:empty{display:none}
+.tnd-acciones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.tnd-dlg{position:fixed;inset:0;z-index:31;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px}
+.tnd-dlg .tarjeta{width:min(420px,94vw);text-align:center}
+.tnd-titulo-linea{margin:4px 0 0;font-size:13.5px;line-height:1.35;color:#ffe7a3;text-align:center}
+.tnd-fin ul{margin:0;padding-left:20px;text-align:left;color:var(--suave,#c9cdd0);line-height:1.5}
+.tnd-fin .tarjeta{text-align:left}</style><style>
+.ms-lista{display:grid;gap:10px;width:100%;max-width:440px}
+.ms-modo{display:grid;grid-template-columns:1fr;gap:10px;padding:14px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(10,12,14,.62);text-align:left;min-width:0}
+.ms-modo.ult{border-color:var(--primario,#c8102e);box-shadow:0 0 0 1px var(--primario,#c8102e) inset}
+.ms-txt{display:grid;gap:3px;min-width:0}
+.ms-txt b{font:900 24px/1.05 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase}
+.ms-txt small{font-size:14px;line-height:1.3;opacity:.82}
+.ms-lock{font-style:normal;font-size:12px;color:#ffcf4a}
+.ms-bts .btn{flex-direction:column;gap:2px}
+.ms-lock-b{font-weight:600}
+.ms-bts{display:flex;flex-wrap:wrap;gap:8px}
+.ms-bts .btn{flex:1 1 40%;min-height:52px;margin:0;font-size:16px;white-space:nowrap;padding-left:8px;padding-right:8px}
+.ms-modo[data-modo="guerra"] .ms-bts .btn[data-con="reto"]{flex-basis:100%;min-height:44px;font-size:15px}
+/* Polígono y lo que tenga un solo botón: una fila baja, para que Guerra y Zombis queden a la vista */
+.ms-modo.ms-mini{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px}
+.ms-mini .ms-txt b{font-size:17px;text-transform:none;letter-spacing:.01em}
+.ms-mini .ms-txt small{font-size:13px}
+.ms-mini .ms-bts .btn{min-height:44px;flex:none;padding:0 18px;font-size:15px}
+.ms-esc{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:pan-y}
+.ms-esc span{font-size:13px;opacity:.75}
+.ms-esc b{flex:1;display:flex;align-items:center;gap:7px;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-esc b i{width:9px;height:9px;border-radius:50%;flex:none}
+.ms-esc em{font-style:normal;font-size:13px;font-weight:700;color:#ffcf4a}
+.ms-esc[aria-expanded="true"] em{opacity:.6}
+.ms-escaja:empty{display:none}
+.ms-escaja .esc-lista{margin:8px 0 0}
+@media (orientation:landscape) and (max-height:500px){.ms-lista{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));max-width:none}.ms-modo{padding:8px}.ms-txt b{font-size:18px}.ms-bts .btn{min-height:44px;font-size:15px}}
+</style><style>
+.crec-capa{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,5,6,.78);touch-action:none}
+.crec-perm{gap:12px}
+.crec-perm .crec-nota{font-size:13px;opacity:.85}
+.crec-perm-ico{width:64px;height:64px;margin:0 auto 2px;border-radius:18px;border:2px solid var(--primario,#c8102e);position:relative}
+.crec-perm-ico::before{content:"";position:absolute;left:14px;top:20px;width:36px;height:24px;border-radius:6px;background:var(--primario,#c8102e)}
+.crec-perm-ico::after{content:"";position:absolute;left:25px;top:25px;width:14px;height:14px;border-radius:50%;background:#0b0b0d;box-shadow:0 0 0 3px #fff inset}
+.crec-perm-ico.movimiento::before{left:22px;top:12px;width:20px;height:40px}
+.crec-perm-ico.movimiento::after{display:none}
+.crec-perm-ico.NotAllowedError,.crec-perm-ico.PermissionDeniedError,.crec-perm-ico.SecurityError{border-color:#ffcf4a}
+.crec-fin{display:flex;flex-direction:column;gap:8px;text-align:left}
+.crec-premio{padding:9px 12px;border-radius:12px;background:rgba(70,196,106,.16);border:1px solid rgba(70,196,106,.5);color:var(--texto);font-weight:700;font-size:14px;line-height:1.35}
+.crec-reto{padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.06)}
+.crec-reto small{display:block;color:var(--suave);font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.crec-reto b{display:block;font-size:15px;margin:2px 0 6px}
+.crec-barra{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.crec-barra i{display:block;height:100%;background:var(--primario,#c8102e);border-radius:4px}
+.crec-reto.hecho .crec-barra i{background:var(--ok,#46c46a)}
+.crec-reto .crec-linea{display:flex;justify-content:space-between;font-size:13px;color:var(--suave);margin-top:4px;font-variant-numeric:tabular-nums}
+.crec-tabla{width:100%;border-collapse:collapse;font-size:14px}
+.crec-tabla th{font-size:11px;color:var(--suave);font-weight:800;text-transform:uppercase;letter-spacing:.06em;text-align:right;padding:3px 4px}
+.crec-tabla th:first-child,.crec-tabla td:first-child{text-align:left}
+.crec-tabla td{padding:4px;text-align:right;font-variant-numeric:tabular-nums;border-top:1px solid rgba(255,255,255,.08)}
+.crec-tabla tr.yo td{color:#ffcf4a;font-weight:800}
+.crec-titulo-sec{margin:2px 0 0 !important;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.crec-compartir{display:flex;flex-direction:column;gap:6px}
+.crec-foto{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--suave)}
+.crec-foto input{width:20px;height:20px;accent-color:var(--primario,#c8102e)}
+.crec-aviso-foto{font-size:13px !important;color:#ffcf4a !important}
+.crec-reto-chip{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;padding:8px 11px;border-radius:12px;border:1px dashed rgba(255,207,74,.55);background:rgba(10,12,14,.55);color:var(--texto);font:inherit;cursor:pointer}
+.crec-reto-chip small{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ffcf4a}
+.crec-reto-chip span{font-size:14px;line-height:1.3}
+#pFin .btn.whatsapp{order:0}
+@media (max-height:560px){.crec-fin{gap:6px}.crec-reto{padding:6px 10px}.crec-reto-chip span{font-size:13px}}</style><style>
+.carr-ins{display:block;flex:none}
+.carr-junto{display:inline-flex;gap:2px;vertical-align:middle;margin-right:5px}
+.md-lista li b .carr-junto{margin-right:6px}
+.crec-reto-chip.carr-chip{flex-direction:row;align-items:center;gap:10px;min-height:52px;border-style:solid;border-color:rgba(255,181,46,.4)}
+.carr-chip>span{flex:1;min-width:0;display:grid}
+.carr-chip b{font-size:16px;line-height:1.2}
+.carr-chip small{font-size:13px!important;letter-spacing:0!important;text-transform:none!important;font-weight:600!important;color:var(--suave)!important}
+.carr-chip em{font-style:normal;font-size:13px;font-weight:700;color:#ffcf4a}
+.carr-fin{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.06);text-align:left}
+.carr-fin.subio{background:rgba(255,181,46,.14);box-shadow:0 0 0 1px rgba(255,181,46,.5) inset}
+.carr-fin>div{flex:1;min-width:0;display:grid;gap:5px}
+.carr-fin b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:16px;line-height:1.2}
+.carr-fin b i{font-style:normal;color:#ffcf4a;font-variant-numeric:tabular-nums;white-space:nowrap}
+.carr-fin small,.carr-mision{color:var(--suave);font-size:13px;line-height:1.35}
+.crec-barra.carr-oro i{background:#ffb52e}
+.carr-mision{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.06);text-align:left;font-size:14px}
+.carr-mision span{color:var(--texto)}
+.carr-mision b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.carr-mision .crec-barra{grid-column:1/3;height:6px}
+.carr-mision.ok b{color:#6fdc8f}
+.carr-descanso{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:rgba(90,170,220,.14);border:1px solid rgba(120,190,235,.4);text-align:left}
+.carr-descanso p{margin:0;font-size:14px}
+.carr .tarjeta{gap:9px;padding:18px 16px;background:#0f1215}
+.carr h3{margin:8px 0 0;font-size:16px;font-weight:800}
+.carr p{font-size:14px}
+.carr .carr-nota{font-size:13px}
+.carr-link{padding:8px 4px;margin:-8px 0;border:0;background:none;color:#ffcf4a;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.carr-evento,.carr-sello{display:grid;gap:7px;padding:11px 12px;border-radius:12px;background:rgba(200,16,46,.16);border:1px solid rgba(255,80,90,.45);text-align:left}
+.carr-sello{background:rgba(255,255,255,.06);border-color:transparent}
+.carr-evento p{margin:0}.carr-evento small,.carr-sello small{font-size:13px;color:var(--suave)}
+.carr .tnd-acciones .btn{flex:1;min-height:44px;white-space:normal}
+.carr-avisos{flex:none;display:flex;gap:12px;align-items:center;min-height:52px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.carr-avisos span{flex:1;min-width:0;display:grid;gap:3px}
+.carr-avisos b{font-size:15px;line-height:1.25}.carr-avisos small{font-size:13px;line-height:1.35;color:var(--suave)}
+.carr-avisos i{flex:none;width:46px;height:28px;border-radius:14px;background:#5b636b;position:relative;transition:background .15s}
+.carr-avisos i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.carr-avisos[aria-checked="true"] i{background:#2e9e55}.carr-avisos[aria-checked="true"] i::after{transform:translateX(18px)}
+.ms-esc.carr-finde{border-color:rgba(255,80,90,.6);background:rgba(200,16,46,.2)}
+.ms-esc.carr-finde span{flex:1;min-width:0;display:grid;opacity:1}
+.ms-esc.carr-finde b{white-space:normal}.ms-esc.carr-finde small{font-size:13px;opacity:.85}
+.carr details{margin:-5px 0}.carr details .carr-mision{margin-top:8px}
+.carr summary{min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:700;color:#ffcf4a;cursor:pointer}
+.carr summary::after{content:"";width:8px;height:8px;margin:-4px 0 0 9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.carr details[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+.carr-camino{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.carr-camino div{display:grid;justify-items:center;gap:3px;padding:8px 4px;border-radius:12px;background:rgba(255,255,255,.04);text-align:center}
+.carr-camino b{font-size:14px}.carr-camino small{font-size:12.5px;color:var(--suave)}
+.carr-camino .ya small{color:#6fdc8f}
+.carr-vitrina{display:flex;flex-wrap:wrap;gap:8px}
+.carr-vitrina button{display:grid;justify-items:center;gap:3px;min-width:72px;padding:8px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:inherit;font:inherit;cursor:pointer}
+.carr-vitrina button[aria-pressed="true"]{border-color:#ffb52e;background:rgba(255,181,46,.14)}
+.carr-vitrina small{font-size:12.5px}</style><style>
+.md-tarjeta{background:var(--panel,rgba(10,12,14,.62));border:1px solid var(--borde,rgba(255,255,255,.14));border-radius:12px;padding:6px 8px;display:grid;gap:3px;min-width:170px;max-width:min(46vw,240px);font:12px/1.25 system-ui,sans-serif;color:#fff;pointer-events:none}
+.md-tarjeta .md-tit{font-weight:700;font-size:12px;opacity:.85;display:flex;justify-content:space-between;gap:8px}
+.md-fila{display:grid;grid-template-columns:8px 1fr auto;align-items:center;gap:6px}
+.md-fila b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.md-fila.yo b{color:#ffcf4a}
+.md-fila small{opacity:.8;font-variant-numeric:tabular-nums}
+.md-fila .md-p{width:8px;height:8px;border-radius:50%;background:#35c46a}
+.md-fila.caido .md-p,.md-fila.muerto .md-p{background:#e23b2e}
+.md-fila.off{opacity:.45}.md-fila.off .md-p{background:#777}
+.md-fila.lento .md-p{background:#f0b429}
+.md-fila .md-v{grid-column:2/4;height:3px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
+.md-fila .md-v i{display:block;height:100%;background:#35c46a;transform-origin:left}
+.md-fila.caido .md-v i,.md-fila.muerto .md-v i{background:#e23b2e}
+.md-panel{display:grid;gap:8px;margin:6px 0;text-align:left}
+.md-modos{display:grid;grid-template-columns:1fr;gap:6px}
+.md-modo{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.md-modo input{grid-row:1/3}
+.md-modo b{font-size:15px}.md-modo small{opacity:.75;font-size:12px}
+.md-modo.sel{border-color:var(--primario,#e23b2e);background:rgba(226,59,46,.14)}
+.md-op{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.md-op select{font:inherit;padding:4px 6px;border-radius:8px}
+.md-lista{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:40vh;overflow:auto}
+.md-lista li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.05);font-size:14px}
+.md-lista li .md-eq{width:10px;height:10px;border-radius:50%}
+.md-lista li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.md-lista li small{opacity:.8}
+.md-lista li.ok small{color:#35c46a;opacity:1}
+.md-cuenta{font-size:13px;opacity:.8}
+.md-tabla{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.md-tabla th,.md-tabla td{padding:4px 6px;text-align:right}
+.md-tabla th:first-child,.md-tabla td:first-child{text-align:left}
+.md-tabla tr.yo td{color:#ffcf4a;font-weight:700}
+.md-lado{position:fixed;bottom:calc(150px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);display:flex;gap:56px;z-index:4;pointer-events:none}
+.md-lado button{pointer-events:auto;width:54px;height:54px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 22px system-ui;touch-action:none;user-select:none;-webkit-user-select:none}
+.md-lado button:active,.md-lado button.on{background:rgba(255,255,255,.22)}
+.md-lado[hidden]{display:none}
+body:not(.jugando) .md-lado{display:none}
+.md-reloj{font-variant-numeric:tabular-nums}
+</style><style>
+.md-pills{display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.md-pill{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);font-size:13px;cursor:pointer}
+.md-pill input{position:absolute;opacity:0;pointer-events:none}
+.md-pill.sel{border-color:var(--primario,#e23b2e);background:rgba(226,59,46,.18);font-weight:700}
+.md-qr{display:grid;justify-items:center;gap:4px;margin:6px 0}
+.md-qr canvas{width:180px;height:180px;image-rendering:pixelated;border-radius:8px;background:#fff}
+.md-qr[hidden]{display:none}
+.md-pen select{max-width:60%}
+.md-estilo{width:100%;min-height:48px;padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.md-estilo b{display:block;font-size:14px}.md-estilo span{font-size:13px}.md-estilo em{font-style:normal;font-weight:700;color:#ffb52e}
+/* En un celular de pie (unos 360-420 px) todo cabe en el ancho: la penitencia más larga ya no ensancha el formulario
+   ni deja Duración, Área y Máximo sin su lista a la vista. */
+#mdOpciones,#mdSala{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+#mdOpciones .md-op,#mdSala .md-op{min-width:0}
+#mdOpciones .md-op>span:first-child,#mdSala .md-op>span:first-child{flex:1 1 auto;min-width:0}
+#mdOpciones .md-op select,#mdSala .md-op select{flex:0 0 54%;width:54%;min-width:0;max-width:54%;text-overflow:ellipsis;background:#1c2125;color:#f3f5f6;border:1px solid rgba(255,255,255,.22);min-height:38px}
+#mdOpciones .md-modo,#mdSala .md-modo{min-width:0}
+#mdOpciones .md-modo small,#mdSala .md-modo small{overflow-wrap:anywhere}
+#mdOpciones .md-pills,#mdSala .md-pills{flex:0 1 auto;min-width:0}
+#mdOpciones .md-pill,#mdSala .md-pill{min-height:34px}
+</style><style>*{animation-play-state:paused!important}</style></head><body class="vertical">
+
+
+<div id="tinte" aria-hidden="true"></div>
+<div id="vineta" aria-hidden="true"></div>
+<div id="dolor" aria-hidden="true" style="opacity:0;"></div>
+<div id="toque" aria-hidden="true"></div>
+
+
+<div id="hud" hidden="">
+  <div class="hud-tl">
+    <button id="btnPausa" aria-label="Pausar" data-i18n-aria="hud.pausar" class="btn-icono"><span class="pausa-ico"></span></button>
+    <div role="group" aria-label="Vida" data-i18n-aria="hud.vida" class="vida">
+      <div class="vida-barra"><i id="vidaRelleno"></i></div>
+      <span id="vidaTexto">100</span>
+    </div>
+    <div class="puntos"><span id="puntosTexto">0</span><b id="comboTexto"></b></div>
+    <div class="estado-j"><span id="vidasIco" role="img" aria-label="Vidas" data-i18n-aria="hud.vidas" class="vidas-ico"></span><span id="heridasIco" role="status" class="heridas-ico"></span></div>
+  </div>
+  <ul id="killFeed" aria-live="polite" class="kill-feed"></ul>
+
+  <div id="barraArmas" role="toolbar" aria-label="Armas" data-i18n-aria="hud.armas" class="hud-tc"><button data-i="0" aria-label="Pistola" class="arma"><svg viewBox="0 0 40 20" aria-hidden="true"><path d="M6 6h26l2 2v4H20l-2 2v6h-6l1-6H6z"></path></svg><small></small><i hidden="" class="candado"></i><b class="nv"></b><span class="xp"><i></i></span></button><button data-i="1" aria-label="Escopeta" class="arma"><svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 7h36v3H24v2h-8l-3 6H7l2-6H2z M26 12h10v2H26z"></path></svg><small></small><i hidden="" class="candado"></i><b class="nv"></b><span class="xp"><i></i></span></button><button data-i="2" aria-label="Rifle" class="arma"><svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 8h10V5h8v3h18v3H26l-2 2h-4v6h-5l1-6h-4l-3 3H5l2-3H2z"></path></svg><small></small><i hidden="" class="candado"></i><b class="nv"></b><span class="xp"><i></i></span></button><button data-i="3" aria-label="Magnum" class="arma"><svg viewBox="0 0 40 20" aria-hidden="true"><path d="M4 6h28v4H22a5 5 0 0 1-10 0h-2l-3 10H3l2-10H4z"></path></svg><small></small><i hidden="" class="candado"></i><b class="nv"></b><span class="xp"><i></i></span></button></div>
+
+  <div class="hud-tr">
+    <div class="oleada"><span id="oleadaTexto"></span><small id="quedanTexto"></small></div>
+    <div id="companero" hidden="" class="companero">
+      <div class="comp-fila"><span id="compPunto" class="comp-punto"></span><b id="compNombre"></b><small id="compEstado"></small></div>
+      <div class="vida-barra peque"><i id="compVida"></i></div>
+      <small id="compBajas"></small>
+    </div>
+    <div id="equipoPuntos" hidden="" class="equipo"></div>
+  </div>
+
+  <div id="aviso" role="status" aria-live="polite" class="aviso"></div>
+  <div id="banner" aria-live="polite" class="banner"><b id="bannerTitulo"></b><span id="bannerSub"></span></div>
+  <div id="alerta" role="alert" class="alerta"></div>
+  <div id="reaparicion" hidden="" class="reaparicion"><b id="reapTitulo"></b><span id="reapSub"></span><span id="reapVidas" class="vidas-ico"></span><button id="btnObservar" hidden="" data-i18n="vs.observarOtro" class="btn secundario">Ver a otro jugador</button></div>
+  <div id="caido" hidden="" class="caido"><b data-i18n="hud.caido">Caíste</b><span data-i18n="hud.caidoSub">Vuelves cuando tu equipo sume 5 bajas o libere la zona.</span></div>
+
+  <button id="btnApuntar" aria-label="Apuntar (mantén)" data-i18n-aria="hud.apuntarAria" class="btn-control apuntar"><span class="mira-ico"></span><small data-i18n="hud.apuntar">APUNTAR</small></button>
+  <button id="btnAyuda" hidden="" data-i18n="hud.ayuda" class="btn-ayuda">¡Ayuda!</button>
+  <div class="hud-cura">
+    <button id="btnVendar" aria-label="Vendar (mantén)" data-i18n-aria="equipo.vendarAria" class="btn-equipo cura"><span class="ico-venda"></span><b id="vendasN">2</b></button>
+    <button id="btnBotiquin" aria-label="Botiquín (mantén)" data-i18n-aria="equipo.botiquinAria" class="btn-equipo cura"><span class="ico-botiquin"></span><b id="botiquinesN">1</b></button>
+  </div>
+
+  <div class="hud-br">
+    <div aria-live="off" class="municion">
+      <span id="armaNombre"></span>
+      <div><b id="cargadorTexto">12</b><span id="reservaTexto">/ ∞</span></div>
+    </div>
+    <button id="btnRecargar" aria-label="Recargar" data-i18n-aria="hud.recargar" class="btn-control recargar"><span class="recarga-ico"></span></button>
+    <button id="btnGranada" aria-label="Granada (mantén y suelta para lanzar)" data-i18n-aria="equipo.granadaAria" class="btn-equipo granada"><span class="ico-granada"></span><b id="granadasN">2</b></button>
+    <button id="btnBengala" aria-label="Bengala" data-i18n-aria="equipo.bengalaAria" class="btn-equipo bengala"><span class="ico-bengala"></span><b id="bengalasN">1</b></button>
+    <button id="btnAumento" aria-label="Cambiar aumento de la mira" data-i18n-aria="mira.aumento" class="btn-control aumento">4×</button>
+    <button id="btnDisparar" aria-label="Disparar" data-i18n-aria="hud.dispararAria" class="btn-control disparar"><span class="gatillo-ico"></span><small data-i18n="hud.disparar">DISPARAR</small></button>
+  </div>
+<button id="btnGolpe" type="button" hidden="" class="btn-golpe"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 14c0-2 3-2.4 3-.4V9.6c0-2.4 3.4-2.4 3.4 0V8.4c0-2.6 3.6-2.6 3.6 0v1.2c0-2.4 3.4-2.4 3.4 0v2c0-2 3.1-2 3.1.2V19c0 4.6-3 7-7.4 7h-2.2C9.2 26 7 22.6 7 19z" fill="#fff"></path><path d="M27 5l-3 3M29.5 11H26M22 2.5V6" stroke="#ffcf4a" stroke-width="2.2" stroke-linecap="round"></path></svg><small></small></button></div>
+
+
+<section id="pTitulo" hidden="" class="pantalla titulo">
+  <div class="titulo-marca">
+    <h1 id="tituloNombre">Encierro Z</h1>
+    <p id="tituloLema" class="lema">Guerra entre amigos o zombis en tu casa. Apunta moviendo el celular.</p>
+  </div>
+  <div class="titulo-acciones">
+    <div id="modosSel" role="group" aria-label="Elige cómo jugar" class="ms-lista"><div data-modo="guerra" class="ms-modo ult"><div class="ms-txt"><b>Guerra</b><small>Contra personas reales: aquí mismo o desde lejos.</small></div><div class="ms-bts"><button type="button" data-modo="guerra" data-con="cuarto" class="btn secundario">Mismo cuarto</button><button type="button" data-modo="guerra" data-con="remoto" class="btn primario">A distancia</button><button type="button" data-modo="guerra" data-con="reto" class="btn secundario">Dejar un reto</button></div></div><div data-modo="zombis" class="ms-modo"><div class="ms-txt"><b>Zombis</b><small>Aguanta las oleadas en tu casa, solo o en equipo.</small></div><div class="ms-bts"><button type="button" data-modo="zombis" data-con="solo" class="btn secundario">Solo</button><button type="button" data-modo="zombis" data-con="amigos" class="btn secundario">Con amigos</button></div><button type="button" data-escabre="" aria-expanded="false" aria-controls="escenarios" class="ms-esc"><span>Escenario</span><b><i style="background:#9fb4b8"></i>Noche de niebla</b><em>Cambiar</em></button><div class="ms-escaja"><div id="escenarios" role="radiogroup" aria-label="Escenario" data-i18n-aria="esc.titulo" hidden="" class="esc-lista"><button type="button" data-esc="casa" role="radio" aria-checked="false" class="esc-op"><b><i style="background:#7fc8ff"></i>Tu casa</b><small>Tu cuarto tal cual, con buena luz. El de siempre.</small></button><button type="button" data-esc="apagon" role="radio" aria-checked="false" class="esc-op"><b><i style="background:#ffcf4a"></i>Apagón</b><small>Solo tu linterna. Más lentos y difíciles de ver.</small></button><button type="button" data-esc="cuarentena" role="radio" aria-checked="false" class="esc-op"><b><i style="background:#ff3b30"></i>Cuarentena</b><small>Luces de emergencia y sirena. Más corredores.</small></button><button type="button" data-esc="hospital" role="radio" aria-checked="false" class="esc-op"><b><i style="background:#5fd38a"></i>Hospital tomado</b><small>Neblina verde, pacientes en bata y más brutos.</small></button><button type="button" data-esc="niebla" role="radio" aria-checked="true" class="esc-op sel"><b><i style="background:#9fb4b8"></i>Noche de niebla</b><small>Afuera, en la niebla. Sin cámara.</small></button></div></div></div><div data-modo="poligono" class="ms-modo ms-mini"><div class="ms-txt"><b>Polígono</b><small>Practica con todas las armas. Gratis siempre.</small></div><div class="ms-bts"><button type="button" data-modo="poligono" data-con="solo" class="btn secundario">Entrar</button></div></div></div>
+    <button id="btnSolo" data-i18n="titulo.solo" hidden="" class="btn primario grande">Jugar solo</button>
+    <button id="btnCoop" data-i18n="titulo.coop" hidden="" class="btn secundario grande">Jugar con alguien</button><button type="button" aria-label="Tu carrera: Recluta. Misiones del mes: 0 de 12" class="crec-reto-chip carr-chip"><img src="data:," alt="" width="34" height="34" class="carr-ins"><span><b>Recluta</b><small>Misiones del mes: 0 de 12</small></span><em>Ver</em></button><button id="btnTienda" type="button" class="btn secundario">Tienda</button><p id="tndPrueba" role="status" hidden="" class="tnd-titulo-linea">Prueba gratis: tu primera partida activa 3 días con todo desbloqueado. Sin tarjeta.</p>
+    <a id="btnAR" href="ar.html" hidden="" class="btn secundario">Modo AR</a>
+    <p class="record"><span data-i18n="titulo.record">Récord:</span> <b id="recordTexto">0</b></p>
+  </div>
+  <details id="ajustesTitulo" class="ajustes">
+    <summary data-i18n="titulo.ajustes">Ajustes</summary>
+    <div data-ajustes="" class="ajustes-cuerpo"><label class="opcion"><span>Sonido</span><input type="checkbox" checked=""></label><label class="opcion"><span>Vibración</span><input type="checkbox" checked=""></label><label class="opcion"><span>Flash del celular</span><input type="checkbox" checked=""></label><label class="opcion"><span>Destellos en pantalla</span><input type="checkbox" checked=""></label><label class="opcion"><span>Sonido con dirección (audífonos)</span><input type="checkbox" checked=""></label><label class="opcion"><span>Sacudir para recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Bajar el celular para cubrirte y recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Temblor de pantalla</span><input type="checkbox" checked=""></label><label class="opcion"><span>Cámara lenta en el tiro que decide</span><input type="checkbox" checked=""></label><label class="opcion"><span>Fondo borroso al recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Oscurecer los bordes al girar (menos mareo)</span><input type="checkbox" checked=""></label><label class="opcion"><span>Números de daño</span><input type="checkbox"></label><label class="opcion"><span>Mostrar FPS</span><input type="checkbox"></label><label class="opcion"><span>Sensibilidad al arrastrar</span><input type="range" min="0.4" max="2.2" step="0.1" value="1" aria-label="Sensibilidad al arrastrar"></label><label class="opcion"><span>Brillo de la cámara</span><input type="range" min="0.7" max="1.6" step="0.05" value="1" aria-label="Brillo de la cámara"></label><label class="opcion"><span>Orientación</span><select aria-label="Orientación"><option value="vertical" selected="">Vertical</option><option value="horizontal">Horizontal</option><option value="auto">Automática</option></select></label><label class="opcion"><span>Mano que dispara</span><select aria-label="Mano que dispara"><option value="der" selected="">Derecha</option><option value="izq">Izquierda</option></select></label><label class="opcion"><span>Calidad</span><select aria-label="Calidad"><option value="auto" selected="">Automática</option><option value="alta">Alta</option><option value="ahorro">Ahorro de batería</option></select></label><label class="opcion"><span>Zombis desde</span><select aria-label="Zombis desde"><option value="90">Solo al frente (90°)</option><option value="120" selected="">Al frente (120°, recomendado)</option><option value="180">Frente y lados (180°)</option><option value="360">Todo alrededor (360°)</option></select></label><label class="opcion"><span>Idioma</span><select aria-label="Idioma"><option value="es" selected="">Español</option><option value="en">English</option></select></label><label class="opcion"><span>Altura del celular<b class="esc-val">1,4 m</b></span><input type="range" min="0.9" max="1.8" step="0.05" value="1.35" aria-label="Altura del celular"></label><div class="opcion"><span>Piso<b class="esc-val">sin calibrar</b></span><button type="button" class="btn secundario peque">Calibrar piso</button></div><div class="opcion ajustes-extra"><button type="button" class="btn secundario peque">Cómo jugar</button><button type="button" class="btn texto peque">Copiar informe de fallos</button><button type="button" class="btn texto peque">Borrar mis datos</button><a href="privacidad.html" class="btn texto peque">Política de privacidad</a></div><p data-info3d="" class="ajustes-info">Versión 1.0.15 (16) · Armas en 3D: se prueba al jugar · Zombis en 3D: se prueba al jugar</p></div>
+  </details>
+  <p id="pieVersion" class="pie">v1.0.15</p>
+<div role="group" aria-label="Idioma" class="idioma-rapido"><button type="button" data-lang="es" aria-pressed="true">ES</button><span aria-hidden="true">|</span><button type="button" data-lang="en" aria-pressed="false">EN</button></div></section>
+
+<section id="pTutorial" role="dialog" aria-modal="true" aria-labelledby="tutTitulo" hidden="" class="pantalla tutorial">
+  <div class="tarjeta">
+    <div id="tutDibujo" width="640" height="360" aria-hidden="true" data-lienzo></div>
+    <p id="tutPaso" class="paso"></p>
+    <h2 id="tutTitulo"></h2>
+    <p id="tutTexto"></p>
+    <div class="fila">
+      <button id="tutSaltar" data-i18n="tut.saltar" class="btn texto">Saltar</button>
+      <button id="tutSiguiente" class="btn primario"></button>
+    </div>
+  </div>
+</section>
+
+<section id="pPausa" role="dialog" aria-modal="true" aria-labelledby="pausaTitulo" hidden="" class="pantalla menu">
+  <div class="tarjeta">
+    <h2 id="pausaTitulo" data-i18n="pausa.titulo">Pausa</h2>
+    <button id="btnSeguir" data-i18n="pausa.seguir" class="btn primario grande">Seguir jugando</button><button id="btnTiendaPausa" type="button" class="btn secundario">Tienda</button><button id="btnCamPausa" type="button" hidden="" class="btn secundario"></button><button id="btnMareo" type="button" class="btn secundario">Me mareo</button>
+    <button id="btnComoPausa" data-i18n="ajustes.comoJugar" class="btn secundario">Cómo jugar</button>
+    <div data-ajustes="" class="ajustes-cuerpo"><label class="opcion"><span>Sonido</span><input type="checkbox" checked=""></label><label class="opcion"><span>Vibración</span><input type="checkbox" checked=""></label><label class="opcion"><span>Flash del celular</span><input type="checkbox" checked=""></label><label class="opcion"><span>Destellos en pantalla</span><input type="checkbox" checked=""></label><label class="opcion"><span>Sonido con dirección (audífonos)</span><input type="checkbox" checked=""></label><label class="opcion"><span>Sacudir para recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Bajar el celular para cubrirte y recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Temblor de pantalla</span><input type="checkbox" checked=""></label><label class="opcion"><span>Cámara lenta en el tiro que decide</span><input type="checkbox" checked=""></label><label class="opcion"><span>Fondo borroso al recargar</span><input type="checkbox" checked=""></label><label class="opcion"><span>Oscurecer los bordes al girar (menos mareo)</span><input type="checkbox" checked=""></label><label class="opcion"><span>Números de daño</span><input type="checkbox"></label><label class="opcion"><span>Mostrar FPS</span><input type="checkbox"></label><label class="opcion"><span>Sensibilidad al arrastrar</span><input type="range" min="0.4" max="2.2" step="0.1" value="1" aria-label="Sensibilidad al arrastrar"></label><label class="opcion"><span>Brillo de la cámara</span><input type="range" min="0.7" max="1.6" step="0.05" value="1" aria-label="Brillo de la cámara"></label><label class="opcion"><span>Orientación</span><select aria-label="Orientación"><option value="vertical" selected="">Vertical</option><option value="horizontal">Horizontal</option><option value="auto">Automática</option></select></label><label class="opcion"><span>Mano que dispara</span><select aria-label="Mano que dispara"><option value="der" selected="">Derecha</option><option value="izq">Izquierda</option></select></label><label class="opcion"><span>Calidad</span><select aria-label="Calidad"><option value="auto" selected="">Automática</option><option value="alta">Alta</option><option value="ahorro">Ahorro de batería</option></select></label><label class="opcion"><span>Zombis desde</span><select aria-label="Zombis desde"><option value="90">Solo al frente (90°)</option><option value="120" selected="">Al frente (120°, recomendado)</option><option value="180">Frente y lados (180°)</option><option value="360">Todo alrededor (360°)</option></select></label><label class="opcion"><span>Idioma</span><select aria-label="Idioma"><option value="es" selected="">Español</option><option value="en">English</option></select></label><label class="opcion"><span>Altura del celular<b class="esc-val">1,4 m</b></span><input type="range" min="0.9" max="1.8" step="0.05" value="1.35" aria-label="Altura del celular"></label><div class="opcion"><span>Piso<b class="esc-val">sin calibrar</b></span><button type="button" class="btn secundario peque">Calibrar piso</button></div><div class="opcion ajustes-extra"><button type="button" class="btn secundario peque">Cómo jugar</button><button type="button" class="btn texto peque">Copiar informe de fallos</button><button type="button" class="btn texto peque">Borrar mis datos</button><a href="privacidad.html" class="btn texto peque">Política de privacidad</a></div><p data-info3d="" class="ajustes-info">Versión 1.0.15 (16) · Armas en 3D: se prueba al jugar · Zombis en 3D: se prueba al jugar</p></div>
+    <button id="btnSalir" data-i18n="pausa.salir" class="btn texto">Salir al menú</button><div id="confirmaSalir" hidden="" role="alertdialog" class="confirma"><p>Si sales, termina la partida de todos. ¿Salir?</p><button type="button" class="btn peligro">Salir</button><button type="button" class="btn secundario">Seguir en la partida</button></div>
+  </div>
+</section>
+
+<section id="pFin" role="dialog" aria-modal="true" aria-labelledby="finTitulo" hidden="" class="pantalla menu">
+  <div class="tarjeta">
+    <h2 id="finTitulo"></h2>
+    <div class="stats">
+      <div><small></small><b id="finPuntos">0</b></div>
+      <div><small data-i18n="fin.oleada">Oleada</small><b id="finOleada">1</b></div>
+      <div><small data-i18n="fin.record">Récord</small><b id="finRecord">0</b></div>
+    </div>
+    <p id="finNuevo" hidden="" data-i18n="fin.nuevo" class="nuevo">¡Nuevo récord!</p>
+    <button id="btnOtraVez" data-i18n="fin.otraVez" class="btn primario grande">Otra vez</button>
+    <button id="btnInvitarFin" class="btn secundario"></button>
+    <button id="btnMenuFin" data-i18n="fin.menu" class="btn texto">Menú</button>
+  </div>
+</section>
+
+<section id="pNombre" role="dialog" aria-modal="true" aria-labelledby="nombreTitulo" hidden="" class="pantalla menu">
+  <form id="formNombre" autocomplete="off" class="tarjeta">
+    <h2 id="nombreTitulo" tabindex="-1">Guerra a distancia</h2>
+    <p id="nombreTexto">Crea una sala de hasta 8 y envía el enlace por WhatsApp. Tus rivales entran desde el navegador, sin instalar nada.</p>
+    <label for="inNombre" data-i18n="nombre.label">Tu nombre</label>
+    <input id="inNombre" maxlength="14" placeholder="Jugador" data-i18n-placeholder="nombre.defecto" enterkeyhint="go" value="Ana">
+    <p id="nombreEstado" role="status" hidden="" class="estado"></p>
+    <div id="mdOpciones" class="md-panel"><div role="radiogroup" aria-label="Modo de juego" class="md-modos"><label class="md-modo"><input type="radio" name="mdModo" value="zonas"><b>Liberar zonas</b><small>En equipo contra los zombis, zona por zona.</small></label><label class="md-modo sel"><input type="radio" name="mdModo" value="guerra" checked=""><b>Guerra</b><small>Contra otros jugadores, con vidas, heridas y granadas.</small></label><div class="md-op"><span>Dónde</span><span class="md-pills"><label class="md-pill"><input type="radio" name="mdModoLugar" value="cuarto"><span>Mismo cuarto</span></label><label class="md-pill sel"><input type="radio" name="mdModoLugar" value="remoto" checked=""><span>A distancia</span></label></span></div><p class="md-cuenta">Cada uno en su casa: le disparas a un soldado con el nombre de tu rival. Si están juntos, elijan Mismo cuarto.</p><div class="md-op"><span>Reglas</span><span class="md-pills"><label class="md-pill sel"><input type="radio" name="mdModoReglas" value="todos" checked=""><span>Todos contra todos</span></label><label class="md-pill"><input type="radio" name="mdModoReglas" value="equipos"><span>Equipos</span></label><label class="md-pill"><input type="radio" name="mdModoReglas" value="infeccion"><span>Infección</span></label></span></div></div><label class="md-op"><span>Mixto: también salen zombis</span><input type="checkbox" id="mdMixto"></label><label class="md-op"><span>Vidas por jugador</span><select id="mdVidas"><option value="0">Sin límite (gana por bajas)</option><option value="1">1</option><option value="2">2</option><option value="3" selected="">3</option><option value="4">4</option><option value="5">5</option></select></label><label class="md-op"><span>Duración</span><select id="mdTiempo"><option value="180">3 min</option><option value="300" selected="">5 min</option><option value="600">10 min</option></select></label><label class="md-op md-pen"><span>El que pierde</span><select id="mdPen"><option value="ninguna" selected="">No paga nada</option><option value="cantar">canta en nota de voz el coro que escoja el ganador</option><option value="zombi">imita a un zombi en un video de 10 segundos</option><option value="halago">dice tres cosas buenas del ganador</option><option value="chiste">cuenta un chiste en nota de voz</option><option value="emojis">responde solo con emojis durante una hora</option><option value="baile">baila 10 segundos en video</option></select></label><label class="md-op"><span>Máximo de jugadores</span><select id="mdMax"><option value="2" selected="">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label></div><p id="nombreError" role="alert" class="error"></p>
+    <button id="btnNombreOk" type="submit" class="btn primario grande">Crear sala</button>
+    <button id="btnNombreRed" type="button" data-i18n="redp.abrir" hidden="" class="btn texto">¿Por qué no conecta?</button>
+    <button id="btnNombreVolver" type="button" data-i18n="nombre.volver" class="btn texto">Volver</button>
+  </form>
+</section>
+
+<section id="pSala" role="dialog" aria-modal="true" aria-labelledby="salaTitulo" class="pantalla menu">
+  <div class="tarjeta">
+    <h2 id="salaTitulo" data-i18n="sala.titulo" tabindex="-1">Tu sala</h2>
+    
+    <p id="salaEstado" role="status" class="estado sala-falta error"><span class="girando"></span>Solo 1 de 2 están listos. Toca otra vez para empezar igual.</p>
+    <button id="btnEmpezar" data-i18n="sala.empezar" class="btn primario grande">Empezar igual</button>
+    <button id="btnWhatsapp" data-i18n="sala.whatsapp" class="btn whatsapp grande">Invitar por WhatsApp</button>
+    <button id="btnCopiar" data-i18n="sala.copiar" class="btn secundario">Copiar enlace</button>
+    <p id="salaCodigoTitulo" data-i18n="sala.codigo" class="codigo-label">Código</p>
+    <p id="salaCodigo" class="codigo">K7QX2M9P</p>
+    <div id="mdSala" class="md-panel"><p class="md-cuenta">2 de 2 jugadores · <b id="mdListos">1 de 2 listos</b></p><ul class="md-lista"><li class="ok"><span class="md-eq" style="background:#35c46a"></span><b><span role="img" aria-label="Recluta" title="Recluta" class="carr-junto"><img src="data:," alt="" width="21" height="21" class="carr-ins"></span>Ana (tú)</b><small>Anfitrión · unión por el servidor</small></li><li><span class="md-eq" style="background:#777"></span><b>Beto</b><small>Preparándose · unión por el servidor</small></li></ul><button type="button" id="mdEstilo" class="md-op md-estilo"><span>Tu estilo<b>Armas de fábrica · Sello Cerco</b></span><em>Cambiar</em></button><div role="radiogroup" aria-label="Modo de juego" class="md-modos"><label class="md-modo"><input type="radio" name="mdModoSala" value="zonas"><b>Liberar zonas</b><small>En equipo contra los zombis, zona por zona.</small></label><label class="md-modo sel"><input type="radio" name="mdModoSala" value="guerra" checked=""><b>Guerra</b><small>Contra otros jugadores, con vidas, heridas y granadas.</small></label><div class="md-op"><span>Dónde</span><span class="md-pills"><label class="md-pill"><input type="radio" name="mdModoSalaLugar" value="cuarto"><span>Mismo cuarto</span></label><label class="md-pill sel"><input type="radio" name="mdModoSalaLugar" value="remoto" checked=""><span>A distancia</span></label></span></div><p class="md-cuenta">Cada uno en su casa: le disparas a un soldado con el nombre de tu rival. Si están juntos, elijan Mismo cuarto.</p><div class="md-op"><span>Reglas</span><span class="md-pills"><label class="md-pill sel"><input type="radio" name="mdModoSalaReglas" value="todos" checked=""><span>Todos contra todos</span></label><label class="md-pill"><input type="radio" name="mdModoSalaReglas" value="equipos"><span>Equipos</span></label><label class="md-pill"><input type="radio" name="mdModoSalaReglas" value="infeccion"><span>Infección</span></label></span></div></div><label class="md-op"><span>Mixto: también salen zombis</span><input type="checkbox" id="mdMixtoSala"></label><label class="md-op"><span>Vidas por jugador</span><select id="mdVidasSala"><option value="0">Sin límite (gana por bajas)</option><option value="1">1</option><option value="2">2</option><option value="3" selected="">3</option><option value="4">4</option><option value="5">5</option></select></label><label class="md-op"><span>Duración</span><select id="mdTiempoSala"><option value="180" selected="">3 min</option><option value="300">5 min</option><option value="600">10 min</option></select></label><label class="md-op md-pen"><span>El que pierde</span><select id="mdPenSala"><option value="ninguna" selected="">No paga nada</option><option value="cantar">canta en nota de voz el coro que escoja el ganador</option><option value="zombi">imita a un zombi en un video de 10 segundos</option><option value="halago">dice tres cosas buenas del ganador</option><option value="chiste">cuenta un chiste en nota de voz</option><option value="emojis">responde solo con emojis durante una hora</option><option value="baile">baila 10 segundos en video</option></select></label><label class="md-op"><span>Escenario</span><select id="mdEscSala"><option value="casa">Tu casa</option><option value="apagon">Apagón</option><option value="cuarentena">Cuarentena</option><option value="hospital">Hospital tomado</option><option value="niebla" selected="">Noche de niebla</option></select></label></div><button id="btnSalaRed" type="button" data-i18n="redp.abrirSala" class="btn texto">¿Un amigo no puede entrar?</button>
+    <button id="btnSalaCancelar" class="btn texto">Cancelar</button>
+  </div>
+</section>
+
+<section id="pApp" role="dialog" aria-modal="true" aria-labelledby="appTitulo" hidden="" class="pantalla menu">
+  <div class="tarjeta">
+    <h2 id="appTitulo"></h2>
+    <p id="appTexto"></p>
+    <a id="btnDescargar" rel="noopener" data-i18n="app.descargar" aria-disabled="true" role="note" class="btn primario grande pronto">Descargar la app</a>
+    <button id="btnAppCerrar" data-i18n="app.ahoraNo" class="btn texto">Ahora no</button>
+  </div>
+</section>
+
+
+<section id="pReto" role="dialog" aria-modal="true" aria-labelledby="retoTitulo" hidden="" class="pantalla menu">
+  <div id="retoCaja" class="tarjeta"><h2 id="retoTitulo">…</h2></div>
+</section>
+
+
+<section id="pPresenta" hidden="" class="pantalla presenta">
+  <div class="presenta-caja">
+    <h1 id="presNombre"></h1>
+    <p id="presLema" class="lema"></p>
+    <p id="presAviso" role="status" hidden="" class="pres-aviso"></p>
+    <p id="presMensaje" class="pres-mensaje"></p>
+    <div id="presFotos" class="pres-fotos"></div>
+    <a id="btnPlay" target="_blank" rel="noopener" class="btn primario grande btn-play"></a>
+    <button id="btnPresSala" type="button" hidden="" class="btn secundario grande">Volver a la sala</button>
+    <button id="btnPresEnlace" type="button" hidden="" class="btn whatsapp">Pedir otro enlace</button>
+    <a id="presPrivacidad" hidden="" href="privacidad.html" target="_blank" rel="noopener" class="btn texto"></a>
+  </div>
+<div role="group" aria-label="Idioma" class="idioma-rapido"><button type="button" data-lang="es" aria-pressed="true">ES</button><span aria-hidden="true">|</span><button type="button" data-lang="en" aria-pressed="false">EN</button></div></section>
+
+<div id="reconectando" role="status" aria-live="polite" hidden="" class="reconectando"><span class="girando"></span><p id="reconectandoTexto"></p></div>
+
+<div id="girar" role="status" aria-live="polite" class="girar a-vertical"><div aria-hidden="true" class="girar-ico"></div><p id="girarTexto"></p></div>
+<div id="avisoGlobal" role="status" aria-live="polite" class="aviso global">Beto se unió</div>
+
+
+
+<section id="pTienda" hidden="" role="dialog" aria-modal="true" aria-labelledby="tndTitulo" class="tnd-capa"><div class="tarjeta"></div></section><section id="pFinPrueba" hidden="" class="tnd-capa tnd-fin"></section></body></html>
