@@ -26,7 +26,7 @@ const vs = C.textoCompartir(Object.assign({}, d, { versus: true, modo: t('crec.m
 ok(vs.includes('31') && vs.includes('Todos contra todos') && !vs.includes('2450'), 'ES guerra: ' + vs);
 setLang('en', { guardar: false });
 const en = C.textoCompartir(Object.assign({}, d, { esc: t('esc.apagon'), modo: t('crec.modo.solo') }), t);
-ok(en.includes('Blackout') && en.includes('no install') && en.endsWith(enlace), 'EN: ' + en);
+ok(en.includes('Blackout') && !en.includes('no install') && en.endsWith(enlace), 'EN, sin prometer que se juega sin la app: ' + en);
 setLang('es', { guardar: false });
 const wa = C.urlWhatsappTexto(es);
 ok(wa.startsWith('https://wa.me/?text=') && decodeURIComponent(wa.slice(20)) === es, 'respaldo por WhatsApp con el texto codificado');

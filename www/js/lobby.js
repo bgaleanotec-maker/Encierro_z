@@ -301,20 +301,27 @@ export function pintarSala() {
   if (Co.coop.modo === 'cuarto') Det.precargar(); // lo que reconoce al rival (~12 MB): que ya esté al empezar
   crearSala();
   const c = Co.coop, l = Co.lista();
+  if (c.host) { const llena = l.length >= c.max; for (const id of ['btnWhatsapp', 'btnCopiar', 'btnSalaRed', 'salaCodigoTitulo', 'salaCodigo']) $(id).hidden = llena; } // sala llena: ya no hay a quién invitar
+  else for (const id of ['salaCodigoTitulo', 'salaCodigo']) $(id).hidden = true; // el invitado ya entró: el código no le sirve
   let h = '', opciones = '';
+  // la espera se juega: el primer nivel del Polígono, sin salir de la sala
+  const practica = permisos.practicar && !c.enPartida && (!c.host || l.length === 1) ? `<button type="button" id="mdPractica" class="btn secundario">${esc(t(c.host ? 'sala.practicar' : 'sala.practicarInv'))}</button>` : '';
+  if (c.host) h += practica;
   if (c.host && !c.enPartida) {
     opciones = plegar('sala', resumenModo(c), `<div class="md-modos" role="radiogroup" aria-label="${esc(t('modo.titulo'))}">${htmlModos('mdModoSala', c.modo)}</div>` + htmlMixto('mdMixtoSala', c.mixto, c.modo) +
       htmlVidas('mdVidasSala', c.vidas, c.modo) + htmlTiempo('mdTiempoSala', c.tiempo, c.modo) + htmlCuarto('mdRadioSala', { radio: c.radio }, c.modo) + htmlPen('mdPenSala', c.pen, c.modo) + htmlEscenario('mdEscSala'));
   } else {
     h += `<p class="md-cuenta">${esc(resumenModo(c))}</p>`;
     if (esGuerra(c.modo)) h += `<p class="md-cuenta">${esc(t(c.modo === 'cuarto' || c.modo === 'infeccion' ? 'modo.' + c.modo + '.x' : 'modo.remoto.x'))}</p>`;
+    // lo que le toca hacer, antes que la lista: en 360 px quedaba debajo del borde
+    if (!c.host) h += `<button type="button" id="mdListo" class="btn ${c.listo ? 'secundario' : 'primario'}">${esc(t(c.listo ? 'lobby.noListo' : 'lobby.estoyListo'))}</button>` + practica;
   }
   h += `<p class="md-cuenta">${esc(t('lobby.jugadores', { n: l.length, max: c.max }))}${l.length > 1 ? ` · <b id="mdListos">${esc(t('lobby.listosN', { n: l.filter((p) => p.listo).length, total: l.length }))}</b>` : ''}</p><ul class="md-lista">`;
   for (const p of l) {
     const color = c.modo === 'equipos' ? COLOR_EQUIPO[p.equipo] : (p.listo ? '#35c46a' : '#777');
     const extra = p.host ? t('lobby.anfitrion') : (p.listo ? t('lobby.listo') : t('lobby.esperando'));
     h += `<li class="${p.listo ? 'ok' : ''}"><span class="md-eq" style="background:${color}"></span>` +
-      `<b>${adorno(p)}${esc(p.nombre)}${p.yo ? ' ' + esc(t('lobby.tu')) : ''}</b><small>${esc(extra)}</small>${p.via ? `<small class="md-via">${esc(t(p.via === 'puente' ? 'lobby.viaPuente' : 'lobby.viaDirecta'))}</small>` : ''}</li>`;
+      `<b>${adorno(p)}${esc(p.nombre)}${p.yo ? ' ' + esc(t('lobby.tu')) : ''}</b><small>${esc(extra)}</small>${p.via && !p.yo ? `<small class="md-via">${esc(t(p.via === 'puente' ? 'lobby.viaPuente' : 'lobby.viaDirecta'))}</small>` : ''}</li>`;
   }
   h += '</ul>';
   if (c.modo === 'equipos') h += `<p class="md-cuenta">${esc(t('lobby.equiposAuto'))}</p>`;
@@ -322,9 +329,7 @@ export function pintarSala() {
   const est = c.modo !== 'zonas' && permisos.estilo ? permisos.estilo() : null;
   if (est) h += `<button type="button" id="mdEstilo" class="md-op md-estilo"><span>${esc(t('fg.estilo'))}<b>${esc(est.texto)}</b></span><em>${esc(t('sel.cambiar'))}</em></button>`;
   h += opciones; // después de quién está: primero la gente, luego las reglas
-  if (!c.host) h += `<button type="button" id="mdListo" class="btn ${c.listo ? 'secundario' : 'primario'}">${esc(t(c.listo ? 'lobby.noListo' : 'lobby.estoyListo'))}</button>` +
-    `<button type="button" id="mdComo" class="btn texto">${esc(t('ajustes.comoJugar'))}</button>`;
-  if (permisos.practicar && !c.enPartida && (!c.host || l.length === 1)) h += `<button type="button" id="mdPractica" class="btn secundario">${esc(t(c.host ? 'sala.practicar' : 'sala.practicarInv'))}</button>`; // la espera se juega
+  if (!c.host) h += `<button type="button" id="mdComo" class="btn texto">${esc(t('ajustes.comoJugar'))}</button>`;
   h += `<p class="md-cuenta">${esc(t('sala.espacio'))}</p>`;
   sala.innerHTML = h;
   sala.hidden = false;
