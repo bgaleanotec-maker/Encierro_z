@@ -1177,7 +1177,7 @@ function dibujarArma0(ctx, e, espejo) {
   const mov = Math.min(1, (Math.abs(est.lagX) + Math.abs(est.lagY)) * 60);
   pose.y += (Math.sin(t * 1.6) * 0.0016 + Math.abs(Math.sin(t * 5.2)) * 0.003 * mov) * amp;
   pose.x += (Math.sin(t * 0.8) * 0.0011 + Math.sin(t * 2.6) * 0.0022 * mov) * amp;
-  const notan = capa3d.activa ? 1 + ((CUANTO[id] || 2) - 1) * (1 - a * 0.7) : 1, lx = est.lagX * notan, ly = est.lagY * notan;
+  const notan = capa3d.activa ? 1 + ((CUANTO[id] || 2) - 1) * (1 - a * 0.7) : 1, mas = (v) => v + (notan - 1) * Math.sign(v) * Math.max(0, Math.abs(v) - 0.0026), lx = mas(est.lagX), ly = mas(est.lagY); // respirando queda igual: solo se nota al girar
   pose.roll += Math.sin(t * 0.7) * 0.012 * amp - lx * 2.2;
   pose.yaw += lx * 1.6 * (1 - a * 0.6);
   pose.pitch += ly * 1.4 * (1 - a * 0.6);
