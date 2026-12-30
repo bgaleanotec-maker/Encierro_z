@@ -53,7 +53,9 @@ export const G = {
   combo: 0, comboT: 0, mult: 1,
   gen: { walker: 0, runner: 0, brute: 0 }, porGenerar: 0, genT: 0,
   oleadaActiva: false, entreT: -1, clearEnviado: false,
-  inv: crearInventario(), cur: 0, cambioK: 1, recargaT: -1, recargaFase: 0, fuegoCd: 0,
+  inv: crearInventario(), cur: 0, cambioK: 1, recargaT: -1, recargaFase: 0, recargaV: 1, recargaPide: 0, // recargaPide: 0 sin intentar, 1 a tiempo, -1 falló
+  sobre: false, // la mira está sobre un zombi (solo contra zombis)
+  fuegoCd: 0,
   gatillo: false, latch: false, pedido: 0, // pedido: s que se recuerda el último toque del gatillo
   apuntando: false, ads: 0,
   kick: 0, shake: 0, retX: 0, retY: 0, sacX: 0, sacY: 0, flashT: 0, dolor: 0, retroP: 0, retroY: 0, marcaT: 0, marcaMuerte: false,
@@ -384,15 +386,28 @@ export function ciclarArma(dir) {
   H.hudAviso(t('juego.sinOtraArma'));
 }
 
-export function recargar() {
+/** sola: la pidió una sacudida o bajar el celular; no cuenta como intento de recarga a tiempo. */
+export function recargar(sola) {
   if (G.estado !== 'juego' || G.caido || sinArma()) return;
   const w = armaActual();
-  if (G.recargaT >= 0 || G.cambioK < 1) return;
+  if (G.recargaT >= 0) { if (!sola) aTiempo(w); return; }
+  if (G.cambioK < 1) return;
   if (w.cargador >= w.def.cargador) { H.hudAviso(t('juego.cargadorLleno'), 1200); return; }
   if (w.reserva <= 0) { H.hudAviso(t('juego.sinReserva'), 2000); return; }
-  G.recargaT = 0; G.recargaFase = 0;
+  G.recargaT = 0; G.recargaFase = 0; G.recargaV = 1; G.recargaPide = 0;
   S.sfxRecarga(0);
   Guia.alRecargar();
+}
+
+// Recarga a tiempo, solo contra zombis: tocar recargar otra vez cuando el anillo pasa por lo dorado la termina mucho antes.
+// Fallar no castiga; hay un intento por recarga. En Guerra no existe: ahí todos recargan igual.
+export const JUSTO = [0.40, 0.58];
+function hayJusto() { return !enGuerra() && !Guia.guia.activa; }
+function aTiempo(w) {
+  if (!hayJusto() || G.recargaPide || G.recargaT < 0.18) return; // el doble toque de los dedos nerviosos no gasta el intento
+  const k = G.recargaT / tiempoRecarga(w);
+  if (k >= JUSTO[0] && k <= JUSTO[1]) { G.recargaPide = 1; G.recargaV = 3; S.sfxMecanica('cerrojo'); haptico('recarga'); if (settings.recargasJustas < 3) { settings.recargasJustas++; guardar(); } }
+  else G.recargaPide = -1;
 }
 
 function disparar() {
@@ -620,7 +635,8 @@ function enPausaConOtros(dt) {
 }
 
 function actualizar(dt) {
-  const w = armaActual();
+  const w = armaActual(); aim.fino = G.ads; G.sobre = !enGuerra() && !G.caido && Z.bajo(cam.cx + G.retX, cam.cy + G.retY);
+  Z.mundo.apura = !G.modo && !G.coop && G.oleadaActiva && G.porGenerar <= 0 && Z.vivos() <= 2 ? 1.7 : 1; // sin ratos muertos al final de la oleada
   // aim down sights
   const garras = sinArma();
   cubrirse(dt, w);
@@ -635,14 +651,14 @@ function actualizar(dt) {
 
   // recarga
   if (G.recargaT >= 0) {
-    G.recargaT += dt;
+    G.recargaT += dt * G.recargaV;
     const k = G.recargaT / tiempoRecarga(w);
     if (G.recargaFase === 0 && k > 0.6) { G.recargaFase = 1; S.sfxRecarga(1); }
     if (k >= 1) {
       const n = Math.min(w.def.cargador - w.cargador, w.reserva);
       w.cargador += n;
       if (w.reserva !== Infinity) w.reserva -= n;
-      G.recargaT = -1;
+      G.recargaT = -1; G.recargaV = 1;
     }
   }
 
@@ -825,8 +841,8 @@ function dibujar(dt) {
         id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: Niv.aspecto(w.def.id, skinTienda),
         recarga: G.recargaT >= 0 ? G.recargaT / tiempoRecarga(w) : -1,
         cambio: Math.min(G.cambioK, 1 - 0.75 * baja), t: G.t,
-        swayX: Math.max(-0.02, Math.min(0.02, -aim.deltaYaw * 0.6)) + Math.sin(G.t * 0.9) * 0.002 + (Cb.C.swayX + G.sacX) * 0.0006,
-        swayY: Math.max(-0.02, Math.min(0.02, aim.deltaPitch * 0.6)) - (Cb.C.swayY + G.sacY) * 0.0006,
+        swayX: Math.max(-0.028, Math.min(0.028, -aim.deltaYaw * 0.75)) + Math.sin(G.t * 0.9) * 0.002 + (Cb.C.swayX + G.sacX) * 0.0006,
+        swayY: Math.max(-0.026, Math.min(0.026, aim.deltaPitch * 0.75)) - (Cb.C.swayY + G.sacY) * 0.0006,
         flash: G.flashT > 0, oculta: porMira,
       });
       if (porMira) {
@@ -890,12 +906,16 @@ function dibujarMira(ctx, w) {
     ctx.lineWidth = 5;
     ctx.strokeStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath(); ctx.arc(cx, cy, 34, 0, 6.2832); ctx.stroke();
-    ctx.strokeStyle = '#ffcf4a';
+    if (hayJusto() && G.recargaPide >= 0) { // el tramo para recargar a tiempo
+      const en = k >= JUSTO[0] && k <= JUSTO[1]; ctx.lineWidth = en || G.recargaPide ? 11 : 9; ctx.strokeStyle = G.recargaPide ? '#ffffff' : en ? '#ffb52e' : 'rgba(255,181,46,0.55)';
+      ctx.beginPath(); ctx.arc(cx, cy, 34, -Math.PI / 2 + JUSTO[0] * 6.2832, -Math.PI / 2 + JUSTO[1] * 6.2832); ctx.stroke(); ctx.lineWidth = 5;
+    }
+    ctx.strokeStyle = hayJusto() ? '#f1ebdd' : '#ffcf4a';
     ctx.beginPath(); ctx.arc(cx, cy, 34, -Math.PI / 2, -Math.PI / 2 + k * 6.2832); ctx.stroke();
     ctx.font = '700 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffcf4a';
-    ctx.fillText(t('hud.recargando'), cx, cy + 58);
+    ctx.fillText(t(G.recargaPide > 0 ? 'hud.justo' : hayJusto() && settings.recargasJustas < 3 && !G.recargaPide && k <= JUSTO[1] ? 'hud.otraVez' : 'hud.recargando'), cx, cy + 58);
   }
   // anillo de curación (vendar / botiquín)
   if (Cb.C.curando) {

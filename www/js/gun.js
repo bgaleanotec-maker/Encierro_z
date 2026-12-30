@@ -897,10 +897,14 @@ function dibujarDecals(ctx, p, g) {
 
 // ================================================================ estado de animación
 const CALOR = { pistola: 0.07, escopeta: 0.22, rifle: 0.055, magnum: 0.2 }; // cuánto calienta cada tiro
+// Lo que pesa cada arma al girar: [resorte, freno]. Entre menos resorte, más se queda atrás; entre menos freno, más se pasa al parar.
+const PESO = { pistola: [190, 20], magnum: [140, 15.5], rifle: [112, 13], escopeta: [92, 11] };
+// y cuánto se nota en pantalla (solo el arma 3D: la dibujada plana guarda fotos de cada postura)
+const CUANTO = { pistola: 1.5, magnum: 2.1, rifle: 2.4, escopeta: 3.0 };
 const est = {
   id: '', t: -1, kickPrev: 0, flashPrev: false, tiro: 9, recPrev: -1,
   rp: 0, vp: 0, rz: 0, vz: 0, ry: 0, vy: 0, rr: 0, vr: 0,
-  lagX: 0, lagY: 0, bomba: 9, martillo: 1, tambor: 0, tamborObj: 0,
+  lagX: 0, lagY: 0, vlx: 0, vly: 0, cambiaba: false, bomba: 9, martillo: 1, tambor: 0, tamborObj: 0,
   yaw: 0, vyaw: 0, sube: 0, calor: 0, humoT: 0, ads: 0, adsPrev: 0, cuadro: 0, grande: false,
 };
 const pose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
@@ -1149,8 +1153,9 @@ function dibujarArma0(ctx, e, espejo) {
     est.vy += (-280 * est.ry - 22 * est.vy) * h; est.ry += est.vy * h;
     est.vr += (-220 * est.rr - 18 * est.vr) * h; est.rr += est.vr * h;
   }
-  est.lagX += ((espejo ? -e.swayX : e.swayX) - est.lagX) * Math.min(1, dt * 9);
-  est.lagY += (e.swayY - est.lagY) * Math.min(1, dt * 9);
+  const [kP, cP] = PESO[id] || PESO.rifle, duro = 1 + 1.6 * a, tx = espejo ? -e.swayX : e.swayX;
+  for (let i = 0; i < nPas; i++) { est.vlx += (kP * duro * (tx - est.lagX) - cP * duro * est.vlx) * h; est.lagX += est.vlx * h; est.vly += (kP * duro * (e.swayY - est.lagY) - cP * duro * est.vly) * h; est.lagY += est.vly * h; }
+  if (e.cambio < 1) est.cambiaba = true; else if (est.cambiaba) { est.cambiaba = false; est.vp += 0.9; est.vy -= 0.16; } // al terminar de sacarla, el arma asienta en las manos
 
   // ---------------- pose
   const hip = m.cadera, ads = m.ads;
@@ -1172,11 +1177,12 @@ function dibujarArma0(ctx, e, espejo) {
   const mov = Math.min(1, (Math.abs(est.lagX) + Math.abs(est.lagY)) * 60);
   pose.y += (Math.sin(t * 1.6) * 0.0016 + Math.abs(Math.sin(t * 5.2)) * 0.003 * mov) * amp;
   pose.x += (Math.sin(t * 0.8) * 0.0011 + Math.sin(t * 2.6) * 0.0022 * mov) * amp;
-  pose.roll += Math.sin(t * 0.7) * 0.012 * amp - est.lagX * 2.2;
-  pose.yaw += est.lagX * 1.6 * (1 - a * 0.6);
-  pose.pitch += est.lagY * 1.4 * (1 - a * 0.6);
-  pose.x += est.lagX * 0.5 * (1 - a * 0.7);
-  pose.y += est.lagY * 0.4 * (1 - a * 0.7);
+  const notan = capa3d.activa ? 1 + ((CUANTO[id] || 2) - 1) * (1 - a * 0.7) : 1, lx = est.lagX * notan, ly = est.lagY * notan;
+  pose.roll += Math.sin(t * 0.7) * 0.012 * amp - lx * 2.2;
+  pose.yaw += lx * 1.6 * (1 - a * 0.6);
+  pose.pitch += ly * 1.4 * (1 - a * 0.6);
+  pose.x += lx * 0.5 * (1 - a * 0.7);
+  pose.y += ly * 0.4 * (1 - a * 0.7);
   pose.yaw += (m.giro === undefined ? -0.2 : m.giro) * (1 - a);
   pose.roll += 0.03 * (1 - a);
   pose.pitch += est.rp + est.sube * (1 - a * 0.5);

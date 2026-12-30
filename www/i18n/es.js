@@ -123,6 +123,8 @@ export default {
   'hud.compEnLinea': 'En línea',
   'hud.equipo': 'Equipo: {n} pts',
   'hud.recargando': 'Recargando',
+  'hud.otraVez': 'Toca recargar otra vez en lo dorado',
+  'hud.justo': '¡A tiempo!',
   'hud.girarVertical': 'Gira el celular a vertical',
   'hud.girarHorizontal': 'Gira el celular de lado',
 

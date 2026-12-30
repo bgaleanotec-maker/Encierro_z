@@ -31,6 +31,7 @@ export const mundo = {
   frente: null, arco: Math.PI,
   // sin cámara, en un lugar 3D: acomodar(e, cabe) corre al que va a salir a un rumbo despejado (mundo3d/vista.js)
   acomodar: null,
+  apura: 1, // los últimos de la oleada, si quedaron lejos, vienen más rápido (game.js)
   restos: false, // los cuerpos se quedan en el piso: solo donde el jugador no camina (Zombis)
 };
 
@@ -70,6 +71,9 @@ function dibujarResto(ctx, r) {
   if (sombras()) sombraPiso(ctx, r, al, 0.7);
   ctx.globalAlpha = al; ctx.drawImage(r.img, pr.x + r.x * s, pr.y + r.y * s, r.w * s, r.h * s); ctx.globalAlpha = 1;
 }
+
+/** ¿Hay un zombi en pie bajo este punto de la pantalla? */
+export function bajo(px, py) { for (const e of enemigos) if (!e.muerto && e.on && px > e.bx0 && px < e.bx1 && py > e.hy - e.hr && py < e.by1) return true; return false; }
 
 export function vivos() {
   let n = 0;
@@ -151,7 +155,7 @@ export function actualizar(dt, t, cb, pacificos) {
     }
     if (e.kvx || e.kvz) empujar(e, dt);
     const T = e.T;
-    let v = T.vel * mundo.velMult * mundo.calma;
+    let v = T.vel * mundo.velMult * mundo.calma * (mundo.apura > 1 && e.d > 7 ? mundo.apura : 1);
     if (e.entra > 0) { e.entra -= dt; v = 0; }
     if (e.golpe > 0) e.golpe -= dt;
     if (e.aturdido > 0) { e.aturdido -= dt; v *= 0.25; }

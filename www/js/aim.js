@@ -16,6 +16,7 @@ export const aim = {
   giro: false,        // el celular sabe hacia dónde se gira (giroscopio o brújula)
   listo: false,       // ya se decidió si hay giroscopio o no
   dragYaw: 0, dragPitch: 0,
+  fino: 0,            // 0 de la cadera, 1 apuntando con la mira del arma (lo pone game.js)
   deltaYaw: 0, deltaPitch: 0, // velocidad de giro, en rad por 1/60 s (para balanceo del arma)
 };
 
@@ -129,8 +130,10 @@ export function arrastrar(dx, dy) {
   if (tot < -1.1) aim.dragPitch -= tot + 1.1;
 }
 
-// Qué tanto se acerca la mira al sensor en dt. Con brújula, los temblores pequeños se filtran más.
-function paso(err, dt) { return 1 - Math.exp(-dt * (tembloroso ? Math.min(22, 4 + Math.abs(err) * 120) : 22)); }
+// Qué tanto se acerca la mira al sensor en dt. Quieto se filtra el pulso de la mano (más si está apuntando con la mira del
+// arma) y al girar rápido la mira va casi pegada al celular: antes era un solo valor y quedaba un poco atrás en los giros.
+// Con brújula, los temblores pequeños se filtran más.
+function paso(err, dt) { const a = Math.abs(err); return 1 - Math.exp(-dt * (tembloroso ? Math.min(22, 4 + a * 120) : Math.min(60, 17 - 5 * aim.fino + a * 520))); }
 
 /** Llamar una vez por cuadro dibujado (no por paso de simulación), con el tiempo real del cuadro. */
 export function actualizarPunteria(dt) {

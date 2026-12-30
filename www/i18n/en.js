@@ -121,6 +121,8 @@ export default {
   'hud.compEnLinea': 'Online',
   'hud.equipo': 'Team: {n} pts',
   'hud.recargando': 'Reloading',
+  'hud.otraVez': 'Tap reload again in the gold zone',
+  'hud.justo': 'Right on time!',
   'hud.girarVertical': 'Turn your phone upright',
   'hud.girarHorizontal': 'Turn your phone sideways',
 
