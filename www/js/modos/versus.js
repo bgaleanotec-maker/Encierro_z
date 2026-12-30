@@ -45,7 +45,6 @@ export const LIMITE = { todos: 15, equipos: 25 };
 export const TIEMPO = 300;           // s
 export const REAPARECER = 3;         // s
 export const INVULNERABLE = 1.6;     // s tras reaparecer
-const VITAL_MS = 3550; // si esa baja se ve en cámara lenta (guerra/vital.js: dura(true))
 export const CIERRE_MS = 1300;       // tras la baja que decide: se ve, y dos que se dieron a la vez cuentan los dos
 export const VIDAS = 3;              // por jugador (el anfitrión elige 1-5, o 0 = sin límite: gana por bajas)
 export const DANO_GRANADA = 110;     // en el centro, contra jugadores
@@ -405,7 +404,7 @@ function actualizar(dt) {
     f.cubV = (f.cubV || 0) + ((f.cub && f.vivo ? 1 : 0) - (f.cubV || 0)) * Math.min(1, dt * 12);
     f.a = wrap(f.a + wrap(f.ta - f.a) * k);
     if (f.flash > 0) f.flash -= dt;
-    if (!f.vivo) f.tm = Math.min(1.5, (f.tm || 0) + dt); else f.tm = 0;
+    if (!f.vivo) f.tm = Math.min(2.4, (f.tm || 0) + dt); else f.tm = 0;
     f.paso = ((f.paso || 0) + Math.min(1, Math.hypot(f.tx - f.x, f.tz - f.z) * 3) * dt * 1.6) % 1;
   }
   if (v.infeccion) Inf.actualizar(dt, gInf);
@@ -460,6 +459,7 @@ function prepararRivales(ctx) {
     f.o3 = {
       color: colorDe(f.id), nombre: f.nombre, hp: f.hp, frente: Math.abs(rel) < Math.PI / 2, rel, vx: vx * ca - vz * sa, vz: vx * sa + vz * ca,
       lado: rel >= 0 ? -1 : 1, flash: f.flash > 0, muerto: !f.vivo, tm: f.tm || 0, inv: conEscudo(f) && f.vivo, t: G.t, paso: f.paso,
+      zona: f.zonaBaja, fuerza: f.fuerzaBaja, empuja: f.porMi ? rel : 0, semilla: f.muertes | 0, // cómo cae (armas3d/coreografia.js)
       golpe: f.golpeT > 0, senal: f.lento ? t('vs.sinSenalCorto') : '', cub: f.cubV || 0,
     };
   }
@@ -900,7 +900,8 @@ function registrarFrag(by, victima, k, arma, vidas, zona) {
   else {
     const fv = coop.jugadores.get(victima);
     if (fv) {
-      fv.muertes++; fv.vivo = false; fv.hp = 0;
+      fv.muertes++; fv.vivo = false; fv.hp = 0; fv.porMi = by === coop.myId;
+      fv.zonaBaja = arma === 'granada' ? 'explosion' : zona === 'cuerpo' ? 'torso' : zona; fv.fuerzaBaja = arma === 'magnum' || arma === 'escopeta' ? 0.7 : 0.05;
       if (vidas !== undefined) fv.vidas = vidas;
       else if (v.vidas > 0 && fv.vidas > 0) fv.vidas--;
       marcarEliminado(fv); Duelo.cayo(victima); fv.hpFirme = 0;
@@ -933,17 +934,18 @@ function registrarFrag(by, victima, k, arma, vidas, zona) {
 }
 
 /**
- * ¿Esta baja se ve en cámara lenta? Solo una bala en la cabeza o el torso, y solo cuando verla no le quita nada a nadie:
+ * ¿Esta baja se ve en cámara lenta? Cada arma y cada parte del cuerpo tiene su remate (guerra/remates.js); sin 3D, solo la
+ * bala en la cabeza o el torso. Y solo cuando verla no le quita nada a nadie:
  *   la que decide la partida, todos;
  *   en un duelo de dos sin zombis, quien la hizo: el otro está caído y vuelve cuando ya terminó.
  */
 function verVital(by, victima, arma, zona, d) {
-  if (!T || settings.camaraLenta === false || v.infeccion || arma === 'granada' || arma === 'garra' || G.estado !== 'juego') return false;
-  const parte = zona === 'cabeza' ? 'cabeza' : zona === 'cuerpo' ? 'torso' : ''; if (!parte) return false;
+  if (!T || settings.camaraLenta === false || v.infeccion || arma === 'garra' || G.estado !== 'juego') return false;
+  const parte = arma === 'granada' || zona === 'granada' ? 'granada' : { cabeza: 'cabeza', cuerpo: 'torso', brazo: 'brazo', pierna: 'pierna' }[zona]; if (!parte || (parte !== 'cabeza' && parte !== 'torso' && !T.todosLosRemates())) return false;
   const final = !!comoTermina();
   if (!final && (by !== coop.myId || v.mixto || conectados().length !== 1)) return false;
   G.gatillo = false; G.apuntando = false;
-  T.vital({ victima: { id: victima, color: colorDe(victima) }, parte, final, arma: nombreArma(arma), d, yaw: aim.yaw, opaco: !v.cuarto });
+  T.vital({ victima: { id: victima, color: colorDe(victima) }, parte, final, tipo: arma, arma: nombreArma(arma), d, yaw: aim.yaw, opaco: !v.cuarto });
   return true;
 }
 
@@ -1127,7 +1129,7 @@ function revisarFin() {
  * (antes ganaba el que tenía mejor red). Con la baja en cámara lenta dura más, pero ya no cuenta ningún golpe nuevo.
  */
 function cerrar(razon) {
-  v.cierre = performance.now() + (enVital() ? VITAL_MS : CIERRE_MS); v.cierreRazon = razon;
+  v.cierre = performance.now() + (enVital() ? T.duraVital() + 120 : CIERRE_MS); v.cierreRazon = razon;
   enviar({ t: 'vcierre' });
   avisoCierre();
 }

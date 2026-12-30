@@ -31,6 +31,7 @@ export const rend = {
   modo: 'auto', escalon: 0, media: 16.7, lentoT: 0, fluidoT: 0, esperaT: 0, cambios: 0,
   lentoN: 0, antes: 0,                       // cuadros lentos seguidos; ms por cuadro antes de recortar la resolución
   espera: ESPERA_SUBIR, aPrueba: false, desdeSubida: 0, // espera vigente tras bajar; ¿la última subida aguanta?
+  escena: false,                             // una baja en cámara lenta en pantalla: pesa distinto, no cuenta para decidir
   sinGananciaT: 0,                           // s en los que no se vuelve a recortar la resolución (no sirvió)
 };
 const oyentes = new Set();
@@ -57,7 +58,7 @@ export function ponerModo(m) {
  * Devuelve true si cambió el escalón.
  */
 export function medirCuadro(ms) {
-  if (!(ms > 0) || ms > 250) return false; // pestaña en segundo plano, pausa larga: no cuenta
+  if (!(ms > 0) || ms > 250 || rend.escena) return false; // pestaña en segundo plano, pausa larga: no cuenta
   rend.media += (ms - rend.media) * 0.08;
   if (rend.modo !== 'auto') return false;
   const s = ms / 1000;

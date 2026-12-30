@@ -40,6 +40,9 @@ function traerDestruccion() {
   desPedida = true;
   return import('./destruccion/index.js').then((m) => { m.enganchar(); if (G.oleada > 0 && G.estado === 'juego') m.capa.oleada(G.oleada); if (G.modo && G.modo.alLlegarDestruccion) G.modo.alLlegarDestruccion(); }).catch(() => { desPedida = false; });
 }
+// Los remates de los zombis (remate-zombi.js) también llegan con la partida ya empezada.
+let Rz = null, rzPedida = false;
+function traerRemates() { if (rzPedida) return; rzPedida = true; import('./remate-zombi.js').then((m) => { Rz = m; }).catch(() => { rzPedida = false; }); }
 /** Cuánto se acerca lo que se ve ahora mismo (1 = nada): el arrastre con el dedo se frena igual. */
 export function acercado() { return Mira ? Mira.mira.aum : 1; }
 export function cambiarAumento() { const w = armaActual(); if (!Mira || !w || !Mira.tiene(w.def.id)) return 0; S.sfxMecanica('selector'); haptico('recarga'); return Mira.alternar(w.def.id); }
@@ -111,7 +114,7 @@ export function nuevaPartida(coop) {
   G.combo = 0; G.comboT = 0; G.mult = 1;
   armasPara('zombis');
   G.inv = crearInventario(); G.cur = 0; G.cambioK = 0; G.recargaT = -1; G.fuegoCd = 0;
-  G.gatillo = false; G.latch = false; G.pedido = 0; G.apuntando = false; G.ads = 0; if (Mira) Mira.cerrar(); G.listaMira = traerMira(); G.listaDestruccion = traerDestruccion();
+  G.gatillo = false; G.latch = false; G.pedido = 0; G.apuntando = false; G.ads = 0; if (Mira) Mira.cerrar(); G.listaMira = traerMira(); G.listaDestruccion = traerDestruccion(); traerRemates(); if (Rz) Rz.vaciar();
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
   G.municionLibre = false;
@@ -447,11 +450,12 @@ export function impactoZombi(e, cabeza, murio, dano, zona) {
     const pts = Math.round(e.T.puntos * (cabeza ? 1.5 : 1) * G.mult);
     G.puntos += pts;
     G.bajas++;
-    if (e.vis) textoFlotante(e.hx, e.hy - e.hr * 1.6, cabeza ? t('juego.cabeza', { n: pts }) : `+${pts}`, cabeza ? '#ffcf4a' : '#ffffff');
+    if (e.vis) textoFlotante(e.hx, Math.max(e.hy - e.hr * 1.6, G.H * 0.34), cabeza ? t('juego.cabeza', { n: pts }) : `+${pts}`, cabeza ? '#ffcf4a' : '#ffffff');
     S.sfxBaja();
     // un bruto abatido a veces deja un botiquín
     if (e.T.id === 'brute' && Math.random() < 0.5 && Cb.darBotiquin()) H.hudAviso(t('equipo.botiquinEncontrado'), 1800);
     if (G.red) G.red.onKill(e.T.id);
+    if (Rz && e.vis) Rz.baja(e, { arma: armaActual().def.id, zona: cabeza ? 'cabeza' : zona, tipo: e.T.id, d: e.d, ultimo: !G.sinFin && !G.modo && G.oleadaActiva && G.porGenerar <= 0 && Z.vivos() === 0, solo: !G.modo && !G.red && !G.coop });
 }
 const cbImpacto = { impacto: impactoZombi };
 
@@ -584,7 +588,7 @@ function simular(dt) {
     G.descansoPendiente = false;
     H.hudAviso(t('comodo.descanso'), 4500);
   }
-  if (G.estado === 'juego') actualizar(dt);
+  if (G.estado === 'juego') actualizar(Rz ? Rz.paso(dt) : dt);
   else if (G.estado === 'titulo') atraer(dt);
   else if (G.estado === 'pausa' && (G.coop || (G.modo && G.modo.enPausa))) enPausaConOtros(dt);
 }
@@ -769,7 +773,7 @@ function dibujar(dt) {
   const porMira = Mira && Mira.mira.abierta && (G.estado === 'juego' || G.estado === 'pausa') && !G.caido;
   let fov = porMira ? 2 * Math.atan(Math.tan(FOV_HIP / 2) / Mira.mira.aum) : FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
   const escena = G.modo && G.modo.camara ? G.modo.camara(fov, aim.yaw, aim.pitch, W, Hh) : null; // presentación y final de Guerra: la cámara la lleva la escena
-  if (escena) fov = escena.fov;
+  if (escena) fov = escena.fov; else if (Rz && !porMira) fov *= Rz.zoom();
   // Contra el mareo (comodo.js): el retroceso y la sacudida ya no mueven el mundo, que con cámara se
   // despegaba de la imagen real. El retroceso sube la mira (la bala sale por ahí) y la sacudida va al arma, al 30 %.
   ponerCamara(escena ? escena.yaw : aim.yaw, escena ? escena.pitch : aim.pitch, W, Hh, fov, 0, 0);
@@ -798,6 +802,7 @@ function dibujar(dt) {
   if (Des.m) Des.m.intercalar(dt);
   Z.dibujar(ctx);
   if (Des.m) Des.m.despues(ctx);
+  if (Rz && jugando0) Rz.dibujarMundo(ctx, Z.temblar);
   if (jugando0) Guia.dibujar(ctx); // blanco de práctica de la primera partida
   const jugando = G.estado === 'juego' || G.estado === 'pausa';
   if (G.modo && G.modo.dibujar && (jugando || G.estado === 'fin')) G.modo.dibujar(ctx, dt);
@@ -805,6 +810,7 @@ function dibujar(dt) {
   if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx);
   if (giro) ctx.restore();
   if (!(G.modo && G.modo.sinCapa) && !hayLugar()) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
+  if (Rz && jugando0) Rz.dibujarEncima(ctx, W, Hh);
   if (jugando0) Comodo.dibujar(ctx, W, Hh); // viñeta al girar rápido (contra el mareo)
   luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
 

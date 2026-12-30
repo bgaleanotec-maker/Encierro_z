@@ -108,7 +108,7 @@ function actualizar(dt) {
   f.golpeT = Math.max(0, f.golpeT - dt); if (f.flash > 0) f.flash -= dt;
   if (f.invT > 0) { f.invT -= dt; f.inv = f.invT > 0 ? 1 : 0; }
   if (!f.vivo) {
-    f.tm = Math.min(1.5, f.tm + dt); f.respawnT -= dt;
+    f.tm = Math.min(2.4, f.tm + dt); f.respawnT -= dt;
     if (f.respawnT <= 0) { f.vivo = true; f.hp = 100; f.tm = 0; f.invT = INVUL; f.inv = 1; }
   } else if (R.papel === 'graba') practicar(f, dt); else repetir(f, dt);
   f.cubV += ((f.cub && f.vivo ? 1 : 0) - f.cubV) * Math.min(1, dt * 12);

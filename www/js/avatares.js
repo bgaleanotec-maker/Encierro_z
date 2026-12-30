@@ -95,10 +95,10 @@ function figura(ctx, av, o) {
   ctx.save();
   let alpha = 1;
   if (o.inv) alpha = 0.45 + 0.25 * Math.sin((o.t || 0) * 18);
-  if (o.muerto) alpha = Math.max(0, 1 - Math.max(0, (o.tm || 0) - 0.6) * 2.5);
+  if (o.muerto) alpha = capaAvatar.cuadro ? Math.max(0, 1 - Math.max(0, (o.tm || 0) - 1.7) * 1.6) : Math.max(0, 1 - Math.max(0, (o.tm || 0) - 0.6) * 2.5);
   if (alpha <= 0.01) { ctx.restore(); return; }
   ctx.globalAlpha = alpha;
-  if (capaAvatar.cuadro && !o.muerto) { PISO.wx = av.wx; PISO.wz = av.wz; PISO.a = av.ca; sombraPiso(ctx, PISO, alpha, 0.8); ctx.globalAlpha = alpha; }
+  if (capaAvatar.cuadro && !o.muerto && !o.rem) { PISO.wx = av.wx; PISO.wz = av.wz; PISO.a = av.ca; sombraPiso(ctx, PISO, alpha, 0.8); ctx.globalAlpha = alpha; }
   if (capaAvatar.pintar && capaAvatar.pintar(ctx, av)) { // la figura 3D trae su propia sombra
     const b = o.flash && !o.muerto && capaAvatar.boca ? capaAvatar.boca(av) : null; if (b) fogonazo(ctx, b, Math.round((o.t || 0) * 30) + 1);
     ctx.restore();

@@ -74,6 +74,17 @@ export function crearLuz(T, r, escena) {
       const k = Math.min(1, ultimo); fuego.distance = p || k > 0 ? 9 : 1.2; fuego.decay = p ? 2 : 1.25;
       if (p) { fuego.intensity = 1.5; fuego.position.copy(p); } else { fuego.intensity = k * 2.6; fuego.position.set(0.05, -0.12, -0.7); }
     },
+    /**
+     * Luz de cine para los remates, solo mientras se pinta esa figura: { sol: [x, y, z] hacia dónde está, c: color, k: fuerza,
+     * alto, bajo: colores del cielo y del piso, amb: relleno, borde, golpe: { p: sitio, k: fuerza } }. null = la de siempre.
+     */
+    escena(o) {
+      if (!o) { aplicar(); return; }
+      sol.position.set(o.sol[0], o.sol[1], o.sol[2]); sol.color.setRGB(o.c[0], o.c[1], o.c[2]); sol.intensity = o.k; escena.environmentIntensity = o.amb;
+      cielo.intensity = o.amb * 1.5; cielo.color.setRGB(o.alto[0], o.alto[1], o.alto[2]); cielo.groundColor.setRGB(o.bajo[0], o.bajo[1], o.bajo[2]);
+      haciaSol.value.copy(sol.position).normalize(); borde.value.set(o.alto[0], o.alto[1], o.alto[2]).multiplyScalar(o.borde);
+      if (o.golpe && o.golpe.k > 0) { fuego.distance = 6; fuego.decay = 1.6; fuego.intensity = o.golpe.k; fuego.position.copy(o.golpe.p); }
+    },
     fogonazo(k, x, y, z) { ultimo = k; fuego.distance = 1.2; fuego.decay = 2; fuego.intensity = Math.min(1, k) * 0.13; fuego.position.set(x, y + 0.03, z + 0.05); },
   };
 }

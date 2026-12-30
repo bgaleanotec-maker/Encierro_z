@@ -42,7 +42,7 @@ function alcanzar(z, a, b, L, x, y, zz, px, py, pz, giroA, giroB) {
   apuntar(z, a, ex, ey, ez, giroA); apuntar(z, b, fx, fy, fz, giroB);
 }
 const s1 = (x) => Math.max(0, Math.min(1, x)), suave = (x) => { x = s1(x); return x * x * (3 - 2 * x); };
-export { suave };
+export { suave, girar, apuntar };
 
 // ================================================================ zombis
 // Cada caminante tiene su manera de andar: dob encorvado, lad ladeado, cab cabeza caída a un lado, gira torso torcido,

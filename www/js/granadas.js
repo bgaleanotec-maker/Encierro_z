@@ -323,7 +323,7 @@ export function danoZombis(x, z, radio, dano) {
     sangre(ex * 0.97, -OJO + e.T.alto * 0.5, ez * 0.97, 10, dx / (d || 1), dz / (d || 1), false);
     let murio = false;
     if (e.hp <= 0) {
-      e.muerto = true; e.tm = 0; e.muerteCab = false; e.lado = e.golpeLado; murio = true; bajas++;
+      e.muerto = true; e.tm = 0; e.muerteCab = false; e.lado = e.golpeLado; murio = true; bajas++; e.como = { zona: 'explosion', fuerza: k, ux, uz };
       const v = (2.5 + 4.5 * k) * (Des.m ? 1.35 : 1); e.kx = ux * v; e.kz = uz * v; // la explosión los tumba lejos del centro
     }
     impactoZombi(e, false, murio, dmg, 'explosion');
