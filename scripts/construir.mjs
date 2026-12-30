@@ -52,8 +52,10 @@ function reducir(esbuild, codigo, cola, op) {
   const vars = new Set();
   for (let i = 0; i < 9; i++) {
     const s = codigo.replace(/^var ([\w$]+) = /gm, (x, n) => (vars.has(n) ? x : `const ${n} = `));
-    const t = esbuild.transformSync(s + cola, op);
-    const malos = t.warnings.filter((w) => w.id === 'assign-to-constant');
+    let t = null, malos;
+    try { t = esbuild.transformSync(s + cola, op); malos = t.warnings.filter((w) => w.id === 'assign-to-constant'); } catch (e) { // con «= null» o un número no avisa: se niega
+      malos = (e.errors || []).filter((w) => /^Cannot assign to "/.test(w.text)); if (!malos.length) throw e;
+    }
     if (!malos.length) return t;
     for (const w of malos) vars.add((/"([^"]+)"/.exec(w.text) || [])[1]);
   }

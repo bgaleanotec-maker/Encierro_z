@@ -1,4 +1,5 @@
-// Une mallas y texturas en un GLB. node empacar.mjs trabajo salida.glb calidadColor calidadNormal [ladoMano]
+// Une mallas y texturas en un GLB. node empacar.mjs trabajo salida.glb
+// Las manos van sin textura: es la misma para todas y viaja una sola vez, en www/modelos/mano/mano.glb (empacar-mano.mjs).
 import { Document, NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, EXTTextureAVIF, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
@@ -11,7 +12,8 @@ const d = new Document(), buf = d.createBuffer(), esc = d.createScene('arma');
 d.getRoot().getAsset().generator = 'Encierro Z, tools/armas3d'; d.getRoot().getAsset().copyright = 'Diseño propio de Encierro Z';
 d.createExtension(EXTTextureAVIF).setRequired(true);
 const mats = {};
-for (const a of ['arma', 'mano']) {
+mats.mano = d.createMaterial('mano').setRoughnessFactor(1).setMetallicFactor(1);
+for (const a of ['arma']) {
   const tex = (n) => d.createTexture(a + '_' + n).setMimeType('image/avif').setImage(fs.readFileSync(`${T}/${a}_${n}.avif`));
   mats[a] = d.createMaterial(a).setBaseColorTexture(tex('color')).setNormalTexture(tex('normal')).setRoughnessFactor(1).setMetallicFactor(1);
   const orm = tex('orm'); mats[a].setMetallicRoughnessTexture(orm).setOcclusionTexture(orm);
@@ -43,6 +45,6 @@ await d.transform(weld(), reorder({ encoder: MeshoptEncoder }), quantize({ quant
 d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureAVIF, KHRMeshQuantization]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 fs.writeFileSync(sal, await io.writeBinary(d));
-const w = ['arma', 'mano'].flatMap((a) => ['color', 'normal', 'orm'].map((n) => [a + '_' + n, fs.statSync(`${T}/${a}_${n}.avif`).size]));
+const w = ['arma'].flatMap((a) => ['color', 'normal', 'orm'].map((n) => [a + '_' + n, fs.statSync(`${T}/${a}_${n}.avif`).size]));
 const tot = fs.statSync(sal).size, tx = w.reduce((a, b) => a + b[1], 0);
 console.log(JSON.stringify({ total: tot, texturas: tx, geometria: tot - tx, triangulos: tri, cuenta, w: Object.fromEntries(w) }));

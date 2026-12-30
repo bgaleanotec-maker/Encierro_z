@@ -151,7 +151,7 @@ void piel(inout vec3 c) {
 }
 `;
 /**
- * m: MeshStandardMaterial con normalMap, aoMap y roughnessMap. o: { trama: repeticiones; fuerza, tono; capsulas }.
+ * m: MeshStandardMaterial con normalMap, aoMap y roughnessMap. o: { trama: repeticiones; fuerza, tono; filo: brillo del contorno en la tela; capsulas }.
  * Devuelve sus valores (uniforms); capA, capB y sol solo con cápsulas.
  */
 export function vestir(T, m, o, comun) {
@@ -188,7 +188,7 @@ export function vestir(T, m, o, comun) {
       #ifdef LUGAR
       bo *= 0.4;
       #endif
-      outgoingLight += (diffuseColor.rgb * 0.75 + 0.025) * uBorde * bo * (0.25 + 0.75 * esTela) * oc;
+      outgoingLight += (diffuseColor.rgb * 0.75 + 0.025) * uBorde * bo * (0.25 + ${o.filo ? o.filo.toFixed(2) : '0.75'} * esTela) * oc;
       #include <opaque_fragment>`);
     if (o.piel) {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uPropia; varying vec3 vArma;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvArma = (uPropia * vec4(position, 1.0)).xyz;');
@@ -227,6 +227,6 @@ export function vestir(T, m, o, comun) {
       cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a);');
     }
   };
-  const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : '') + (o.piel ? 'P' : '') + (o.remate ? 'R' : ''); m.customProgramCacheKey = () => clave;
+  const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : '') + (o.piel ? 'P' : '') + (o.remate ? 'R' : '') + (o.filo || ''); m.customProgramCacheKey = () => clave;
   return u;
 }

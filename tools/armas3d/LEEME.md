@@ -8,9 +8,10 @@ npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions 
 python ver.py rifle vista.png                               # vista rápida para diseñar (10 a 15 s)
 python mallas.py rifle TRABAJO [pieza ...]                  # malla fina -> malla liviana
 python hornear.py rifle TRABAJO 1024 1024 [arma|mano]       # desgaste, normales, sombra y materiales
-python manos_base.py BASE && python guante.py BASE           # una sola vez para todas las armas (necesita bpy y MPFB2)
+python manos_base.py BASE && python brazo_base.py BASE       # una sola vez para todas las armas (necesita bpy y MPFB2; unos 3 minutos)
+python guante.py BASE && node empacar-mano.mjs BASE ../../www/modelos/mano/mano.glb   # la textura de guante, piel y manga
 python manos.py rifle TRABAJO BASE                           # dedos cerrados sobre el arma, brazo y sombra de contacto
-python texturas.py rifle TRABAJO 512 1024                    # AVIF (calidades en avif.py)
+python texturas.py rifle TRABAJO 512                         # AVIF (calidades en avif.py)
 node empacar.mjs TRABAJO ../../www/modelos/rifle/rifle.glb
 ```
 
@@ -36,7 +37,9 @@ Los zombis y el soldado de Guerra se hacen en `tools/figuras` (ver su LEEME) y s
 
 - Cada arma dice en `MANOS` dónde va la palma, hacia dónde salen los dedos, qué tan cerrados van y por dónde cae el codo. `manos.py` cierra cada dedo hasta tocar el arma sin atravesarla.
 - `mueve='manoi'` es la mano de apoyo: se suelta para recargar. El recorrido está en `datos3d.suelta` (`gun.js`) y `visor.js`.
-- El guante y la manga comparten una sola textura para las cuatro armas y el puño: se cambian en `guante.py` y se repite `manos.py`, `texturas.py` y `empacar.mjs` por arma.
+- El brazo tiene tres piezas: el puño del guante y el antebrazo (`piel()` y `puno()` en `manos.py`: la muñeca gira con la mano y el codo no) y la manga remangada, tela simulada sobre ese brazo en `brazo_base.py`.
+- Guante, piel y manga comparten una sola textura para las cuatro armas y el puño. Vive en `www/modelos/mano/mano.glb`, se descarga una vez y `visor.js` se la pone a todas: cambiar colores o relieve es repetir `guante.py` y `empacar-mano.mjs`, sin tocar las armas.
+- Al cambiar las manos, rehacer las fotos para celulares sin 3D: `fotos.mjs` más `tools/figuras/fotos.py`, y `foto-vista.mjs puno`.
 
 ## Manos del zombi (Infección)
 
