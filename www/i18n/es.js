@@ -332,6 +332,7 @@ export default {
   'vs.objetivoEquipos': 'Estás en el equipo {equipo}. Gana el primero en llegar a {n}.',
   'vs.reapareces': 'Reapareces en {n} s',
   'vs.reapareciste': 'De vuelta. Muévete de lado para esquivar.',
+  'vs.reaparecisteDuelo': 'De vuelta. Si disparas, pierdes el escudo.',
   'vs.teElimino': '{jugador} te eliminó',
   'vs.caiste': 'Caíste',
   'vs.mas1': '+1 baja',
