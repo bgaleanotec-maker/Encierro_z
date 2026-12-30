@@ -26,6 +26,6 @@ ok(Co.golpeEn(0.05, 0.8) > 0.9 && Co.golpeEn(1.1, 1) === 0 && Co.golpeEn(0.35, 1
 // ---------------------------------------------------------------- la mira y el celular
 { quieta(); const manda = (alpha) => globalThis._wl.deviceorientation.forEach((f) => f({ alpha, beta: 90, gamma: 0 }));
   { for (let i = 0; i < 30; i++) { manda(0); A.actualizarPunteria(1 / 60); } const y0 = aim.yaw; let atras = 0; for (let i = 1; i <= 40; i++) { manda(i * 2); A.actualizarPunteria(1 / 60); atras = Math.abs(Math.abs(A.wrap(aim.yaw - y0)) - i * 2 * Math.PI / 180); } const ms = atras / (120 * Math.PI / 180) * 1000;
-    ok(ms < 34, `girando a 120° por segundo la mira queda ${ms.toFixed(0)} ms atrás (antes 45)`);
+    ok(ms < 34, `girando a 120° por segundo la mira queda ${ms.toFixed(0)} ms atrás (antes, 38)`);
     const base = 80; for (let i = 0; i < 60; i++) { manda(base); A.actualizarPunteria(1 / 60); } let mn = 9, mx = -9; for (let i = 0; i < 90; i++) { manda(base + 0.12 * Math.sin(i / 60 * 9 * 6.283)); A.actualizarPunteria(1 / 60); if (i > 30) { mn = Math.min(mn, aim.yaw); mx = Math.max(mx, aim.yaw); } } const queda = (mx - mn) / (0.24 * Math.PI / 180); ok(queda < 0.36, `quieto, pasa el ${Math.round(queda * 100)} % del temblor de la mano`); } }
 process.exit(process.exitCode || 0);

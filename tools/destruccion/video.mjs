@@ -1,5 +1,5 @@
 // El juego corriendo, con su imagen y su sonido, sin navegador. Cada escena guarda cuadros .jpg (30 por segundo) y un .wav.
-//   GL=/carpeta/x.js FONDO=cuarto.png ESC=0.5 xvfb-run -a node --expose-gc tools/destruccion/video.mjs carpeta pared|barril|zombis|remates|comparar
+//   GL=/carpeta/x.js FONDO=cuarto.png ESC=0.5 xvfb-run -a node --expose-gc tools/destruccion/video.mjs carpeta pared|barril|zombis|remates|combate|comparar
 // LUGAR=casa|hospital|cuarentena|niebla|apagon graba en un lugar sin cámara, en vez de FONDO. ARRANQUE=rad gira la escena.
 // R=/otra/copia usa el juego de otra carpeta (para el antes). FONDO es la imagen que haría de cámara; ESC, su escala con la focal del juego; CENTRO, a qué altura de la foto queda el horizonte.
 import { createRequire } from 'node:module'; import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -13,7 +13,7 @@ let son = null; globalThis.AudioContext = class extends AudioNode { constructor(
 const { lienzoGL } = await import(R + '/tools/armas3d/webgl-node.mjs'), g3 = await lienzoGL(env.GL, NAPI), J = (f) => import(R + '/www/js/' + f);
 await J('main.js');
 const V = await J('armas3d/visor.js'), Fi = await J('armas3d/figuras.js'), Av = await J('avatares.js'), Niv = await J('armas-niveles.js'), Fx = await J('fx.js'), S = await J('audio.js'), Wd = await J('world.js'), Gr = await J('granadas.js'), { wrap } = await J('aim.js');
-const { G, aim, Z, paso } = globalThis.__juego;
+const { G, aim, Z, paso } = globalThis.__juego, Gm = await J('game.js');
 el('btnSolo').click(); for (let i = 0; i < 30 && G.estado !== 'juego'; i++) await new Promise((r) => setTimeout(r, 30));
 if (G.listaMira) await G.listaMira; if (G.listaDestruccion) await G.listaDestruccion;
 G.porGenerar = 0; G.oleadaActiva = false; Z.limpiar(); G.oleada = 6; Niv.ponerXp('rifle', 0);
@@ -57,6 +57,9 @@ const tiro = (t) => [t, t + 0.05], E = {
   // cuatro bajas que se ganan un remate (remate-zombi.js), sin la espera que hay entre uno y otro al jugar
   remates: { dura: 14.6, arma: 'magnum', sigue: [[0, 1.52], [3.5, 1.15], [7.0, 1.3], [11.2, 1.15]], antes() { G.modo = null; const a = zombi('walker', 0.03, 4.6, 0.42); a.hp = 20; }, F: [tiro(1.1), tiro(4.7), [8.2, 8.7], [12.2, 12.6]], mira: [[0, 0.04, -0.05], [14.6, 0, -0.05]],
     hechos: [[3.5, () => { Z.limpiar(); arma('escopeta'); G.cambioK = 0; otra(); zombi('walker', 0, 3.6, 0.13).hp = 20; }], [7.0, () => { Z.limpiar(); arma('rifle'); G.cambioK = 0; otra(); zombi('brute', 0, 4.6, 0.3).hp = 40; }], [11.2, () => { Z.limpiar(); otra(); zombi('walker', 0, 4.4, 0.71).hp = 20; G.oleadaActiva = true; G.porGenerar = 0; }]] },
+  // cómo acusan cada tiro (cabeza, cuerpo, pierna), cómo caen, los cuerpos que quedan y la recarga a tiempo
+  combate: { dura: 13.4, arma: 'pistola', sigue: [[0, 1.5], [1.5, 1.15], [2.3, 0.5], [3.6, 1.2]], antes() { G.modo = null; zombi('brute', 0.02, 5.2, 0.3).hp = 900; }, F: [tiro(0.9), tiro(1.9), tiro(2.8), tiro(4.6), tiro(5.9), tiro(7.0)], mira: [[0, 0.04, -0.05], [13.4, 0, -0.05]],
+    hechos: [[3.5, () => { Z.limpiar(); arma('escopeta'); G.cambioK = 0; Rz && (Rz.estado.reloj = 1, Rz.estado.ultima = 0); for (const [a, d, q] of [[-0.17, 4.6, 0.13], [0.05, 5.8, 0.42], [0.24, 7.0, 0.71]]) { const e = zombi('walker', a, d, q); e.hp = 30; e.aturdido = 9; } }], [8.2, () => { G.inv[G.cur].cargador = 1; Gm.recargar(); }], [8.2 + 2.0 * 0.49, () => Gm.recargar()], [9.6, () => { const e = zombi('walker', 0.05, 12, 0.5); e.hp = 500; }]] },
   comparar: { dura: 6.6, arma: 'rifle', antes() { G.modo = modo; gente = [rival(-0.12, 9)]; }, F: [[0.6, 1.6], [2.2, 2.7]], mira: [[0, 0.06, 0.02], [0.6, 0.02, 0.04], [1.6, 0.07, 0.05], [2.1, -0.118, -0.02], [2.7, -0.118, -0.015], [3.4, -0.02, -0.02], [6.6, 0, -0.02]], hechos: [[3.3, () => { G.recargaT = 0; G.recargaFase = 0; }]] },
 }[ESCENA];
 const en = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const [a, b] = [K[i], K[i + 1]], q = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))), s = q * q * (3 - 2 * q); return [a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s]; };
@@ -64,7 +67,7 @@ mkdirSync(SAL, { recursive: true }); arma(E.arma); aim.dragYaw = E.mira[0][1]; a
 const c = createCanvas(Math.round(W * Q / 2) * 2, Math.round(H * Q / 2) * 2), x = c.getContext('2d'); x.scale(c.width / W, c.height / H); x.imageSmoothingQuality = 'high'; let h = 0, previo = [0, 0];
 for (let f = 0; f < E.dura * 30; f++) {
   for (let s = 0; s < 2; s++) {
-    const t = n / 60, [y, p] = en(E.mira, t), m = 0.0016; if (E.sigue) { const e = Z.enemigos.find((q) => !q.muerto), al = E.sigue.filter((q) => t >= q[0]).pop()[1]; if (e) { aim.dragYaw += (e.a - aim.dragYaw) * 0.12; aim.dragPitch += (Math.atan2(al * e.T.alto / 1.8 - 1.6, e.d) - aim.dragPitch) * 0.12; } } else aim.dragYaw = y + m * Math.sin(t * 2.3) + m * 0.4 * Math.sin(t * 7.1); if (!E.sigue) aim.dragPitch = p + m * Math.sin(t * 1.7 + 1);
+    const t = n / 60, [y, p] = en(E.mira, t), m = 0.0016; if (E.sigue) { const e = Z.enemigos.filter((q) => !q.muerto).pop(), al = E.sigue.filter((q) => t >= q[0]).pop()[1]; if (e) { aim.dragYaw += (e.a - aim.dragYaw) * 0.12; aim.dragPitch += (Math.atan2(al * e.T.alto / 1.8 - 1.6, e.d) - aim.dragPitch) * 0.12; } else { aim.dragYaw *= 0.95; aim.dragPitch += (-0.13 - aim.dragPitch) * 0.05; } } else aim.dragYaw = y + m * Math.sin(t * 2.3) + m * 0.4 * Math.sin(t * 7.1); if (!E.sigue) aim.dragPitch = p + m * Math.sin(t * 1.7 + 1);
     G.hp = 100; const g = E.F.some(([a, b]) => t >= a && t < b); if (!g) G.latch = false; G.gatillo = g; while (h < E.hechos.length && t >= E.hechos[h][0]) E.hechos[h++][1]();
     for (const r of gente) { r.o3.t = t; if (r.o3.muerto) r.o3.tm = Math.min(1, r.o3.tm + 1 / 44); }
     paso(1 / 60); n++; T = n / 60; if (son) son.hasta(T0 + T);

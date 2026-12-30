@@ -111,7 +111,7 @@ export function listoParaAcusar(three, z) { iniciar(three); for (const n of ['la
 export function golpeEn(s, f) { const v = 0.20 + 0.26 * f; return s <= 0 ? 0 : s < 0.045 ? s / 0.045 : s < v ? 1 - 0.25 * (s - 0.045) / (v - 0.045) : 0.75 * (1 - LLEGA.s(lim((s - v) / (0.20 + 0.16 * f)))); }
 /** r: { zona, lado: 1 a su derecha | -1, f: fuerza 0 a 1, s: segundos }. armado: no le mueve las manos, que sostienen el rifle. */
 export function acusar(three, z, r, armado) {
-  const k = golpeEn(r.s, r.f) * (0.35 + 0.65 * r.f); if (k <= 0.01) return; iniciar(three);
+  const k = golpeEn(r.s, r.f) * (0.5 + 0.5 * r.f); if (k <= 0.01) return; iniciar(three);
   const l = r.lado > 0 ? 'D' : 'I', [n, m] = ACUSA[r.zona === 'brazo' ? 'brazo' + l : r.zona] || ACUSA.torso, P = foto(z, n, false), w = k * m;
   const mueve = (h, x) => { if (z.h[h]) z.h[h].quaternion.slerp(P[h], Math.min(1, x)); };
   for (const h of ALTOS) mueve(h, w * (h === 'cabeza' || h === 'cuello' ? 1 : 0.85));
