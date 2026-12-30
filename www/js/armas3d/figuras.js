@@ -11,10 +11,12 @@ import { capaAvatar } from '../avatares.js';
 import * as FJ from '../fisica-juego.js';
 import * as Visor from './visor.js';
 import * as Poses from './poses.js';
+import * as Coreo from './coreografia.js';
 
 export const MODELOS = { zombi: 'modelos/zombi/zombi.glb', soldado: 'modelos/soldado/soldado.glb' };
 export const TOPE = 8, TOPE_LIGERA = 5;   // figuras 3D a la vez; las más lejanas salen con el dibujo de siempre
-const LADO = 1024;                        // lienzo compartido, en píxeles
+const LADO_ESCENA = 1536;                 // en un remate hay un solo soldado y llena la pantalla
+const LADO0 = 1024;                       // lienzo compartido, en píxeles
 const LEJOS = [230, 95];                  // px de alto: por debajo, menos triángulos
 // Qué cabeza y qué ropa le toca a cada zombi: [cabeza, pintura]. Comparten la misma malla del cuerpo.
 export const VARIOS = 7; const CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabezaD', 'militar'], ['cabezaC', 'obrero'], ['cabezaB', ''], ['cabeza', 'oficina'], ['cabezaC', 'militar'], ['cabezaB', 'corredor'], ['cabezaD', 'obrero'], ['cabezaC', 'corredor']];
@@ -51,16 +53,17 @@ export async function pedir(tipo) {
     }
     tope = I.ligera ? TOPE_LIGERA : TOPE;
     tipos[tipo] = t;
+    if (tipo === 'soldado' && !I.op.contexto) setTimeout(() => { try { if (Visor.interno() === mio && tipos.soldado === t) for (const n in t.mallas) trozos(t, n); } catch (e) { /* se hará al usarlo */ } }, 1500);
     return true;
   } catch (e) { if (I && I.op.contexto) throw e; return false; }
 }
 export function lista(tipo) { return !!tipos[tipo]; }
 export function prender() {
-  Visor.reservar(LADO);
+  Visor.reservar(LADO0);
   Object.assign(capaZombi, { cuadro: (l, k) => cuadro('zombi', l, k), pintar: (c, e) => pintar('zombi', c, e) });
-  Object.assign(capaAvatar, { cuadro: (l, k) => cuadro('soldado', l, k), pintar: (c, e) => pintar('soldado', c, e), boca, punto: (e, hueso, x, y, z) => punto('soldado', e, hueso, x, y, z) });
+  Object.assign(capaAvatar, { cuadro: (l, k) => cuadro('soldado', l, k), pintar: (c, e) => pintar('soldado', c, e), boca, punto: (e, hueso, x, y, z) => punto('soldado', e, hueso, x, y, z), escena });
 }
-export function apagar() { capaZombi.cuadro = capaZombi.pintar = capaAvatar.cuadro = capaAvatar.pintar = capaAvatar.punto = null; Visor.reservar(0); }
+export function apagar() { capaZombi.cuadro = capaZombi.pintar = capaAvatar.cuadro = capaAvatar.pintar = capaAvatar.punto = capaAvatar.escena = null; Visor.reservar(0); }
 /** Menos figuras a la vez cuando el celular va justo (0 = todas las de siempre). */
 export function limitar(n) { tope = n; }
 export function maximo() { return I && I.ligera ? TOPE_LIGERA : TOPE; }
@@ -68,7 +71,7 @@ export function soltar() {
   apagar();
   for (const k in tipos) {
     const t = tipos[k];
-    try { for (const x of t.texturas) x.dispose(); for (const n in t.mallas) for (const g of [...t.mallas[n].geo, ...(t.mallas[n].gordo || [])]) g.dispose(); } catch (e) { /* ya no estaba */ }
+    try { for (const x of t.texturas) x.dispose(); for (const n in t.mallas) for (const g of [...t.mallas[n].geo, ...(t.mallas[n].gordo || []), ...(t.mallas[n].rota ? [t.mallas[n].rota] : [])]) g.dispose(); } catch (e) { /* ya no estaba */ }
     delete tipos[k];
   }
   I = null; if (aparte) aparte.width = aparte.height = 1; aparte = null;
@@ -82,8 +85,8 @@ const imagen = () => (I.op.imagen ? I.op.imagen() : I.lienzo);
 function guardarAparte(t) {
   let h = 0; for (const u of t.uso.values()) if (u.sirve) h = Math.max(h, u.r.y + u.r.ch);
   if (!h) return;
-  if (!aparte) { aparte = document.createElement('canvas'); aparte.width = aparte.height = LADO; }
-  const c = aparte.getContext('2d'); c.clearRect(0, 0, LADO, LADO); c.drawImage(imagen(), 0, 0, LADO, h, 0, 0, LADO, h);
+  if (!aparte) { aparte = document.createElement('canvas'); aparte.width = aparte.height = LADO0; }
+  const c = aparte.getContext('2d'); c.clearRect(0, 0, LADO0, LADO0); c.drawImage(imagen(), 0, 0, LADO0, h, 0, 0, LADO0, h);
   t.de = aparte;
 }
 
@@ -138,14 +141,15 @@ function copia(t) {
   raiz.traverse((n) => {
     if (!n.isSkinnedMesh) return;
     const o = t.mallas[n.userData.malla].o; hu = hu || o.skeleton.bones.map((b) => por[b.name]); sk = sk || new T.Skeleton(hu, o.skeleton.boneInverses);
-    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera, lugar: true, heridas: !I.ligera }, comunDe(I.luz)); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
+    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera, lugar: true, heridas: !I.ligera, remate: true }, comunDe(I.luz)); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
   });
-  return { raiz, m, z: Poses.esqueleto(hu), sirve: false, est: null };
+  const z = Poses.esqueleto(hu), i0 = sk.boneInverses[0].elements, s0 = sitioQuieto(z, hu[0].name); t.mide = [s0.x + i0[12], s0.y + i0[13], s0.z + i0[14], i0[0]]; for (const n in m) if (m[n].cap.uMide) m[n].cap.uMide.value.set(...t.mide);
+  return { raiz, m, z, sirve: false, est: null };
 }
 
 // ---------------------------------------------------------------- cada tipo
 const numero = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-let Q0 = null, Q1, V0, S0, P0, MV, MM, M3, V1, SO = null;
+let Q0 = null, Q1, V0 = null, S0, P0, MV, MM, M3, V1, SO = null;
 // hacia dónde cae la sombra, en el mundo: metros por metro de alto. No gira con el celular.
 const CORRE = [0.22, -0.16];
 function vestirZombi(t, u, e, lod) {
@@ -173,13 +177,15 @@ function ubicarZombi(u, e) {
 }
 const BLANCO = 0.12;
 function vestirSoldado(t, u, f, lod) {
-  const o = f.o3; for (const n in u.m) { const m = u.m[n]; m.geometry = t.mallas[n].geo[Math.min(lod, t.mallas[n].geo.length - 1)]; }
+  const o = f.o3, R = o.rem, roto = !!R && R.roto > 0;
+  for (const n in u.m) { const m = u.m[n]; m.geometry = roto ? trozos(t, n) : t.mallas[n].geo[Math.min(lod, t.mallas[n].geo.length - 1)]; vestirRemate(m, R); }
   u.m.cuerpo.material.color.setScalar(0.65 + 1.8 * I.luz.falta());
   if (u.color !== o.color) { // el color del equipo, un poco más claro y con algo de luz propia para que se lea en la oscuridad
     u.color = o.color; const c = u.m.equipo.material.color.set(o.color); c.r += (1 - c.r) * BLANCO; c.g += (1 - c.g) * BLANCO; c.b += (1 - c.b) * BLANCO; u.m.equipo.material.emissive.copy(c).multiplyScalar(0.35);
   }
 }
 function posarSoldado(u, f) {
+  if (f.o3.rem) { posarRemate(u, f); return; }
   const o = f.o3, e = u.est || (u.est = {}), dt = e.t === undefined || o.t < e.t ? 0 : Math.min(0.1, o.t - e.t);
   if (e.de !== f) Object.assign(e, { de: f, hp: o.hp, retro: 0, golpe: 0, gl: 1, muerto: o.muerto, nace: 0, vx: 0, vz: 0, mov: 0 });
   e.t = o.t;
@@ -197,10 +203,78 @@ function posarSoldado(u, f) {
   Poses.posarSoldado(u.z, { t: o.t + (f.wx || 0), paso: o.paso || 0, vx: e.vx, vz: e.vz, mov: e.mov, retro: e.retro, golpe: g, golpeLado: e.gl, muerto: o.muerto, tm: o.tm, lado: o.lado || 1, nace: Poses.suave(e.nace), v: e.v, bajo: o.flash ? 0 : e.bajo, mira: Math.sin(o.t * 0.7 + e.v * 1.9) * Math.max(0, Math.sin(o.t * 0.23 + e.v)) });
 }
 function ubicarSoldado(u, f) {
+  if (f.o3.rem) { ubicarRemate(u, f); return; }
   const o = f.o3; S0.setScalar(0.99); P0.set(f.wx, -OJO, -f.wz); const fr = Math.atan2(f.wx, -f.wz) - (o.rel || 0);
   Q0.setFromAxisAngle(V0.set(0, 1, 0), fr);
   if (o.muerto) { const a = Poses.suave((o.tm - 0.05) / 0.48) * 1.45, l = (o.lado || 1) * 0.5; Q0.multiply(Q1.setFromAxisAngle(V0.set(1, 0, -l).normalize(), a)); P0.y += 0.13 * Math.sin(a); }
 }
+
+// ---------------------------------------------------------------- remates (guerra/remates.js)
+// f.o3.rem: { K: coreografía, q: segundos, golpe: [x, y, z] en el cuerpo de pie, grieta, calor, piedra, brasa, roto, fuerza,
+//            arma: { s: cuándo la suelta, v, eje, gira }, orb, pic: por dónde lo rodea la cámara, eje: altura del giro, luz }
+let ESC = null, QR = null;
+function posarRemate(u, f) {
+  const R = f.o3.rem, z = u.z; if (!QR) QR = new T.Quaternion();
+  if (u.remDe !== R.K) { // con la postura de combate de antes, para que el golpe salga de ahí
+    u.remDe = R.K; Poses.posarSoldado(z, { t: 1.3, paso: 0, vx: 0, vz: 0, mov: 0, retro: 0, golpe: 0, golpeLado: 1, muerto: false, tm: 0, lado: 1, nace: 0, v: 1, bajo: 0, mira: 0 });
+    u.de = Coreo.copiar(z); u.arma0 = { p: z.h.arma.position.clone(), q: z.h.arma.quaternion.clone() }; u.agarre = null;
+  }
+  z.h.arma.position.copy(u.arma0.p); z.h.arma.quaternion.copy(u.arma0.q);
+  const A = R.K.arma, lleva = (q) => { const k = Poses.suave((q - 0.02) / 0.16); if (k > 0) Coreo.enMano(T, z, k); };
+  if (A && !u.agarre) { const s0 = Coreo.posar(T, z, R.K, A.s, u.de); lleva(A.s); u.agarre = Coreo.agarre(T, z, s0); z.h.arma.position.copy(u.arma0.p); z.h.arma.quaternion.copy(u.arma0.q); }
+  const S = Coreo.posar(T, z, R.K, R.q, u.de); u.S = S; R.arma = 0;
+  if (A && R.q > A.s) R.arma = Coreo.armaSuelta(z, S, u.agarre, A, R.q - A.s); else lleva(R.q);
+}
+function ubicarRemate(u, f) {
+  const o = f.o3, R = o.rem, S = u.S; if (!ESC) ESC = new T.Matrix4();
+  // el sitio y el frente del que cae: ahí se ubican también el polvo y las chispas
+  S0.setScalar(0.99); Q0.setFromAxisAngle(V0.set(0, 1, 0), Math.atan2(f.wx, -f.wz) - (o.rel || 0) + (R.orb || 0)); u.fr = u.fr || new T.Matrix4(); u.fr.compose(P0.set(f.wx, -OJO, -f.wz), Q0, S0);
+  if (R.pic) { // la cámara baja y mira hacia arriba: gira todo alrededor de su cuerpo
+    const y = -OJO + (R.eje || 0.9), d = Math.hypot(f.wx, f.wz) || 1; ESC.makeTranslation(-f.wx, -y, f.wz).premultiply(MM.makeRotationAxis(V0.set(-f.wz / d, 0, -f.wx / d), R.pic)).premultiply(MM.makeTranslation(f.wx, y, -f.wz)); u.fr.premultiply(ESC);
+  }
+  P0.set(S.x, S.y, S.z); Q0.copy(S.q); S0.setScalar(1);
+}
+const VR = [], AJ = { t: 0, m: 17, k: 1 };
+function vestirRemate(m, R) {
+  const c = m.cap; if (!c || !c.uRem) return; const v = c.uRem.value;
+  if (!R) { if (v.x || v.y || v.z || v.w) { v.set(0, 0, 0, 0); m.material.side = T.FrontSide; } return; }
+  v.set(R.grieta || 0, R.piedra || 0, R.brasa || 0, R.roto || 0); c.uGol.value.set(R.golpe[0], R.golpe[1], R.golpe[2], R.calor || 0); c.uFuerza.value = R.fuerza || 1;
+  m.material.side = R.brasa > 0 || R.roto > 0 ? T.DoubleSide : T.FrontSide;
+}
+/** Después de ubicarlo: dónde quedaron el piso y el golpe, para los pedazos. */
+function sitiosRemate(u, R) {
+  while (VR.length < 3) VR.push(new T.Vector3()); u.frV = (u.frV || new T.Matrix4()).copy(MV).multiply(u.fr);
+  VR[0].set(0, 0, 0).applyMatrix4(u.frV); VR[1].set(0, 1, 0).transformDirection(u.frV); VR[2].set(R.golpe[0], R.golpe[1], R.golpe[2]).sub(u.z.sitio[R.hueso] ? sitioQuieto(u.z, R.hueso) : V0.set(0, 0, 0)).applyMatrix4(u.z.h[R.hueso].matrixWorld);
+  for (const n in u.m) { const c = u.m[n].cap; if (!c || !c.uRem) continue; c.uPisoM.value.copy(VR[0]); c.uArr.value.copy(VR[1]); c.uGolM.value.copy(VR[2]); }
+}
+function sitioQuieto(z, n) { let x = 0, y = 0, w = 0; for (let k = n; k; k = z.padre[k]) { x += z.sitio[k].x; y += z.sitio[k].y; w += z.sitio[k].z; } return (V0 = V0 || new T.Vector3()).set(x, y, w); }
+/** La malla suelta en trozos: cada triángulo sabe a cuál pertenece. Se arma una vez (preparar en la sala, no en el golpe). */
+function trozos(t, n) {
+  const q = t.mallas[n]; if (q.rota) return q.rota;
+  const g0 = q.geo[1], ini = g0.drawRange.start, cu = g0.drawRange.count, ix = g0.index, g = new T.BufferGeometry(), at = g0.attributes, P = new T.Vector3(), C = Mat.TROZO;
+  const cen = new Float32Array(cu * 8), otros = {}, D = t.mide, HONDO = 0.05 / D[3];
+  for (const k in at) { const a = at[k], A = a.isInterleavedBufferAttribute ? a.data.array : a.array, H = A.constructor; otros[k] = { a, arr: new H(cu * 2 * a.itemSize), A, paso: a.isInterleavedBufferAttribute ? a.data.stride : a.itemSize, de: a.isInterleavedBufferAttribute ? a.offset : 0 }; }
+  for (let i = 0; i < cu; i += 3) {
+    let x = 0, y = 0, z = 0;
+    for (let j = 0; j < 3; j++) { const v = ix.getX(ini + i + j); P.fromBufferAttribute(at.position, v).applyMatrix4(q.o.bindMatrix); x += (P.x * D[3] + D[0]) / 3; y += (P.y * D[3] + D[1]) / 3; z += (P.z * D[3] + D[2]) / 3; for (const k in otros) { const w = otros[k]; for (let m = 0; m < w.a.itemSize; m++) w.arr[(i + j) * w.a.itemSize + m] = w.A[v * w.paso + w.de + m]; } }
+    const c = Mat.trozo(x / C, y / C, z / C); for (let j = 0; j < 6; j++) { const m = (j < 3 ? i + j : cu + i + j - 3) * 4; cen[m] = c[0] * C; cen[m + 1] = c[1] * C; cen[m + 2] = c[2] * C; cen[m + 3] = j < 3 ? 0 : 1; }
+    for (let j = 0; j < 3; j++) { // la cara de adentro: la misma, más hondo y al revés, para que el trozo tenga grosor
+      const v = i + j, w = cu + i + (2 - j); for (const k in otros) { const o = otros[k], z = o.a.itemSize; for (let m = 0; m < z; m++) o.arr[w * z + m] = o.arr[v * z + m]; }
+      const p = otros.position, no = otros.normal, tope = p.a.normalized ? (p.A instanceof Int16Array ? 32767 : 1) : 1, tn = no.A instanceof Int8Array ? 127 : no.A instanceof Int16Array ? 32767 : 1;
+      for (let m = 0; m < 3; m++) { p.arr[w * 3 + m] = Math.max(-tope, Math.min(tope, p.arr[w * 3 + m] - no.arr[v * 3 + m] / tn * HONDO * tope)); no.arr[w * 3 + m] = -no.arr[v * 3 + m]; }
+    }
+  }
+  for (const k in otros) g.setAttribute(k, new T.BufferAttribute(otros[k].arr, otros[k].a.itemSize, otros[k].a.normalized));
+  g.setAttribute('aCentro', new T.BufferAttribute(cen, 4)); return (q.rota = g);
+}
+/** Deja listo lo que un remate necesita, para que el primero no se trabe. */
+export function prepararRemates() { const t = tipos.soldado; if (!t || !I) return false; for (const n in t.mallas) trozos(t, n); return true; }
+/** De metros alrededor del que cae (x a su derecha, z a su espalda) a la pantalla: { x, y, s } o null. */
+function escena(f, x, y, z) {
+  const t = tipos.soldado, u = t && t.uso.get(f); if (!u || !u.sirve || !u.frV) return null;
+  const p = V0.set(x, y, z).applyMatrix4(u.frV), d = -p.z; if (d < 0.1) return null; return { x: cam.cx + p.x / d * cam.focal, y: cam.cy - p.y / d * cam.focal, s: cam.focal / d };
+}
+
 /** Lo que hace sombra sobre el cuerpo: cabeza, antebrazos y arma (o el otro brazo). */
 function capsula(u, i, a, b, r, k) {
   const h = u.z.h, A = V0.setFromMatrixPosition(h[a].matrixWorld), B = V1; if (b) B.setFromMatrixPosition(h[b].matrixWorld); else B.set(k[0], k[1], k[2]).applyMatrix4(h[a].matrixWorld);
@@ -224,6 +298,7 @@ function cuadro(tipo, lista, escala) {
   const v = [];
   for (const e of lista) {
     if (!e.vis || !H.sirve(e)) continue;
+    if (e.o3 && e.o3.rem) { v.length = 0; v.push({ e, som: e.o3.rem.sombra === undefined ? 0.5 : e.o3.rem.sombra, x0: 0, y0: 0, w: cam.W, h: cam.H, a: 1.8 * e.s, orden: -9 }); break; }
     const a = H.alto(e) * e.s, piso = H.piso(e), an = piso ? 1.15 : H.ancho(e);
     const z = e.s > 0 ? cam.focal / e.s : 9, c = z < 2.6 ? Math.min(4, z / Math.max(0.2, z - 0.75)) : 1; // muy cerca, los brazos estirados se ven mucho más grandes que el cuerpo
     const x0 = Math.max(-8, e.sx - a * an * c), x1 = Math.min(cam.W + 8, e.sx + a * an * c), y0 = Math.max(-8, e.sy - a * 1.14 * (c > 1 ? 1.15 : 1)), y1 = Math.min(cam.H + 8, e.sy + a * (piso ? 0.9 : c > 1 ? 1.2 : 0.30));
@@ -235,7 +310,9 @@ function cuadro(tipo, lista, escala) {
   if (!v.length) return;
   // se acomodan por estantes; si no caben, baja la nitidez de todas por igual
   v.sort((a, b) => b.h - a.h);
-  let k = Math.min(escala || 1, I.ligera ? 1.4 : 2), cabe = false;
+  const LADO = v[0].e.o3 && v[0].e.o3.rem && !I.ligera ? LADO_ESCENA : LADO0;
+  if (v[0].e.o3 && v[0].e.o3.rem) { const ms = t0 - AJ.t; AJ.t = t0; if (ms > 0 && ms < 200) { AJ.m += (ms - AJ.m) * 0.12; if (AJ.m > 27 && AJ.k > 0.55) { AJ.k *= 0.85; AJ.m = 18; } } } // si el remate va lento, menos nitidez: que no se trabe
+  let k = Math.min(escala || 1, I.ligera ? 1.4 : 2) * (v[0].e.o3 && v[0].e.o3.rem ? AJ.k : 1), cabe = false;
   for (let n = 0; n < 14 && !cabe; n++) {
     let x = 0, y = 0, fila = 0; cabe = true;
     for (const u of v) {
@@ -259,22 +336,22 @@ function cuadro(tipo, lista, escala) {
     for (const q of v) {
       const e = q.e; let u = t.uso.get(e);
       if (!u) { u = t.libres.pop() || copia(t); t.uso.set(e, u); }
-      const px = q.a * k, lod = px > LEJOS[0] ? 0 : px > LEJOS[1] ? 1 : 2;
+      const Re = e.o3 && e.o3.rem, px = Re ? 999 : q.a * k, lod = px > LEJOS[0] ? 0 : px > LEJOS[1] ? 1 : 2;
       H.vestir(t, u, e, lod); u.par = !u.par; if (lod < 2 || u.par) H.posar(u, e); H.ubicar(u, e); // de lejos, la postura va a medio ritmo
-      u.raiz.matrix.copy(MV).multiply(MM.compose(P0, Q0, S0)); u.raiz.matrixWorldNeedsUpdate = true; u.raiz.updateMatrixWorld(true);
+      u.raiz.matrix.copy(MV); if (Re) u.raiz.matrix.multiply(u.fr); u.raiz.matrix.multiply(MM.compose(P0, Q0, S0)); u.raiz.matrixWorldNeedsUpdate = true; u.raiz.updateMatrixWorld(true);
       if (!I.ligera) { for (const n in u.m) u.m[n].cap.uCerca.value = lod ? 0 : 1; if (!lod) H.capsulas(u); }
-      lugarFigura(u, e.wx, e.wz); I.luz.disparo(H.fuego(u, e));
+      lugarFigura(u, e.wx, e.wz); I.luz.disparo(H.fuego(u, e)); if (Re) { sitiosRemate(u, Re); if (Re.luz) { if (Re.luz.golpe) Re.luz.golpe.p = VR[2]; I.luz.escena(Re.luz); } }
       const y = alto - q.y - q.ch;
       r.setViewport(q.x, y, q.cw, q.ch); r.setScissor(q.x, y, q.cw, q.ch);
       cam3.setViewOffset(cam.W, cam.H, q.x0 - (cam.cx - cam.W / 2), q.y0 - (cam.cy - cam.H / 2), q.w, q.h);
       escena.add(u.raiz);
       if (q.som > 0 && lod < 2 && sombras++ < (I.ligera ? 2 : 4)) { // primero la sombra del piso, con la malla más liviana
-        SO.u.uFuerza.value = q.som; SO.u.uSuelo.value.set(e.wx, -OJO + 0.004, -e.wz).applyMatrix4(MV); SO.u.uArriba.value.set(0, 1, 0).transformDirection(MV); SO.u.uCorre.value.set(CORRE[0], 0, CORRE[1]).applyMatrix3(M3.setFromMatrix4(MV));
+        SO.u.uFuerza.value = q.som; if (Re) { SO.u.uSuelo.value.set(u.S.p.x, 0.004, u.S.p.z).applyMatrix4(u.frV); SO.u.uArriba.value.copy(VR[1]); } else { SO.u.uSuelo.value.set(e.wx, -OJO + 0.004, -e.wz).applyMatrix4(MV); SO.u.uArriba.value.set(0, 1, 0).transformDirection(MV); } SO.u.uCorre.value.set(Re && Re.luz ? -Re.luz.sol[0] * 0.5 : CORRE[0], 0, Re && Re.luz ? 0.35 : CORRE[1]).applyMatrix3(M3.setFromMatrix4(MV));
         const c = u.m.cuerpo, ma = c.material, ge = c.geometry, l = t.mallas.cuerpo, oc = []; for (const n in u.m) if (n !== 'cuerpo' && u.m[n].visible) { u.m[n].visible = false; oc.push(u.m[n]); }
         c.material = SO.m; c.geometry = (ge.gordo ? l.gordo : l.geo)[l.geo.length - 1]; r.render(escena, cam3); medidas.dibujos += r.info.render.calls; medidas.triangulos += r.info.render.triangles;
         c.material = ma; c.geometry = ge; for (const x of oc) x.visible = true;
       }
-      r.render(escena, cam3); escena.remove(u.raiz);
+      r.render(escena, cam3); escena.remove(u.raiz); if (Re && Re.luz) I.luz.escena(null);
       medidas.dibujos += r.info.render.calls; medidas.triangulos += r.info.render.triangles;
       u.sirve = true; u.r = q;
     }

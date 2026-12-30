@@ -44,6 +44,45 @@ export function preparar(T) {
 }
 export function soltar() { if (mapas) mapas.trama.dispose(); mapas = null; }
 
+// Remates (coreografia.js): lo que le pasa a la armadura. uRem = [grietas (m desde el golpe), piedra (m), brasas 0..1,
+// segundos desde que se rompió]; uGol = [dónde pegó, calor de las grietas]. Todo en cero = no cuesta casi nada.
+// Las grietas y los pedazos salen de la misma rejilla (TROZO): se parte por donde se vio agrietar.
+export const TROZO = 0.19;
+const AZAR = `
+vec3 rz3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }`;
+// la misma cuenta que rz3 y raja, para saber a qué trozo va cada triángulo
+const fr = (x) => x - Math.floor(x);
+function rz(a, b, c) { let x = fr(a * 0.1031), y = fr(b * 0.1030), z = fr(c * 0.0973); const d = x * (y + 33.33) + y * (x + 33.33) + z * (z + 33.33); x += d; y += d; z += d; return [fr((x + y) * z), fr((x + x) * y), fr((y + x) * x)]; }
+export function trozo(x, y, z) {
+  const X = Math.floor(x - 0.5), Y = Math.floor(y - 0.5), Z = Math.floor(z - 0.5); let m = 9, r = null;
+  for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const h = rz(X + i + 40, Y + j + 40, Z + k + 40), a = X + i + 0.5 + 0.5 * (h[0] - 0.5), b = Y + j + 0.5 + 0.5 * (h[1] - 0.5), c = Z + k + 0.5 + 0.5 * (h[2] - 0.5), d = (a - x) ** 2 + (b - y) ** 2 + (c - z) ** 2; if (d < m) { m = d; r = [a, b, c]; } }
+  return r;
+}
+const REM_V = `
+uniform vec4 uRem; uniform vec3 uGolM, uArr; uniform float uFuerza; attribute vec4 aCentro; varying float vDentro; varying vec3 vQuieto;
+${AZAR}
+vec3 rota(vec3 v, vec3 e, float a) { float c = cos(a), s = sin(a); return v * c + cross(e, v) * s + e * dot(e, v) * (1.0 - c); }`;
+const REM_F = `
+uniform vec4 uRem, uGol; varying float vDentro;
+#ifndef HERIDAS
+varying vec3 vQuieto;
+#endif
+${AZAR}
+float rn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(rz3(i).x, rz3(i + vec3(1, 0, 0)).x, f.x), mix(rz3(i + vec3(0, 1, 0)).x, rz3(i + vec3(1, 1, 0)).x, f.x), f.y), mix(mix(rz3(i + vec3(0, 0, 1)).x, rz3(i + vec3(1, 0, 1)).x, f.x), mix(rz3(i + vec3(0, 1, 1)).x, rz3(i + vec3(1, 1, 1)).x, f.x), f.y), f.z); }
+float raja(vec3 p) { // qué tan cerca está del borde entre dos trozos
+  p += 0.30 * (rn(p * 3.0) - 0.5); vec3 b = floor(p - 0.5); float m = 9.0, n = 9.0;
+  for (int k = 0; k < 2; k++) for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { vec3 c = b + vec3(i, j, k), q = c + 0.5 + 0.5 * (rz3(c + 40.0) - 0.5) - p; float d = dot(q, q); if (d < m) { n = m; m = d; } else if (d < n) n = d; }
+  return sqrt(n) - sqrt(m);
+}
+float rEm = 0.0, rPi = 0.0;
+void remate(inout vec3 c, vec2 uv) {
+  float d = distance(vQuieto, uGol.xyz), n = rn(vQuieto * 11.0) * 0.6 + rn(vQuieto * 31.0) * 0.4;
+  if (uRem.z > 0.0) { float f = clamp((1.75 - vQuieto.y) / 1.75, 0.0, 1.0); f = abs(f - (1.75 - uGol.y) / 1.75) * 0.62 + n * 0.46; float b = uRem.z * 1.12 - f; if (b > 0.0) discard; rEm += 1.9 * smoothstep(-0.045, -0.002, b) + 0.5 * smoothstep(-0.20, -0.03, b) * n; c *= 1.0 - 0.9 * smoothstep(-0.22, -0.03, b); }
+  if (uRem.y > 0.0) { float b = uRem.y - d - 0.16 * n; rPi = smoothstep(0.0, 0.05, b); float g = rn(vQuieto * 90.0); vec3 p = vec3(0.225, 0.212, 0.190) * (0.55 + 0.75 * n + 0.28 * g); c = mix(c, p, rPi); rEm += 1.3 * smoothstep(-0.05, 0.0, b) * (1.0 - smoothstep(0.0, 0.045, b)); }
+  if (uRem.x > 0.0) { float l = raja(vQuieto / ${TROZO}), a = smoothstep(uRem.x, uRem.x * 0.55, d + 0.1 * n), h = (1.0 - smoothstep(0.012, 0.085, l)) * a; c *= 1.0 - 0.92 * h; rEm += uGol.w * a * (1.7 * (1.0 - smoothstep(0.0, 0.026, l)) + 0.09 * (1.0 - smoothstep(0.0, 0.30, l))); }
+}`;
+
 // tapado(): de cada punto al sol, ¿pasa cerca de una cápsula?
 const CAB = `
 #ifdef HERIDAS
@@ -121,10 +160,12 @@ export function vestir(T, m, o, comun) {
   if (o.piel) { u.uPiel = { value: 0 }; u.uPropia = { value: new T.Matrix4() }; }
   if (o.heridas) u.uHer = { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 0)) };
   if (o.lugar) Object.assign(u, { uGiro: comun.giro, uLejos: comun.lejos, uTapa: comun.tapa, uNiebla: { value: new T.Vector4(0, 0, 0, 0) }, uLuzF: { value: new T.Vector3(1, 1, 1) } });
+  if (o.heridas || o.remate) u.uMide = { value: new T.Vector4(0, 0, 0, 1) }; // de las unidades de la malla (viene cuantizada) a metros del cuerpo de pie: lo pone figuras.js
+  if (o.remate) Object.assign(u, { uRem: { value: new T.Vector4(0, 0, 0, 0) }, uGol: { value: new T.Vector4(0, 1.3, -0.14, 0) }, uGolM: { value: new T.Vector3() }, uArr: { value: new T.Vector3(0, 1, 0) }, uFuerza: { value: 1 }, uPisoM: { value: new T.Vector3() } });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     const cambia = (a, b) => { if (!s.fragmentShader.includes(a)) throw new Error('material: falta ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); };
-    cambia('#include <common>', '#include <common>\n' + (o.capsulas ? `#define CAPSULAS ${CAPSULAS}\n` : '') + (o.lugar ? '#define LUGAR\n' : '') + (o.heridas ? '#define HERIDAS\n' : '') + CAB + (o.piel ? PIEL : ''));
+    cambia('#include <common>', '#include <common>\n' + (o.capsulas ? `#define CAPSULAS ${CAPSULAS}\n` : '') + (o.lugar ? '#define LUGAR\n' : '') + (o.heridas ? '#define HERIDAS\n' : '') + CAB + (o.piel ? PIEL : '') + (o.remate ? REM_F : ''));
     cambia('#include <roughnessmap_fragment>', 'orm = texture2D(roughnessMap, vRoughnessMapUv); float roughnessFactor = roughness * orm.g;');
     cambia('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * orm.b;');
     cambia('#include <normal_fragment_maps>', `
@@ -155,10 +196,29 @@ export function vestir(T, m, o, comun) {
       cambia('float metalnessFactor = metalness * orm.b;', 'float metalnessFactor = metalness * orm.b; if (pMet >= 0.0) { metalnessFactor = pMet; roughnessFactor = pRug; }');
     }
     if (o.heridas) { // balazos: un hueco oscuro y mojado con sangre alrededor, pegado al cuerpo aunque se mueva
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQuieto;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQuieto = (bindMatrix * vec4(position, 1.0)).xyz;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uMide; varying vec3 vQuieto;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQuieto = (bindMatrix * vec4(position, 1.0)).xyz * uMide.w + uMide.xyz;');
       cambia('#include <map_fragment>', `#include <map_fragment>
       float hu = 0.0; { float ru = texture2D(uTrama, vMapUv * 5.0).b - 0.5; for (int i = 0; i < 4; i++) { if (uHer[i].w <= 0.0) continue; vec3 q = vQuieto - uHer[i].xyz; q.z *= 0.55; q.y *= q.y < 0.0 ? 0.55 : 1.0; float d = length(q) / uHer[i].w + ru * 0.9; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.070, 0.004, 0.003), 0.92 * smoothstep(2.2, 1.0, d)); diffuseColor.rgb *= 1.0 - 0.85 * smoothstep(0.55, 0.30, d); hu = max(hu, smoothstep(1.9, 0.9, d)); } }`);
       cambia('float metalnessFactor', 'roughnessFactor = mix(roughnessFactor, 0.22, hu); float metalnessFactor');
+    }
+    if (o.remate) {
+      const v = (a, b) => { if (!s.vertexShader.includes(a)) throw new Error('material: falta ' + a); s.vertexShader = s.vertexShader.replace(a, b); };
+      v('#include <common>', '#include <common>\nuniform vec3 uPisoM;\n' + (o.heridas ? REM_V.replace(' varying vec3 vQuieto;', '') : 'uniform vec4 uMide;\n' + REM_V));
+      if (!o.heridas) v('#include <begin_vertex>', '#include <begin_vertex>\nvQuieto = (bindMatrix * vec4(position, 1.0)).xyz * uMide.w + uMide.xyz;');
+      v('#include <skinning_vertex>', `#include <skinning_vertex>
+      vDentro = 0.0;
+      if (uRem.w > 0.0) { vDentro = aCentro.w; // cada trozo se va entero, girando, y se queda en el piso
+        vec4 c4 = vec4((aCentro.xyz - uMide.xyz) / uMide.w, 1.0); vec3 c = (boneMatX * c4 * skinWeight.x + boneMatY * c4 * skinWeight.y + boneMatZ * c4 * skinWeight.z + boneMatW * c4 * skinWeight.w).xyz, h = rz3(aCentro.xyz * 97.0), g = rz3(aCentro.xyz * 61.0 + 5.0);
+        vec3 fu = c - uGolM; float lf = length(fu); fu /= lf + 1e-4; float q = max(0.0, uRem.w - lf * (uFuerza < 1.0 ? 0.32 : 0.05) - 0.08 * h.x);
+        vec3 ve = fu * uFuerza * (0.55 + 1.3 * h.y) + uArr * uFuerza * 0.7 * h.z + (g - 0.5) * 0.7; float vy = dot(ve, uArr), alto = max(0.0, dot(c - uPisoM, uArr) - 0.03), tl = (vy + sqrt(vy * vy + 19.6 * alto)) / 9.8, tq = min(q, tl);
+        float an = tq * (2.0 + 7.0 * g.x); vec3 e = normalize(g - 0.5 + 0.001), r = rota(skinned.xyz - c, e, an); c += ve * tq - uArr * 4.9 * tq * tq;
+        skinned = vec4(c + r, 1.0); transformed = (bindMatrixInverse * skinned).xyz; vNormal = rota(vNormal, e, an);
+      }`);
+      cambia('#include <map_fragment>', `#include <map_fragment>
+      if (uRem.x + uRem.y + uRem.z + uRem.w > 0.0) { remate(diffuseColor.rgb, vMapUv); if (!gl_FrontFacing || vDentro > 0.5) { diffuseColor.rgb = mix(vec3(0.03, 0.026, 0.022), vec3(0.17, 0.16, 0.145) * (0.6 + 0.6 * rn(vQuieto * 40.0)), rPi); rEm *= 0.4; } }`);
+      cambia('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= (1.0 - rPi) * (1.0 - smoothstep(0.0, 0.6, uRem.z));');
+      cambia('float metalnessFactor', 'roughnessFactor = mix(roughnessFactor, 0.93, rPi); orm.b *= 1.0 - rPi; float metalnessFactor');
+      cambia('#include <opaque_fragment>', 'outgoingLight += vec3(1.0, 0.34, 0.07) * rEm;\n#include <opaque_fragment>');
     }
     if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa, y la bruma y la luz de ese punto le caen encima
       cambia('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -167,6 +227,6 @@ export function vestir(T, m, o, comun) {
       cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a);');
     }
   };
-  const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : '') + (o.piel ? 'P' : ''); m.customProgramCacheKey = () => clave;
+  const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : '') + (o.piel ? 'P' : '') + (o.remate ? 'R' : ''); m.customProgramCacheKey = () => clave;
   return u;
 }

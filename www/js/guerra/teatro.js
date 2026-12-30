@@ -13,6 +13,8 @@ import { salidaAmbiente } from '../audio.js';
 import { vibrar } from '../settings.js';
 import { PRESENTA, CUENTA } from '../modos/duelo.js';
 import * as Vital from './vital.js';
+import * as Re from './remates.js';
+import { rend } from '../rendimiento.js';
 import * as Rango from '../modos/rango.js';
 const { insignia, nombreRango } = Rango;
 export { Rango };
@@ -48,11 +50,27 @@ const SON = {
   bala(a) { a.soplo(0, 0.6, 2600, 700, 1.4, 0.28); a.tono(0, 0.62, 'sine', 180, 60, 0.35); a.tono(0.62, 0.3, 'sine', 58, 52, 0.5); },
   impacto(a) { a.tono(0, 0.9, 'sine', 84, 26, 1); a.soplo(0, 0.10, 5200, 1800, 0.9, 0.7); [2210, 3120, 4370].forEach((f, i) => a.tono(0.02 + i * 0.05, 0.7, 'sine', f, f * 0.97, 0.07)); a.soplo(0.12, 0.9, 3400, 900, 2.2, 0.16); },
   remate(a) { a.soplo(0, 0.62, 240, 2600, 0.8, 0.4, true); a.tono(0.62, 1.2, 'sine', 66, 24, 1); a.soplo(0.62, 0.8, 1600, 5200, 0.7, 0.3); },
+  // remates (remates.js)
+  casco(a) { a.tono(0, 0.5, 'sine', 96, 30, 1); a.soplo(0, 0.07, 6200, 2400, 0.8, 0.8); [1870, 2790, 4180].forEach((f, i) => a.tono(0.006 * i, 0.55 - 0.1 * i, 'sine', f, f * 0.985, 0.10 - 0.02 * i)); a.soplo(0.05, 0.5, 5200, 2600, 3, 0.08); },
+  placa3(a) { a.tono(0, 0.7, 'sine', 88, 26, 1); a.tono(0, 0.16, 'triangle', 240, 80, 0.5); a.soplo(0, 0.16, 2600, 500, 0.7, 0.85); a.soplo(0.05, 0.6, 3800, 1500, 2.5, 0.10); a.tono(0.01, 0.3, 'sine', 640, 600, 0.10); },
+  metal(a) { a.tono(0, 0.4, 'sine', 120, 40, 0.8); a.soplo(0, 0.08, 5000, 1600, 0.9, 0.7); [980, 1530, 2470].forEach((f) => a.tono(0, 0.4, 'triangle', f, f * 0.96, 0.07)); },
+  silencio(a) { a.tono(0, 1.0, 'sine', 3900, 3860, 0.035); a.tono(0.1, 1.1, 'sine', 48, 40, 0.5); },
+  gira(a) { for (let i = 0; i < 4; i++) a.soplo(i * 0.17, 0.2, 380 + 60 * i, 900 - 90 * i, 1.6, 0.32 - 0.05 * i, true); },
+  vuela(a) { a.soplo(0, 0.62, 260, 1100, 1.2, 0.34, true); a.tono(0, 0.6, 'sine', 70, 52, 0.4); },
+  cae(a) { a.tono(0, 0.45, 'sine', 78, 28, 1); a.soplo(0, 0.14, 700, 160, 0.7, 0.9); a.soplo(0.03, 0.5, 2400, 700, 1.2, 0.16); a.tono(0.05, 0.14, 'triangle', 310, 190, 0.16); a.soplo(0.17, 0.12, 500, 160, 0.8, 0.35); },
+  rodillas(a) { a.tono(0, 0.22, 'sine', 96, 40, 0.8); a.soplo(0, 0.08, 900, 240, 0.8, 0.6); a.tono(0.09, 0.22, 'sine', 88, 38, 0.6); a.soplo(0.09, 0.1, 800, 200, 0.8, 0.45); },
+  arrastra(a) { a.soplo(0, 0.55, 1900, 520, 0.9, 0.34); a.soplo(0.04, 0.45, 420, 140, 0.8, 0.4); },
+  rifle(a) { [[0, 1], [0.13, 0.5], [0.21, 0.25]].forEach(([e, k]) => { a.soplo(e, 0.06, 3200, 1200, 1.5, 0.5 * k); a.tono(e, 0.12, 'triangle', 760, 520, 0.2 * k); a.tono(e, 0.1, 'sine', 190, 90, 0.4 * k); }); },
+  piedra(a) { a.soplo(0, 0.85, 320, 2100, 1.8, 0.26, true); for (let i = 0; i < 9; i++) a.soplo(0.05 + i * 0.09 + 0.02 * (i % 3), 0.03, 2600 + 300 * (i % 4), 1400, 3, 0.22); },
+  grieta(a) { [0, 0.05, 0.08, 0.13].forEach((e, i) => { a.soplo(e, 0.05, 4200 - 500 * i, 900, 1.2, 0.6); a.tono(e, 0.07, 'square', 420 - 60 * i, 120, 0.10); }); },
+  derrumbe(a) { a.tono(0, 0.9, 'sine', 66, 24, 1); a.soplo(0, 1.1, 1300, 180, 0.6, 0.75); for (let i = 0; i < 12; i++) a.soplo(0.10 + i * 0.065, 0.05, 1500 - 80 * i, 420, 1.4, 0.42 - 0.03 * i); },
+  campana(a) { a.tono(0, 0.9, 'sine', 82, 27, 1); a.soplo(0, 0.1, 3600, 900, 0.8, 0.8); [[196, 0.34], [392, 0.16], [523, 0.13], [706, 0.10], [1061, 0.07], [1470, 0.04]].forEach(([f, v]) => a.tono(0, 1.9, 'sine', f, f * 0.996, v)); },
+  estalla(a) { a.tono(0, 1.3, 'sine', 74, 20, 1); a.tono(0, 0.35, 'triangle', 160, 40, 0.6); a.soplo(0, 0.3, 4200, 700, 0.6, 1); a.soplo(0.05, 1.3, 900, 120, 0.5, 0.7); },
   final(a) { a.soplo(0, 0.7, 300, 2400, 0.8, 0.35, true); a.tono(0.1, 1.4, 'sine', 70, 28, 0.9); },
   gana(a) { [[0, 294], [0.14, 370], [0.28, 440], [0.46, 587]].forEach(([e, f]) => { a.tono(e, 0.5, 'triangle', f, f, 0.16); a.tono(e, 0.5, 'sawtooth', f / 2, f / 2, 0.05); }); a.tono(0.46, 1.1, 'sine', 73, 73, 0.4); },
   pierde(a) { [[0, 220], [0.22, 196], [0.44, 147]].forEach(([e, f]) => a.tono(e, 0.6, 'triangle', f, f * 0.98, 0.14)); },
 };
-function suena(id) { try { const a = sonido(); if (a) SON[id](a); } catch (e) { /* sin sonido */ } }
+function suena(id, vib) { if (id === 'placa' && vib !== undefined) id = 'placa3'; if (vib) vibrar(vib); try { const a = sonido(); if (a) SON[id](a); } catch (e) { /* sin sonido */ } }
 function una(clave, id, vib) { if (S.dicho === clave) return; S.dicho = clave; suena(id); if (vib) vibrar(vib); }
 
 // ------------------------------------------------------------ figuras en escena
@@ -122,21 +140,26 @@ export function faltan(s) {
 /** Eliminé a alguien. o: { nombre, color, cabeza, d (m), arma, extra (texto de racha…), fuera } */
 export function baja(o) { S.baja = Object.assign({ s: 0 }, o); suena(o.cabeza ? 'cabeza' : 'cierra'); if (o.extra) suena('racha'); }
 /**
- * El tiro que pegó en la cabeza o el torso y decidió la baja, en cámara lenta (vital.js). o: { victima: { id, color },
- * parte: 'cabeza' | 'torso', final: ¿decide la partida?, arma, d (m), yaw, opaco: no dejar ver la cámara detrás }.
+ * La baja en cámara lenta (vital.js). o: { victima: { id, color }, parte: 'cabeza' | 'torso' | 'brazo' | 'pierna' | 'granada',
+ * final: ¿decide la partida?, tipo: id del arma, arma: su nombre, d (m), yaw, opaco: no dejar ver la cámara detrás }.
  */
 export function vital(o) {
-  const cabeza = o.parte === 'cabeza', sub = [t(cabeza ? 'gt.cabeza' : 'gt.torso'), o.arma, o.d >= 1 ? t('gt.metros', { n: Math.round(o.d) }) : ''].filter(Boolean).join(' · ');
-  S.sinMover = quieto(); S.fase = 'vital'; S.baja = null; S.cierre = null;
-  Vital.empezar({ figura: figura(o.victima, 0, 9, 0), parte: o.parte, final: !!o.final, titulo: t('gt.vital'), sub, color: o.victima.color, yaw: o.yaw, opaco: o.opaco }, S.sinMover);
-  vibrar(o.final ? [30, 560, 90, 60, 160] : [30, 560, 90]);
+  const en3D = Vital.en3D() && !quieto(), remate = en3D ? Re.cual(o.tipo, o.parte) : '';
+  const sub = [o.parte === 'granada' ? '' : t('gt.' + o.parte), o.arma, o.d >= 1 ? t('gt.metros', { n: Math.round(o.d) }) : ''].filter(Boolean).join(' · ');
+  S.sinMover = quieto(); S.fase = 'vital'; rend.escena = true; S.baja = null; S.cierre = null;
+  Vital.empezar({ figura: figura(o.victima, 0, 9, 0), parte: o.parte, remate, tipo: o.tipo, final: !!o.final, titulo: t(remate ? 'gt.r.' + remate : 'gt.vital'), sub, color: o.victima.color, yaw: o.yaw, opaco: o.opaco }, S.sinMover);
+  vibrar(remate ? 30 : o.final ? [30, 560, 90, 60, 160] : [30, 560, 90]);
   escucharToque(true);
 }
+/** ¿Hay con qué mostrar la caída por un tiro en el brazo o la pierna, o por una granada? Sin 3D, no. */
+export function todosLosRemates() { return Vital.en3D() && !quieto(); }
+/** ms que le quedan a la escena: el resultado sale cuando termina. */
+export function duraVital() { return Math.max(0, Vital.falta() * 1000); }
 /** ¿Está corriendo? */
 export function enVital() { return S.fase === 'vital'; }
 /** Detrás de las figuras de la escena. */
 export function telon(c, W, H) { if (S.fase === 'vital') Vital.telon(c, W, H); }
-function acabarVital() { if (S.fase !== 'vital') return; S.fase = ''; Vital.terminar(); escucharToque(false); }
+function acabarVital() { if (S.fase !== 'vital') return; S.fase = ''; rend.escena = false; Vital.terminar(); escucharToque(false); }
 export function saltarVital() { if (S.fase === 'vital') { Vital.saltar(); if (!Vital.estado.on) acabarVital(); } }
 let oyendo = false;
 function escucharToque(on) {

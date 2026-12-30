@@ -15,7 +15,7 @@ const Mundo = await imp('mundo3d/vista.js'); let fondo = null;
 Mundo.preparar({ contexto: gm.gl, lienzo: gm.lienzo, leer, pixeles: W * H * Q * Q, dpr: Q, alDibujar: () => { fondo = gm.imagen(); } });
 await imp('main.js');
 const V3 = await imp('armas3d/visor.js'), Fi = await imp('armas3d/figuras.js'), { G, aim, paso } = globalThis.__juego;
-await V3.preparar({ ...g3, leer, pixeles: 1.6e6 }); for (const a of (env.ARMAS || 'rifle').split(',')) await V3.pedir(a); await Fi.pedir('soldado'); V3.prender(); if (!env.PLANO) Fi.prender();
+await V3.preparar({ ...g3, leer, pixeles: 1.6e6, ligera: !!env.LIGERA }); for (const a of (env.ARMAS || 'rifle').split(',')) await V3.pedir(a); await Fi.pedir('soldado'); V3.prender(); if (!env.PLANO) Fi.prender();
 await Mundo.pedir(env.ESC || 'cuarentena'); for (let i = 0; i < 200 && !Mundo.lista(env.ESC || 'cuarentena'); i++) await new Promise((r) => setTimeout(r, 50));
 let seed = 5; Math.random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 // el reloj de la partida va con los cuadros, no con lo que tarde este computador

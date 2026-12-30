@@ -99,6 +99,7 @@ export function adelantar(sala) {
 
 /** Una vez por segundo. Exportado para las pruebas. */
 export function revisar() {
+  if (rend.escena) return; // un remate en pantalla: no es la medida del juego
   if (typeof document !== 'undefined' && document.hidden) return;
   Fotos.poner(); Fotos.tenir(verCamara() ? null : tinteLugar()); // mientras no haya 3D, fotos de los mismos modelos
   // si va lento, primero se apagan las figuras: son lo que más pesa. Las armas solo se juzgan si sigue lento sin ellas
