@@ -465,7 +465,7 @@ export function impactoZombi(e, cabeza, murio, dano, zona) {
     const pts = Math.round(e.T.puntos * (cabeza ? 1.5 : 1) * G.mult);
     G.puntos += pts;
     G.bajas++;
-    if (e.vis) textoFlotante(e.hx, e.hy - e.hr * 1.6, cabeza ? t('juego.cabeza', { n: pts }) : `+${pts}`, cabeza ? '#ffcf4a' : '#ffffff');
+    if (e.vis) textoFlotante(e.hx, Math.max(e.hy - e.hr * 1.6, G.H * 0.34), cabeza ? t('juego.cabeza', { n: pts }) : `+${pts}`, cabeza ? '#ffcf4a' : '#ffffff');
     S.sfxBaja();
     // un bruto abatido a veces deja un botiquín
     if (e.T.id === 'brute' && Math.random() < 0.5 && Cb.darBotiquin()) H.hudAviso(t('equipo.botiquinEncontrado'), 1800);
