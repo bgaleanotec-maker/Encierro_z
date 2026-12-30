@@ -22,13 +22,14 @@ Cómo se vive una partida de Guerra a distancia y dónde entra la compra. Precio
 
 ## El tiro vital, en cámara lenta
 `www/js/guerra/vital.js` (lo pone `teatro.js`; decide `verVital` en `versus.js`). La bala sale y la cámara la sigue; corte de lado, entra
-despacio y la armadura del soldado se rompe donde pegó. En la baja que decide la partida sigue el remate, **Último cerco**: los
-cuatro arcos se cierran y el soldado se deshace en brasas. Siempre es el soldado del juego, nunca la persona de la cámara.
+despacio y la armadura del soldado se rompe donde pegó. Después viene el
+remate, uno distinto por arma y parte del cuerpo (`docs/v2/remates.md`), y en la baja que decide la partida el cerco se cierra y el
+soldado se deshace en brasas. Siempre es el soldado del juego, nunca la persona de la cámara.
 
-- Solo una bala en la **cabeza o el torso**. Ni granadas, ni infección, ni desangrarse, ni brazo o pierna.
-- **La baja que decide**: la ven todos (3,4 s con el remate). El resultado ya no cambia: `v.sinDano` corta el daño a los 1,3 s,
+- Una bala en la **cabeza o el torso**; con el soldado en 3D, también brazo, pierna y granada. Ni infección ni desangrarse.
+- **La baja que decide**: la ven todos (unos 4 s con el remate). El resultado ya no cambia: `v.sinDano` corta el daño a los 1,3 s,
   que es lo que ya se esperaba por si dos se dieron a la vez.
-- **Las demás bajas**: solo quien la hizo, y solo en un duelo de dos sin zombis (2 s). El otro está caído y vuelve después.
+- **Las demás bajas**: solo quien la hizo, y solo en un duelo de dos sin zombis (unos 2,5 s). El otro está caído y vuelve después.
 - **En pleno combate** un tiro vital que no elimina solo cierra un arco corto en la mira (0,24 s). No frena a nadie.
 - Se salta con un toque, se apaga en Ajustes (*Cámara lenta en el tiro que decide*), y con «Quitar animaciones» es un cuadro
   quieto. Sin 3D se ve igual con la foto del soldado.

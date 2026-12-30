@@ -179,7 +179,7 @@ async function solo() {
   toque.dispatch('pointermove', { clientX: W * 0.8, clientY: H * 0.48, pointerId: 41 });
   toque.dispatch('pointerup', { clientX: W * 0.8, clientY: H * 0.48, pointerId: 41 });
   ok(Gr.inv.granadas === 0 && Gr.activas() === 1, 'deslizar rápido hacia arriba lanza una granada');
-  pasos(2.5);
+  pasos(4.5); // explota y pasa el tiempo lento del remate (remate-zombi.js)
   ok(!Gr.preparar(), 'sin granadas no se puede sacar otra');
   // cocinada de más: explota en la mano
   Z.limpiar(); G.hp = G.max; Gr.inv.granadas = 1;
