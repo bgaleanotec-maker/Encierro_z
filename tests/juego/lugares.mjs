@@ -50,6 +50,9 @@ const real = capa3d.dibujar; capa3d.dibujar = () => true; F.poner(); ok(!F.puest
     ok(capa3d.lista(d) && capa3d.dibujar(u, d), `${id} ${rec}: hay foto`); u.transform = r; const e = Math.abs(m[0] - m[3]) + Math.abs(m[1] + m[2]); if (e > peor) { peor = e; quien = id + rec; }
   }
   ok(peor < 1e-6, `la foto del arma no se deforma: ${peor} ${quien}`);
+  ok(F.abiertas() <= 2, `abiertas quedan solo las dos últimas armas en la mano: ${F.abiertas()}`);
+  F.tenir([0.6, 0.7, 0.9]); for (const id of ARM) { const d = { id, W: 390, H: 844, F: 487, rec: -1, GM: rot(-0.22, 0), GP: [0, 0, 0], GO: [0.03, -0.11, 0.31] }; for (let k = 0; k < 3 && !capa3d.lista(d); k++) await new Promise((r) => setTimeout(r, 50)); ok(capa3d.lista(d) && capa3d.dibujar(u, d), id + ': se vuelve a abrir al sacarla otra vez, con la luz del lugar'); }
+  ok(F.abiertas() <= 2, `después de pasar por las cuatro, siguen dos: ${F.abiertas()}`);
 }
 ok(kb('modelos/zombi/zombi.glb') < 860, `zombi ${kb('modelos/zombi/zombi.glb').toFixed(0)} KB`);
 console.log(`${bien}/${bien + mal} bien`); process.exit(mal ? 1 : 0);

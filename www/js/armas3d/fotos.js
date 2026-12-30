@@ -11,6 +11,7 @@ const BASE = 'modelos/fotos/';
 /** Trae las fotos una sola vez. op.leer: para las pruebas sin navegador. */
 export function cargar(op = {}) {
   if (pide) return pide;
+  calentar = !op.imagen && typeof fetch === 'function';
   img = async (n) => { if (op.imagen) return op.imagen(BASE + n); const i = new Image(); i.decoding = 'async'; i.src = BASE + n; await i.decode(); return i; };
   pide = (async () => {
     try {
@@ -22,12 +23,20 @@ export function cargar(op = {}) {
   return pide;
 }
 // La pistola llega con los zombis. Las otras, cuando se sacan o, si pasa un rato y no hay 3D, de a una: a quien le abre el 3D no le gastan datos.
-let img = null, seguidas = 0; const llegan = {};
+let img = null, calentar = false, seguidas = 0; const llegan = {}, tibias = {};
 function traer(id) { return llegan[id] || (llegan[id] = img(`arma-${id}.avif`).then((im) => { hojas[id] = { im, l: null, uso: 0 }; return true; }).catch(() => { setTimeout(() => { delete llegan[id]; }, 9000); return false; })); }
-/** Todas las hojas que falten, de a una. */
-export async function completar() { for (const id in D && D.armas) await traer(id); }
+/** Todas las hojas que falten, de a una. En el navegador solo se bajan (quedan en la caché, unos 50 KB cada una):
+ * abrir la foto pide de 6 a 10 MB, y eso se hace al sacar el arma. */
+export async function completar() {
+  for (const id in D && D.armas) {
+    if (!calentar) await traer(id);
+    else if (!hojas[id] && !tibias[id]) tibias[id] = await fetch(`${BASE}arma-${id}.avif`).then((r) => r.ok && r.arrayBuffer()).then(() => true, () => false);
+  }
+}
 /** Pone las fotos donde falte el arma 3D. Se llama cada segundo de juego y cada vez que el 3D se apaga. */
 export function poner() { if (!armas) return; if (!capa3d.dibujar) Object.assign(capa3d, arma); if (!puestas()) seguidas = 0; else if (++seguidas === 15) completar(); }
+/** Cuántas hojas de armas hay abiertas en memoria. */
+export function abiertas() { return Object.keys(hojas).length; }
 /** ¿El arma que se ve es una foto? */
 export function puestas() { return !!armas && capa3d.dibujar === arma.dibujar; }
 /** El color del lugar que está puesto, como 'r,g,b' de 0 a 1 ('' = ninguno). */
@@ -48,7 +57,7 @@ const copia = (im) => { const l = document.createElement('canvas'); l.width = im
 let turno = 0;
 /** La hoja de un arma con la luz del lugar, hecha al sacarla. Quedan dos a la vez: son las que más memoria piden. */
 function hojaDe(id) {
-  const h = hojas[id]; h.uso = ++turno; if (h.l || !luzC) return h.l || h.im;
+  const h = hojas[id]; h.uso = ++turno; soltarViejas(); if (h.l || !luzC) return h.l || h.im;
   try {
     const m = Math.max(...luzC), l = copia(h.im), g = l.getContext('2d');
     // multiplicar deja el negro del metal en negro; con un velo encima el arma quedaba gris
@@ -57,6 +66,11 @@ function hojaDe(id) {
     const con = Object.values(hojas).filter((q) => q.l).sort((a, b) => b.uso - a.uso); for (const q of con.slice(2)) { q.l.width = q.l.height = 1; q.l = null; }
     return l;
   } catch (e) { return h.im; }
+}
+/** Abiertas quedan solo las dos últimas armas en la mano; las otras se vuelven a abrir desde la caché si se sacan de nuevo. */
+function soltarViejas() {
+  const usadas = Object.keys(hojas).filter((k) => hojas[k].uso > 0).sort((a, b) => hojas[b].uso - hojas[a].uso);
+  for (const k of usadas.slice(2)) { const q = hojas[k]; if (q.l) { q.l.width = q.l.height = 1; q.l = null; } delete hojas[k]; delete llegan[k]; }
 }
 
 // ---------------------------------------------------------------- zombis
