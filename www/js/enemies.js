@@ -31,6 +31,7 @@ export const mundo = {
   frente: null, arco: Math.PI,
   // sin cámara, en un lugar 3D: acomodar(e, cabe) corre al que va a salir a un rumbo despejado (mundo3d/vista.js)
   acomodar: null,
+  restos: false, // los cuerpos se quedan en el piso: solo donde el jugador no camina (Zombis)
 };
 
 function limitado() { return mundo.frente !== null && mundo.frente !== undefined && mundo.arco < Math.PI - 1e-3; }
@@ -46,7 +47,28 @@ const tmp2 = { x: 0, y: 0, d: 0, s: 0 };
 const dir = { r: 0, u: 0, d: 0 };
 
 export function limpiar() {
+  restos.length = 0;
   while (enemigos.length) { const e = enemigos.pop(); if (e.rag) FJ.soltarCaida(e.rag); e.rag = null; pool.push(e); }
+}
+
+// Los cuerpos ya quietos se quedan un rato en el piso: una sola foto de cómo quedaron, que se copia en cada cuadro.
+const restos = [], RESTOS = 5, QUEDAN = 10, SE_VA = 0.9; // cuántos a la vez, cuántos segundos y en cuánto se desvanecen
+/** Para pruebas: cuántos cuerpos quedan en el piso. */
+export function cuantosRestos() { return restos.length; }
+function dejarRestos() {
+  for (let i = enemigos.length - 1; i >= 0; i--) {
+    const e = enemigos[i]; if (!e.muerto || e.tm < (e.rem ? e.rem.dura - 0.75 : 1.65) || e.tm > 90 || !e.vis || (e.rem && (e.rem.quema || e.rem.roto > 0)) || e.T.id === 'garra') continue;
+    const r = capaZombi.recorte(e); if (!r) continue; // si no se ve entero, se desvanece como siempre
+    if (restos.length >= RESTOS) { let v = null, n = 0; for (const x of restos) if (x.t < QUEDAN - SE_VA) { n++; if (!v || x.t > v.t) v = x; } if (v && n >= RESTOS) v.t = QUEDAN - SE_VA; if (restos.length > RESTOS + 2) { e.tm = 99; continue; } }
+    restos.push({ img: r.img, x: (r.x - e.sx) / e.s, y: (r.y - e.sy) / e.s, w: r.w / e.s, h: r.h / e.s, wx: e.wx, wz: e.wz, a: e.a, d: e.d, T: e.T, t: 0, prof: 0 }); e.tm = 99; // ya no hace falta la figura
+  }
+}
+const pr = { x: 0, y: 0, s: 0, z: 0 };
+function dibujarResto(ctx, r) {
+  if (!proyectar(r.wx, -OJO, r.wz, pr, 0.3)) return; const al = Math.min(1, (QUEDAN - r.t) / SE_VA), s = pr.s; if (al <= 0) return;
+  if (pr.x + (r.x + r.w) * s < 0 || pr.x + r.x * s > cam.W) return;
+  if (sombras()) sombraPiso(ctx, r, al, 0.7);
+  ctx.globalAlpha = al; ctx.drawImage(r.img, pr.x + r.x * s, pr.y + r.y * s, r.w * s, r.h * s); ctx.globalAlpha = 1;
 }
 
 export function vivos() {
@@ -86,7 +108,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.ropa = (Math.random() * 3) | 0;
   e.tilt = (Math.random() - 0.5) * 0.35;
   e.pacifico = false; e.titere = false;
-  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false; e.her = null; e.como = null; e.rem = null;
+  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false; e.her = null; e.como = null; e.rem = null; e.re = null;
   e.pierna = false; e.brazo = false; // heridas por zona (combate v2): cojea / pega más suave
   e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
   e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
@@ -105,9 +127,11 @@ export function titere() {
 // Actualiza movimiento. cb.atacar(e) cuando golpean; cb.gemido(e, pan, vol)
 export function actualizar(dt, t, cb, pacificos) {
   temblor *= Math.exp(-dt * 9);
+  for (let i = restos.length - 1; i >= 0; i--) if ((restos[i].t += dt) > QUEDAN) restos.splice(i, 1);
   for (let i = enemigos.length - 1; i >= 0; i--) {
     const e = enemigos[i];
     if (e.flash > 0) e.flash -= dt;
+    if (e.re && (e.re.s += dt) > 1.1) e.re = null;
     if (e.muerto) {
       if (e.rag === null) caer(e);
       else if (e.rag) { // el cuerpo cae y se desliza con la física: los pies mandan dónde queda
@@ -303,6 +327,7 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     e.aturdido = Math.max(e.aturdido, 0.12 * e.T.empujeRes + (cabeza ? 0.1 : 0));
     e.golpe = 0.22; e.golpeCab = cabeza;
     e.golpeLado = px < e.sx ? 1 : -1;
+    { const f = Math.min(1, dano / 90 + empuje * 0.8); if (!e.re || e.re.s > 0.12 || f > e.re.f) e.re = { zona, lado: px < e.sx ? 1 : -1, f, s: 0 }; } // cómo lo acusa (armas3d/coreografia.js: acusar)
     herir(e, zona, (px - e.sx) / e.s, (e.sy - py) / e.sv / e.T.alto, dano);
     const hy = cabeza ? -OJO + e.T.alto * 0.88 : -OJO + e.T.alto * (0.45 + Math.random() * 0.3);
     const k = (e.d - 0.25) / e.d;
@@ -405,7 +430,7 @@ function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; re
 
 // Zombis en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
 // vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
-export const capaZombi = { cuadro: null, pintar: null, foto: null, piel: null, prepara: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
+export const capaZombi = { cuadro: null, pintar: null, foto: null, piel: null, prepara: null, recorte: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
 
 // Otras figuras del mundo que se intercalan con los zombis por profundidad (rivales en Guerra con zombis):
 // lista = figuras con .prof (misma medida que los zombis), pintar(ctx, figura). Sin esto, un rival lejano
@@ -418,15 +443,20 @@ export function dibujar(ctx) {
   if (capaZombi.cuadro) try { capaZombi.cuadro(enemigos, ctx.canvas ? ctx.canvas.width / cam.W : 1); } catch (err) { capaZombi.cuadro = capaZombi.pintar = null; try { console.warn('[figuras 3D] zombis apagados por un error:', err && err.message); } catch (e) { /* nada */ } }
   const k = luzAmbiente.contraste;
   const otras = intercalar.lista && intercalar.pintar ? intercalar.lista : null; // ordenadas de lejos a cerca
-  let j = 0;
+  let j = 0, m = 0;
+  for (const r of restos) r.prof = r.wx * cam.fx - OJO * cam.fy + r.wz * cam.fz;
+  if (restos.length > 1) restos.sort(porProfundidad);
   for (let i = 0; i < enemigos.length; i++) {
     const e = enemigos[i];
     if (!e.vis) continue;
+    while (m < restos.length && restos[m].prof >= e.prof) dibujarResto(ctx, restos[m++]);
     if (otras) while (j < otras.length && otras[j].prof >= e.prof) intercalar.pintar(ctx, otras[j++]);
     if (k > 0.02 && !e.muerto) halo(ctx, e, k);
     if (mundo.desvanecerPies && !e.muerto && e.d < 2.4 && piesDesvanecidos(ctx, e)) continue;
     dibujarUno(ctx, e);
   }
+  while (m < restos.length) dibujarResto(ctx, restos[m++]);
+  if (mundo.restos && capaZombi.recorte && capaZombi.cuadro) dejarRestos();
   if (otras) { while (j < otras.length) intercalar.pintar(ctx, otras[j++]); intercalar.hecho = true; }
 }
 

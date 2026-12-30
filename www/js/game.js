@@ -800,7 +800,7 @@ function dibujar(dt) {
   if (jugando0 || G.estado === 'fin') FJ.dibujar(ctx); // casquillos y escombros en el piso
   if (G.modo && G.modo.antesDeZombis && (jugando0 || G.estado === 'fin')) G.modo.antesDeZombis(ctx); // rivales intercalados con los zombis
   if (Des.m) Des.m.intercalar(dt);
-  Z.dibujar(ctx);
+  Z.mundo.restos = !G.modo; Z.dibujar(ctx);
   if (Des.m) Des.m.despues(ctx);
   if (Rz && jugando0) Rz.dibujarMundo(ctx, Z.temblar);
   if (jugando0) Guia.dibujar(ctx); // blanco de práctica de la primera partida

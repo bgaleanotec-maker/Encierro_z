@@ -101,6 +101,25 @@ function avanzar(z) {
 }
 export { copiar };
 
+// ---------------------------------------------------------------- un tiro que no lo tumba
+// El cuerpo acusa el golpe donde le pegaron y se recompone: se mezcla por un instante con la postura del golpe.
+const ALTOS = ['vientre', 'pecho', 'cuello', 'cabeza'], BR = { D: ['brazoD', 'antebrazoD', 'manoD'], I: ['brazoI', 'antebrazoI', 'manoI'] };
+const ACUSA = { cabeza: ['latigo', 0.75], torso: ['doblado', 0.70], brazoD: ['hombroD', 0.95], brazoI: ['hombroI', 0.95], pierna: ['doblado', 0.45] };
+/** Deja listas las posturas del golpe: hay que llamarla antes de posar el cuerpo. */
+export function listoParaAcusar(three, z) { iniciar(three); for (const n of ['latigo', 'doblado', 'hombroD', 'hombroI']) foto(z, n, false); }
+/** Cuánto se nota a los s segundos: llega en un parpadeo y vuelve con peso. */
+export function golpeEn(s, f) { const v = 0.20 + 0.26 * f; return s <= 0 ? 0 : s < 0.045 ? s / 0.045 : s < v ? 1 - 0.25 * (s - 0.045) / (v - 0.045) : 0.75 * (1 - LLEGA.s(lim((s - v) / (0.20 + 0.16 * f)))); }
+/** r: { zona, lado: 1 a su derecha | -1, f: fuerza 0 a 1, s: segundos }. armado: no le mueve las manos, que sostienen el rifle. */
+export function acusar(three, z, r, armado) {
+  const k = golpeEn(r.s, r.f) * (0.35 + 0.65 * r.f); if (k <= 0.01) return; iniciar(three);
+  const l = r.lado > 0 ? 'D' : 'I', [n, m] = ACUSA[r.zona === 'brazo' ? 'brazo' + l : r.zona] || ACUSA.torso, P = foto(z, n, false), w = k * m;
+  const mueve = (h, x) => { if (z.h[h]) z.h[h].quaternion.slerp(P[h], Math.min(1, x)); };
+  for (const h of ALTOS) mueve(h, w * (h === 'cabeza' || h === 'cuello' ? 1 : 0.85));
+  if (!armado) { if (r.zona === 'brazo') for (const h of BR[l]) mueve(h, w * 1.05); else for (const s of ['D', 'I']) for (const h of BR[s]) mueve(h, w * (s === l ? 0.8 : 0.45)); }
+  else Q.setFromEuler(E.set(0, (r.lado || 1) * -0.35 * w, 0)), z.h.vientre.quaternion.premultiply(Q);
+  if (r.zona === 'pierna') { z.h.pelvis.position.y -= 0.08 * k; for (const h of ['muslo' + l, 'pierna' + l]) if (z.h[h]) { Q.setFromAxisAngle(A.set(1, 0, 0), (h[0] === 'm' ? 0.52 : -1.02) * k); z.h[h].quaternion.multiply(Q); } }
+}
+
 // ---------------------------------------------------------------- el rifle
 /** Mientras no lo suelta: pasa del hombro a colgar de la mano derecha. k: 0 en el hombro, 1 en la mano. */
 export function enMano(three, z, k) {

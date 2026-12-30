@@ -459,7 +459,7 @@ function prepararRivales(ctx) {
     f.o3 = {
       color: colorDe(f.id), nombre: f.nombre, hp: f.hp, frente: Math.abs(rel) < Math.PI / 2, rel, vx: vx * ca - vz * sa, vz: vx * sa + vz * ca,
       lado: rel >= 0 ? -1 : 1, flash: f.flash > 0, muerto: !f.vivo, tm: f.tm || 0, inv: conEscudo(f) && f.vivo, t: G.t, paso: f.paso,
-      zona: f.zonaBaja, fuerza: f.fuerzaBaja, empuja: f.porMi ? rel : 0, semilla: f.muertes | 0, // cómo cae (armas3d/coreografia.js)
+      zona: f.zonaBaja, fuerza: f.fuerzaBaja, empuja: f.porMi ? rel : 0, re: f.re, semilla: f.muertes | 0, // cómo cae (armas3d/coreografia.js)
       golpe: f.golpeT > 0, senal: f.lento ? t('vs.sinSenalCorto') : '', cub: f.cubV || 0,
     };
   }
@@ -534,7 +534,7 @@ function disparoCuarto(px, py, def) {
   const caida = def.perdigones > 1 ? Math.max(0.35, 1 - Math.max(0, h.r.d - 4) / 8) : 1; // escopeta: en un cuarto, corta
   const base = def.dano * DANO_PVP * caida;
   const a = v.acc.get(f.id) || { dano: 0, base: 0, cabeza: false, pierna: false, brazo: false, arma: def.id, rayo: null };
-  a.brazo = a.brazo || brazo;
+  a.brazo = a.brazo || brazo; a.lado = px < f.sx ? 1 : -1;
   a.dano += base * (cabeza ? CABEZA : pierna ? PIERNA : brazo ? BRAZO : 1); a.base += base;
   a.cabeza = a.cabeza || cabeza; a.pierna = a.pierna || pierna; a.arma = def.id; a.rayo = h.rayo;
   v.acc.set(f.id, a);
@@ -564,7 +564,7 @@ function finDisparo() {
   const suelta = v.rd.escudo && protegido(); if (suelta) v.yo.invulT = Cb.C.invulT = 0;
   for (const [id, a] of v.acc) {
     const f = coop.jugadores.get(id);
-    if (f) Duelo.acerte(id, a, f.d || 0);
+    if (f) { Duelo.acerte(id, a, f.d || 0); f.re = { zona: a.cabeza ? 'cabeza' : a.pierna ? 'pierna' : a.brazo ? 'brazo' : 'torso', lado: a.lado, f: Math.min(1, a.dano / 45) }; }
     if (T && f && !a.pierna && !a.brazo && f.hp > a.dano) T.toque(a.cabeza);
     if (f && !f.inv && !v.cuarto) descontar(f, a.dano); // se ve de inmediato; él lo confirma ('hr')
     const m = { t: 'hit', d: Math.round(a.dano), h: a.cabeza ? 1 : 0, z: a.cabeza ? 'cabeza' : a.pierna ? 'pierna' : 'cuerpo', w: a.arma };
