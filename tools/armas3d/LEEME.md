@@ -39,7 +39,7 @@ Los zombis y el soldado de Guerra se hacen en `tools/figuras` (ver su LEEME) y s
 - `mueve='manoi'` es la mano de apoyo: se suelta para recargar. El recorrido está en `datos3d.suelta` (`gun.js`) y `visor.js`.
 - El brazo tiene tres piezas: el puño del guante y el antebrazo (`piel()` y `puno()` en `manos.py`: la muñeca gira con la mano y el codo no) y la manga remangada, tela simulada sobre ese brazo en `brazo_base.py`.
 - Guante, piel y manga comparten una sola textura para las cuatro armas y el puño. Vive en `www/modelos/mano/mano.glb`, se descarga una vez y `visor.js` se la pone a todas: cambiar colores o relieve es repetir `guante.py` y `empacar-mano.mjs`, sin tocar las armas.
-- Al cambiar las manos, rehacer las fotos para celulares sin 3D: `fotos.mjs` más `tools/figuras/fotos.py`, y `foto-vista.mjs puno`.
+- Al cambiar las manos, rehacer las fotos para celulares sin 3D: `fotos.mjs` (con `SOLO=armas` deja los zombis como están) más `tools/figuras/fotos.py`, y `foto-vista.mjs puno`.
 
 ## Manos del zombi (Infección)
 

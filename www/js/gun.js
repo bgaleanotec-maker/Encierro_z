@@ -588,7 +588,7 @@ function proy(x, y, z, out, i) {
 //   mano(d): el modelo trae la mano que recarga, y entonces no se dibuja la de siempre
 //   dibujar(ctx, d, escala) · medir(d, r) pone r.x0 y0 x1 y1 en px de pantalla · lista(d) · luz(): cambia si cambió la luz
 export const capa3d = { dibujar: null, medir: null, lista: null, mano: null, luz: null, activa: false };
-const datos3d = { id: '', mejoras: null, grupos: null, GM: null, GP: null, GO: null, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0, sinApoyo: false, sinMano: false, suelta: 0 };
+const datos3d = { id: '', mejoras: null, grupos: null, GM: null, GP: null, GO: null, F: 1, W: 0, H: 0, flash: 0, flX: 0, flY: 0, flZ: 0, sinApoyo: false, sinMano: false, suelta: 0, rec: -1 };
 const caja3d = { x0: 0, y0: 0, x1: 0, y1: 0 };
 function apagar3d() { capa3d.dibujar = null; capa3d.activa = false; foto.ok = false; }
 function preparar3d(id, mejoras, sinApoyo, sinMano) {
@@ -1327,6 +1327,7 @@ function dibujarArma0(ctx, e, espejo) {
   const conPuno = gk >= 0 && golpe.tipo === 'puno';
   // cuánto se ha ido la mano de apoyo: 0 agarra el arma, 1 ya no está. También la suelta para dar el puño
   datos3d.suelta = rec >= 0 ? joroba(rec, 0.01, 0.1, 0.9, 0.99) : conPuno ? joroba(gk, 0, 0.16, 0.72, 1) : 0;
+  datos3d.rec = rec; // por dónde va la recarga: con eso elige su foto el celular sin 3D
   const sinApoyo = datos3d.suelta >= 0.99;
   const lente = m.mira === 'punto' || m.mira === 'holo';
   // quieta = no se mueve ninguna pieza respecto a las otras ni la alumbra el fogonazo: sirve la foto
