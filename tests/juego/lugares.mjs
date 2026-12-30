@@ -38,9 +38,21 @@ Z.mundo.sala = false; Z.mundo.frente = 0; Z.mundo.arco = 0.5; let fuera = 0; Z.m
 
 // fotos de respaldo
 const J = JSON.parse(fs.readFileSync(W + 'modelos/fotos/fotos.json', 'utf8')), F = await import(W + 'js/armas3d/fotos.js'), { capa3d } = await import(W + 'js/gun.js');
-ok(kb('modelos/fotos/zombis.avif') + kb('modelos/fotos/armas.avif') < 380, 'fotos livianas'); ok(['pistola', 'escopeta', 'rifle', 'magnum'].every((a) => J.armas[a].length === 2), 'las cuatro armas, de cadera y apuntando');
+const ARM = ['pistola', 'escopeta', 'rifle', 'magnum'], pesan = ARM.map((a) => kb(`modelos/fotos/arma-${a}.avif`));
+ok(kb('modelos/fotos/zombis.avif') + pesan[0] < 260 && Math.max(...pesan) < 65, `fotos livianas: ${pesan.map(Math.round)} KB`); ok(ARM.every((a) => { const l = J.armas[a].fotos; return l.length === 10 && l.filter((f) => f.mira).length === 1 && l.filter((f) => f.rec >= 0 && f.pie).length === 4 && l.filter((f) => f.rec >= 0 && !f.pie).length === 3; }), 'las cuatro armas: de pie, de lado, apuntando y recargando');
 ok(await F.cargar({ leer, imagen: (u) => loadImage(W + u) }) && F.puestas() && Z.capaZombi.foto, 'las fotos se ponen donde no hay 3D');
 const g = createCanvas(400, 800).getContext('2d'); g.translate(200, 700); g.scale(300, 300); for (const id of ['walker', 'runner', 'brute']) { g.clearRect(-1, -2.2, 2, 2.4); ok(Z.capaZombi.foto(g, { T: Z.TIPOS[id], seed: 0.4, fase: 9, golpe: 0, lunge: 0 }), id + ': foto'); const p = g.getImageData(200, 420, 1, 1).data; ok(p[3] > 200, id + ': hay cuerpo en el centro'); }
 const real = capa3d.dibujar; capa3d.dibujar = () => true; F.poner(); ok(!F.puestas(), 'si llega el 3D, las fotos no lo tapan'); capa3d.dibujar = real;
+{ // la foto del arma se mueve, gira y crece pareja: nunca se estira (así el guante tapaba media pantalla al recargar)
+  await F.completar(); const cs = [0.02, 0.1, 0.18, 0.3, 0.45, 0.6, 0.78, 0.9, 0.98], u = createCanvas(390, 844).getContext('2d'), rot = (yaw, pit) => { const c = Math.cos(yaw), s = Math.sin(yaw), C = Math.cos(pit), S = Math.sin(pit); return [c, 0, s, S * s, C, -S * c, -C * s, S, C * c]; };
+  let peor = 0, quien = ''; for (const id of ARM) for (const [W2, H2, F2] of [[390, 844, 487], [844, 390, 721]]) for (const rec of [-1, ...cs]) {
+    let m = null; const r = u.transform; u.transform = (...a) => { m = a; }; const h = rec > 0.1 && rec < 0.9, d = { id, W: W2, H: H2, F: F2, rec, GM: rot(-0.22, h ? 0.5 : 0), GP: [0, 0, 0], GO: h ? [0.02, 0.02, 0.2] : [0.03, -0.11, 0.31] };
+    ok(capa3d.lista(d) && capa3d.dibujar(u, d), `${id} ${rec}: hay foto`); u.transform = r; const e = Math.abs(m[0] - m[3]) + Math.abs(m[1] + m[2]); if (e > peor) { peor = e; quien = id + rec; }
+  }
+  ok(peor < 1e-6, `la foto del arma no se deforma: ${peor} ${quien}`);
+  ok(F.abiertas() <= 2, `abiertas quedan solo las dos últimas armas en la mano: ${F.abiertas()}`);
+  F.tenir([0.6, 0.7, 0.9]); for (const id of ARM) { const d = { id, W: 390, H: 844, F: 487, rec: -1, GM: rot(-0.22, 0), GP: [0, 0, 0], GO: [0.03, -0.11, 0.31] }; for (let k = 0; k < 3 && !capa3d.lista(d); k++) await new Promise((r) => setTimeout(r, 50)); ok(capa3d.lista(d) && capa3d.dibujar(u, d), id + ': se vuelve a abrir al sacarla otra vez, con la luz del lugar'); }
+  ok(F.abiertas() <= 2, `después de pasar por las cuatro, siguen dos: ${F.abiertas()}`);
+}
 ok(kb('modelos/zombi/zombi.glb') < 860, `zombi ${kb('modelos/zombi/zombi.glb').toFixed(0)} KB`);
 console.log(`${bien}/${bien + mal} bien`); process.exit(mal ? 1 : 0);

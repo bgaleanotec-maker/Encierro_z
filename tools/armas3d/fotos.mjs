@@ -1,11 +1,11 @@
 // Fotos de respaldo sacadas de los modelos 3D del juego. Con xvfb-run, desde la raíz del repo:
 //   node tools/armas3d/fotos.mjs <x.js con gl instalado> <carpeta de @napi-rs/canvas> <salida>
-// Deja zombis.png, armas.png y fotos.json; se pasan a AVIF con tools/figuras/fotos.py.
+// Con SOLO=armas no rehace los zombis. Deja zombis.png, arma-<arma>.png y fotos.json; se pasan a AVIF con tools/figuras/fotos.py.
 import { createRequire } from 'node:module'; import fs from 'node:fs';
 const [, , GL, NAPI, SAL] = process.argv, R = new URL('../..', import.meta.url).pathname.replace(/\/$/, ''), { createCanvas } = createRequire(import.meta.url)(NAPI);
-const { instalar } = await import(R + '/tests/juego/dom.mjs'), W = 844, H = 844;
-instalar({ W, H, url: 'http://localhost:8080/', nativo: true, storage: { 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true, avisoLuz: true, mano: 'der' }) } });
-globalThis.devicePixelRatio = 1; globalThis.__lienzoReal = true;
+const { instalar } = await import(R + '/tests/juego/dom.mjs'), W = 390, H = 844;
+const oyen = []; instalar({ W, H, url: 'http://localhost:8080/', nativo: true, storage: { 'sv.ajustes.v1': JSON.stringify({ tutorialVisto: true, avisoLuz: true, mano: 'der' }) } });
+globalThis.devicePixelRatio = 1; { const a = globalThis.addEventListener; globalThis.addEventListener = (t, f, ...r) => { if (t === 'resize') oyen.push(f); return a && a(t, f, ...r); }; } globalThis.__lienzoReal = true;
 const { lienzoGL } = await import(R + '/tools/armas3d/webgl-node.mjs'), g = await lienzoGL(GL, NAPI);
 await import(R + '/www/js/main.js'); (await import(R + '/www/js/camera.js')).camara.error = 'x'; const { G, Z, paso } = globalThis.__juego, esp = (n) => new Promise((r) => setTimeout(r, n));
 const { capa3d } = await import(R + '/www/js/gun.js'), { capaZombi, TIPOS } = await import(R + '/www/js/enemies.js'), { cam } = await import(R + '/www/js/world.js');
@@ -14,26 +14,40 @@ await V.preparar({ ...g, leer: g.leer(R + '/www'), pixeles: 4e6, ligera: false }
 document.getElementById('btnSolo').click(); for (let i = 0; i < 40 && G.estado !== 'juego'; i++) await esp(30);
 G.porGenerar = 0; G.oleadaActiva = false; Z.limpiar();
 
-// ---- armas: se atrapa la pose que manda el juego y se pinta entera, más grande que la pantalla
-const NOM = ['pistola', 'escopeta', 'rifle', 'magnum'], AL = 900, fotos = [];
+// ---- armas: se atrapa la pose que manda el juego y se pinta más grande que la pantalla, hasta donde el retroceso la pueda correr
+// De pie, de lado, apuntando y en varios momentos de la recarga. [nombre, de pie, caja en focales (x0 y0 x1 y1), píxeles por focal]
+const { mirarArma } = await import(R + '/www/js/armas3d/fotos.js'), { capaTiro } = await import(R + '/www/js/gun.js'), Des = await import(R + '/www/js/destruccion/index.js'), Arte = await import(R + '/www/js/destruccion/arte.js'), { loadImage } = createRequire(import.meta.url)(NAPI);
+for (const h of ['efectos', 'cosas']) Arte.poner(h, await loadImage(`${R}/www/modelos/destruccion/${h}.webp`)); Des.enganchar(); if (!capaTiro.m.listo()) throw new Error('sin la recarga de cerca'); // acerca el arma al recargar
+const REC = { pistola: [0.18, 0.3, 0.5, 0.75], escopeta: [0.13, 0.25, 0.43, 0.8], rifle: [0.18, 0.3, 0.52, 0.78], magnum: [0.17, 0.3, 0.5, 0.78] }, REC_L = { pistola: [0.25, 0.5, 0.75], escopeta: [0.13, 0.43, 0.8], rifle: [0.25, 0.52, 0.78], magnum: [0.25, 0.5, 0.78] };
+const TOMAS = [['pie', true, [-0.52, -0.1, 0.52, 1], 640], ['mira', true, [-0.62, -0.08, 0.62, 0.98], 560], ['lado', false, [-0.7, -0.1, 0.7, 0.42], 560]], CAJA_R = [-0.5, -0.35, 0.5, 0.98], DENS_R = 440, CAJA_L = [-0.66, -0.4, 0.66, 0.4], DENS_L = 400;
+const NOM = ['pistola', 'escopeta', 'rifle', 'magnum'];
 for (const id of NOM) await V.pedir(id); V.prender(); const clara = { d: new Uint8ClampedArray(32 * 18 * 4).fill(168), w: 32, h: 18, n: 1 }; for (let i = 0; i < 8; i++) V.ponerLuz(clara); let d0 = null; const real = capa3d.dibujar; capa3d.dibujar = (c, d, e) => { d0 = d; return real(c, d, e); };
-const mul = (M, x, y, z) => [M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z];
-for (const [i, id] of NOM.entries()) {
-  if (!G.inv[i]) G.inv[i] = Object.assign({}, G.inv[0], { def: Object.values((await import(R + '/www/js/arma-def.js').catch(() => ({ ARMAS: {} }))).ARMAS || {}).find((a) => a.id === id) || G.inv[0].def });
-  D.armas[id] = [];
-  for (const mira of [false, true]) {
-    G.cur = i; G.cambioK = 1; G.recargaT = -1; G.apuntando = mira; for (let k = 0; k < 90; k++) { paso(1 / 60); if (k % 5 === 4) await esp(0); }
-    if (!d0 || d0.id !== id) { console.log('sin pose', id, d0 && d0.id); continue; }
-    const d = { ...d0, W: d0.W + 1400, H: d0.H + 1400, flash: 0 }, c = {}; V.medir(d, c); const T = d.GP.map((p, j) => p + d.GO[j] - mul(d.GM, ...d.GP)[j]), ojo = [0, 1, 2].map((j) => -(d.GM[j] * T[0] + d.GM[3 + j] * T[1] + d.GM[6 + j] * T[2]));
-    // la manga sigue hacia abajo sin fin: basta con lo que puede asomar
-    const x0 = Math.max(c.x0, d.W / 2 - 1.1 * d.F) - 4, x1 = Math.min(c.x1, d.W / 2 + 1.1 * d.F) + 4, y0 = c.y0 - 4, y1 = Math.min(c.y1, d.H / 2 + 1.15 * d.F) + 4, k = Math.min(1.6, AL / Math.max(y1 - y0, x1 - x0)), w = Math.ceil((x1 - x0) * k), h = Math.ceil((y1 - y0) * k), l = createCanvas(w, h), x = l.getContext('2d');
-    x.scale(k, k); x.translate(-x0, -y0); real(x, d, k); const u = (X, Y) => [(X - d.W / 2) / d.F, (Y - d.H / 2) / d.F], pr = (a, b) => { const v = mul(d.GM, a, b, 0).map((q, j) => q + T[j]); return [v[0] / v[2], -v[1] / v[2]]; };
-    const e = { ojo, p: [pr(0, 0), pr(0.1, 0), pr(0, 0.1)], r: [...u(x0, y0), (x1 - x0) / d.F, (y1 - y0) / d.F] }; D.armas[id].push(e); fotos.push({ l, e });
-  }
+const gira = async (pie) => { globalThis.innerWidth = pie ? 390 : 844; globalThis.innerHeight = pie ? 844 : 390; for (const f of oyen) f({ type: 'resize' }); };
+function toma(caja, dens) { // pinta la caja y la recorta a lo que no es transparente
+  const [x0, y0, x1, y1] = caja, k = 2 * dens / d0.F, w = Math.ceil((x1 - x0) * dens), h = Math.ceil((y1 - y0) * dens), g = createCanvas(w * 2, h * 2), z = g.getContext('2d'), l = createCanvas(w, h), x = l.getContext('2d'), M = 1400, d = { ...d0, W: d0.W + M, H: d0.H + M, flash: 0 };
+  z.scale(k, k); z.translate(-(d.W / 2 + x0 * d.F), -(d.H / 2 + y0 * d.F)); real(z, d, k); x.imageSmoothingQuality = 'high'; x.drawImage(g, 0, 0, w, h); // al doble y reducida: borde liso
+  const p = x.getImageData(0, 0, w, h).data; let a = w, b = h, c = -1, e = -1; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (p[(j * w + i) * 4 + 3] > 8) { if (i < a) a = i; if (i > c) c = i; if (j < b) b = j; if (j > e) e = j; }
+  const W2 = c - a + 1, H2 = e - b + 1, q = createCanvas(W2, H2); q.getContext('2d').drawImage(l, a, b, W2, H2, 0, 0, W2, H2);
+  return { l: q, e: { ...mirarArma(d0), r: [x0 + a / dens, y0 + b / dens, W2 / dens, H2 / dens] } };
 }
-let X = 0, Y = 0, F = 0, AN = 1804; for (const f of fotos) { if (X + f.l.width > AN) { X = 0; Y += F + 2; F = 0; } f.e.s = [X, Y, f.l.width, f.l.height]; X += f.l.width + 2; F = Math.max(F, f.l.height); }
-const ha = createCanvas(AN, Y + F); for (const f of fotos) ha.getContext('2d').drawImage(f.l, f.e.s[0], f.e.s[1]); fs.mkdirSync(SAL, { recursive: true }); fs.writeFileSync(SAL + '/armas.png', ha.toBuffer('image/png'));
-capa3d.dibujar = null;
+fs.mkdirSync(SAL, { recursive: true });
+for (const [i, id] of NOM.entries()) {
+  const fotos = [], corre = async (n) => { for (let k = 0; k < n; k++) { Z.limpiar(); paso(1 / 60); if (k % 5 === 4) await esp(0); } };
+  for (const o of Object.values(G.inv)) if (o && o.def) { o.cargador = 6; o.reserva = 50; } G.cur = i; G.cambioK = 1; G.recargaT = -1; await corre(150);
+  for (const [n, pie, caja, dens] of TOMAS) { await gira(pie); G.apuntando = n === 'mira'; await corre(90); if (!d0 || d0.id !== id || (d0.W < d0.H) !== pie || d0.rec >= 0) throw new Error(`sin pose: ${id} ${n} ${d0 && [d0.id, d0.W, d0.H]}`); const f = toma(caja, dens); if (n === 'mira') f.e.mira = 1; fotos.push(f); }
+  for (const pie of [true, false]) {
+    await gira(pie); G.apuntando = false; await corre(60); for (const o of Object.values(G.inv)) if (o && o.def) { o.cargador = 0; o.reserva = 50; } G.recargaT = 0;
+    for (const q of (pie ? REC : REC_L)[id]) { for (let k = 0; k < 400 && G.recargaT >= 0 && d0.rec < q; k++) await corre(1); if (!(d0.rec >= q)) throw new Error(`sin recarga: ${id} ${q} ${d0.rec}`); const f = toma(pie ? CAJA_R : CAJA_L, pie ? DENS_R : DENS_L); f.e.rec = d0.rec; f.e.pie = pie ? 1 : 0; fotos.push(f); }
+    await corre(200); G.recargaT = -1;
+  }
+  // de la más alta a la más baja, en filas
+  const AN = 1400; let X = 0, Y = 0, F = 0, an = 0; for (const f of [...fotos].sort((a, b) => b.l.height - a.l.height)) { if (X + f.l.width > AN) { X = 0; Y += F + 2; F = 0; } f.e.s = [X, Y, f.l.width, f.l.height]; X += f.l.width + 2; an = Math.max(an, X - 2); F = Math.max(F, f.l.height); }
+  const ha = createCanvas(an + (an & 1), Y + F + ((Y + F) & 1)); for (const f of fotos) ha.getContext('2d').drawImage(f.l, f.e.s[0], f.e.s[1]); fs.writeFileSync(`${SAL}/arma-${id}.png`, ha.toBuffer('image/png'));
+  D.armas[id] = { fotos: fotos.map((f) => f.e) }; console.log(id, ha.width, ha.height, fotos.length);
+}
+capa3d.dibujar = null; Des.soltar(); await gira(true);
+const red = (o) => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v)));
+if (process.env.SOLO === 'armas') { D.zombis = JSON.parse(fs.readFileSync(R + '/www/modelos/fotos/fotos.json', 'utf8')).zombis; fs.writeFileSync(SAL + '/fotos.json', JSON.stringify(red(D))); process.exit(0); }
 
 // ---- zombis: seis ropas, el paso completo, el ataque y el golpe; vistos desde los ojos del jugador a 6 m
 for (let i = 0; i < 8; i++) V.ponerLuz(clara); await Fi.pedir('zombi'); Fi.prender(); Bg.esconderLugar(); const PASOS = 8, w = 208, h = 336, hm = 2.10, wm = hm * w / h, FIL = [['walker', 0], ['walker', 1], ['walker', 2], ['walker', 5], ['runner', 0], ['brute', 0], ['bata', 0]], hz = createCanvas(w * (PASOS + 2), h * FIL.length), z = hz.getContext('2d');
@@ -47,5 +61,5 @@ for (const [j, [tp, v]] of FIL.entries()) for (let c = 0; c < PASOS + 2; c++) {
   x.translate(w / 2, h * (1.98 / hm)); x.scale(1 / k, 1 / k); x.translate(-e.sx, -e.sy); capaZombi.pintar(x, e); z.drawImage(l, c * w, j * h); if (globalThis.gc) globalThis.gc(); await esp(0);
 }
 D.zombis = { w, h, wm, hm, cx: wm / 2, arriba: 1.98, pasos: PASOS, alto: { walker: 1.78, runner: 1.70, brute: 1.83 }, walker: [0, 1, 2, 3], runner: [4], brute: [5], bata: [6] };
-fs.writeFileSync(SAL + '/zombis.png', hz.toBuffer('image/png')); const red = (o) => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v)));
-fs.writeFileSync(SAL + '/fotos.json', JSON.stringify(red(D))); console.log('listo', hz.width, hz.height, ha.width, ha.height, Object.entries(D.armas).map(([a, b]) => a + b.length).join()); process.exit(0);
+fs.writeFileSync(SAL + '/zombis.png', hz.toBuffer('image/png'));
+fs.writeFileSync(SAL + '/fotos.json', JSON.stringify(red(D))); console.log('listo', hz.width, hz.height); process.exit(0);
