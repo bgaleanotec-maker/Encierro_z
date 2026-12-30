@@ -16,7 +16,7 @@ const ultimoTap = { t: 0, x: 0, y: 0 };
 let ganchos = { pausa: null, ayuda: null };
 
 function sens() {
-  return 0.0042 * (settings.sens || 1) * (1 - G.ads * 0.45) * Math.min(1, 1.5 / acercado()); // con aumento, el dedo mueve lo mismo en pantalla
+  return 0.0042 * (settings.sens || 1) * (1 - G.ads * 0.45) * Math.min(1, 1.5 / acercado()) * (G.sobre ? 0.6 : 1); // con aumento, el dedo mueve lo mismo en pantalla; sobre un zombi va más despacio, para no pasarse
 }
 
 // Botones sostenidos registrados, para poder soltarlos todos al rotar la pantalla.
@@ -220,7 +220,7 @@ export function iniciarControles(opts) {
     if (ultimoA >= 0) {
       const d = Math.abs(m - ultimoA);
       const now = performance.now();
-      if (d > 17 && now - ultimaRecarga > 1200) { ultimaRecarga = now; recargar(); }
+      if (d > 17 && now - ultimaRecarga > 1200) { ultimaRecarga = now; recargar(true); }
     }
     ultimoA = m;
   });

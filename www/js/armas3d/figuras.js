@@ -60,10 +60,10 @@ export async function pedir(tipo) {
 export function lista(tipo) { return !!tipos[tipo]; }
 export function prender() {
   Visor.reservar(LADO0);
-  Object.assign(capaZombi, { cuadro: (l, k) => cuadro('zombi', l, k), pintar: (c, e) => pintar('zombi', c, e), prepara: (e) => setTimeout(() => { const t = tipos.zombi, u = t && I && t.uso.get(e); if (u) for (const n in u.m) if (u.m[n].visible) trozos(t, n); }, 90) });
+  Object.assign(capaZombi, { cuadro: (l, k) => cuadro('zombi', l, k), pintar: (c, e) => pintar('zombi', c, e), recorte, prepara: (e) => setTimeout(() => { const t = tipos.zombi, u = t && I && t.uso.get(e); if (u) for (const n in u.m) if (u.m[n].visible) trozos(t, n); }, 90) });
   Object.assign(capaAvatar, { cuadro: (l, k) => cuadro('soldado', l, k), pintar: (c, e) => pintar('soldado', c, e), boca, punto: (e, hueso, x, y, z) => punto(e.T ? 'zombi' : 'soldado', e, hueso, x, y, z), escena });
 }
-export function apagar() { capaZombi.cuadro = capaZombi.pintar = capaAvatar.cuadro = capaAvatar.pintar = capaAvatar.punto = capaAvatar.escena = null; Visor.reservar(0); }
+export function apagar() { capaZombi.cuadro = capaZombi.pintar = capaZombi.recorte = capaAvatar.cuadro = capaAvatar.pintar = capaAvatar.punto = capaAvatar.escena = null; Visor.reservar(0); }
 /** Menos figuras a la vez cuando el celular va justo (0 = todas las de siempre). */
 export function limitar(n) { tope = n; }
 export function maximo() { return I && I.ligera ? TOPE_LIGERA : TOPE; }
@@ -144,7 +144,7 @@ function copia(t) {
     n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera, lugar: true, heridas: !I.ligera, remate: true }, comunDe(I.luz)); n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
   });
   const z = Poses.esqueleto(hu), i0 = sk.boneInverses[0].elements, s0 = sitioQuieto(z, hu[0].name); t.mide = [s0.x + i0[12], s0.y + i0[13], s0.z + i0[14], i0[0]]; for (const n in m) if (m[n].cap.uMide) m[n].cap.uMide.value.set(...t.mide);
-  return { raiz, m, z, sirve: false, est: null };
+  Coreo.listoParaAcusar(T, z); return { raiz, m, z, sirve: false, est: null };
 }
 
 // ---------------------------------------------------------------- cada tipo
@@ -169,7 +169,7 @@ const CUERPO = { walker: 1.78, runner: 1.70, brute: 1.83 }; // alto del modelo q
 // Al caer, el cuerpo sale de la postura que tenía en ese momento y sigue una de las caídas de coreografia.js.
 const OP = { esp: false, hacia: 0 };
 function posarZombi(u, e) {
-  if (!e.muerto || e.rag) { u.cae = null; Poses.posarZombi(u.z, e); return; }
+  if (!e.muerto || e.rag) { u.cae = null; Poses.posarZombi(u.z, e); if (e.re && !e.muerto) Coreo.acusar(T, u.z, e.re, false); return; }
   if (!u.cae || u.cae.e !== e || e.tm < u.cae.tm) { // un cuadro vivo antes de caer: de ahí sale
     e.muerto = false; Poses.posarZombi(u.z, e); e.muerto = true; const c = e.como || {}, hac = c.ux === undefined ? 0 : Math.atan2(c.ux, c.uz) - Math.atan2(e.wx, e.wz);
     let hacia = -Math.atan2(Math.sin(hac), Math.cos(hac)); const n = Coreo.cualCaida({ hacia, zona: c.zona || (e.muerteCab ? 'cabeza' : 'torso'), fuerza: c.fuerza, tipo: e.T.id, semilla: numero(e.seed + 11) });
@@ -226,6 +226,8 @@ function posarSoldado(u, f) {
   const quiere = e.apunta > 0 || o.muerto ? 0 : e.mov > 0.35 ? 1 : e.v & 1 ? 0.9 : 0;
   e.bajo += (quiere - e.bajo) * (1 - Math.exp(-dt * (quiere < e.bajo ? 16 : 4.5)));
   Poses.posarSoldado(u.z, { t: o.t + (f.wx || 0), paso: o.paso || 0, vx: e.vx, vz: e.vz, mov: e.mov, retro: e.retro, golpe: g, golpeLado: e.gl, muerto: o.muerto, tm: o.tm, lado: o.lado || 1, nace: Poses.suave(e.nace), v: e.v, bajo: o.flash ? 0 : e.bajo, mira: Math.sin(o.t * 0.7 + e.v * 1.9) * Math.max(0, Math.sin(o.t * 0.23 + e.v)) });
+  if (o.re && o.re !== e.reDe) { e.reDe = o.re; e.re = { ...o.re, s: 0 }; } // el tiro que le di: lo acusa donde pegó
+  if (e.re) { Coreo.acusar(T, u.z, e.re, true); if ((e.re.s += dt) > 1.2) e.re = null; }
 }
 function ubicarSoldado(u, f) {
   if (f.o3.rem) { ubicarRemate(u, f); return; }
@@ -383,6 +385,13 @@ function cuadro(tipo, lista, escala) {
     }
   } finally { I.luz.disparo(null); r.autoClear = true; Visor.salir(quien); }
   medidas.ms += (performance.now() - t0 - medidas.ms) * 0.05;
+}
+/** Una foto aparte de una figura que ya quedó quieta: { img, x, y, w, h } en la pantalla, o null si no se ve entera. */
+function recorte(e) {
+  const t = tipos.zombi, u = t && t.uso.get(e); if (!u || !u.sirve || !u.r || Visor.interno() !== I) return null; const q = u.r;
+  if (e.sx - 1.1 * e.s < 0 || e.sx + 1.1 * e.s > cam.W || e.sy + 0.5 * e.s > cam.H) return null;
+  const k = Math.min(1, 420 / Math.max(q.cw, q.ch)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(q.cw * k)); c.height = Math.max(1, Math.round(q.ch * k)); const x = c.getContext && c.getContext('2d'); if (!x) return null;
+  x.drawImage(t.de || imagen(), q.x, q.y, q.cw, q.ch, 0, 0, c.width, c.height); return { img: c, x: q.x0, y: q.y0, w: q.w, h: q.h };
 }
 /** Copia una figura ya pintada. false = no está: sale el dibujo de siempre. */
 function pintar(tipo, ctx, e) {

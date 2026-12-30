@@ -26,7 +26,7 @@ const rivales = (n, d) => { gente = Array.from({ length: n }, (_, k) => ({ a: (k
 function medir(nz, nr, arma, tiros) {
   G.cur = arma; G.cambioK = 1; rivales(nr, 3); zombis(nz, 2);
   const N = 120, avanza = (i) => { if (i % 20 === 0) zombis(nz, 2); G.hp = 100; aim.dragYaw = 0; aim.dragPitch = -0.1; G.gatillo = tiros && i % 6 < 3; G.inv[arma].cargador = 20; for (const f of gente) { f.o3.t += 1 / 60; f.o3.paso = (f.o3.paso + 0.02) % 1; } paso(1 / 60); };
-  for (let i = 0; i < 20; i++) avanza(i);
+  for (let i = 0; i < 50; i++) avanza(i); // lo que tarda el arma en asentarse en las manos y guardar su foto (gun.js)
   g.cero(); let pico = 0; for (let i = 0; i < N; i++) { const a = g.cu.triangulos; avanza(i); pico = Math.max(pico, g.cu.triangulos - a); }
   G.gatillo = false; const r = { dibujos: g.cu.dibujos / N, triangulos: pico, mpx: g.cu.pixeles / N / 1e6, kb: g.cu.subido / N / 1024, tamanos: g.cu.tamanos }; gente = []; G.modo = null; Z.limpiar(); return r;
 }
