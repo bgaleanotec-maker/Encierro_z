@@ -165,8 +165,8 @@ const FX = {
   },
 };
 /** Todo lo que va encima del cuerpo. */
-export function efectos(c, f, R, s) {
-  const q = f.o3.rem ? f.o3.rem.q : 0; c.save();
+export function efectos(c, f, R, s, q0) {
+  const q = q0 !== undefined ? q0 : f.o3.rem ? f.o3.rem.q : 0; c.save();
   for (const [n, a, b, d, e] of R.fx) { c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; if (n === 'chispas' || n === 'humo') { FX[n](c, f, q, b, R, s); if (n === 'chispas' && R.golpes) R.golpes.forEach((g) => { const s2 = s - alReves(R.ritmo, g[0]); if (s2 > 0) FX.chispas(c, f, q, b, R, s2); }); } else if (n === 'anillos' || n === 'derrumbe' || n === 'estallido') FX[n](c, f, q, a, R, s); else FX[n](c, f, q, a, b, d, e); }
   c.restore();
 }

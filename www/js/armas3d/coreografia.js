@@ -83,7 +83,8 @@ export function posar(three, z, K, q, de, o) {
   avanzar(z);
   const [a, b, k] = tramo(K.raiz, q), e = LLEGA[b[6] || 's'](k), v = (i) => a[i] + (b[i] - a[i]) * e;
   R.setFromEuler(E.set(v(3), v(4) * s1, v(5) * s1, 'YXZ')); let X = v(1) * s1, Zz = v(2);
-  if (hacia) { Q.setFromAxisAngle(A.set(0, 1, 0), hacia); R.premultiply(Q).multiply(Q.invert()); const c = Math.cos(hacia), n = Math.sin(hacia), x0 = X; X = x0 * c + Zz * n; Zz = Zz * c - x0 * n; }
+  if (hacia) { // lo empujan de lado: se va hacia allá y, al caer, gira hasta quedar de espalda o boca abajo
+    Q.setFromAxisAngle(A.set(0, 1, 0), hacia); R.premultiply(Q).multiply(Q.setFromAxisAngle(A, -hacia * (1 - LLEGA.s(lim(Math.abs(v(3)) / 1.3))))); const c = Math.cos(hacia), n = Math.sin(hacia), x0 = X; X = x0 * c + Zz * n; Zz = Zz * c - x0 * n; }
   let bajo = 9; for (const [n, x, y, zz, r] of TOCA) { A.set(x, y, zz).applyQuaternion(z.q[n]).add(z.p[n]).sub(z.p.pelvis).applyQuaternion(R); if (A.y - r < bajo) bajo = A.y - r; }
   const salto = (b[7] || 0) * 4 * k * (1 - k);
   B.copy(z.p.pelvis).applyQuaternion(R);
@@ -140,12 +141,16 @@ export const CAIDAS = {
   vuela: caida(1.15, [[0, 'de'], [0.06, 'doblado', 'g'], [0.20, 'vuelo', 's'], [0.42, 'vuelo'], [0.62, 'arriba', 'g']], [[0, 0, 0, 0, 0, 0], [0.04, 0, 0.12, -0.04, 0, 0, 'g'], [0.50, 0.05, 1.55, 1.15, 0.08, 0.12, 'l', 0.34], [0.64, 0.05, 1.85, 1.50, 0.12, 0.02, 'l', 0.03], [1.10, 0.05, 2.25, 1.50, 0.28, 0, 'g']], { ...SUELTA, s: 0.08, v: [0.9, 2.2, 0.8] }),
   volantin: caida(1.20, [[0, 'de'], [0.06, 'latigo', 'g'], [0.26, 'estrella', 's'], [0.58, 'vuelo', 's'], [0.78, 'abajo', 'c']], [[0, 0, 0, 0, 0, 0], [0.05, 0, 0.06, 0.18, 0, 0, 'g'], [0.76, 0.05, 1.35, 4.62, 0.12, 0.06, 'l', 0.66], [0.90, 0.05, 1.50, 4.71, 0.14, 0, 's', 0.07], [1.16, 0.05, 1.62, 4.71, 0.14, 0, 'g']], { ...SUELTA, s: 0.08, v: [-1.0, 3.0, 0.5] }),
   barrida: caida(0.95, [[0, 'de'], [0.10, 'doblado', 'g'], [0.34, 'vuelo', 's'], [0.58, 'costado', 's'], [0.80, 'abajo', 's']], [[0, 0, 0, 0, 0, 0], [0.08, 0, 0, -0.16, 0.1, 0.10, 'g'], [0.56, 0.16, -0.22, -1.36, 0.9, 0.30, 'l', 0.16], [0.70, 0.18, -0.26, -1.50, 1.0, 0, 's', 0.04]], { ...SUELTA, v: [-0.8, 1.6, -1.0] }),
-  tropieza: caida(1.05, [[0, 'de'], [0.10, 'doblado', 'g'], [0.34, 'vuelo', 's'], [0.56, 'abajo', 'g']], [[0, 0, 0, 0, 0, 0], [0.08, 0, 0.03, -0.12, 0.05, 0, 'g'], [0.44, 0.04, -0.55, -1.44, 0.15, 0.05, 'l', 0.10], [1.00, 0.08, -1.05, -1.50, 0.42, 0, 'g']]),
+  tropieza: caida(1.05, [[0, 'de'], [0.10, 'doblado', 'g'], [0.34, 'vuelo', 's'], [0.56, 'abajo', 'g']], [[0, 0, 0, 0, 0, 0], [0.08, 0, 0.03, -0.12, 0.05, 0, 'g'], [0.44, 0.04, -0.55, -1.44, 0.15, 0.05, 'l', 0.10], [1.00, 0.08, -1.05, -1.50, 0.42, 0, 'g']], { ...SUELTA, v: [0.5, 1.0, -1.6] }),
   mole: caida(1.60, [[0, 'de'], [0.12, 'latigo', 'g'], [0.46, 'hombroI', 's'], [0.70, 'doblado', 's'], [1.06, 'rodillas', 'c'], [1.20, 'rodillas'], [1.48, 'abajo', 'c']], [[0, 0, 0, 0, 0, 0], [0.12, 0, 0.10, 0.08, 0, 0, 'g'], [0.46, -0.06, 0.30, 0.02, 0.2, 0.05, 's'], [0.70, 0.02, 0.36, -0.06, 0.1, -0.04, 's'], [1.06, 0.02, 0.34, 0.02, 0.05, 0.02, 'c'], [1.20, 0.02, 0.32, -0.10, 0.05, 0.05, 's'], [1.48, 0.04, 0.06, -1.47, 0.10, 0, 'c'], [1.60, 0.04, 0.05, -1.50, 0.10, 0, 's', 0.03]]),
 };
-/** o: { zona: 'cabeza' | 'torso' | 'brazo' | 'pierna' | 'explosion' | 'golpe', fuerza: empuje (0 a 1), tipo: 'runner' | 'brute' | …, semilla: 0 a 1 }. */
+const POR_DETRAS = 1.9;
+/** Lo que gira la caída n para que el cuerpo se vaya hacia donde lo empujaron: la de bruces ya va hacia adelante. */
+export function rumbo(n, hacia) { return n === 'tropieza' && Math.abs(hacia) > POR_DETRAS ? hacia - Math.sign(hacia) * Math.PI : hacia; }
+/** o: { hacia, zona: 'cabeza' | 'torso' | 'brazo' | 'pierna' | 'explosion' | 'golpe', fuerza: empuje (0 a 1), tipo: 'runner' | 'brute' | …, semilla: 0 a 1 }. */
 export function cualCaida(o) {
   const s = o.semilla, f = o.fuerza || 0;
+  if (Math.abs(o.hacia || 0) > POR_DETRAS && o.tipo !== 'brute') return 'tropieza'; // le llegó por la espalda: se va de frente
   if (o.tipo === 'brute') return o.zona === 'explosion' ? 'nuca' : 'mole';
   if (o.zona === 'explosion') return s < 0.5 ? 'vuela' : 'volantin';
   if (o.zona === 'golpe') return s < 0.5 ? 'giro' : 'nuca';

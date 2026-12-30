@@ -11,7 +11,7 @@ export default async (E) => {
     const [zona, fuerza] = casos[c]; E.aim.dragYaw = 0; En.limpiar(); gente = []; G.modo = null;
     const n = Math.round(PASO * 60);
     const px = (k) => { for (let i = 0; i < k; i++) E.paso(1 / 60); };
-    if (QUIEN === 'soldado') { G.modo = modo; gente = VARIOS.map((s, i) => ({ a: (i - 1) * 0.26, dist: D + i % 2, o3: { color: '#ef4444', nombre: ['Leo', 'Ana', 'Samuel'][i], hp: 100, frente: true, rel: +env.REL || 0, vx: 0, vz: 0, lado: 1, flash: false, muerto: false, tm: 0, inv: false, t: 1, paso: 0, zona, fuerza, semilla: s * 9, empuja: +env.REL || 0 } })); }
+    if (QUIEN === 'soldado') { G.modo = modo; gente = VARIOS.map((s, i) => ({ a: (i - 1) * 0.26, dist: D + i % 2, o3: { color: '#ef4444', nombre: ['Leo', 'Ana', 'Samuel'][i], hp: 100, frente: true, rel: +env.REL || 0, empuja: +env.REL || 0, vx: 0, vz: 0, lado: 1, flash: false, muerto: false, tm: 0, inv: false, t: 1, paso: 0, zona, fuerza, semilla: s * 9, empuja: +env.REL || 0 } })); }
     else VARIOS.forEach((s, i) => { const e = En.generar(QUIEN, 0, 0, 5, 5); Object.assign(e, { a: (i - 1) * 0.26, d: D + i % 2, atk: 99, bata: false, entra: 0, tilt: 0.05, seed: s, fase: 1 + i, aturdido: 9 }); });
     for (let k = 0; k < 8; k++) await E.cuadro(false);
     for (const f of gente) f.o3.muerto = true; for (const e of En.enemigos) { e.muerto = true; e.tm = 0; e.hp = 0; e.como = { zona, fuerza, ...(env.UX ? { ux: +env.UX, uz: +env.UZ } : {}) }; }

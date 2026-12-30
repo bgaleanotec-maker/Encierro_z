@@ -11,6 +11,7 @@ import { sombras } from './rendimiento.js';
 // temblor por las pisadas de los brutos (píxeles). Ya no mueve el mundo (marea si la imagen de la cámara
 // se queda quieta): game.js lo pasa al arma al 30 % (comodo.js), y se apaga con el ajuste "Temblor de pantalla".
 let temblor = 0;
+export function temblar(k) { temblor = Math.max(temblor, k); }
 export function temblorActual() { return settings.temblor !== false ? temblor : 0; }
 
 export const TIPOS = {
@@ -85,7 +86,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.ropa = (Math.random() * 3) | 0;
   e.tilt = (Math.random() - 0.5) * 0.35;
   e.pacifico = false; e.titere = false;
-  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false; e.her = null; e.como = null;
+  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false; e.her = null; e.como = null; e.rem = null;
   e.pierna = false; e.brazo = false; // heridas por zona (combate v2): cojea / pega más suave
   e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
   e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
@@ -114,7 +115,7 @@ export function actualizar(dt, t, cb, pacificos) {
         e.a = Math.atan2(P.x, P.z); e.d = Math.max(0.6, Math.hypot(P.x, P.z));
       }
       e.tm += dt;
-      if (e.tm > (capaZombi.cuadro ? 2.4 : 1.7)) { enemigos.splice(i, 1); if (e.rag) FJ.soltarCaida(e.rag); e.rag = null; pool.push(e); }
+      if (e.tm > (capaZombi.cuadro ? (e.rem ? e.rem.dura : 2.4) : 1.7)) { enemigos.splice(i, 1); if (e.rag) FJ.soltarCaida(e.rag); e.rag = null; pool.push(e); }
       continue;
     }
     if (e.titere) {
@@ -404,7 +405,7 @@ function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; re
 
 // Zombis en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
 // vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
-export const capaZombi = { cuadro: null, pintar: null, foto: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
+export const capaZombi = { cuadro: null, pintar: null, foto: null, piel: null, prepara: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
 
 // Otras figuras del mundo que se intercalan con los zombis por profundidad (rivales en Guerra con zombis):
 // lista = figuras con .prof (misma medida que los zombis), pintar(ctx, figura). Sin esto, un rival lejano
@@ -564,7 +565,7 @@ function dibujarUno(ctx, e) {
     sv *= Math.max(0.12, Math.cos(k * k * 1.45)) + rebote;
     rot = e.lado * (k * k) * 0.55;
     if (e.tm < 0.12) dy = -Math.sin(e.tm / 0.12 * Math.PI) * 0.04 * e.s;
-    const va = capaZombi.cuadro ? 1.75 : 1.0; if (e.tm > va) alpha *= Math.max(0, 1 - (e.tm - va) / 0.65);
+    const va = capaZombi.cuadro ? (e.rem ? e.rem.dura - 0.65 : 1.75) : 1.0; if (e.tm > va) alpha *= Math.max(0, 1 - (e.tm - va) / 0.65);
   } else if (e.golpe > 0) {
     // tambaleo al recibir un disparo
     const k = e.golpe / 0.22;

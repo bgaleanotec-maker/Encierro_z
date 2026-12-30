@@ -594,6 +594,8 @@ export default {
   'gt.r.manos': 'Manos vacías',
   'gt.r.barrida': 'Barrida',
   'gt.r.cielo': 'Cielo abierto',
+  'gt.r.ceniza': 'Ceniza',
+  'gt.r.mole': 'Derrumbe',
   'gt.saltar': 'Toca para saltar',
   'gt.fuera': 'Fuera de la partida',
   'gt.metros': 'a {n} m',

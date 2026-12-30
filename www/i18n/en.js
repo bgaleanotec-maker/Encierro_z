@@ -592,6 +592,8 @@ export default {
   'gt.r.manos': 'Empty hands',
   'gt.r.barrida': 'Leg sweep',
   'gt.r.cielo': 'Open sky',
+  'gt.r.ceniza': 'Ashes',
+  'gt.r.mole': 'Collapse',
   'gt.saltar': 'Tap to skip',
   'gt.fuera': 'Out of the match',
   'gt.metros': 'from {n} m',
