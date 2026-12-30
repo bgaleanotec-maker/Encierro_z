@@ -95,7 +95,7 @@ export function dibujarEncima(c, W, H) {
   if (a > 0.01) { const r = Math.hypot(W, H) / 2, g = c.createRadialGradient(W / 2, H / 2, r * 0.42, W / 2, H / 2, r); g.addColorStop(0, 'rgba(6,8,9,0)'); g.addColorStop(1, `rgba(6,8,9,${(0.72 * a).toFixed(3)})`); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   if (!E.nombre || s < 0.12) return;
   const k = suave((s - 0.12) / 0.22), fin = 1 - suave((s - 1.55) / 0.5); if (fin <= 0) return;
-  const px = Math.round(Math.min(W * 0.075, H * 0.05, 34)), y = H * (H > W ? 0.27 : 0.20), txt = E.nombre.toLocaleUpperCase(); c.save(); c.globalAlpha = k * fin; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const px = Math.round(Math.min(W * 0.075, H * 0.05, 34)), y = H * (H > W ? 0.215 : 0.17), txt = E.nombre.toLocaleUpperCase(); c.save(); c.globalAlpha = k * fin; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = `800 ${px}px "sans-serif-condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif`; const w = c.measureText(txt).width;
   c.lineWidth = px * 0.16; c.lineJoin = 'round'; c.strokeStyle = 'rgba(7,9,10,0.72)'; c.strokeText(txt, W / 2, y); c.fillStyle = '#f1ebdd'; c.fillText(txt, W / 2, y);
   c.fillStyle = '#ffb52e'; const l = w * 0.5 * k, h = Math.max(2, px * 0.09); c.fillRect(W / 2 - l, y + px * 0.72, l * 2, h); c.restore();

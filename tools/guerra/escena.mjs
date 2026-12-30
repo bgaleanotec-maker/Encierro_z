@@ -11,7 +11,7 @@ globalThis.devicePixelRatio = Q; globalThis.__lienzoReal = true;
 const { lienzoGL } = await import(R + '/tools/armas3d/webgl-node.mjs'), g3 = await lienzoGL(env.GL, NAPI), gm = await lienzoGL(env.GL, NAPI);
 { const cib = globalThis.createImageBitmap; globalThis.createImageBitmap = async (...a) => { const k = await cib(...a); k.toBuffer = undefined; return k; }; } // sin toBuffer, dom.mjs lo dibuja directo
 // SONIDO=1: además de los cuadros, lo que se oye en la partida (sonido.wav)
-let son = null, desde = 0; if (env.SONIDO) { const { AudioNode } = await import(new URL('../destruccion/audio-node.mjs', import.meta.url).href); globalThis.AudioContext = class extends AudioNode { constructor() { super(); son = this; } }; }
+let son = null, desde = 0, oido = 0; if (env.SONIDO) { const { AudioNode } = await import(new URL('../destruccion/audio-node.mjs', import.meta.url).href); globalThis.AudioContext = class extends AudioNode { constructor() { super(); son = this; } }; }
 const imp = (p) => import(R + '/www/js/' + p), leer = g3.leer(R + '/www');
 const Mundo = await imp('mundo3d/vista.js'); let fondo = null;
 Mundo.preparar({ contexto: gm.gl, lienzo: gm.lienzo, leer, pixeles: W * H * Q * Q, dpr: Q, alDibujar: () => { fondo = gm.imagen(); } });
@@ -36,7 +36,7 @@ export const E = { g3, gm,
   mirar(yaw, pitch, k = 0.16) { aim.dragYaw += ang(yaw - aim.dragYaw) * k; aim.dragPitch += (pitch - aim.dragPitch) * k; },
   mira(f, alto = 1.25, k = 0.18, dy = 0) { const dx = f.x - V.v.yo.x, dz = f.z - V.v.yo.z; E.mirar(Math.atan2(dx, dz) - V.v.yo.off + dy, Math.atan2(alto - 1.6, Math.hypot(dx, dz)), k); },
   pinta() { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); if (fondo) x.drawImage(fondo, 0, 0, c.width, c.height); x.drawImage(view, 0, 0, view.width, view.height, 0, 0, c.width, c.height); },
-  async cuadro(guardar = true) { if (son && guardar && !desde) desde = son.currentTime || 1e-6; for (let i = 0; i < 2; i++) { reloj += 1000 / 60; paso(1 / 60); if (son) son.hasta(son.currentTime + 1 / 60); } if (guardar) { E.pinta(); if (E.encima) E.encima(x); writeFileSync(`${SALE}/${String(n).padStart(4, '0')}.jpg`, c.toBuffer('image/jpeg', 92)); } n++; if (globalThis.gc && n % 3 === 0) globalThis.gc(); await new Promise((r) => setTimeout(r, 0)); },
+  async cuadro(guardar = true) { if (son && guardar && !desde) desde = son.currentTime || 1e-6; /* lo que no se guarda tampoco suena */ for (let i = 0; i < 2; i++) { reloj += 1000 / 60; paso(1 / 60); if (son && guardar) son.hasta(desde + (oido += 1 / 60)); } if (guardar) { E.pinta(); if (E.encima) E.encima(x); writeFileSync(`${SALE}/${String(n).padStart(4, '0')}.jpg`, c.toBuffer('image/jpeg', 92)); } n++; if (globalThis.gc && n % 3 === 0) globalThis.gc(); await new Promise((r) => setTimeout(r, 0)); },
 };
 await (await import(GUION.startsWith('/') ? GUION : new URL(GUION + '.mjs', import.meta.url).href)).default(E);
 if (son) writeFileSync(SALE + '/sonido.wav', son.wav(desde));
