@@ -1,5 +1,5 @@
-"""Guante y manga en reposo: malla, huesos, UV y pliegues simulados. python manos_base.py TRABAJO  (usa bpy)
-La mano sale del cuerpo CC0 de tools/figuras/cuerpo.py; el guante, la manga y sus dibujos son propios. manos.py la acomoda en cada arma."""
+"""Guante en reposo: malla, huesos y UV. python manos_base.py TRABAJO  (usa bpy; el brazo y la manga, en brazo_base.py)
+La mano sale del cuerpo CC0 de tools/figuras/cuerpo.py; el guante y sus dibujos son propios. manos.py la acomoda en cada arma."""
 import sys, os, numpy as np, bpy
 A = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [A + '/../figuras']
 import cuerpo as C
@@ -46,33 +46,3 @@ uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers['uv'].data.foreach_ge
 _, pri, inv = np.unique(np.concatenate([lv[:, None], np.round(uv * 8192)], 1).astype(np.int64), axis=0, return_index=True, return_inverse=True); inv = inv.ravel()
 np.savez(T + '/mano.npz', v=Vm, w=w, n=nn, h=H, puntas=pun, ante=ante, vi=lv[pri], uv=uv[pri], t=inv[tr].reshape(-1, 3), palma=np.array(cara), uvlado=uv.max(0))
 print('uv', uv.min(0), uv.max(0), 'islas dorso/palma', (~cara).sum(), cara.sum())
-# ---------------------------------------------------------------- manga: un tubo de tela de más, sobre un brazo doblado
-NA, NL = 80, 150; LF, LB = .272, .20; COD = np.radians(62)     # antebrazo, tramo del brazo y doblez del codo
-def centro(s):
-    """s en metros desde la muñeca. El antebrazo va por +x; en el codo dobla hacia +y."""
-    r = .055; a0 = LF - r * np.tan(COD / 2); ar_ = r * COD
-    if s < a0: return np.array([s, 0, 0]), np.array([1., 0, 0])
-    if s < a0 + ar_: t = (s - a0) / r; return np.array([a0 + r * np.sin(t), r * (1 - np.cos(t)), 0]), np.array([np.cos(t), np.sin(t), 0])
-    d = np.array([np.cos(COD), np.sin(COD), 0]); return np.array([a0 + r * np.sin(COD), r * (1 - np.cos(COD)), 0]) + d * (s - a0 - ar_), d
-TOT = LF + LB; S = np.linspace(0, TOT, NL)
-brazo_r = lambda s: np.interp(s, [0, .05, .12, .19, .25, .30, .36, .5], [.029, .031, .038, .042, .042, .043, .046, .051])
-tela_r = lambda s: np.interp(s, [0, .035, .05, .12, .20, .28, .36, .5], [.0355, .0368, .0395, .0465, .0515, .0545, .0565, .061])
-def tubo(rad, S, na, aplana=.88):
-    v = []
-    for s in S:
-        c, d = centro(s); u = np.array([-d[1], d[0], 0]); z = np.array([0, 0, 1.]); th = np.arange(na) / na * 2 * np.pi; r = rad(s); v.append(c + (np.cos(th)[:, None] * u * (aplana + (1 - aplana) * min(1, s / .15)) + np.sin(th)[:, None] * z) * r)
-    return np.concatenate(v)
-def caras(nl, na): return [(i * na + j, i * na + (j + 1) % na, (i + 1) * na + (j + 1) % na, (i + 1) * na + j) for i in range(nl - 1) for j in range(na)]
-Sc = np.linspace(-.02, TOT + .02, 120); ch = obj('brazo', tubo(brazo_r, Sc, 48), caras(120, 48)); ch.modifiers.new('c', 'COLLISION'); ch.collision.thickness_outer = .0025; ch.collision.cloth_friction = 12
-v0 = tubo(tela_r, S, NA); r_ = np.random.default_rng(3); fr = sum(np.sin(S[:, None] * k + p + np.sin(np.arange(NA) / NA * 2 * np.pi * m + p2)[None] * 1.4) * a_ for k, p, m, p2, a_ in ((90, 0, 1, 1, 1.), (140, 2, 2, .3, .8), (60, 4, 1, 3, .8), (210, 1, 3, 2, .4)))
-m_ = obj('manga', v0, caras(NL, NA)); me = m_.data; me.vertices.foreach_get('normal', (nn2 := np.empty(len(v0) * 3, np.float32))); nn2 = nn2.reshape(-1, 3); sg = np.sign(np.mean(np.einsum('ij,ij->i', nn2[:NA], v0[:NA] - centro(0)[0]))); me.vertices.foreach_set('co', (v0 + nn2 * sg * (fr * .0012).reshape(-1, 1)).astype(np.float32).ravel())
-gp = m_.vertex_groups.new(name='fijo')
-for i, s in enumerate(S):
-    x = max(1 - max(s - .040, 0) / .012, 1 - (TOT - s) / .012) if (s < .052 or s > TOT - .012) else 0
-    if x > 0: gp.add(list(range(i * NA, i * NA + NA)), float(min(1, x)), 'REPLACE')
-cl = m_.modifiers.new('tela', 'CLOTH'); q_ = cl.settings; q_.quality = 7; q_.mass = .32; q_.tension_stiffness = 34; q_.compression_stiffness = 34; q_.shear_stiffness = 12; q_.bending_stiffness = 2.2; q_.air_damping = 2.; q_.tension_damping = 14; q_.vertex_group_mass = 'fijo'; q_.pin_stiffness = 1; q_.shrink_min = q_.shrink_max = -.13       # la tela crece: le sobra largo y se arruga
-cl.collision_settings.collision_quality = 4; cl.collision_settings.distance_min = .0016; cl.collision_settings.use_self_collision = True; cl.collision_settings.self_distance_min = .0016; cl.point_cache.frame_end = 34
-sc = bpy.context.scene; sc.gravity = (0, -3., 0); sc.frame_end = 34
-for fr_ in range(1, 35): sc.frame_set(fr_)
-ev = m_.evaluated_get(bpy.context.evaluated_depsgraph_get()); q = np.empty(len(v0) * 3, np.float32); ev.data.vertices.foreach_get('co', q); q = q.reshape(NL, NA, 3)
-np.savez(T + '/manga.npz', q=q, S=S, LF=LF, codo=COD, base=v0.reshape(NL, NA, 3)); print('manga', np.abs(q - v0.reshape(NL, NA, 3)).max(), np.isfinite(q).all())

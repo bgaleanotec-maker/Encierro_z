@@ -7,7 +7,7 @@ import { capa3d } from '../gun.js';
 import { crearLuz } from './luz.js';
 
 // Una por arma. Agregar un arma = generar su .glb (tools/armas3d) y sumarla aquí.
-const de = (n) => ({ url: `modelos/${n}/${n}.glb` });
+const de = (n) => ({ url: `modelos/${n}/${n}.glb` }), GUANTE = 'modelos/mano/mano.glb';
 export const MODELOS = { pistola: de('pistola'), escopeta: de('escopeta'), rifle: de('rifle'), magnum: de('magnum'), garras: de('garras'), golpe: de('golpe') }; // golpe: puño y patada (armas/golpe-vista.js) · garras: las manos del zombi en Infección (modos/infeccion.js)
 // índices de los grupos móviles de gun.js
 const GRUPO = { base: 0, corredera: 1, cargador: 2, manoi: 3, bomba: 4, tambor: 5, martillo: 6, gatillo: 7 };
@@ -76,14 +76,22 @@ export function lista(id) { return listos.has(id); }
 
 const cuadro = () => new Promise((res) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => res()) : setTimeout(res, 0)));
 
+const traer = (url) => (op.leer ? op.leer(url).then((b) => lector.parseAsync(b, '')) : lector.loadAsync(url));
+// El guante, la piel y la manga son la misma imagen en todas las armas: se descarga una vez y en la memoria queda una sola copia.
+let guante = null;
+function guantes() {
+  if (!guante) { const p = guante = traer(GUANTE).then((g) => { let m = null; g.scene.traverse((o) => { if (o.isMesh) { m = o.material; o.geometry.dispose(); } }); return m; }); p.catch(() => { if (guante === p) guante = null; }); }
+  return guante;
+}
+
 /** Descarga un arma y la sube a la memoria gráfica de a poco, sin tirones. Mientras llega, sigue el dibujo de siempre. */
 export function pedir(id) {
   if (!r || !MODELOS[id] || listos.has(id)) return Promise.resolve(listos.get(id) || null);
   if (pidiendo.has(id)) return pidiendo.get(id);
   const url = MODELOS[id].url, mio = r;
-  const p = (op.leer ? op.leer(url).then((b) => lector.parseAsync(b, '')) : lector.loadAsync(url)).then(async (g) => {
+  const p = Promise.all([traer(url), id === 'garras' ? null : guantes()]).then(async ([g, gu]) => {
     if (r !== mio) return null;
-    const m = armar(g.scene); await achicar(m.texturas);
+    const m = armar(g.scene, gu); await achicar(m.texturas);
     if (r !== mio) return null;
     if (!op.contexto) {
       for (const t of m.texturas) { await cuadro(); if (r !== mio) return null; r.initTexture(t); }
@@ -103,13 +111,13 @@ export function soltar() {
     for (const n of m.nodos) { n.o.geometry.dispose(); n.o.material.dispose(); }
     if (escena) escena.remove(m.raiz);
   }
-  listos.clear(); comunes.clear(); actual = null;
+  listos.clear(); guante = null; actual = null;
 }
 /** Suelta todo, WebGL incluido. preparar() empieza de nuevo. */
 export function soltarTodo() {
   apagar(); if (Mat) Mat.soltar();
   try { soltar(); if (r) { r.dispose(); if (!op.contexto) r.forceContextLoss(); } } catch (e) { /* ya no estaba */ }
-  r = null; dentro = null; piso = 0; actual = null; luz = null; escena = null; lector = null; lienzo = null; pidiendo.clear();
+  r = null; dentro = null; piso = 0; actual = null; luz = null; escena = null; lector = null; lienzo = null; pidiendo.clear(); guante = null;
 }
 
 /** Gama media-baja: texturas a la mitad, para que ocupen la cuarta parte de la memoria gráfica. */
@@ -124,16 +132,7 @@ export async function achicar(texturas) {
   }
 }
 
-// El guante y la manga son la misma imagen en todas las armas: en la memoria gráfica queda una sola copia.
-const comunes = new Map();
-function compartir(mt) {
-  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) {
-    const t = mt[k], u = t && comunes.get(t.name); if (!t || u === t) continue;
-    if (u && t.name) { mt[k] = u; if (t.image && t.image.close) t.image.close(); } else comunes.set(t.name, t);
-  }
-}
-
-function armar(raiz) {
+function armar(raiz, gu) {
   const nodos = [], texturas = new Set();
   raiz.updateMatrixWorld(true);
   raiz.traverse((o) => {
@@ -145,9 +144,9 @@ function armar(raiz) {
     o.matrixAutoUpdate = false; o.frustumCulled = false;
     const mt = o.material;
     const arma = mt.name !== 'mano' && mt.name !== 'garra';
-    if (!mt.vestido) { mt.vestido = true; mt.piel = Mat.vestir(T, mt, mt.name === 'mano' ? { trama: 15, fuerza: 0.42, tono: 0.13 } : mt.name === 'garra' ? { trama: 15, fuerza: 0.30, tono: 0.10 } : { trama: 36, fuerza: 0.16, tono: 0.05, piel: true }, luz); }
+    if (!mt.vestido) { mt.vestido = true; mt.piel = Mat.vestir(T, mt, mt.name === 'mano' ? { trama: 15, fuerza: 0.46, tono: 0.15, filo: 0.35 } : mt.name === 'garra' ? { trama: 15, fuerza: 0.30, tono: 0.10 } : { trama: 36, fuerza: 0.16, tono: 0.05, piel: true }, luz); }
     if (arma) o.onBeforeRender = () => { if (mt.piel.uPiel.value) { mt.piel.uPropia.value.copy(propia); mt.uniformsNeedUpdate = true; } }; // solo con un aspecto de la tienda
-    if (mt.name === 'mano') compartir(mt);
+    if (mt.name === 'mano' && gu) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) mt[k] = gu[k];
     if (mt.map) mt.map.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
     for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (mt[k]) texturas.add(mt[k]);
   });

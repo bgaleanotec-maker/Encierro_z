@@ -72,6 +72,6 @@ def pone(n, v, punto):
 
 DETALLE = {'bota': 1.05, 'pantalon': .55}
 # el puño izquierdo (manos.py), cerrado: la muñeca va en el origen y pega hacia +z
-MANOS = {'puno': dict(lado=-1, dedos=(0, 0, 1), palma=(0, -1, 0), centro=(0, -.018, .078), brazo=(0, -.05, -1), codo=(-.3, -1, 0), fin=.40, fija=(-.25, .80, .3, .80, .90, .03, 1.40, 1.62, 1.0, 0, 1.45, 1.62, 1.0, -.03, 1.45, 1.62, 1.0, -.06, 1.45, 1.62, .95))}
+MANOS = {'puno': dict(lado=-1, dedos=(0, 0, 1), palma=(0, -1, 0), centro=(0, -.018, .078), brazo=(0, -.05, -1), codo=(-.3, -1, 0), fin=.42, fija=(-.25, .80, .3, .80, .90, .03, 1.40, 1.62, 1.0, 0, 1.45, 1.62, 1.0, -.03, 1.45, 1.62, 1.0, -.06, 1.45, 1.62, .95))}
 _B = ['bota', 'pantalon']
 VISTAS = [((LADO + .05, .62, .34), (LADO, .12, .03), 40, 460, 900, _B), ((LADO - .5, .10, .15), (LADO, .0, .04), 34, 560, 560, _B)]
