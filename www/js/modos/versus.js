@@ -392,7 +392,7 @@ function actualizar(dt) {
     f.cubV = (f.cubV || 0) + ((f.cub && f.vivo ? 1 : 0) - (f.cubV || 0)) * Math.min(1, dt * 12);
     f.a = wrap(f.a + wrap(f.ta - f.a) * k);
     if (f.flash > 0) f.flash -= dt;
-    if (!f.vivo) f.tm = Math.min(1.5, (f.tm || 0) + dt); else f.tm = 0;
+    if (!f.vivo) f.tm = Math.min(2.4, (f.tm || 0) + dt); else f.tm = 0;
     f.paso = ((f.paso || 0) + Math.min(1, Math.hypot(f.tx - f.x, f.tz - f.z) * 3) * dt * 1.6) % 1;
   }
   if (v.infeccion) Inf.actualizar(dt, gInf);
@@ -447,6 +447,7 @@ function prepararRivales(ctx) {
     f.o3 = {
       color: colorDe(f.id), nombre: f.nombre, hp: f.hp, frente: Math.abs(rel) < Math.PI / 2, rel, vx: vx * ca - vz * sa, vz: vx * sa + vz * ca,
       lado: rel >= 0 ? -1 : 1, flash: f.flash > 0, muerto: !f.vivo, tm: f.tm || 0, inv: conEscudo(f) && f.vivo, t: G.t, paso: f.paso,
+      zona: f.zonaBaja, fuerza: f.fuerzaBaja, empuja: f.porMi ? rel : 0, semilla: f.muertes | 0, // cómo cae (armas3d/coreografia.js)
       golpe: f.golpeT > 0, senal: f.lento ? t('vs.sinSenalCorto') : '', cub: f.cubV || 0,
     };
   }
@@ -885,7 +886,8 @@ function registrarFrag(by, victima, k, arma, vidas, zona) {
   else {
     const fv = coop.jugadores.get(victima);
     if (fv) {
-      fv.muertes++; fv.vivo = false; fv.hp = 0;
+      fv.muertes++; fv.vivo = false; fv.hp = 0; fv.porMi = by === coop.myId;
+      fv.zonaBaja = arma === 'granada' ? 'explosion' : zona === 'cuerpo' ? 'torso' : zona; fv.fuerzaBaja = arma === 'magnum' || arma === 'escopeta' ? 0.7 : 0.05;
       if (vidas !== undefined) fv.vidas = vidas;
       else if (v.vidas > 0 && fv.vidas > 0) fv.vidas--;
       marcarEliminado(fv); Duelo.cayo(victima); fv.hpFirme = 0;

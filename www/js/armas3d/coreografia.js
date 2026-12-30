@@ -47,11 +47,14 @@ function poner(z, P) { // escribe la postura en los huesos
     Poses.girar(z, 'pie' + l, P['p' + l] || 0, -s * 0.15, 0);
   }
 }
+// la misma postura vista en un espejo: cada caída sirve para los dos lados
+const ESP = {};
+function espejo(n) { if (ESP[n]) return ESP[n]; const P = POSTURAS[n], v = (a) => [-a[0], a[1], a[2]], g = (a) => [a[0], -a[1], -a[2]], o = { pD: P.pI, pI: P.pD }; for (const k of ['pel', 'vi', 'pe', 'cu', 'ca']) o[k] = g(P[k]); for (const k of ['b', 'a', 'm', 'i']) { o[k + 'D'] = v(P[k + 'I']); o[k + 'I'] = v(P[k + 'D']); } return (ESP[n] = o); }
 const fotos = new WeakMap(); // esqueleto -> { postura: { hueso: giro } }
-function foto(z, n) {
-  let f = fotos.get(z); if (!f) fotos.set(z, f = {});
-  if (f[n]) return f[n];
-  poner(z, POSTURAS[n]); return (f[n] = copiar(z));
+function foto(z, n, esp) {
+  let f = fotos.get(z); if (!f) fotos.set(z, f = {}); const k = esp ? n + '*' : n;
+  if (f[k]) return f[k];
+  poner(z, esp ? espejo(n) : POSTURAS[n]); return (f[k] = copiar(z));
 }
 function copiar(z) { const o = {}; for (const n of HUESOS) if (z.h[n]) o[n] = z.h[n].quaternion.clone(); return o; }
 
@@ -66,24 +69,26 @@ const SAL = { x: 0, y: 0, z: 0, q: null, p: null, bajo: 0 };
 /**
  * Pone el cuerpo en el segundo q de la coreografía K y devuelve su sitio: { x, y, z, q } respecto al punto del piso donde
  * estaba parado y a su frente. de: la postura con la que venía (copiar()); si no hay, la primera de K.
+ * o: { esp: en espejo, hacia: hacia dónde lo empujan, en radianes desde su espalda }.
  */
-export function posar(three, z, K, q, de) {
-  iniciar(three); const pasos = K.pasos;
+export function posar(three, z, K, q, de, o) {
+  iniciar(three); const pasos = K.pasos, esp = !!(o && o.esp), s1 = esp ? -1 : 1, hacia = (o && o.hacia) || 0;
   for (const n of HUESOS) { // cada hueso, a su tiempo
     if (!z.h[n]) continue;
-    const [a, b, k] = tramo(pasos, q - (TARDA[n] || 0)), fa = a[1] === 'de' ? de : foto(z, a[1]), fb = b[1] === 'de' ? de : foto(z, b[1]);
+    const [a, b, k] = tramo(pasos, q - (TARDA[n] || 0)), fa = a[1] === 'de' ? de : foto(z, a[1], esp), fb = b[1] === 'de' ? de : foto(z, b[1], esp);
     Q.copy(fa[n]).slerp(fb[n], LLEGA[b[2] || 's'](k)); (z.b || (z.b = {}))[n] = (z.b[n] || new T.Quaternion()).copy(Q);
   }
   for (const n of HUESOS) if (z.h[n]) z.h[n].quaternion.copy(z.b[n]);
   z.h.pelvis.position.set(0, 0.96, 0);
   avanzar(z);
   const [a, b, k] = tramo(K.raiz, q), e = LLEGA[b[6] || 's'](k), v = (i) => a[i] + (b[i] - a[i]) * e;
-  R.setFromEuler(E.set(v(3), v(4), v(5), 'YXZ'));
+  R.setFromEuler(E.set(v(3), v(4) * s1, v(5) * s1, 'YXZ')); let X = v(1) * s1, Zz = v(2);
+  if (hacia) { Q.setFromAxisAngle(A.set(0, 1, 0), hacia); R.premultiply(Q).multiply(Q.invert()); const c = Math.cos(hacia), n = Math.sin(hacia), x0 = X; X = x0 * c + Zz * n; Zz = Zz * c - x0 * n; }
   let bajo = 9; for (const [n, x, y, zz, r] of TOCA) { A.set(x, y, zz).applyQuaternion(z.q[n]).add(z.p[n]).sub(z.p.pelvis).applyQuaternion(R); if (A.y - r < bajo) bajo = A.y - r; }
   const salto = (b[7] || 0) * 4 * k * (1 - k);
   B.copy(z.p.pelvis).applyQuaternion(R);
-  SAL.p = SAL.p || new T.Vector3(); SAL.p.set(v(1), salto - bajo, v(2)); // la pelvis
-  SAL.x = v(1) - B.x; SAL.y = salto - bajo - B.y; SAL.z = v(2) - B.z; SAL.q = R; SAL.alto = salto; return SAL;
+  SAL.p = SAL.p || new T.Vector3(); SAL.p.set(X, salto - bajo, Zz); // la pelvis
+  SAL.x = X - B.x; SAL.y = salto - bajo - B.y; SAL.z = Zz - B.z; SAL.q = R; SAL.alto = salto; return SAL;
 }
 /** Giro y sitio de cada hueso en el cuerpo, con lo que ya tiene puesto. */
 function avanzar(z) {
@@ -120,3 +125,34 @@ export function armaSuelta(z, S, g, V, s) {
   z.h.arma.position.copy(A); z.h.arma.quaternion.copy(Q3).multiply(Q); return s >= tl ? tl : 0;
 }
 let Q2, Q3, A2; function R0() { if (!Q2) { Q2 = new T.Quaternion(); Q3 = new T.Quaternion(); A2 = new T.Vector3(); } }
+
+// ---------------------------------------------------------------- caídas en pleno combate
+// A velocidad real y sin cámara: la del zombi o la del rival que cae. Cuál toca depende de dónde le dieron, de cuánto
+// empuja el arma y de quién es; el espejo y la semilla hacen que dos seguidas no se vean iguales.
+const N9 = (l) => l.concat([[9, ...l[l.length - 1].slice(1, l[0].length === 2 ? 2 : 6)]]);
+const caida = (dura, pasos, raiz, arma) => ({ dura, K: { pasos: N9(pasos), raiz: N9(raiz), arma } });
+const SUELTA = { s: 0.14, v: [0.7, 1.2, -0.3], eje: [0.6, 0.4, 1], gira: 6 };
+export const CAIDAS = {
+  nuca: caida(0.80, [[0, 'de'], [0.07, 'latigo', 'g'], [0.24, 'latigo'], [0.60, 'arriba', 's']], [[0, 0, 0, 0, 0, 0], [0.07, 0, 0.06, 0.16, 0.12, 0, 'g'], [0.24, 0.02, 0.16, 0.34, 0.16, 0.03, 'l'], [0.62, 0.05, 0.52, 1.48, 0.22, 0.08, 'c'], [0.76, 0.05, 0.58, 1.50, 0.22, 0, 's', 0.045]], SUELTA),
+  rodillas: caida(1.25, [[0, 'de'], [0.08, 'doblado', 'g'], [0.30, 'doblado'], [0.62, 'rodillas', 'c'], [0.78, 'rodillas'], [1.10, 'abajo', 'c']], [[0, 0, 0, 0, 0, 0], [0.09, 0, 0.12, -0.05, 0.1, 0, 'g'], [0.30, 0.02, 0.22, 0, 0.1, 0.03, 's'], [0.62, 0.02, 0.22, 0.03, 0.05, 0.03, 'c'], [0.78, 0.02, 0.20, -0.08, 0.05, 0.06, 's'], [1.10, 0.06, 0.02, -1.48, 0.15, 0, 'c'], [1.22, 0.06, 0, -1.50, 0.15, 0, 's', 0.03]], { ...SUELTA, s: 0.34 }),
+  giro: caida(1.00, [[0, 'de'], [0.08, 'hombroD', 'g'], [0.42, 'trompo', 's'], [0.70, 'costado', 's'], [0.88, 'abajo', 's']], [[0, 0, 0, 0, 0, 0], [0.09, 0.03, 0.10, 0.05, -0.5, 0, 'g'], [0.50, 0.10, 0.30, -0.18, -2.3, -0.10, 'l'], [0.86, 0.20, 0.42, -1.46, -3.0, 0, 'c'], [0.98, 0.20, 0.42, -1.50, -3.0, 0, 's', 0.04]], SUELTA),
+  sienta: caida(1.20, [[0, 'de'], [0.08, 'hombroI', 'g'], [0.26, 'latigo', 's'], [0.62, 'sentado', 's'], [0.76, 'sentado'], [1.06, 'arriba', 's']], [[0, 0, 0, 0, 0, 0], [0.09, -0.03, 0.12, 0.06, 0.2, 0, 'g'], [0.28, 0, 0.36, 0.16, 0.1, 0, 's'], [0.64, 0, 0.72, 0.52, 0.05, 0.03, 'c'], [0.76, 0, 0.75, 0.50, 0.05, 0.04, 's'], [1.06, 0, 0.88, 1.50, 0.10, 0, 's'], [1.16, 0, 0.90, 1.50, 0.10, 0, 's', 0.025]], { ...SUELTA, s: 0.4 }),
+  vuela: caida(1.15, [[0, 'de'], [0.06, 'doblado', 'g'], [0.20, 'vuelo', 's'], [0.42, 'vuelo'], [0.62, 'arriba', 'g']], [[0, 0, 0, 0, 0, 0], [0.04, 0, 0.12, -0.04, 0, 0, 'g'], [0.50, 0.05, 1.55, 1.15, 0.08, 0.12, 'l', 0.34], [0.64, 0.05, 1.85, 1.50, 0.12, 0.02, 'l', 0.03], [1.10, 0.05, 2.25, 1.50, 0.28, 0, 'g']], { ...SUELTA, s: 0.08, v: [0.9, 2.2, 0.8] }),
+  volantin: caida(1.20, [[0, 'de'], [0.06, 'latigo', 'g'], [0.26, 'estrella', 's'], [0.58, 'vuelo', 's'], [0.78, 'abajo', 'c']], [[0, 0, 0, 0, 0, 0], [0.05, 0, 0.06, 0.18, 0, 0, 'g'], [0.76, 0.05, 1.35, 4.62, 0.12, 0.06, 'l', 0.66], [0.90, 0.05, 1.50, 4.71, 0.14, 0, 's', 0.07], [1.16, 0.05, 1.62, 4.71, 0.14, 0, 'g']], { ...SUELTA, s: 0.08, v: [-1.0, 3.0, 0.5] }),
+  barrida: caida(0.95, [[0, 'de'], [0.10, 'doblado', 'g'], [0.34, 'vuelo', 's'], [0.58, 'costado', 's'], [0.80, 'abajo', 's']], [[0, 0, 0, 0, 0, 0], [0.08, 0, 0, -0.16, 0.1, 0.10, 'g'], [0.56, 0.16, -0.22, -1.36, 0.9, 0.30, 'l', 0.16], [0.70, 0.18, -0.26, -1.50, 1.0, 0, 's', 0.04]], { ...SUELTA, v: [-0.8, 1.6, -1.0] }),
+  tropieza: caida(1.05, [[0, 'de'], [0.10, 'doblado', 'g'], [0.34, 'vuelo', 's'], [0.56, 'abajo', 'g']], [[0, 0, 0, 0, 0, 0], [0.08, 0, 0.03, -0.12, 0.05, 0, 'g'], [0.44, 0.04, -0.55, -1.44, 0.15, 0.05, 'l', 0.10], [1.00, 0.08, -1.05, -1.50, 0.42, 0, 'g']]),
+  mole: caida(1.60, [[0, 'de'], [0.12, 'latigo', 'g'], [0.46, 'hombroI', 's'], [0.70, 'doblado', 's'], [1.06, 'rodillas', 'c'], [1.20, 'rodillas'], [1.48, 'abajo', 'c']], [[0, 0, 0, 0, 0, 0], [0.12, 0, 0.10, 0.08, 0, 0, 'g'], [0.46, -0.06, 0.30, 0.02, 0.2, 0.05, 's'], [0.70, 0.02, 0.36, -0.06, 0.1, -0.04, 's'], [1.06, 0.02, 0.34, 0.02, 0.05, 0.02, 'c'], [1.20, 0.02, 0.32, -0.10, 0.05, 0.05, 's'], [1.48, 0.04, 0.06, -1.47, 0.10, 0, 'c'], [1.60, 0.04, 0.05, -1.50, 0.10, 0, 's', 0.03]]),
+};
+/** o: { zona: 'cabeza' | 'torso' | 'brazo' | 'pierna' | 'explosion' | 'golpe', fuerza: empuje (0 a 1), tipo: 'runner' | 'brute' | …, semilla: 0 a 1 }. */
+export function cualCaida(o) {
+  const s = o.semilla, f = o.fuerza || 0;
+  if (o.tipo === 'brute') return o.zona === 'explosion' ? 'nuca' : 'mole';
+  if (o.zona === 'explosion') return s < 0.5 ? 'vuela' : 'volantin';
+  if (o.zona === 'golpe') return s < 0.5 ? 'giro' : 'nuca';
+  if (f > 0.5) return o.zona === 'cabeza' ? (s < 0.6 ? 'volantin' : 'vuela') : 'vuela';
+  if (o.zona === 'pierna') return o.tipo === 'runner' ? 'tropieza' : 'barrida';
+  if (o.tipo === 'runner') return o.zona === 'cabeza' ? (s < 0.6 ? 'tropieza' : 'giro') : s < 0.55 ? 'tropieza' : 'barrida';
+  if (o.zona === 'brazo') return 'giro';
+  if (o.zona === 'cabeza') return s < 0.45 ? 'nuca' : s < 0.75 ? 'giro' : 'rodillas';
+  return s < 0.36 ? 'rodillas' : s < 0.70 ? 'sienta' : s < 0.85 ? 'giro' : 'nuca';
+}

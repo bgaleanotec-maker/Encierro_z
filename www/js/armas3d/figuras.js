@@ -164,10 +164,22 @@ function vestirZombi(t, u, e, lod) {
   }
 }
 const CUERPO = { walker: 1.78, runner: 1.70, brute: 1.83 }; // alto del modelo que corresponde al alto del juego
+// Al caer, el cuerpo sale de la postura que tenía en ese momento y sigue una de las caídas de coreografia.js.
+const OP = { esp: false, hacia: 0 };
+function posarZombi(u, e) {
+  if (!e.muerto || e.rag) { u.cae = null; Poses.posarZombi(u.z, e); return; }
+  if (!u.cae || u.cae.e !== e || e.tm < u.cae.tm) { // un cuadro vivo antes de caer: de ahí sale
+    e.muerto = false; Poses.posarZombi(u.z, e); e.muerto = true; const c = e.como || {}, hac = c.ux === undefined ? 0 : Math.atan2(c.ux, c.uz) - Math.atan2(e.wx, e.wz);
+    u.cae = { e, tm: 0, de: Coreo.copiar(u.z), C: Coreo.CAIDAS[Coreo.cualCaida({ zona: c.zona || (e.muerteCab ? 'cabeza' : 'torso'), fuerza: c.fuerza, tipo: e.T.id, semilla: numero(e.seed + 11) })], esp: numero(e.seed + 17) < 0.5, hacia: -Math.atan2(Math.sin(hac), Math.cos(hac)) };
+  }
+  u.cae.tm = e.tm; OP.esp = u.cae.esp; OP.hacia = u.cae.hacia; u.S = Coreo.posar(T, u.z, u.cae.C.K, e.tm, u.cae.de, OP);
+}
+function ubicarCaida(u, k) { const S = u.S; V0.set(S.x, S.y, S.z).multiplyScalar(k).applyQuaternion(Q0); P0.add(V0); Q0.multiply(S.q); }
 function ubicarZombi(u, e) {
   const k = e.T.alto / CUERPO[e.T.id] * (e.lunge > 0 ? 1.04 : 1), fl = e.T.id === 'runner' ? 0.90 : 1;
   S0.set(k * fl, k, k * fl); P0.set(e.wx, -OJO, -e.wz);
   Q0.setFromAxisAngle(V0.set(0, 1, 0), Math.atan2(e.wx, -e.wz) + (e.muerto ? 0 : 0.18 * Math.sin(e.fase * 0.5 + e.seed * 6)));
+  if (u.cae) { ubicarCaida(u, k); return; }
   if (e.muerto) {
     let dx = Math.sin(e.a) * 0.9 + Math.cos(e.a) * 0.4 * e.lado, dz = Math.cos(e.a) * 0.9 - Math.sin(e.a) * 0.4 * e.lado, ang = Poses.suave(e.tm / 0.75) * 1.5;
     if (e.rag) { const c = FJ.leerCaida(e.rag); dx = c.dx; dz = c.dz; ang = c.ang; }
@@ -186,6 +198,16 @@ function vestirSoldado(t, u, f, lod) {
 }
 function posarSoldado(u, f) {
   if (f.o3.rem) { posarRemate(u, f); return; }
+  if (f.o3.muerto) { // cae con la caída que toca; al reaparecer se olvida
+    const o = f.o3; if (!u.cae || u.cae.e !== f || o.tm < u.cae.tm) {
+      const s = numero((o.semilla || 0) + String(o.nombre || '').length * 0.37); u.cae = { e: f, tm: 0, de: Coreo.copiar(u.z), arma: { p: u.z.h.arma.position.clone(), q: u.z.h.arma.quaternion.clone() }, C: Coreo.CAIDAS[Coreo.cualCaida({ zona: o.zona || 'torso', fuerza: o.fuerza, tipo: '', semilla: s })], esp: numero(s + 3) < 0.5, agarre: null };
+    }
+    const c = u.cae, K = c.C.K; c.tm = o.tm; OP.esp = c.esp; OP.hacia = -(o.empuja || 0); const h = u.z.h.arma, base = () => { h.position.copy(c.arma.p); h.quaternion.copy(c.arma.q); };
+    if (!c.agarre) { base(); c.agarre = Coreo.agarre(T, u.z, Coreo.posar(T, u.z, K, K.arma.s, c.de, OP)); }
+    base(); u.S = Coreo.posar(T, u.z, K, o.tm, c.de, OP); if (o.tm > K.arma.s) Coreo.armaSuelta(u.z, u.S, c.agarre, K.arma, o.tm - K.arma.s);
+    if (u.est) u.est.muerto = true; return;
+  }
+  u.cae = null;
   const o = f.o3, e = u.est || (u.est = {}), dt = e.t === undefined || o.t < e.t ? 0 : Math.min(0.1, o.t - e.t);
   if (e.de !== f) Object.assign(e, { de: f, hp: o.hp, retro: 0, golpe: 0, gl: 1, muerto: o.muerto, nace: 0, vx: 0, vz: 0, mov: 0 });
   e.t = o.t;
@@ -206,6 +228,7 @@ function ubicarSoldado(u, f) {
   if (f.o3.rem) { ubicarRemate(u, f); return; }
   const o = f.o3; S0.setScalar(0.99); P0.set(f.wx, -OJO, -f.wz); const fr = Math.atan2(f.wx, -f.wz) - (o.rel || 0);
   Q0.setFromAxisAngle(V0.set(0, 1, 0), fr);
+  if (u.cae) { ubicarCaida(u, 0.99); return; }
   if (o.muerto) { const a = Poses.suave((o.tm - 0.05) / 0.48) * 1.45, l = (o.lado || 1) * 0.5; Q0.multiply(Q1.setFromAxisAngle(V0.set(1, 0, -l).normalize(), a)); P0.y += 0.13 * Math.sin(a); }
 }
 
@@ -282,7 +305,7 @@ function capsula(u, i, a, b, r, k) {
 }
 const comunes = (u) => { capsula(u, 0, 'cabeza', '', 0.085, [0, 0.13, 0]); capsula(u, 1, 'antebrazoD', 'manoD', 0.040); capsula(u, 2, 'antebrazoI', 'manoI', 0.040); };
 const HACER = {
-  zombi: { sirve: (e) => !!CUERPO[e.T.id], alto: (e) => e.T.alto, ancho: (e) => (e.T.id === 'brute' ? 0.62 : 0.60), vestir: vestirZombi, posar: (u, e) => Poses.posarZombi(u.z, e), ubicar: ubicarZombi, piso: (e) => e.muerto, capsulas: comunes, fuego: () => null, vive: (e) => (e.muerto ? Math.max(0, 1 - e.tm * 0.25) : 1) },
+  zombi: { sirve: (e) => !!CUERPO[e.T.id], alto: (e) => e.T.alto, ancho: (e) => (e.T.id === 'brute' ? 0.62 : 0.60), vestir: vestirZombi, posar: posarZombi, ubicar: ubicarZombi, piso: (e) => e.muerto, capsulas: comunes, fuego: () => null, vive: (e) => (e.muerto ? Math.max(0, 1 - e.tm * 0.25) : 1) },
   soldado: { sirve: (f) => !!f.o3, alto: () => 1.8, ancho: () => 0.5, vestir: vestirSoldado, posar: posarSoldado, ubicar: ubicarSoldado, piso: (f) => f.o3.muerto,
     capsulas: (u) => { comunes(u); capsula(u, 3, 'arma', '', 0.034, [0, 0.03, -0.45]); }, fuego: (u, f) => (f.o3.flash && !f.o3.muerto ? V1.set(0, 0.06, -0.62).applyMatrix4(u.z.h.arma.matrixWorld) : null), vive: () => 1 },
 };
@@ -299,10 +322,10 @@ function cuadro(tipo, lista, escala) {
   for (const e of lista) {
     if (!e.vis || !H.sirve(e)) continue;
     if (e.o3 && e.o3.rem) { v.length = 0; v.push({ e, som: e.o3.rem.sombra === undefined ? 0.5 : e.o3.rem.sombra, x0: 0, y0: 0, w: cam.W, h: cam.H, a: 1.8 * e.s, orden: -9 }); break; }
-    const a = H.alto(e) * e.s, piso = H.piso(e), an = piso ? 1.15 : H.ancho(e);
+    const a = H.alto(e) * e.s, piso = H.piso(e), an = piso ? 1.35 : H.ancho(e);
     const z = e.s > 0 ? cam.focal / e.s : 9, c = z < 2.6 ? Math.min(4, z / Math.max(0.2, z - 0.75)) : 1; // muy cerca, los brazos estirados se ven mucho más grandes que el cuerpo
-    const x0 = Math.max(-8, e.sx - a * an * c), x1 = Math.min(cam.W + 8, e.sx + a * an * c), y0 = Math.max(-8, e.sy - a * 1.14 * (c > 1 ? 1.15 : 1)), y1 = Math.min(cam.H + 8, e.sy + a * (piso ? 0.9 : c > 1 ? 1.2 : 0.30));
-    if (x1 - x0 >= 4 && y1 - y0 >= 4) v.push({ e, som: 0.46 * H.vive(e), x0, y0, w: x1 - x0, h: y1 - y0, a, orden: e.d - (t.uso.has(e) ? 1.5 : 0) }); // la que ya va en 3D no cambia de dibujo a cada rato
+    const x0 = Math.max(-8, e.sx - a * an * c), x1 = Math.min(cam.W + 8, e.sx + a * an * c), y0 = Math.max(-8, e.sy - a * (piso ? 1.45 : 1.14) * (c > 1 ? 1.15 : 1)), y1 = Math.min(cam.H + 8, e.sy + a * (piso ? 0.75 : c > 1 ? 1.2 : 0.30));
+    if (x1 - x0 >= 4 && y1 - y0 >= 4) v.push({ e, som: 0.46 * H.vive(e), x0, y0, w: x1 - x0, h: y1 - y0, a, orden: e.d - (t.uso.has(e) ? 1.5 : 0) + (piso ? 3 : 0) }); // la que ya va en 3D no cambia de dibujo a cada rato
   }
   if (v.length > tope) { v.sort((a, b) => a.orden - b.orden); v.length = tope; }
   for (const [e, u] of t.uso) if (!v.some((x) => x.e === e)) { u.sirve = false; if (lista.indexOf(e) < 0 || t.uso.size > tope * 2) { u.est = null; t.libres.push(u); t.uso.delete(e); } }
@@ -346,7 +369,7 @@ function cuadro(tipo, lista, escala) {
       cam3.setViewOffset(cam.W, cam.H, q.x0 - (cam.cx - cam.W / 2), q.y0 - (cam.cy - cam.H / 2), q.w, q.h);
       escena.add(u.raiz);
       if (q.som > 0 && lod < 2 && sombras++ < (I.ligera ? 2 : 4)) { // primero la sombra del piso, con la malla más liviana
-        SO.u.uFuerza.value = q.som; if (Re) { SO.u.uSuelo.value.set(u.S.p.x, 0.004, u.S.p.z).applyMatrix4(u.frV); SO.u.uArriba.value.copy(VR[1]); } else { SO.u.uSuelo.value.set(e.wx, -OJO + 0.004, -e.wz).applyMatrix4(MV); SO.u.uArriba.value.set(0, 1, 0).transformDirection(MV); } SO.u.uCorre.value.set(Re && Re.luz ? -Re.luz.sol[0] * 0.5 : CORRE[0], 0, Re && Re.luz ? 0.35 : CORRE[1]).applyMatrix3(M3.setFromMatrix4(MV));
+        SO.u.uFuerza.value = q.som; if (Re) { SO.u.uSuelo.value.set(u.S.p.x, 0.004, u.S.p.z).applyMatrix4(u.frV); SO.u.uArriba.value.copy(VR[1]); } else { if (u.cae) V0.set(0, 0.96, 0).applyMatrix4(MM); SO.u.uSuelo.value.set(u.cae ? V0.x : e.wx, -OJO + 0.004, u.cae ? V0.z : -e.wz).applyMatrix4(MV); SO.u.uArriba.value.set(0, 1, 0).transformDirection(MV); } SO.u.uCorre.value.set(Re && Re.luz ? -Re.luz.sol[0] * 0.5 : CORRE[0], 0, Re && Re.luz ? 0.35 : CORRE[1]).applyMatrix3(M3.setFromMatrix4(MV));
         const c = u.m.cuerpo, ma = c.material, ge = c.geometry, l = t.mallas.cuerpo, oc = []; for (const n in u.m) if (n !== 'cuerpo' && u.m[n].visible) { u.m[n].visible = false; oc.push(u.m[n]); }
         c.material = SO.m; c.geometry = (ge.gordo ? l.gordo : l.geo)[l.geo.length - 1]; r.render(escena, cam3); medidas.dibujos += r.info.render.calls; medidas.triangulos += r.info.render.triangles;
         c.material = ma; c.geometry = ge; for (const x of oc) x.visible = true;

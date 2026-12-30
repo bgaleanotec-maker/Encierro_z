@@ -83,7 +83,7 @@ function conectar(g) {
     empujados.push({ e, falta: g.empuje * e.T.empujeRes });
     const x = Math.sin(e.a), z = Math.cos(e.a);
     sangre(x * e.d, -OJO + e.T.alto * (anim.tipo === 'patada' ? 0.6 : 0.86), z * e.d, 3, x, z, false);
-    if (murio) { e.muerto = true; e.tm = 0; e.muerteCab = false; e.lado = e.golpeLado; }
+    if (murio) { e.muerto = true; e.tm = 0; e.muerteCab = false; e.lado = e.golpeLado; e.como = { zona: 'golpe', fuerza: 0.3 }; }
     marcaImpacto(false, murio);
     if (ganchos.impacto) ganchos.impacto(e, false, murio, g.dano, 'golpe');
   }

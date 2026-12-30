@@ -85,7 +85,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.ropa = (Math.random() * 3) | 0;
   e.tilt = (Math.random() - 0.5) * 0.35;
   e.pacifico = false; e.titere = false;
-  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false; e.her = null;
+  e.golpe = 0; e.golpeLado = 1; e.golpeCab = false; e.muerteCab = false; e.her = null; e.como = null;
   e.pierna = false; e.brazo = false; // heridas por zona (combate v2): cojea / pega más suave
   e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
   e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
@@ -114,7 +114,7 @@ export function actualizar(dt, t, cb, pacificos) {
         e.a = Math.atan2(P.x, P.z); e.d = Math.max(0.6, Math.hypot(P.x, P.z));
       }
       e.tm += dt;
-      if (e.tm > 1.7) { enemigos.splice(i, 1); if (e.rag) FJ.soltarCaida(e.rag); e.rag = null; pool.push(e); }
+      if (e.tm > (capaZombi.cuadro ? 2.4 : 1.7)) { enemigos.splice(i, 1); if (e.rag) FJ.soltarCaida(e.rag); e.rag = null; pool.push(e); }
       continue;
     }
     if (e.titere) {
@@ -218,6 +218,7 @@ function caer(e) {
     kx = s * 1.1 + c * 0.5 * e.lado; kz = c * 1.1 - s * 0.5 * e.lado;
   }
   if (e.T.id === 'runner') { kx -= Math.sin(e.a) * 0.8; kz -= Math.cos(e.a) * 0.8; } // venía corriendo: la inercia lo frena
+  if (capaZombi.cuadro) { e.rag = false; return; } // en 3D la caída es del cuerpo entero (armas3d/coreografia.js)
   e.rag = FJ.caida(X, Zz, e.T.alto, kx, kz) || false;
 }
 
@@ -272,6 +273,8 @@ function herir(e, zona, x, y, dano) {
   h.push(r); if (!e.her) e.her = []; if (e.her.length > 3) e.her.shift(); e.her.push(h);
 }
 
+// Un escopetazo de cerca llega con varios perdigones a la vez: ese sí los levanta.
+function perdigon(e, dano) { return dano < 20 && e.d < 7; }
 // Disparo en coordenadas de pantalla. Devuelve número de impactos.
 // cb.impacto(e, cabeza, muerto, dano)
 export function disparo(px, py, perfora, dano, empuje, cb) {
@@ -305,7 +308,7 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     sangre(e.wx * k, hy, e.wz * k, cabeza ? 16 : 8, e.wx / e.d, e.wz / e.d, cabeza);
     let murio = false;
     if (e.hp <= 0) {
-      e.muerto = true; e.tm = 0; murio = true; e.muerteCab = cabeza; e.lado = e.golpeLado;
+      e.muerto = true; e.tm = 0; murio = true; e.muerteCab = cabeza; e.lado = e.golpeLado; e.como = { zona, fuerza: (empuje >= 0.3 ? 0.7 : perdigon(e, dano) ? 0.8 : empuje) }; // cómo cae (armas3d/coreografia.js)
       // cae hacia atrás (más con armas pesadas) y hacia el lado del golpe
       const v = (cabeza ? 1.5 : 1.0) + empuje * (Des.m ? 7 : 4); // con la destrucción, la escopeta y la magnum los mandan más lejos
       e.kx = ux * v - uz * 0.5 * e.golpeLado; e.kz = uz * v + ux * 0.5 * e.golpeLado;
@@ -561,7 +564,7 @@ function dibujarUno(ctx, e) {
     sv *= Math.max(0.12, Math.cos(k * k * 1.45)) + rebote;
     rot = e.lado * (k * k) * 0.55;
     if (e.tm < 0.12) dy = -Math.sin(e.tm / 0.12 * Math.PI) * 0.04 * e.s;
-    if (e.tm > 1.0) alpha *= Math.max(0, 1 - (e.tm - 1.0) / 0.7);
+    const va = capaZombi.cuadro ? 1.75 : 1.0; if (e.tm > va) alpha *= Math.max(0, 1 - (e.tm - va) / 0.65);
   } else if (e.golpe > 0) {
     // tambaleo al recibir un disparo
     const k = e.golpe / 0.22;
