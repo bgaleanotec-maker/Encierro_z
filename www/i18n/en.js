@@ -330,6 +330,7 @@ export default {
   'vs.objetivoEquipos': 'You\'re on team {equipo}. First to {n} wins.',
   'vs.reapareces': 'Respawning in {n} s',
   'vs.reapareciste': 'Back in. Sidestep to dodge.',
+  'vs.reaparecisteDuelo': 'Back in. Firing drops your shield.',
   'vs.teElimino': '{jugador} took you out',
   'vs.caiste': 'You fell',
   'vs.mas1': '+1 kill',

@@ -107,10 +107,10 @@ export const capa = {
     }
   },
   /** Guerra: las mismas cosas en el mismo sitio en todos los celulares, a partir del número de la partida. */
-  arena(partida, rotas, manda) {
+  arena(partida, rotas, manda, cerca) { // cerca: duelo a 12 m (versus.js, REGLAS_DUELO)
     Hu.vaciar(); Ob.vaciar(); enviar = manda || null; if (!partida) return;
     let s = (partida * 48271) % 2147483647; const r = () => (s = (s * 48271) % 2147483647) / 2147483647, giro = r() * Math.PI, T = ['muro', 'barril', 'caja', 'barril'];
-    for (let i = 0; i < 4; i++) { const a = giro + i * Math.PI / 4 + (r() - 0.5) * 0.3, d = 2.6 + r() * 3.4, x = Math.sin(a) * d, z = Math.cos(a) * d; Ob.poner(T[i], x, z, true); Ob.poner(T[i], -x, -z, true); } // cada cosa y su reflejo: ningún lado sale con ventaja
+    for (let i = 0; i < 4; i++) { const a = giro + i * Math.PI / 4 + (r() - 0.5) * 0.3, d = cerca ? 1.8 + r() * 1.3 : 2.6 + r() * 3.4, x = Math.sin(a) * d, z = Math.cos(a) * d; Ob.poner(T[i], x, z, true); Ob.poner(T[i], -x, -z, true); } // cada cosa y su reflejo: ningún lado sale con ventaja
     if (rotas) Ob.ponerRotas(rotas);
   },
   ponerMarco: Sitio.ponerMarco,
