@@ -33,12 +33,12 @@ import { selloPuesto, selloValido } from '../cuenta.js';
 
 export const ARENA = 13;             // radio de la arena (m)
 export const RADIO_SALIDA = 10;      // los jugadores salen en un círculo de este radio
-// Tres reglas del duelo A distancia (solo de 2 jugadores), por decidir. Cada una se enciende sola con true, aquí. Las manda
-// el anfitrión al empezar, para que los dos celulares jueguen con las mismas.
+// Reglas del duelo A distancia (solo de 2 jugadores), decididas el 29 de diciembre. Cada una se enciende o se apaga sola,
+// aquí. Las manda el anfitrión al empezar, para que los dos celulares jueguen con las mismas.
 export const REGLAS_DUELO = {
-  cerca: false,  // salen a 12 m uno del otro, no a 20; los barriles y muros se acercan igual
+  cerca: true,   // salen a 12 m uno del otro, no a 20; los barriles y muros se acercan igual
   armas: false,  // quien entra por enlace también lleva rifle y magnum
-  escudo: false, // la protección al reaparecer se pierde con el primer disparo
+  escudo: true,  // la protección al reaparecer se pierde con el primer disparo
 };
 const RADIO_CERCA = 6;
 export const LIMITE = { todos: 15, equipos: 25 };
@@ -561,7 +561,7 @@ function tiroVacio() {
 
 function finDisparo() {
   v.tiros++; Duelo.hechos.tiros++; tiroVacio();
-  const suelta = v.rd.escudo && protegido(); if (suelta) v.yo.invulT = 0;
+  const suelta = v.rd.escudo && protegido(); if (suelta) v.yo.invulT = Cb.C.invulT = 0;
   for (const [id, a] of v.acc) {
     const f = coop.jugadores.get(id);
     if (f) Duelo.acerte(id, a, f.d || 0);
@@ -971,13 +971,14 @@ function volverAJugar() {
   v.ultimoAtacante = ''; v.ultimoArma = ''; v.ultimoT = 0; // lo de la vida anterior ya se contó
   G.caido = false; G.hp = yo.zombi ? Inf.VIDA : G.max; G.dolor = 0; v.esquiveCd = 0;
   Cb.alReaparecer(); Gr.reponerReaparicion(); Cub.reponer();
+  if (v.rd.escudo) Cb.C.invulT = INVULNERABLE; // en el duelo, el brillo en mi pantalla dura lo que protege
   H.hudReaparicion(null);
   for (const w of G.inv) w.cargador = w.def.cargador;
   reponerMunicion(G.inv);
   for (const e of Z.enemigos) if (!e.muerto && e.d < 6) e.d += 10;
   Duelo.volvi();
   if (yo.zombi) { if (!v.avisoZ) { v.avisoZ = true; H.hudBanner(t('inf.eresZombi'), t('inf.eresZombiSub'), 3600); } }
-  else if (!(T && !Cb.C.ilimitadas && Cb.C.vidas === 1 && Cb.C.vidasMax > 1)) H.hudAviso(t(!Cb.C.ilimitadas && Cb.C.vidas === 1 && Cb.C.vidasMax > 1 ? 'vs.ultimaVida' : 'vs.reapareciste'), 1800);
+  else if (!(T && !Cb.C.ilimitadas && Cb.C.vidas === 1 && Cb.C.vidasMax > 1)) H.hudAviso(t(!Cb.C.ilimitadas && Cb.C.vidas === 1 && Cb.C.vidasMax > 1 ? 'vs.ultimaVida' : v.rd.escudo ? 'vs.reaparecisteDuelo' : 'vs.reapareciste'), 1800);
   enviarPose(); // ya: si disparo antes del próximo latido, los demás tienen que saber que estoy en pie
   actualizarHud();
 }

@@ -1,5 +1,5 @@
-// Las tres reglas del duelo A distancia (modos/versus.js, REGLAS_DUELO): apagadas todo queda como estaba; cada una se
-// enciende sola sin tocar las otras; las manda el anfitrión; con 3 jugadores no aplican.
+// Las reglas del duelo A distancia (modos/versus.js, REGLAS_DUELO): van encendidas la distancia y el escudo; apagadas todo
+// queda como antes; cada una va sola sin tocar las otras; las manda el anfitrión; con 3 jugadores no aplican.
 // Uso: node tests/guerra/reglas-duelo.mjs
 import { ok, espera, hasta, todos, sala, empezar, aLaSala, sinErrores, fin } from './sala-worker.mjs';
 
@@ -21,6 +21,7 @@ async function escudo(P) {
 }
 
 const P = await sala(2), [A, B] = P; // A tiene la app; B entró por el enlace
+ok(JSON.stringify(await A.js('return V.REGLAS_DUELO;')) === '{"cerca":true,"armas":false,"escudo":true}', 'van encendidas la distancia y el escudo, y las armas del invitado quedan igual');
 for (const [nombre, r] of [['las tres apagadas', {}], ['solo de cerca', { cerca: true }], ['solo las armas', { armas: true }], ['solo el escudo', { escudo: true }], ['las tres', { cerca: true, armas: true, escudo: true }]]) {
   await poner(P, r); await empezar(P, { modo: 'todos', vidas: 3, tiempo: 300 });
   const [a, b] = await todos(P, ver), lejos = r.cerca ? 12 : 20;
@@ -36,6 +37,11 @@ for (const [nombre, r] of [['las tres apagadas', {}], ['solo de cerca', { cerca:
   await hasta(B, 'v.yo.vivo', 5500);
   const R = await B.js('return { r: Math.hypot(v.yo.x, v.yo.z), i: v.yo.invulT };');
   ok(r.cerca ? R.r > 5.5 && R.r < 6.5 : R.r > 8.5 && R.r < 11.5, `${nombre}: reaparece a ${R.r.toFixed(1)} m del centro`);
+  // recién vuelto de verdad (no puesto a mano): si dispara, también se le va el brillo del escudo en su pantalla
+  const dicho = await B.js("return el('aviso').textContent;");
+  const br = await B.js(`const an = Cb.invulnerable() || G.modo.invulnerable(); aim.dragPitch = 1; await espera(30); G.fuegoCd = 0; G.recargaT = -1; G.cambioK = 1; G.gatillo = true; await espera(60); G.gatillo = false; await espera(40); return [an, Cb.invulnerable() || G.modo.invulnerable()];`);
+  ok(br[0] === true && br[1] === !r.escudo, `${nombre}: al volver tiene escudo y, si dispara, en su pantalla ${br[1] ? 'sigue' : 'se va'}`);
+  ok(/escudo/.test(dicho) === !!r.escudo, `${nombre}: el letrero al volver dice «${dicho}»`);
   await aLaSala(P);
 }
 // el invitado no puede encenderlas por su cuenta
