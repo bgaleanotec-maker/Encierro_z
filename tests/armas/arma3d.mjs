@@ -40,7 +40,7 @@ ok(leerGlb('zombi/zombi.glb').j.materials.filter((m) => /^(pintura|cabeza[B-D])-
   ok(j.meshes[por('derecha').mesh].primitives[0].targets.length === 1 && j.images.length === 3 && j.images.every((i) => i.mimeType === 'image/avif'), 'garras: dedos que se cierran y tres texturas AVIF');
   ok(fs.statSync(R + 'www/modelos/garras/garra.webp').size < 30000 && fs.existsSync(R + 'www/modelos/garras/LICENCIA.md'), 'garras: foto de respaldo y licencia');
 }
-{ // guante, piel y manga: una sola imagen para las cuatro armas y el puño
+{ // guante y manga: una sola imagen para las cuatro armas y el puño
   const { b, j } = leerGlb('mano/mano.glb'), m = j.materials[0];
   ok(b.length < 150000 && j.images.length === 3 && j.images.every((i) => i.mimeType === 'image/avif'), 'manos: pesa ' + b.length);
   ok(m.normalTexture && m.occlusionTexture && m.pbrMetallicRoughness.baseColorTexture && m.pbrMetallicRoughness.metallicRoughnessTexture && fs.existsSync(R + 'www/modelos/mano/LICENCIA.md'), 'manos: color, relieve, sombra y licencia');

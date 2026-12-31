@@ -9,7 +9,7 @@ python ver.py rifle vista.png                               # vista rápida para
 python mallas.py rifle TRABAJO [pieza ...]                  # malla fina -> malla liviana
 python hornear.py rifle TRABAJO 1024 1024 [arma|mano]       # desgaste, normales, sombra y materiales
 python manos_base.py BASE && python brazo_base.py BASE       # una sola vez para todas las armas (necesita bpy y MPFB2; unos 3 minutos)
-python guante.py BASE && node empacar-mano.mjs BASE ../../www/modelos/mano/mano.glb   # la textura de guante, piel y manga
+python guante.py BASE && node empacar-mano.mjs BASE ../../www/modelos/mano/mano.glb   # la textura de guante y manga
 python manos.py rifle TRABAJO BASE                           # dedos cerrados sobre el arma, brazo y sombra de contacto
 python texturas.py rifle TRABAJO 512                         # AVIF (calidades en avif.py)
 node empacar.mjs TRABAJO ../../www/modelos/rifle/rifle.glb
@@ -37,8 +37,9 @@ Los zombis y el soldado de Guerra se hacen en `tools/figuras` (ver su LEEME) y s
 
 - Cada arma dice en `MANOS` dónde va la palma, hacia dónde salen los dedos, qué tan cerrados van y por dónde cae el codo. `manos.py` cierra cada dedo hasta tocar el arma sin atravesarla.
 - `mueve='manoi'` es la mano de apoyo: se suelta para recargar. El recorrido está en `datos3d.suelta` (`gun.js`) y `visor.js`.
-- El brazo tiene tres piezas: el puño del guante y el antebrazo (`piel()` y `puno()` en `manos.py`: la muñeca gira con la mano y el codo no) y la manga remangada, tela simulada sobre ese brazo en `brazo_base.py`.
-- Guante, piel y manga comparten una sola textura para las cuatro armas y el puño. Vive en `www/modelos/mano/mano.glb`, se descarga una vez y `visor.js` se la pone a todas: cambiar colores o relieve es repetir `guante.py` y `empacar-mano.mjs`, sin tocar las armas.
+- La manga es una sola pieza que va de la muñeca hasta más arriba del codo, sin piel a la vista: un puño firme y, detrás, tela de sobra. `brazo_base.py` simula cómo cae y se arruga esa tela sobre el antebrazo (unos 70 segundos). `TELA=sobra,rigidez,cuadros` cambia cuánta tela sobra y qué tan gruesa se ve; más rigidez da pliegues más grandes, que son los que se leen en un celular.
+- `manga()` en `manos.py` pone la manga en cada mano: la muñeca gira con la mano y el codo no. `AM` son los anillos que quedan en el modelo del juego; lo fino va en la textura.
+- Guante y manga comparten una sola textura para las cuatro armas y el puño. Vive en `www/modelos/mano/mano.glb`, se descarga una vez y `visor.js` se la pone a todas: cambiar colores o relieve es repetir `guante.py` y `empacar-mano.mjs`, sin tocar las armas (salvo el relieve grueso del guante, que también va en la silueta: ahí hay que repetir `manos.py`).
 - Al cambiar las manos, rehacer las fotos para celulares sin 3D: `fotos.mjs` (con `SOLO=armas` deja los zombis como están) más `tools/figuras/fotos.py`, y `foto-vista.mjs puno`.
 
 ## Manos del zombi (Infección)
