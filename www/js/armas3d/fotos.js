@@ -35,6 +35,15 @@ export async function completar() {
 }
 /** Pone las fotos donde falte el arma 3D. Se llama cada segundo de juego y cada vez que el 3D se apaga. */
 export function poner() { if (!armas) return; if (!capa3d.dibujar) Object.assign(capa3d, arma); if (!puestas()) seguidas = 0; else if (++seguidas === 15) completar(); }
+let junta = null;
+/** Con el 3D encendido: el arma que todavía no ha llegado en 3D sale en foto, y no en el dibujo plano. Se llama después de prenderlo. */
+export function juntar() {
+  if (!armas || !capa3d.dibujar || capa3d.dibujar === junta || puestas()) return;
+  const v = { ...capa3d }; let es = null, n = 0;
+  const cual = (d) => { const c = v.lista(d) ? v : arma; if (c !== es) { es = c; n++; } return c; };
+  junta = (c, d, e) => cual(d).dibujar(c, d, e);
+  Object.assign(capa3d, { dibujar: junta, medir: (d, c) => cual(d).medir(d, c), lista: (d) => cual(d) === v || arma.lista(d), mano: (d) => cual(d).mano(d), luz: () => v.luz() + version * 1e4 + n * 1e7 }); // la luz cambia si cambia quién la pinta: así no se copia la foto vieja
+}
 /** Cuántas hojas de armas hay abiertas en memoria. */
 export function abiertas() { return Object.keys(hojas).length; }
 /** ¿El arma que se ve es una foto? */

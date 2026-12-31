@@ -9,7 +9,6 @@ from scipy.spatial import cKDTree
 A = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, A)
 nm = lambda v: np.asarray(v, float) / np.linalg.norm(v)
 GUV = (.655, .465)                                             # escala del guante en la textura y dónde empieza; debajo va la manga
-BUV = (.678, .480, .312, .510)                                 # la piel del antebrazo: esquina, ancho (la vuelta) y alto (el largo)
 
 
 def rot(e, a):
@@ -25,8 +24,8 @@ class Mano:
         b = np.load(base + '/mano.npz'); e = np.array([1, 1, lado]); self.lado = lado
         self.v, self.n, self.h, self.p, self.w, self.vi, self.uv, self.t = b['v'] * e, b['n'] * e, b['h'] * e, b['puntas'] * e, b['w'].copy(), b['vi'], b['uv'], b['t']
         if lado < 0: self.t = self.t[:, ::-1]
-        self.t = self.t[(self.v[self.vi][self.t][..., 0] > -.022).any(1)]                                              # lo que tapa el puño no se dibuja
-        self.v = self.v + self.n * .0009; q, S = piel(base, np.pi / 2); i = np.where(self.v[:, 0] < -.006)[0]; y, z_ = self.v[i, 1], self.v[i, 2] * lado; s_ = -self.v[i, 0]     # el guante entra en su puño, que es otra pieza (manga)
+        self.t = self.t[(self.v[self.vi][self.t][..., 0] > -.022).any(1)]                                              # lo que tapa la manga no se dibuja
+        self.v = self.v + self.n * .0009; q, S = piel(base, np.pi / 2); i = np.where(self.v[:, 0] < -.006)[0]; y, z_ = self.v[i, 1], self.v[i, 2] * lado; s_ = -self.v[i, 0]     # el guante entra en la manga
         an = np.arctan2(z_ - CEN[1], y - CEN[0]) / 2 / np.pi % 1; r = np.linalg.norm(q[:, :, 1:] - np.array(CEN), axis=2); r = np.concatenate([r, r[:, :1]], 1); r = map_coordinates(r, [np.interp(s_, S, np.arange(len(S))), an * q.shape[1]], order=1) - .0012
         k = np.clip((s_ - .002) / .010, 0, 1); k = k * k * (3 - 2 * k); self.v[i, 1] += (CEN[0] + r * np.cos(an * 2 * np.pi) - y) * k; self.v[i, 2] += (CEN[1] + r * np.sin(an * 2 * np.pi) - z_) * k * lado
         self.w = np.concatenate([self.w, np.zeros((len(self.v), 1))], 1)
@@ -109,45 +108,53 @@ def cerrar(m, D, meta, x0, libre=(), pasos=60, pulgar=None, techo=None):
     print(f'   costo {s.cost:.2f}  se mete {-d[m.v[:, 0] > 0].min() * 1e3:.1f} mm  yemas a', ' '.join(f'{np.sort(d[y])[:4].mean() * 1e3:.1f}' for y in m.yema), ' palma', round(np.sort(d[m.palma])[:20].mean() * 1e3, 1)); return s.x
 
 
-# ---------------------------------------------------------------- antebrazo y manga remangada
+# ---------------------------------------------------------------- manga larga
 CEN = (.0005, -.0025)                                           # centro de la muñeca dentro del guante
-def piel(base, fi, s=1):
+def piel(base, fi, s=1, tela=None):
     """El antebrazo sin guante, en anillos que empiezan por el lado de la palma. fi: hacia dónde queda el ancho de la mano (z), visto a lo
-    largo del brazo; s: 1 si y va 90 grados antes que z, -1 si va después. La muñeca gira con la mano y el codo no."""
-    suave = lambda a, b_: (lambda t: t * t * (3 - 2 * t))(np.clip((S - a) / (b_ - a), 0, 1)); b = np.load(base + '/brazo.npz'); q, S = b['q'].astype(float)[..., 1:], b['S']; c = q.mean(1, keepdims=True); p = q - c; NA = q.shape[1]
+    largo del brazo; s: 1 si y va 90 grados antes que z, -1 si va después. La muñeca gira con la mano y el codo no.
+    tela: anillos de la manga; los devuelve con el mismo giro, para que la tela acompañe a la muñeca."""
+    ramp = lambda S, a, b_: (lambda t: t * t * (3 - 2 * t))(np.clip((S - a) / (b_ - a), 0, 1)); b = np.load(base + '/brazo.npz'); q, S = b['q'].astype(float)[..., 1:], b['S']; suave = lambda a, b_: ramp(S, a, b_); c = q.mean(1, keepdims=True); p = q - c; NA = q.shape[1]
     _, _, v = np.linalg.svd(p[S < .03].reshape(-1, 2), full_matrices=False); al = np.arctan2(v[0, 1], v[0, 0]); gi = (fi - al + np.pi / 2) % np.pi - np.pi / 2; e1, e2 = np.array([np.cos(al), np.sin(al)]), np.array([-np.sin(al), np.cos(al)])
-    k = suave(0, .15); p = (p @ e1 * (.96 + .13 * k)[:, None])[..., None] * e1 + (p @ e2 * (.95 + .13 * k)[:, None])[..., None] * e2; h = 1 - suave(.04, .15); g = gi * (1 - suave(.02, .165)); ini = fi - s * np.pi / 2
-    ce = np.array([np.cos(ini), np.sin(ini)]) * CEN[0] + np.array([np.cos(fi), np.sin(fi)]) * CEN[1]; Q = np.zeros((len(S), NA, 3)); Q[..., 0] = S[:, None]
+    ini = fi - s * np.pi / 2; ce = np.array([np.cos(ini), np.sin(ini)]) * CEN[0] + np.array([np.cos(fi), np.sin(fi)]) * CEN[1]
+    if tela is not None:
+        x = tela[..., 0]; g = gi * (1 - ramp(x, .05, .21)); h = 1 - ramp(x, .04, .15); k = .955 + .045 * ramp(x, .05, .12); o = np.stack([np.interp(x, S, c[:, 0, i]) for i in (0, 1)], -1); d = (tela[..., 1:] - o) * k[..., None]
+        return np.concatenate([x[..., None], o * (1 - h)[..., None] + ce * h[..., None] + np.stack([d[..., 0] * np.cos(g) - d[..., 1] * np.sin(g), d[..., 0] * np.sin(g) + d[..., 1] * np.cos(g)], -1)], -1)
+    k = suave(0, .15); p = (p @ e1 * (.96 + .13 * k)[:, None])[..., None] * e1 + (p @ e2 * (.95 + .13 * k)[:, None])[..., None] * e2; h = 1 - suave(.04, .15); g = gi * (1 - suave(.05, .21)); Q = np.zeros((len(S), NA, 3)); Q[..., 0] = S[:, None]
     for i in range(len(S)):
         t = (np.arctan2(p[i, :, 1], p[i, :, 0]) + g[i]) % (2 * np.pi); o = np.argsort(t); x = ini - gi + g[i] + np.arange(NA) / NA * 2 * np.pi * s; r = np.interp(x % (2 * np.pi), t[o], np.linalg.norm(p[i][o], axis=1), period=2 * np.pi)
         Q[i, :, 1:] = c[i, 0] * (1 - h[i]) + ce * h[i] + r[:, None] * np.stack([np.cos(x), np.sin(x)], -1)
     return Q, S
-AP = np.array([.0425, .058, .078, .100, .122, .144, .166, .190]); LP = .20    # anillos de la piel y largo que cubre su textura
-AG = np.array([[-.0108, .0002], [-.0095, .0042], [.021, .0038], [.0412, .0030], [.0430, -.0002]])    # puño del guante: dónde y cuánto sobresale de la piel
-AM = np.array([0, .0035, .009, .017, .025, .033, .042, .0475, .0545, .064, .075, .086, .096, .106, .116, .127, .140, .156, .176, .200, .228, .262, .300])    # anillos de la manga, desde el borde del doblez
-NP, NR = 16, 20
+AM = np.array([0, .0015, .021, .0405, .0425, .047, .053, .060, .067, .075, .083, .092, .101, .110, .120, .131, .142, .154, .167, .181, .196, .212, .230, .250, .272, .296, .325, .362, .405, .460])    # anillos de la manga, desde el borde del puño
+NR = 21
 def manga_base(base):
     """La tela simulada, para repartir en pocos anillos; el detalle fino queda para la textura."""
-    b = np.load(base + '/manga.npz'); q, S = b['q'].astype(float), b['S']; q = np.concatenate([q[:, -8:], q, q[:, :8]], 1); q = gaussian_filter1d(gaussian_filter1d(q, 1.2, axis=0, mode='nearest'), 1.5, axis=1)[:, 8:-8]
+    b = np.load(base + '/manga.npz'); q, S = b['q'].astype(float), b['S']; q = np.concatenate([q[:, -8:], q, q[:, :8]], 1); q = gaussian_filter1d(gaussian_filter1d(q, 1.0, axis=0, mode='nearest'), 1.2, axis=1)[:, 8:-8]
     return q, S
 def rejilla(q, S, s, nr): # q en los anillos s y nr columnas, con la costura cerrada
     NA = q.shape[1]; I = np.meshgrid(np.interp(s, S, np.arange(len(S))), np.linspace(0, NA, nr + 1), indexing='ij'); Q = np.stack([map_coordinates(np.concatenate([q, q[:, :1]], 1)[..., k], I, order=1) for k in range(3)], -1)
     d1, d2 = np.gradient(Q, axis=0), np.gradient(np.concatenate([Q[:, -2:-1], Q, Q[:, 1:2]], 1), axis=1)[:, 1:-1]; N = np.cross(d2, d1); N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-12
     if ((Q - Q[:, :-1].mean(1, keepdims=True)) * N).sum() < 0: N = -N
     return Q, N
-def puno(q, S):
-    Q, N = rejilla(q, S, np.maximum(AG[:, 0], S[0]), NP); Q[..., 0] = AG[:, :1]; c = Q[:, :-1].mean(1, keepdims=True); d = Q - c; Q = c + d * (1 + AG[:, 1][:, None] / np.linalg.norm(d, axis=-1))[..., None]; return Q, d / np.linalg.norm(d, axis=-1, keepdims=True)
-def manga(base, W, dir, codo, lado, fin, ancho, corre=-.004):
-    """Antebrazo y manga. W: muñeca. dir: hacia dónde va el antebrazo. codo: hacia dónde dobla el brazo. ancho: el eje del ancho de la mano."""
+def manga(base, W, dir, codo, lado, fin, ancho, guante, corre=-.011):
+    """Manga. W: muñeca. dir: hacia dónde va el antebrazo. codo: hacia dónde dobla el brazo. ancho: el eje del ancho de la mano.
+    guante: sus puntos y normales ya puestos; el puño se abre donde haga falta para quedar siempre por fuera."""
     x = nm(dir); y = nm(np.asarray(codo) - x * (x @ codo)); M = np.stack([x, y, np.cross(x, y)], 1); an = M.T @ ancho * (1, 1, lado); L = []
-    q, S = piel(base, np.arctan2(an[2], an[1]), -1); Q, N = rejilla(q, S, AP, NP); L.append((Q, N, np.stack(np.broadcast_arrays(BUV[0] + BUV[2] * np.arange(NP + 1)[None] / NP, BUV[1] + BUV[3] * (AP / LP)[:, None]), -1)))
-    Q, N = puno(q, S); N[0] = N[0] * .5 + (-.8, 0, 0); N[-1] = N[-1] * .5 + (.8, 0, 0); L.append((Q, N, np.stack(np.broadcast_arrays(BUV[0] + BUV[2] * np.arange(NP + 1)[None] / NP, BUV[1] + BUV[3] * (np.clip((AG[:, 0] + .0095) * .82, 0, 1) / LP)[:, None]), -1)))
-    q, S = manga_base(base); s = AM[AM < max(fin - S[0], .06) + .02]; Q, N = rejilla(q, S, S[0] + s, NR); uv = np.stack(np.broadcast_arrays((s / (S[-1] - S[0]))[:, None], np.arange(NR + 1)[None] / NR * (GUV[1] - .006) + .003), -1); c = Q[:1, :-1].mean(1, keepdims=True)
-    lab = Q[:1] + (c - Q[:1]) * .24 + (.012, 0, 0); N[0] = N[0] * .6 + (-.8, 0, 0); L.append((np.concatenate([lab, Q]), np.concatenate([N[:1] * 0 + (-1, 0, 0) - N[1:2] * .5, N]), np.concatenate([uv[:1] + (.012, 0), uv])))   # el doblez entra hacia el brazo
+    q, S = manga_base(base); q = piel(base, np.arctan2(an[2], an[1]), -1, q); s = AM[AM < max(fin - S[0], .06) + .02]; Q, N = rejilla(q, S, S[0] + s, NR); uv = np.stack(np.broadcast_arrays((s / (S[-1] - S[0]))[:, None], np.arange(NR + 1)[None] / NR * (GUV[1] - .006) + .003), -1); c = Q[:1, :-1].mean(1, keepdims=True)
+    lab = Q[:1] + (c - Q[:1]) * .30 + (.014, 0, 0); N[0] = N[0] * .7 + (-.7, 0, 0); L.append((np.concatenate([lab, Q]), np.concatenate([N[:1] * 0 + (-1, 0, 0) - N[1:2] * .5, N]), np.concatenate([uv[:1] + (.010, 0), uv])))   # el borde entra hacia el guante
     V, N, U, t, o = [], [], [], [], 0
     for Q, n_, u in L:
         I = o + np.arange(Q.shape[0] * Q.shape[1]).reshape(Q.shape[:2]); f = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1).reshape(-1, 4); t.append(np.concatenate([f[:, :3], f[:, [0, 2, 3]]])); o += I.size; V.append(Q.reshape(-1, 3)); N.append(n_.reshape(-1, 3)); U.append(u.reshape(-1, 2))
     caras = t; V, N, U, t = map(np.concatenate, (V, N, U, t)); N = N / np.linalg.norm(N, axis=1, keepdims=True); m = np.array([1, 1, lado]); V, N = (V * m + (corre, 0, 0)) @ M.T + W, N * m @ M.T
+    P = V.reshape(-1, NR + 1, 3); V0 = P[1, 0].copy(); kd = cKDTree(guante[0]); cae = np.clip((.058 - np.concatenate([[0], s])) / .016, 0, 1)
+    def fuera(p): d, i = kd.query(p, k=3); h = np.median(((p[..., None, :] - guante[0][i]) * guante[1][i]).sum(-1), -1); return np.where(d[..., 0] < .02, h, .01)      # cuánto sobresale del guante
+    for _ in range(12):                                                                                                                                # si la muñeca va muy doblada, el puño empieza un poco más atrás
+        if fuera(P[1:4, :-1]).min() > -.0030: break
+        P += x * .0015
+    if True:
+        f = np.clip(.0018 - fuera(P[1:7, :-1]).min(0), 0, .006); f = np.maximum(f, gaussian_filter1d(np.max([np.roll(f, k) for k in (-1, 0, 1)], 0), 1., mode='wrap')); f = np.append(f, f[0])
+        c = P[:, :-1].mean(1, keepdims=True); r = P - c; P += r / np.linalg.norm(r, axis=-1, keepdims=True) * (f[None] * cae[:, None])[..., None] * (np.arange(len(P)) > 0)[:, None, None]
+    print('   puño corrido', round(float((P[1, 0] - V0) @ x) * 1e3, 1), 'mm; queda fuera del guante', (fuera(P[1:7, :-1]).min(1) * 1e3).round(1))
     fn = np.cross(V[t[:, 1]] - V[t[:, 0]], V[t[:, 2]] - V[t[:, 0]]); mal = (fn * (N[t[:, 0]] + N[t[:, 1]] + N[t[:, 2]])).sum(1) < 0
     pz = np.repeat(np.arange(len(L)), [len(f) for f in caras]); t = np.concatenate([f[:, ::-1] if mal[pz == i].mean() > .5 else f for i, f in enumerate(caras)])      # cada pieza, mirando hacia afuera
     return V, N, U, t
@@ -176,8 +183,10 @@ def main():
         x = np.array(poses[n]); V, N = m.malla(x, nor=True); R, W = m.poner(x); an = R[16] @ np.array([0, 0, 1.]); W = R[0] @ m.h[0] + W[0]
         # el relieve grueso del guante también está en la silueta; la luz la pone la textura
         hechas[n] = (V, N); r = base + '/relieve.npy'; V = V + N * np.load(r)[:, None] if os.path.exists(r) else V
-        uv = m.uv * GUV[0] + (0, GUV[1]); k = sombra(V, N, [D]); z = dict(v=V[m.vi], n=N[m.vi], uv=uv, t=m.t, c=k[m.vi]); np.savez(f'{T}/{n}.npz', **z)
-        V, N, uv, t = manga(base, W, m.brazo, c['codo'], c['lado'], c.get('fin', .47), an * c['lado']); np.savez(f'{T}/{n}_manga.npz', v=V, n=N, uv=uv, t=t, c=sombra(V, N, [D]))
+        uv = m.uv * GUV[0] + (0, GUV[1]); k = sombra(V, N, [D]); z = dict(v=V[m.vi], n=N[m.vi], uv=uv, t=m.t.copy(), c=k[m.vi])
+        f = z['v'][m.t]; do = (np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]) * z['n'][m.t].sum(1)).sum(1); do = (do * np.sign(np.median(do)) < 0) & (m.v[m.vi][m.t][..., 0].mean(1) < .03); z['t'][do] = z['t'][do][:, ::-1]     # la muñeca muy doblada voltea caras: sin esto quedan huecos
+        np.savez(f'{T}/{n}.npz', **z)
+        V, N, uv, t = manga(base, W, m.brazo, c['codo'], c['lado'], c.get('fin', .47), an * c['lado'], hechas[n]); np.savez(f'{T}/{n}_manga.npz', v=V, n=N, uv=uv, t=t, c=sombra(V, N, [D]))
     json.dump(poses, open(guarda, 'w'))
 
 

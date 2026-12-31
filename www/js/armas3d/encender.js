@@ -81,7 +81,7 @@ async function cargar() {
   if (mio !== turno) { if (estado.fase !== 'cargando') V.soltarTodo(); return; } // se canceló mientras llegaba
   if (!ok) { no('no-carga'); return; }
   V.ponerLuz(verCamara() ? muestraColor : muestraLugar);
-  V.prender(); salta = ASIENTO; ir(forzada() ? 'lista' : 'prueba');
+  V.prender(); Fotos.juntar(); salta = ASIENTO; ir(forzada() ? 'lista' : 'prueba');
 }
 // Android se llevó la memoria gráfica (segundo plano): se vuelve a cargar, un par de veces como mucho.
 function perdida() { turno++; estado.perdidas++; if (estado.perdidas > PERDIDAS) no('memoria'); else ir('espera'); }
@@ -120,7 +120,7 @@ function revisarArmas() {
   menu = 0;
   const encendida = f === 'prueba' || f === 'lista';
   if (encendida && (!capa3d.dibujar || Fotos.puestas())) { no('error'); return; } // gun.js la apagó porque falló al dibujar
-  if (encendida) V.ponerLuz(verCamara() ? muestraColor : muestraLugar);
+  if (encendida) { V.ponerLuz(verCamara() ? muestraColor : muestraLugar); Fotos.juntar(); }
   if (G.estado !== 'juego') return;
   if (f === 'lista' && !calidadDa() && gracia > 0 && settings.calidad !== 'ahorro') return;
   // Con la cámara la calidad baja sola en muchos celulares: eso solo no apaga nada. En la prueba cuenta si va lento de
@@ -138,7 +138,7 @@ function revisarArmas() {
       return;
     }
   }
-  if (f === 'pausa') { bien = calidadDa() || rend.media <= LENTO ? bien + 1 : 0; if (bien >= RECUPERA) { V.prender(); ir('lista'); } return; }
+  if (f === 'pausa') { bien = calidadDa() || rend.media <= LENTO ? bien + 1 : 0; if (bien >= RECUPERA) { V.prender(); Fotos.juntar(); ir('lista'); } return; }
   if (f === 'cargando') return;
   if (encendida) traerOtra();
   const id = enMano();

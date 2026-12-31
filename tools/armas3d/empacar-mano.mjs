@@ -1,4 +1,4 @@
-// La textura del guante, la piel y la manga, para todas las armas y el puño. node empacar-mano.mjs carpeta salida.glb
+// La textura del guante y la manga, para todas las armas y el puño. node empacar-mano.mjs carpeta salida.glb
 import { Document, NodeIO } from '@gltf-transform/core';
 import { EXTTextureAVIF } from '@gltf-transform/extensions';
 import fs from 'node:fs';

@@ -77,7 +77,7 @@ export function lista(id) { return listos.has(id); }
 const cuadro = () => new Promise((res) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => res()) : setTimeout(res, 0)));
 
 const traer = (url) => (op.leer ? op.leer(url).then((b) => lector.parseAsync(b, '')) : lector.loadAsync(url));
-// El guante, la piel y la manga son la misma imagen en todas las armas: se descarga una vez y en la memoria queda una sola copia.
+// El guante y la manga son la misma imagen en todas las armas: se descarga una vez y en la memoria queda una sola copia.
 let guante = null;
 function guantes() {
   if (!guante) { const p = guante = traer(GUANTE).then((g) => { let m = null; g.scene.traverse((o) => { if (o.isMesh) { m = o.material; o.geometry.dispose(); } }); return m; }); p.catch(() => { if (guante === p) guante = null; }); }
