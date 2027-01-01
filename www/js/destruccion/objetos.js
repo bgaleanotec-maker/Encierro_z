@@ -47,7 +47,8 @@ const FL = { n: [0, 0, 0], a: 0, l: [1, 1, 1] };
 function lienzo(o) { const s = Arte.sitio(o.tipo); o.lien = o.tipo === 'caja' ? Arte.rellena('caja') : Arte.tenida(o.tipo, 255, 255, 255); o.w = s[3]; o.h = s[4]; o.vista = null; for (const d of o.danos) marcar(o, d); return o.lien; }
 function lamina(o) {
   const im = o.lien || lienzo(o), q = Sitio.aqui(o.x, o.z), si = Lugar.figura(q.x, q.z, FL), k = si ? (o.tipo === 'muro' ? 0.60 : 0.72) : 0.25 + 0.75 * Sitio.luzCasa(), ti = si ? Lugar.tinte() : null, me = (FL.l[0] + FL.l[1] + FL.l[2]) / 3, t = si ? FL.l.map((v, i) => (v * 0.15 + me * 0.85) * (ti ? ti[i] : 0.7)) : Sitio.tono(), a = si ? FL.a : 0, b = k * (t[0] + t[1] + t[2]) / 3;
-  if (o.vista && o.vver === o.ver && Math.abs(b - o.luz) < 0.07 * o.luz + 0.01) return o.vista;
+  const ya = performance.now(); if (o.vista && o.vver === o.ver && (Math.abs(b - o.luz) < 0.07 * o.luz + 0.01 || ya - o.vt < 110)) return o.vista; // mientras cambia la luz de una explosión, unas nueve veces por segundo bastan
+  o.vt = ya;
   const v = o.vista || (o.vista = document.createElement('canvas')); if (v.width !== o.w || v.height !== o.h) { v.width = o.w; v.height = o.h; } o.luz = b; o.vver = o.ver; const x = v.getContext('2d'), c = (i) => Math.min(255, 255 * k * t[i]) | 0;
   x.globalCompositeOperation = 'copy'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#000'; x.fillRect(0, 0, o.w, o.h); x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgb(${c(0)},${c(1)},${c(2)})`; x.fillRect(0, 0, o.w, o.h);
   if (a > 0.01) { x.globalCompositeOperation = 'source-over'; x.fillStyle = `rgba(${FL.n[0] * 255 | 0},${FL.n[1] * 255 | 0},${FL.n[2] * 255 | 0},${a})`; x.fillRect(0, 0, o.w, o.h); }
@@ -176,9 +177,13 @@ export function deshacer(o, centro) {
   o.roto = true; o.foto = null; if (!Arte.listo()) return; const y = -OJO + o.T.alto * 0.5, de = o.tipo === 'barril' ? null : centro || o.de;
   o.ver++; const t3 = Tr.romper(o, de), k = t3 ? 0.6 : 1; // con pedazos de verdad hacen falta menos astillas sueltas
   if (o.tipo === 'barril') { Hu.pedazos(o.x, y, o.z, 0, 1, 0, 4.4, 7 * k, 'lata', 0.15 * (t3 ? 0.6 : 1), false, 1.8); return; }
-  const madera = o.tipo === 'caja', c = Hu.TONO[o.T.mat], n = [2, 4, 6][calidad()];
-  Hu.pedazos(o.x, y, o.z, 0, 0.8, 0, 3.2, (madera ? 15 : 16) * k, o.T.mat, (madera ? 0.17 : 0.13) * (t3 ? 0.7 : 1), false, 2);
-  for (let i = 0; i < n; i++) Hu.nube(o.x + az(-0.4, 0.4) * o.T.ancho, y + az(-0.3, 0.3), o.z + az(-0.2, 0.2), az(-0.9, 0.9), az(0, 0.5), az(-0.9, 0.9), 0.22, madera ? 0.4 : 0.62, az(1.8, 3.2), c, false, 0.4, 0.05);
+  const madera = o.tipo === 'caja', c = madera ? [158, 138, 112] : Hu.TONO.concreto, q = calidad(), n = [3, 4, 6][q], B = BASE[o.tipo], co = Math.cos(o.giro3), si = Math.sin(o.giro3);
+  Hu.pedazos(o.x, y, o.z, 0, 0.8, 0, 3.2, (madera ? 15 : 12) * k, o.T.mat, (madera ? 0.17 : 0.13) * (t3 ? 0.6 : 1), false, 2); if (!madera && q) Hu.pedazos(o.x, y, o.z, 0, 0.8, 0, 2.2, 9, 'concreto', 0.035, false, 2); // gravilla
+  // El polvo sale de donde se abre, a lo largo de toda la cosa: primero un chorro corto y tupido, y detrás la nube que se queda baja y se va abriendo
+  for (let i = 0; i < n; i++) {
+    const u = ((i + 0.5) / n * 2 - 1) * B[0], w = az(-1, 1) * B[1], x = u * co + w * si, z = -(w * co - u * si), l = Math.hypot(x, z) || 1, pronto = i % 2 === 0, v = pronto ? az(1.4, 2.6) : az(0.3, 0.8);
+    Hu.nube(o.x + x, -OJO + B[3] * az(0.25, 0.85), o.z + z, x / l * v + az(-0.4, 0.4), pronto ? az(0.4, 1.3) : 0, z / l * v + az(-0.4, 0.4), pronto ? 0.12 : 0.22, (madera ? 0.52 : 0.85) * (pronto ? 1 : 0.8), pronto ? az(0.7, 1.2) : az(1.8, 3.0), c, false, pronto ? 1.1 : 0.55, pronto ? 0 : 0.03);
+  }
 }
 const boca = { x: 0, y: 0, d: 0, s: 0 };
 /** Barriles prendidos: chorro de fuego y humo, y al acabarse la mecha, romper(). */

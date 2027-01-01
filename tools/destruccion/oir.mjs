@@ -10,6 +10,6 @@ const arma = (id) => WEAPONS.find((w) => w.id === id), G = []; let t = 0.2; cons
 for (const a of ['pistola', 'rifle', 'escopeta', 'magnum']) en(2.4, () => S.sfxDisparo(arma(a)));
 for (let i = 0; i < 14; i++) en(i === 13 ? 3 : arma('rifle').cadencia, () => S.sfxDisparo(arma('rifle')));
 for (const m of ['cargadorFuera', 'cargadorDentro', 'cerrojo']) en(0.7, () => S.sfxMecanica(m)); if (So) for (const m of ['yeso', 'concreto', 'lata', 'madera', 'astillas', 'derrumbe']) en(m === 'derrumbe' ? 1.8 : 0.8, () => So.tocar(m, 0, 3)); if (S.sfxCasco) en(0.8, () => S.sfxCasco(0, 5));
-en(3.6, () => { if (!(So && So.tocar('explosion', 0, 1.5, 1, 0.5))) S.sfxExplosion(0, 4); });
+en(3.6, () => { if (!(So && (So.estallar ? So.estallar(0, +process.env.DIST || 4, !!process.env.ADENTRO) : So.tocar('explosion', 0, 1.5, 1, 0.5)))) S.sfxExplosion(0, 4); });
 let i = 0; for (let k = 0; k < t * 60; k++) { while (i < G.length && G[i][0] <= k / 60) G[i++][1](); c.hasta(k / 60); }
 writeFileSync(process.argv[2], c.wav()); console.log('listo', t.toFixed(1), 's; momentos', G.map((g) => g[0].toFixed(2)).join(' ')); process.exit(0);

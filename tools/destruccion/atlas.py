@@ -1,4 +1,4 @@
-"""Junta todo en dos imágenes livianas y escribe dónde quedó cada pieza.
+"""Junta todo en tres imágenes livianas y escribe dónde quedó cada pieza.
   python modelos.py PIEZAS && python atlas.py PIEZAS ../../www/modelos/destruccion ../../www/js/destruccion/sitios.js
   python modelos.py PIEZAS cas && python atlas.py PIEZAS ../../www/modelos/destruccion ../../www/js/destruccion/sitios.js cas   cambia solo las vainas"""
 import sys, os, json
@@ -7,20 +7,19 @@ import numpy as np
 from PIL import Image
 import volumen as V, marcas as M, fuego as F
 PZ, SAL, JS = sys.argv[1:4]; os.makedirs(SAL, exist_ok=True)
-CUADROS = 16
 def hacer(a):
     n, i, lado = a
-    r = {'fuego': lambda: F.explosion((i + 0.35) / (CUADROS - 0.4)), 'nube': lambda: V.nube([31, 33, 34, 37][i]), 'lado': lambda: V.fogonazo_lado(i), 'frente': lambda: V.fogonazo_frente(i),
+    r = {'nube': lambda: V.nube([31, 33, 34, 37][i]), 'lado': lambda: V.fogonazo_lado(i), 'frente': lambda: V.fogonazo_frente(i),
          'yeso': lambda: M.agujero(i + 1, 'yeso'), 'concreto': lambda: M.agujero(i + 1, 'concreto'), 'madera': lambda: M.agujero(i + 1, 'madera'), 'lata': lambda: M.agujero(i + 1, 'lata'),
-         'boquete': lambda: M.boquete(i + 1), 'mordisco': lambda: M.mordisco(i + 1), 'quemado': F.quemado, 'humo': F.OTROS['humo%d' % (i & 1)]}[n]()
+         'boquete': lambda: M.boquete(i + 1), 'mordisco': lambda: M.mordisco(i + 1), 'quemado': F.quemado}[n]()
     im = Image.fromarray((np.clip(r, 0, 1) * 255 + 0.5).astype('uint8'), 'RGBA')
     if n == 'nube': # sin aire alrededor: se recorta y se deja cuadrada
         b = im.getbbox(); im = im.crop(b).resize(lado, Image.LANCZOS)
         a = np.asarray(im).astype(float); h, w = a.shape[:2]; y, x = np.mgrid[0:h, 0:w]; r = np.hypot((x - w / 2 + .5) / (w / 2), (y - h / 2 + .5) / (h / 2))
         k = np.clip((r - .38) / .60, 0, 1); a[..., 3] = 255 * (a[..., 3] / 255) ** 1.25 * (1 - k * k * (3 - 2 * k)); im = Image.fromarray(a.astype('uint8'), 'RGBA') # orilla que se pierde: muchas encimadas no dibujan aros
     return n + str(i), im.resize(lado, Image.LANCZOS)
-LISTA = [('fuego', i, (160, 160)) for i in range(CUADROS)] + [('nube', i, (112, 112)) for i in range(4)] + [('lado', i, (192, 96)) for i in range(4)] + [('frente', i, (128, 128)) for i in range(4)] \
-    + [(t, i, (96, 96)) for t in ('yeso', 'concreto') for i in range(3)] + [(t, i, (80, 80)) for t in ('madera', 'lata') for i in range(2)] + [('boquete', i, (224, 224)) for i in range(3)] + [('mordisco', i, (96, 96)) for i in range(3)] + [('quemado', 0, (160, 160)), ('humo', 0, (112, 112)), ('humo', 1, (96, 96))]
+LISTA = [('nube', i, (112, 112)) for i in range(4)] + [('lado', i, (192, 96)) for i in range(4)] + [('frente', i, (128, 128)) for i in range(4)] \
+    + [(t, i, (96, 96)) for t in ('yeso', 'concreto') for i in range(3)] + [(t, i, (80, 80)) for t in ('madera', 'lata') for i in range(2)] + [('boquete', i, (224, 224)) for i in range(3)] + [('mordisco', i, (96, 96)) for i in range(3)] + [('quemado', 0, (160, 160))]
 def acomodar(piezas, ancho):
     x = y = fila = 0; S = {}
     for n, im in sorted(piezas, key=lambda p: -p[1].height):
@@ -56,4 +55,4 @@ elif __name__ == '__main__':
     S = {}
     for nombre, L, w, q in (('efectos', E, 1024, 74), ('cosas', C + O, 776, 82)):
         H, s = acomodar(L, w); H = rebosar(H); f = os.path.join(SAL, nombre + '.webp'); H.save(f, quality=q, alpha_quality=80, method=6); S[nombre] = s; print(nombre, H.size, round(os.path.getsize(f) / 1024), 'KB')
-    escribir(S)
+    S['fuego'] = F.hoja(SAL); F.sitios(JS, S)

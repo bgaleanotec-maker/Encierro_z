@@ -52,7 +52,7 @@ let enXR = false;
 export function marcarXR(v) { enXR = !!v; if (enXR) apagar(); }
 
 // ------------------------------------------------------------------ límite de 3 por segundo
-let ultimo = -1e9, mayor = -1e9;
+let ultimo = -1e9, mayor = -1e9, mayor0 = -1e9; // mayor, mayor0: las dos últimas explosiones
 const previos = new Float64Array(MAX_POR_SEGUNDO).fill(-1e9); // los últimos tres, del más viejo al más nuevo
 const cuenta = (t) => { ultimo = t; previos.copyWithin(0, 1); previos[MAX_POR_SEGUNDO - 1] = t; };
 /** Pide permiso para un destello grande. true = se puede; cuenta para el límite. */
@@ -65,15 +65,16 @@ export function pedirDestello() {
 /**
  * La luz de una explosión: no espera la separación entre tiros y manda sobre ellos. Devuelve cuántos ms falta para prenderla: 0 casi
  * siempre; si acaban de salir tres fogonazos, hasta un tercio de segundo, y ese turno le queda apartado. -1 = no cabe (varias explosiones
- * seguidas): solo un resplandor leve. Así nunca son más de tres por segundo. Dos avisos de la misma explosión cuentan una vez.
+ * seguidas; de ellas solo caben dos por segundo): solo un resplandor leve. Así nunca son más de tres por segundo. Dos avisos de la misma explosión cuentan una vez.
  */
 export function destelloMayor() {
   const t = reloj();
   if (t - mayor < 60) return Math.max(0, mayor - t);
-  if (t - ultimo < 60) { mayor = t; return 0; } // el fogonazo que la causó: se funden en un solo destello
+  if (t - mayor0 < 1000) return -1;
+  if (t - ultimo < 60) { mayor0 = mayor; mayor = t; return 0; } // el fogonazo que la causó: se funden en un solo destello
   const espera = Math.max(0, previos[0] + 1000 - t);
   if (espera > SEPARACION) return -1;
-  mayor = t + espera; cuenta(mayor);
+  mayor0 = mayor; mayor = t + espera; cuenta(mayor);
   return espera;
 }
 

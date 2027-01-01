@@ -17,7 +17,7 @@ G.porGenerar = 0; G.oleadaActiva = false; Z.limpiar();
 // ---- armas: se atrapa la pose que manda el juego y se pinta más grande que la pantalla, hasta donde el retroceso la pueda correr
 // De pie, de lado, apuntando y en varios momentos de la recarga. [nombre, de pie, caja en focales (x0 y0 x1 y1), píxeles por focal]
 const { mirarArma } = await import(R + '/www/js/armas3d/fotos.js'), { capaTiro } = await import(R + '/www/js/gun.js'), Des = await import(R + '/www/js/destruccion/index.js'), Arte = await import(R + '/www/js/destruccion/arte.js'), { loadImage } = createRequire(import.meta.url)(NAPI);
-for (const h of ['efectos', 'cosas']) Arte.poner(h, await loadImage(`${R}/www/modelos/destruccion/${h}.webp`)); Des.enganchar(); if (!capaTiro.m.listo()) throw new Error('sin la recarga de cerca'); // acerca el arma al recargar
+for (const h of ['efectos', 'cosas', 'fuego']) Arte.poner(h, await loadImage(`${R}/www/modelos/destruccion/${h}.webp`)); Des.enganchar(); if (!capaTiro.m.listo()) throw new Error('sin la recarga de cerca'); // acerca el arma al recargar
 const REC = { pistola: [0.17, 0.33, 0.5, 0.75], escopeta: [0.13, 0.215, 0.395, 0.8], rifle: [0.17, 0.35, 0.52, 0.78], magnum: [0.17, 0.3, 0.5, 0.78] }, REC_L = { pistola: [0.33, 0.5, 0.75], escopeta: [0.13, 0.395, 0.8], rifle: [0.35, 0.52, 0.78], magnum: [0.25, 0.5, 0.78] };
 const TOMAS = [['pie', true, [-0.52, -0.1, 0.52, 1], 640], ['mira', true, [-0.62, -0.08, 0.62, 0.98], 560], ['lado', false, [-0.7, -0.1, 0.7, 0.42], 560]], CAJA_R = [-0.5, -0.35, 0.5, 0.98], DENS_R = 440, CAJA_L = [-0.66, -0.4, 0.66, 0.4], DENS_L = 400;
 const NOM = ['pistola', 'escopeta', 'rifle', 'magnum'];

@@ -83,6 +83,7 @@ const OPCIONES = [
   { k: 'flash', t: 'ajustes.flash' },
   { k: 'destellos', t: 'ajustes.destellos' },
   { k: 'audio3d', t: 'ajustes.audio3d' },
+  { k: 'ensordece', t: 'ajustes.ensordece' },
   { k: 'sacudir', t: 'ajustes.sacudir' },
   { k: 'cubrirse', t: 'ajustes.cubrirse' },
   { k: 'temblor', t: 'ajustes.temblor' },

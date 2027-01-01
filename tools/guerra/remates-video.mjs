@@ -4,7 +4,7 @@ export default async (E) => {
   const { V, Co, G, env } = E, co = Co.coop; co.myId = 'yo'; co.nombre = 'Brian'; co.codigo = 'ABCDE'; co.jugadores.clear(); co.host = true;
   const leo = E.ficha('b0', 'Leo', 0, 6); co.jugadores.set('b0', leo); co.enPartida = true; co.modoPartida = 'todos'; co.s = { send() {}, sendTo() {}, setLocked() {}, guardarPuesto() {} };
   await V.traerEscena(); const Arte = await E.imp('destruccion/arte.js'), Fi = await E.imp('armas3d/figuras.js'); if (Fi.prepararRemates) Fi.prepararRemates();
-  const { loadImage } = (await import('node:module')).createRequire(import.meta.url)('/opt/node-tools/node_modules/@napi-rs/canvas'); for (const h of ['efectos', 'cosas']) Arte.poner(h, await loadImage(E.R + '/www/modelos/destruccion/' + h + '.webp'));
+  const { loadImage } = (await import('node:module')).createRequire(import.meta.url)('/opt/node-tools/node_modules/@napi-rs/canvas'); for (const h of ['efectos', 'cosas', 'fuego']) Arte.poner(h, await loadImage(E.R + '/www/modelos/destruccion/' + h + '.webp'));
   G.oleada = 5; V.empezar({ modo: 'todos', en: '', vidas: 3, salidas: { yo: [0, -4], b0: [0, 4] }, colores: { yo: 2, b0: 3 }, tiempo: 300, pt: 7 }); G.cambioK = 1;
   let x = 0, vx = 0, k = 0; const cuadro = async (g = true) => { if (leo.vivo) { x += vx / 30; E.pon(leo, x, 3, vx, 0); leo.inv = 0; } await E.cuadro(g); };
   const dura = async (s, f, g = true) => { const n = Math.round(s * 30); for (let i = 0; i < n; i++) { f(i / 30); await cuadro(g); } };

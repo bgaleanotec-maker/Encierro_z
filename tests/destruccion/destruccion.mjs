@@ -17,12 +17,12 @@ await G.listaDestruccion;
 const D = await traer('destruccion/index.js'), { capa } = D;
 
 // ---------------------------------------------------------------- peso y arranque
-const kb = ['efectos', 'cosas'].reduce((s, h) => s + statSync(`${WWW}modelos/destruccion/${h}.webp`).size, 0) / 1024;
+const kb = ['efectos', 'cosas', 'fuego'].reduce((s, h) => s + statSync(`${WWW}modelos/destruccion/${h}.webp`).size, 0) / 1024;
 ok(kb < 240, `las imágenes pesan ${kb.toFixed(0)} KB`);
 ok(!readFileSync(WWW + 'index.html', 'utf8').includes('destruccion/'), 'no se pide al abrir la página: llega con la primera partida');
 ok(Fx.Des.m === capa && Gun.capaTiro.m === D.Tiro, 'queda enganchada al empezar a jugar');
 ok(capa.listo() === false && capa.fallo(W / 2, H * 0.8) === false && capa.tapa(W / 2, H / 2, { dano: 30 }) === false, 'mientras bajan las imágenes, el juego usa los efectos de siempre');
-for (const h of ['efectos', 'cosas']) D.Arte.poner(h, await loadImage(`${WWW}modelos/destruccion/${h}.webp`));
+for (const h of ['efectos', 'cosas', 'fuego']) D.Arte.poner(h, await loadImage(`${WWW}modelos/destruccion/${h}.webp`));
 ok(capa.listo(), 'con las imágenes, se activa');
 
 // ---------------------------------------------------------------- vainas del revólver
@@ -34,6 +34,19 @@ ok(capa.listo(), 'con las imágenes, se activa');
   ok(vistas.length === 6 && vistas.every((v) => v[2] === 1), 'las seis vainas del revólver se ven, una sola vez cada una y opacas');
   ok(cerca > F0 * 0.02, `y caen separadas: la pareja más junta queda a ${cerca.toFixed(0)} px`); ok(vistas.every((v) => v[1] > H * 0.4), 'todas hacia abajo');
   for (let i = 0; i < 90; i++) { vistas.length = 0; T.delante(ctx, 1 / 60, F0); } ok(vistas.length === 0, 'y se van de la pantalla'); T.reiniciar(); }
+
+// ---------------------------------------------------------------- humo del cañón
+{ const T = D.Tiro, F0 = 600; let pos = null, op = 1, v = [];
+  const ctx = { set globalAlpha(k) { op = k; }, save() {}, restore() {}, rotate() {}, scale() {}, translate(x, y) { pos = [x, y]; }, drawImage(...a) { v.push({ x: pos[0], y: pos[1], r: a[7] / 2, op }); } };
+  Rend.ponerModo('alta'); Wd.ponerCamara(0, 0, W, H, 70 * Math.PI / 180); T.reiniciar();
+  // lo que tapa en el centro: cada nube cuenta entera en su medio y nada en su orilla
+  const centro = () => 1 - v.reduce((q, n) => q * (1 - n.op * Math.max(0, 1 - Math.hypot(n.x - W / 2, n.y - H / 2) / n.r)), 1);
+  const tiro = () => T.disparo({ id: 'rifle', F: F0, x: W / 2, y: H / 2 + 20, dx: 0, dy: -1, flash: 1, a: 1, grande: false, sil: false });
+  let nace = 0, peor = 0;
+  for (let i = 0; i < 18; i++) { tiro(); for (let k = 0; k < 6; k++) { v = []; T.detras(ctx, 1 / 60, F0); nace = Math.max(nace, ...v.filter((n) => n.r < F0 * 0.2).map((n) => n.op)); } }
+  for (let k = 0; k < 40; k++) { v = []; T.detras(ctx, 1 / 60, F0); if (k > 8) peor = Math.max(peor, centro()); }
+  ok(nace > 0.15, `el humo se ve salir del cañón (${nace.toFixed(2)})`); ok(peor < 0.14, `tras una ráfaga de 18 tiros, a los 0,15 s tapa ${(peor * 100).toFixed(0)} % de lo que hay en la mira`);
+  ok(v.some((n) => Math.abs(n.x - W / 2) > W * 0.3), 'y queda a los lados'); T.reiniciar(); }
 
 // ---------------------------------------------------------------- huellas
 Rend.ponerModo('alta'); Wd.ponerCamara(0, -0.3, W, H, 70 * Math.PI / 180); Z.limpiar(); G.porGenerar = 0; capa.vaciar();
@@ -65,6 +78,10 @@ const vida = G.hp; ok(vida === G.max || vida > 0, 'el jugador sigue en pie');
   ok(med > 0.7 && med < 5, `y quedan regados alrededor: la mitad a menos de ${med.toFixed(1)} m del centro`);
   ok(paso1.length > 4 && paso1.filter((x) => x > 1.2).length > paso1.length * 0.6, 'la caja que rompe la onda sale despedida hacia el lado contrario del centro');
   ok(C.every((c) => c.dormido || Math.hypot(c.vx, c.vz) < 3), 'a los 2,5 s ya están quietos o casi'); capa.vaciar(); }
+
+// ---------------------------------------------------------------- la explosión: tope, destellos y onda
+{ capa.vaciar(); Z.limpiar(); const Fis = D.Hu._fis, cuantos = () => { const n = Fis.cuerpos.length; capa.explosion(0, -1.3, 5, 1); return Fis.cuerpos.length - n; }; const a = cuantos(), b = cuantos(), c = cuantos(); ok(a > 6 && b > 6 && c < a * 0.7, `dos explosiones completas a la vez; la tercera es más chica (${a}, ${b} y ${c} pedazos)`); capa.vaciar();
+  const e = Z.generar('walker', 0, 0, 5, 5); Object.assign(e, { a: 0, d: 9, entra: 0 }); Z.maquetar(); const hp = e.hp; Gr.estallar(0, -1.3, 3.5, false); const ya = !!e.re; for (let i = 0; i < 20 && !e.re; i++) Gr.actualizar(1 / 60); ok(!ya && !!e.re && e.hp === hp && !e.aturdido && !e.kvx && !e.kvz, 'el zombi que está lejos acusa la onda cuando le llega, sin perder vida ni frenarse'); Z.limpiar(); capa.vaciar(); }
 
 // ---------------------------------------------------------------- Guerra: igual en todos, y casi nada por la red
 const foto = () => D.Ob.lista.map((o) => `${o.tipo}:${o.x.toFixed(4)}:${o.z.toFixed(4)}`).join('|');

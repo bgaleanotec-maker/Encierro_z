@@ -17,6 +17,7 @@ import * as Arte from './arte.js';
 import * as Tiro from './tiro.js';
 import * as Sitio from './sitio.js';
 import { color3d } from './lugar3d.js';
+import { lugarActual } from '../mundo3d/vista.js';
 import * as Hu from './huellas.js';
 import * as Ob from './objetos.js';
 import * as So from './sonidos.js';
@@ -26,7 +27,7 @@ const panDe = (x, z) => Math.sin(wrap(Math.atan2(x, z) - cam.yaw)), az = (a, b) 
 const listo = () => Arte.listo();
 let enviar = null; // en Guerra: avisa a los demás que rompí la cosa número i
 
-export function enganchar() { Arte.traer(); capaTiro.m = Tiro; Des.m = capa; So.preparar(); }
+export function enganchar() { Arte.alLlegar.f = Hu.preparar; Arte.traer(); Hu.preparar(); capaTiro.m = Tiro; Des.m = capa; So.preparar(); }
 export function soltar() { capaTiro.m = null; Des.m = null; vaciar(); }
 export function vaciar() { Tiro.reiniciar(); Hu.vaciar(); Ob.vaciar(); Sitio.ponerMarco(0, 0, 0); enviar = null; }
 
@@ -75,7 +76,7 @@ export const capa = {
   },
   fuerte: true, // ¿cabe otro destello grande en este segundo? Lo pone granadas.js
   ajena: false, // la explosión es de otro jugador: lo que rompa y el daño los decide su celular (granadas.js)
-  sonidoExplosion(pan, dist) { return So.tocar('explosion', pan * 0.7, dist * 0.35, 1, 0.5); },
+  sonidoExplosion(pan, dist) { const L = lugarActual(); return So.estallar(pan, dist, Sitio.enCasa() || (!!L && (L.id === 'hospital' || L.id === 'casa'))); },
   /** Bala en un rival: polvo y fibra del chaleco (y chispa en el casco), sin sangre. (nx, nz): hacia dónde iba la bala. */
   chaleco(x, y, z, nx, nz, cabeza) {
     if (!listo()) return false;
