@@ -61,14 +61,15 @@ function dejarRestos() {
     const e = enemigos[i]; if (!e.muerto || e.tm < (e.rem ? e.rem.dura - 0.75 : 1.65) || e.tm > 90 || !e.vis || (e.rem && (e.rem.quema || e.rem.roto > 0)) || e.T.id === 'garra') continue;
     const r = capaZombi.recorte(e); if (!r) continue; // si no se ve entero, se desvanece como siempre
     if (restos.length >= RESTOS) { let v = null, n = 0; for (const x of restos) if (x.t < QUEDAN - SE_VA) { n++; if (!v || x.t > v.t) v = x; } if (v && n >= RESTOS) v.t = QUEDAN - SE_VA; if (restos.length > RESTOS + 2) { e.tm = 99; continue; } }
-    restos.push({ img: r.img, x: (r.x - e.sx) / e.s, y: (r.y - e.sy) / e.s, w: r.w / e.s, h: r.h / e.s, wx: e.wx, wz: e.wz, a: e.a, d: e.d, T: e.T, t: 0, prof: 0 }); e.tm = 99; // ya no hace falta la figura
+    restos.push({ img: r.img, x: (r.x - e.sx) / e.s, y: (r.y - e.sy) / e.s, w: r.w / e.s, h: r.h / e.s, wx: e.wx, wz: e.wz, a: e.a, d: e.d, T: e.T, A: copiaApoyo(e), t: 0, prof: 0 }); e.tm = 99; // ya no hace falta la figura
   }
 }
+const copiaApoyo = (e) => { const A = capaZombi.apoyo ? capaZombi.apoyo(e) : null; return A ? Float32Array.from(A) : null; };
 const pr = { x: 0, y: 0, s: 0, z: 0 };
 function dibujarResto(ctx, r) {
   if (!proyectar(r.wx, -OJO, r.wz, pr, 0.3)) return; const al = Math.min(1, (QUEDAN - r.t) / SE_VA), s = pr.s; if (al <= 0) return;
   if (pr.x + (r.x + r.w) * s < 0 || pr.x + r.x * s > cam.W) return;
-  if (sombras()) sombraPiso(ctx, r, al, 0.7);
+  if (sombras()) sombraPiso(ctx, r, al, 0.8, r.A);
   ctx.globalAlpha = al; ctx.drawImage(r.img, pr.x + r.x * s, pr.y + r.y * s, r.w * s, r.h * s); ctx.globalAlpha = 1;
 }
 
@@ -434,7 +435,7 @@ function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; re
 
 // Zombis en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
 // vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
-export const capaZombi = { cuadro: null, pintar: null, foto: null, piel: null, prepara: null, recorte: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
+export const capaZombi = { cuadro: null, pintar: null, foto: null, piel: null, prepara: null, recorte: null, apoyo: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
 
 // Otras figuras del mundo que se intercalan con los zombis por profundidad (rivales en Guerra con zombis):
 // lista = figuras con .prof (misma medida que los zombis), pintar(ctx, figura). Sin esto, un rival lejano
@@ -535,41 +536,46 @@ function piesDesvanecidos(ctx, e) {
   return true;
 }
 
-// Sombra de contacto apoyada en el piso: un disco proyectado con la misma cámara que el
-// zombi (perspectiva y giro correctos), más oscuro bajo los pies, y una mancha tenue.
+// Sombra de contacto apoyada en el piso: manchas suaves proyectadas con la misma cámara que el zombi (perspectiva y giro
+// correctos). En 3D van bajo cada pie de verdad, más claras si el pie sube, y bajo la pelvis, el pecho y la cabeza cuando el
+// cuerpo está en el suelo (A: los puntos de figuras.js, x, z y alto de cada uno). Sin 3D, una ancha y dos donde irían los pies.
 const qc = { x: 0, y: 0, d: 0, s: 0 }, ql = { x: 0, y: 0, d: 0, s: 0 }, qr = { x: 0, y: 0, d: 0, s: 0 };
 let gradSombra = null, gradMancha = null;
-export function sombraPiso(ctx, e, alpha, a3 = 1) { // a3: menos fuerte si la figura 3D además proyecta la suya
+// de cada punto: [radio, hasta qué alto hace sombra, fuerza]
+const CONTACTO = [[0.27, 0.42, 1], [0.27, 0.42, 1], [0.54, 0.80, 1.2], [0.52, 0.80, 1.2], [0.28, 0.60, 0.9], [0.28, 0.50, 0.7], [0.28, 0.50, 0.7]];
+function mancha(ctx, x, z, r, sa, ca, al) {
+  if (al < 0.02 || !proyectar(x, -OJO, z, qc, 0.1) || !proyectar(x + ca * r, -OJO, z - sa * r, ql, 0.1) || !proyectar(x + sa * r, -OJO, z + ca * r, qr, 0.1)) return false;
+  ctx.save(); ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y); ctx.globalAlpha = al; ctx.fillStyle = gradSombra; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill(); ctx.restore(); return true;
+}
+export function sombraPiso(ctx, e, alpha, a3 = 1, A = null) { // a3: menos fuerte si la figura 3D además proyecta la suya
   const T = e.T, X = e.wx, Z = e.wz, sa = Math.sin(e.a), ca = Math.cos(e.a);
   const r = T.ancho * 0.8;
-  if (!proyectar(X, -OJO, Z, qc, 0.1)) return false;
-  if (!proyectar(X + ca * r, -OJO, Z - sa * r, ql, 0.1)) return false;
-  if (!proyectar(X + sa * r, -OJO, Z + ca * r, qr, 0.1)) return false;
   if (!gradSombra) {
     gradSombra = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    gradSombra.addColorStop(0, 'rgba(0,0,0,0.62)');
-    gradSombra.addColorStop(0.45, 'rgba(0,0,0,0.42)');
-    gradSombra.addColorStop(1, 'rgba(0,0,0,0)');
+    for (const [k, a] of [[0, 0.62], [0.2, 0.55], [0.4, 0.38], [0.6, 0.19], [0.8, 0.06], [1, 0]]) gradSombra.addColorStop(k, `rgba(0,0,0,${a})`);
     gradMancha = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     gradMancha.addColorStop(0, 'rgba(40,6,6,0.5)');
     gradMancha.addColorStop(0.6, 'rgba(30,6,6,0.22)');
     gradMancha.addColorStop(1, 'rgba(30,6,6,0)');
   }
-  ctx.save();
-  ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y);
-  ctx.globalAlpha = alpha * a3;
-  ctx.fillStyle = gradSombra;
-  ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill();
-  // oclusión bajo cada pie
-  ctx.beginPath(); ctx.ellipse(-0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.ellipse(0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.fill();
-  if (mundo.sala && e.seed !== undefined) { // mancha arrastrada hacia el jugador
+  if (A) {
+    const g = T.ancho > 0.7 ? 1.3 : 1, pie = Math.max(0, Math.min(1, (A[10] - 0.35) / 0.4)); // de pie: la sombra ancha entre los dos pies, que se va al caer
+    mancha(ctx, (A[0] + A[4]) / 2, (A[1] + A[5]) / 2, 0.62 * g, sa, ca, 0.62 * pie * alpha * a3);
+    for (let i = 0; i < CONTACTO.length; i++) { const [R, h, f] = CONTACTO[i], k = 1 - A[i * 4 + 2] / (h * g); if (k > 0) mancha(ctx, A[i * 4], A[i * 4 + 1], R * g * (1.25 - 0.25 * k), sa, ca, f * k * alpha * a3); }
+  } else {
+    if (!mancha(ctx, X, Z, r, sa, ca, alpha * a3)) return false;
+    for (let s = -1; s <= 1; s += 2) mancha(ctx, X + ca * r * 0.34 * s, Z - sa * r * 0.34 * s, r * 0.36, sa, ca, alpha * a3 * 0.8);
+  }
+  if (mundo.sala && e.seed !== undefined && proyectar(X, -OJO, Z, qc, 0.1) && proyectar(X + ca * r, -OJO, Z - sa * r, ql, 0.1) && proyectar(X + sa * r, -OJO, Z + ca * r, qr, 0.1)) { // mancha arrastrada hacia el jugador
+    ctx.save();
+    ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y);
     ctx.globalAlpha = alpha * 0.8;
     ctx.fillStyle = gradMancha;
     ctx.translate((e.seed - 0.5) * 0.5, -0.9);
     ctx.scale(0.55, 1.1);
     ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill();
+    ctx.restore();
   }
-  ctx.restore();
   return true;
 }
 
@@ -611,7 +617,7 @@ function dibujarUno(ctx, e) {
   if (e.entra > 0) alpha *= 1 - e.entra / 0.6;
   if (alpha <= 0.01) return;
   // sombra en el piso, en perspectiva
-  if (!(sombras() && sombraPiso(ctx, e, alpha, capaZombi.cuadro ? 0.7 : 1))) {
+  if (!(sombras() && sombraPiso(ctx, e, alpha, capaZombi.cuadro ? 0.8 : 1, capaZombi.apoyo ? capaZombi.apoyo(e) : null))) {
     const rx = T.ancho * 0.85 * e.s;
     const ry = rx * Math.max(0.08, Math.min(0.5, OJO / e.d * 0.4));
     ctx.globalAlpha = 0.38 * alpha;
