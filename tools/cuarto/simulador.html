@@ -19,7 +19,7 @@ function orilla(a) {
   return t;
 }
 try {
-  localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sv.ajustes.v1', JSON.stringify({ tutorialVisto: true, avisoLuz: true, guiaPendiente: false, calidad: q.get('calidad') || undefined })); localStorage.setItem('sv.idioma.v1', q.get('idioma') || 'es');
+  localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sv.ajustes.v1', JSON.stringify({ tutorialVisto: true, avisoLuz: true, guiaPendiente: false, calidad: q.get('calidad') || undefined })); localStorage.setItem('sv.edad.v1', 'si'); localStorage.setItem('sv.idioma.v1', q.get('idioma') || 'es');
   f.src = '../../www/index.html?origen=app'; await new Promise((s) => { f.onload = s; });
   const w = f.contentWindow, d = w.document, imp = (m) => w.eval(`import('${new URL('../../www/js/' + m, location.href).href}')`);
   const [A, C, Cam, Es, Cal, K, Perm, Z, J, W] = await Promise.all(['aim.js', 'escenarios.js', 'camera.js', 'cuarto/escaneo.js', 'calibracion.js', 'cuarto/contorno.js', 'crecimiento/permisos.js', 'enemies.js', 'game.js', 'world.js'].map(imp)), aim = A.aim;
