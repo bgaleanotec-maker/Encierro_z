@@ -62,7 +62,7 @@ const creados = [];
 const ce = document.createElement.bind(document);
 document.createElement = (t) => { const e = ce(t); creados.push(e); return e; };
 // Ajustes pintados desde la posición 'desde' de 'creados' (cada repintado agrega filas nuevas).
-const textoAjustes = (desde) => creados.slice(desde || 0).filter((e) => e.className === 'opcion').map((e) => e.innerHTML).join(' ');
+const textoAjustes = (desde) => creados.slice(desde || 0).filter((e) => /^opcion( |$)/.test(e.className)).map((e) => e.innerHTML).join(' ');
 
 await import(pathToFileURL(base + '/js/main.js').href);
 const I = await import(pathToFileURL(base + '/js/i18n.js').href);

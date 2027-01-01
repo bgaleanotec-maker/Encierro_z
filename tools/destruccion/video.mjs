@@ -60,18 +60,27 @@ const tiro = (t) => [t, t + 0.05], E = {
   // cómo acusan cada tiro (cabeza, cuerpo, pierna), cómo caen, los cuerpos que quedan y la recarga a tiempo
   combate: { dura: 13.4, arma: 'pistola', sigue: [[0, 1.5], [1.5, 1.15], [2.3, 0.5], [3.6, 1.2]], antes() { G.modo = null; zombi('brute', 0.02, 5.2, 0.3).hp = 900; }, F: [tiro(0.9), tiro(1.9), tiro(2.8), tiro(4.6), tiro(5.9), tiro(7.0)], mira: [[0, 0.04, -0.05], [13.4, 0, -0.05]],
     hechos: [[3.5, () => { Z.limpiar(); arma('escopeta'); G.cambioK = 0; Rz && (Rz.estado.reloj = 1, Rz.estado.ultima = 0); for (const [a, d, q] of [[-0.17, 4.6, 0.13], [0.05, 5.8, 0.42], [0.24, 7.0, 0.71]]) { const e = zombi('walker', a, d, q); e.hp = 30; e.aturdido = 9; } }], [8.2, () => { G.inv[G.cur].cargador = 1; Gm.recargar(); }], [8.2 + 2.0 * 0.49, () => Gm.recargar()], [9.6, () => { const e = zombi('walker', 0.05, 12, 0.5); e.hp = 500; }]] },
+  // una oleada de verdad (OLA=3, SEG=24): salen como salen en el juego y alguien de nivel medio apunta y dispara. ENCIMA=modulo.mjs dibuja algo sobre el cuadro.
+  oleada: { dura: +env.SEG || 24, arma: 'rifle', piloto: { ry: 0, rp: 0, esp: 0.4, el: null }, antes() { G.modo = null; Gm.iniciarOleada(+env.OLA || 3); }, F: [], mira: [[0, 0, -0.05], [99, 0, -0.05]], hechos: [] },
   comparar: { dura: 6.6, arma: 'rifle', antes() { G.modo = modo; gente = [rival(-0.12, 9)]; }, F: [[0.6, 1.6], [2.2, 2.7]], mira: [[0, 0.06, 0.02], [0.6, 0.02, 0.04], [1.6, 0.07, 0.05], [2.1, -0.118, -0.02], [2.7, -0.118, -0.015], [3.4, -0.02, -0.02], [6.6, 0, -0.02]], hechos: [[3.3, () => { G.recargaT = 0; G.recargaFase = 0; }]] },
 }[ESCENA];
+const Me = await J('mejoras.js').catch(() => null), vuelta = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+function pilotar(P) { // devuelve si oprime el gatillo
+  const v = Z.enemigos.filter((q) => !q.muerto).sort((a, b) => a.d - b.d)[0]; if (v !== P.el) { P.el = v; P.esp = 0.34; } if (Me && Me.estado.abierta && Me.estado.s > 2.4) Me.escoger(1);
+  P.ry += -P.ry * 0.027 + (Math.random() - 0.5) * 0.014; P.rp += -P.rp * 0.027 + (Math.random() - 0.5) * 0.014; if (!v) { aim.dragPitch += (-0.05 - aim.dragPitch) * 0.03; return false; }
+  const al = Math.atan2(v.T.alto * 0.7 - 1.6, v.d); aim.dragYaw += vuelta(v.a + P.ry - aim.dragYaw) * 0.085; aim.dragPitch += (al + P.rp - aim.dragPitch) * 0.085; const s = Math.abs(vuelta(aim.dragYaw - v.a)) < 0.045 * Math.max(1, 5 / v.d) && Math.abs(aim.dragPitch - al) < 0.06; if (s) P.esp -= 1 / 60; return s && P.esp <= 0 && v.d < 20;
+}
+const encima = env.ENCIMA ? (await import(env.ENCIMA)).default : null;
 const en = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const [a, b] = [K[i], K[i + 1]], q = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))), s = q * q * (3 - 2 * q); return [a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s]; };
 mkdirSync(SAL, { recursive: true }); arma(E.arma); aim.dragYaw = E.mira[0][1]; aim.dragPitch = E.mira[0][2]; E.antes(); const T0 = son ? son.currentTime : 0;
 const c = createCanvas(Math.round(W * Q / 2) * 2, Math.round(H * Q / 2) * 2), x = c.getContext('2d'); x.scale(c.width / W, c.height / H); x.imageSmoothingQuality = 'high'; let h = 0, previo = [0, 0];
 for (let f = 0; f < E.dura * 30; f++) {
   for (let s = 0; s < 2; s++) {
-    const t = n / 60, [y, p] = en(E.mira, t), m = 0.0016; if (E.sigue) { const e = Z.enemigos.filter((q) => !q.muerto).pop(), al = E.sigue.filter((q) => t >= q[0]).pop()[1]; if (e) { aim.dragYaw += (e.a - aim.dragYaw) * 0.12; aim.dragPitch += (Math.atan2(al * e.T.alto / 1.8 - 1.6, e.d) - aim.dragPitch) * 0.12; } else { aim.dragYaw *= 0.95; aim.dragPitch += (-0.13 - aim.dragPitch) * 0.05; } } else aim.dragYaw = y + m * Math.sin(t * 2.3) + m * 0.4 * Math.sin(t * 7.1); if (!E.sigue) aim.dragPitch = p + m * Math.sin(t * 1.7 + 1);
-    G.hp = 100; const g = E.F.some(([a, b]) => t >= a && t < b); if (!g) G.latch = false; G.gatillo = g; while (h < E.hechos.length && t >= E.hechos[h][0]) E.hechos[h++][1]();
+    const t = n / 60, [y, p] = en(E.mira, t), m = 0.0016; if (E.sigue) { const e = Z.enemigos.filter((q) => !q.muerto).pop(), al = E.sigue.filter((q) => t >= q[0]).pop()[1]; if (e) { aim.dragYaw += (e.a - aim.dragYaw) * 0.12; aim.dragPitch += (Math.atan2(al * e.T.alto / 1.8 - 1.6, e.d) - aim.dragPitch) * 0.12; } else { aim.dragYaw *= 0.95; aim.dragPitch += (-0.13 - aim.dragPitch) * 0.05; } } else if (!E.piloto) aim.dragYaw = y + m * Math.sin(t * 2.3) + m * 0.4 * Math.sin(t * 7.1); if (!E.sigue && !E.piloto) aim.dragPitch = p + m * Math.sin(t * 1.7 + 1);
+    G.hp = G.max; const g = E.piloto ? pilotar(E.piloto) : E.F.some(([a, b]) => t >= a && t < b); if (E.piloto) { G.inv[G.cur].reserva = 200; } if (!g) G.latch = false; G.gatillo = g; while (h < E.hechos.length && t >= E.hechos[h][0]) E.hechos[h++][1]();
     for (const r of gente) { r.o3.t = t; if (r.o3.muerto) r.o3.tm = Math.min(1, r.o3.tm + 1 / 44); }
     paso(1 / 60); n++; T = n / 60; if (son) son.hasta(T0 + T);
   }
-  if (lug) await lug(); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); fondo(x); x.drawImage(view, 0, 0, view.width, view.height, 0, 0, W, H); writeFileSync(`${SAL}/${String(f).padStart(4, '0')}.jpg`, c.toBuffer('image/jpeg', 93)); if (f % 3 === 2) { if (globalThis.gc) globalThis.gc(); await new Promise((r) => setTimeout(r, 0)); }
+  if (lug) await lug(); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); fondo(x); x.drawImage(view, 0, 0, view.width, view.height, 0, 0, W, H); if (encima) encima(x, W, H, { G, Z, Me }); writeFileSync(`${SAL}/${String(f).padStart(4, '0')}.jpg`, c.toBuffer('image/jpeg', 93)); if (f % 3 === 2) { if (globalThis.gc) globalThis.gc(); await new Promise((r) => setTimeout(r, 0)); }
 }
 if (son) writeFileSync(`${SAL}/sonido.wav`, son.wav(T0)); console.log('listo', ESCENA, n, 'pasos; error GL', g3.gl.getError()); process.exit(0);

@@ -31,6 +31,7 @@ export const mundo = {
   frente: null, arco: Math.PI,
   // sin cámara, en un lugar 3D: acomodar(e, cabe) corre al que va a salir a un rumbo despejado (mundo3d/vista.js)
   acomodar: null,
+  cabeza: 1, frena: null, // mejoras de la partida (mejoras.js): daño a la cabeza y frena(d), cuánto se frena el que está cerca
   apura: 1, // los últimos de la oleada, si quedaron lejos, vienen más rápido (game.js)
   restos: false, // los cuerpos se quedan en el piso: solo donde el jugador no camina (Zombis)
 };
@@ -81,14 +82,15 @@ export function vivos() {
   return n;
 }
 
-export function generar(tipo, yawCentro, rango, dMin, dMax) {
+/** grupo: el rumbo ya viene escogido (ritmo.js); aquí solo se deja dentro del frente. */
+export function generar(tipo, yawCentro, rango, dMin, dMax, grupo) {
   const e = pool.pop();
   if (!e) return null;
   const T = TIPOS[tipo] || TIPOS.walker;
   e.T = T;
   const pu = mundo.puerta ? mundo.puerta() : null;
   let r = Math.max(rango, mundo.rangoMin), c = yawCentro;
-  if (limitado()) { r = Math.min(r, mundo.arco); c = mundo.frente; } // al frente de la partida, no alrededor
+  if (grupo) { if (limitado()) { const q = mundo.arco - r; c = mundo.frente + Math.max(-Math.max(0, q), Math.min(Math.max(0, q), wrap(c - mundo.frente))); r = Math.min(r, mundo.arco); } } else if (limitado()) { r = Math.min(r, mundo.arco); c = mundo.frente; } // al frente de la partida, no alrededor
   if (pu !== null && pu !== undefined && dentroDelArco(pu) && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
   else e.a = wrap(c + (Math.random() * 2 - 1) * r);
   e.d = mundo.sala && mundo.aparicion ? mundo.aparicion(e.a, Math.random()) : dMin + Math.random() * (dMax - dMin);
@@ -156,6 +158,7 @@ export function actualizar(dt, t, cb, pacificos) {
     if (e.kvx || e.kvz) empujar(e, dt);
     const T = e.T;
     let v = T.vel * mundo.velMult * mundo.calma * (mundo.apura > 1 && e.d > 7 ? mundo.apura : 1);
+    if (mundo.frena) v *= mundo.frena(e.d);
     if (e.entra > 0) { e.entra -= dt; v = 0; }
     if (e.golpe > 0) e.golpe -= dt;
     if (e.aturdido > 0) { e.aturdido -= dt; v *= 0.25; }
@@ -323,7 +326,7 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
       else if (Math.abs(px - e.sx) > (e.bx1 - e.sx) * 0.66) zona = 'brazo';
     }
     if (zona === 'pierna') e.pierna = true; else if (zona === 'brazo') e.brazo = true;
-    const d = dano * (cabeza ? 2.2 : zona === 'pierna' ? 0.75 : zona === 'brazo' ? 0.8 : 1);
+    const d = dano * (cabeza ? 2.2 * mundo.cabeza : zona === 'pierna' ? 0.75 : zona === 'brazo' ? 0.8 : 1);
     e.hp -= d;
     e.flash = Des.m ? 0.03 : 0.07; // con la destrucción, el golpe se ve en la sangre y el polvo, no en el blanco
     const ux = Math.sin(e.a), uz = Math.cos(e.a);
