@@ -135,11 +135,11 @@ function lugarFigura(u, x, z, rival) {
   const si = Lugar.figura(x, z, FL); for (const n in u.m) { const c = u.m[n].cap; if (!c || !c.uNiebla) continue; if (si) { c.uNiebla.value.set(FL.n[0], FL.n[1], FL.n[2], FL.a); c.uLuzF.value.set(FL.l[0], FL.l[1], FL.l[2]); } else { c.uNiebla.value.w = 0; c.uLuzF.value.set(1, 1, 1); } }
   if (!rival) return; // el rival no se puede perder en lo oscuro: un filo de luz fría en el contorno, más fuerte cuanto más negro es lo que tiene detrás
   const det = si ? 0.3 * FL.n[0] + 0.5 * FL.n[1] + 0.2 * FL.n[2] : 0.55 - 2 * I.luz.falta(), k = Math.max(0, Math.min(1, (0.62 - det) / 0.45)), d = Math.hypot(x, z);
-  const h = FILO * k * (0.35 + 0.65 * Math.min(1, d / 11)); for (const n in u.m) u.m[n].cap.uFilo.value.set(0.50 * h, 0.68 * h, 0.86 * h, 0.014 + 0.014 * k);
+  const h = FILO * k * (0.12 + 0.88 * Math.min(1, d / 12)); for (const n in u.m) u.m[n].cap.uFilo.value.set(0.50 * h, 0.68 * h, 0.86 * h, 0.014 + 0.014 * k);
 }
-const FILO = 0.42;
+const FILO = 0.40;
 // Por el cuello, el ruedo de la camisa, los rotos y el pelo se ve la tela o el cuero por dentro: se pinta, pero casi a oscuras.
-const DENTRO = { cabeza: 0.5, cabezaB: 0.5, cabezaC: 0.5 };
+const DENTRO = { cabeza: 0.34, cabezaB: 0.20, cabezaC: 0.34 };
 /** Una figura: huesos propios; malla y texturas, las mismas de todas. */
 function copia(t) {
   const raiz = t.base.clone(true), por = {}, m = {}; raiz.matrixAutoUpdate = false;
@@ -148,7 +148,7 @@ function copia(t) {
   raiz.traverse((n) => {
     if (!n.isSkinnedMesh) return;
     const o = t.mallas[n.userData.malla].o; hu = hu || o.skeleton.bones.map((b) => por[b.name]); sk = sk || new T.Skeleton(hu, o.skeleton.boneInverses);
-    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera, lugar: true, heridas: !I.ligera, remate: true }, comunDe(I.luz)); n.material.side = T.DoubleSide; n.cap.uDentro.value = DENTRO[n.userData.malla] || 0.40; n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
+    n.material = o.material.clone(); n.cap = Mat.vestir(T, n.material, { trama: 40, fuerza: 0.50, tono: 0.16, capsulas: !I.ligera, lugar: true, heridas: !I.ligera, remate: true }, comunDe(I.luz)); n.material.side = T.DoubleSide; n.cap.uDentro.value = DENTRO[n.userData.malla] || 0.30; n.bind(sk, o.bindMatrix); n.frustumCulled = false; m[n.userData.malla] = n;
   });
   const z = Poses.esqueleto(hu), i0 = sk.boneInverses[0].elements, s0 = sitioQuieto(z, hu[0].name); t.mide = [s0.x + i0[12], s0.y + i0[13], s0.z + i0[14], i0[0]]; for (const n in m) if (m[n].cap.uMide) m[n].cap.uMide.value.set(...t.mide);
   Coreo.listoParaAcusar(T, z); return { raiz, m, z, sirve: false, est: null, mm: new T.Matrix4(), A: new Float32Array(APOYO.length * 4), nit: 0 };
@@ -175,7 +175,7 @@ function vestirZombi(t, u, e, lod) {
 /** Cada uno con su tono: ropa más o menos lavada, tirando a tierra o a gris, piel más o menos pálida, y su propia mugre. */
 function tonos(u, e) {
   if (u.tonoDe === e.seed) return; u.tonoDe = e.seed; const a = numero(e.seed + 21), b = numero(e.seed + 22), d = numero(e.seed + 23), l = 0.78 + 0.56 * a, p = 0.86 + 0.20 * b;
-  for (const n in u.m) { const m = u.m[n], q = m.cap; m.material.color.setRGB(p * (1.02 - 0.05 * d), p, p * (0.95 + 0.07 * d)); q.uTono.value.set(l * (1.13 - 0.25 * d), l, l * (0.84 + 0.30 * d)); q.uMugre.value.set(numero(e.seed + 24) * 40, 0.55 + 0.45 * numero(e.seed + 25)); }
+  for (const n in u.m) { const m = u.m[n], q = m.cap; m.material.color.setRGB(p * (1.02 - 0.05 * d), p, p * (0.95 + 0.07 * d)); q.uTono.value.set(l * (1.13 - 0.25 * d), l, l * (0.84 + 0.30 * d)); q.uMugre.value.x = numero(e.seed + 24) * 40; } u.sucio = 0.55 + 0.45 * numero(e.seed + 25);
 }
 const CUERPO = { walker: 1.78, runner: 1.70, brute: 1.83 }; // alto del modelo que corresponde al alto del juego
 // Al caer, el cuerpo sale de la postura que tenía en ese momento y sigue una de las caídas de coreografia.js.
@@ -377,9 +377,11 @@ function caben(v, LADO) { // cada recuadro va al hueco donde menos sobra, y lo q
   }
   return true;
 }
+const LLENO = 0.50, LLENO_LIGERA = 0.42; // cuánto del lienzo se pinta como mucho: más que eso ya no se nota y le pesa al celular
 function repartir(t, v, LADO, tope2, k0) {
   for (const q of v) { const p = q.nada ? 0.1 : (q.e.muerto || (q.e.o3 && q.e.o3.muerto) ? 0.5 : 1) * Math.max(1, Math.min(1.35, Math.pow(420 / (q.a * tope2), 0.35))), u = q.u; u.nit = u.nit ? u.nit + (p - u.nit) * 0.10 : p; }
-  const prueba = (l) => { for (const q of v) { q.k = Math.min(tope2, l * q.u.nit) * k0; q.cw = Math.ceil(q.w * q.k); q.ch = Math.ceil(q.h * q.k); } return caben(v, LADO); };
+  for (const q of v) q.max = q.e.o3 && q.e.o3.rem ? 1 : Math.max(0.75, Math.min(1, 430 / q.a)); // muy de cerca la textura ya no da más detalle: pintarla más fina solo gasta
+  const prueba = (l) => { let s = 0; for (const q of v) { q.k = Math.min(tope2 * q.max, l * q.u.nit) * k0; q.cw = Math.ceil(q.w * q.k); q.ch = Math.ceil(q.h * q.k); s += q.cw * q.ch; } return (s < (I.ligera ? LLENO_LIGERA : LLENO) * LADO * LADO || LADO > LADO0) && caben(v, LADO); };
   v.sort((a, b) => b.w * b.h - a.w * a.h); const MAX2 = tope2 * 2; let l = Math.min(MAX2, t.reparto || MAX2), cabe = prueba(l);
   if (cabe && l < MAX2) { if (prueba(Math.min(MAX2, l * 1.08))) l = Math.min(MAX2, l * 1.02); cabe = prueba(l); }
   for (let n = 0; n < 110 && !cabe; n++) cabe = prueba(l *= 0.975);
@@ -429,7 +431,7 @@ function cuadro(tipo, lista, escala) {
   try {
     for (const q of v) {
       const e = q.e, u = q.u, Re = e.o3 && e.o3.rem, px = Re ? 999 : q.a * Math.min(1.5, q.k) * Math.min(1, 5 / (v.length + 1)), lod = px > LEJOS[0] ? 0 : px > LEJOS[1] ? 1 : 2;
-      H.vestir(t, u, e, lod);
+      H.vestir(t, u, e, lod); if (tipo === 'zombi') { const s = u.sucio * Math.max(0, Math.min(1, px / 130 - 1.77)); for (const n in u.m) u.m[n].cap.uMugre.value.y = s; } // la mugre solo de cerca, y entra de a poco
       if (!I.ligera) { for (const n in u.m) u.m[n].cap.uCerca.value = lod ? 0 : 1; if (!lod) H.capsulas(u); }
       if (e.rem && u.cae) sitiosRemate(u, e.rem); lugarFigura(u, e.wx, e.wz, !!e.o3 && !Re); I.luz.disparo(H.fuego(u, e)); if (Re) { sitiosRemate(u, Re); if (Re.luz) { if (Re.luz.golpe) Re.luz.golpe.p = VR[2]; I.luz.escena(Re.luz); } }
       const y = alto - q.y - q.ch;

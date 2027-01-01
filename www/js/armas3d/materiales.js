@@ -222,16 +222,19 @@ export function vestir(T, m, o, comun) {
     }
     if (o.lugar) { // figuras: el tono de la ropa de cada una, su mugre a escala grande, la cara de adentro casi a oscuras y el filo de luz del rival
       cambia('diffuseColor.rgb *= 1.0 + (dt.x + dt.y) * uDet.z * ma;', `diffuseColor.rgb *= 1.0 + (dt.x + dt.y) * uDet.z * ma; diffuseColor.rgb *= mix(vec3(1.0), uTono, esTela);${o.heridas ? `
-      if (uMugre.y > 0.0) { float mu = rn(vQuieto * vec3(5.0, 3.2, 5.0) + uMugre.x) * 0.62 + rn(vQuieto * 15.0 + uMugre.x) * 0.38, ba = smoothstep(0.55, 0.05, vQuieto.y), su = smoothstep(0.50, 0.72, mu + 0.22 * ba) * uMugre.y * esTela;
+      if (uMugre.y > 0.0) { float mu = rn(vQuieto * vec3(7.0, 4.5, 7.0) + uMugre.x + 0.6 * dt.x), ba = smoothstep(0.55, 0.05, vQuieto.y), su = smoothstep(0.50, 0.72, mu + 0.22 * ba) * uMugre.y * esTela;
         diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 + 0.55 * (mu - 0.5) * esTela), diffuseColor.rgb * 0.30 + vec3(0.016, 0.012, 0.008), su * 0.75); roughnessFactor = clamp(roughnessFactor + (0.5 - mu) * 0.30 * esTela, 0.35, 1.0); }` : ''}
       diffuseColor.rgb += uFilo.a * smoothstep(0.050, 0.004, dot(diffuseColor.rgb, vec3(0.333))); // solo lo casi negro: el pasamontañas deja de ser un hueco`);
-      cambia('#include <opaque_fragment>', `
-      if (!gl_FrontFacing${o.remate ? ' && uRem.x + uRem.y + uRem.z + uRem.w <= 0.0' : ''}) outgoingLight = outgoingLight * uDentro + vec3(0.011, 0.010, 0.009) * step(uDentro, 0.45);
-      #include <opaque_fragment>`);
     }
     if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa, y la bruma y la luz de ese punto le caen encima
       cambia('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) discard; }`);
+      if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) discard; }
+      // la cara de adentro (cuello, ruedo, rotos, pelo): casi a oscuras y sin calcular luces, que sale antes: con todo el cálculo las figuras costaban un tercio más
+      if (!gl_FrontFacing${o.remate ? ' && uRem.x + uRem.y + uRem.z + uRem.w <= 0.0' : ''}) { vec4 td = texture2D(map, vMapUv);
+        #ifdef USE_ALPHATEST
+        if (td.a * opacity < alphaTest) discard;
+        #endif
+        gl_FragColor = linearToOutputTexel(vec4((td.rgb * diffuse + 0.003) * uBorde * uDentro * uLuzF, 1.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a); return; }`);
       cambia('#include <opaque_fragment>', `outgoingLight *= uLuzF;
       if (uFilo.g > 0.0 && gl_FrontFacing) { vec3 nl = normalize(vNormal); float fi = 1.0 - saturate(dot(nl, normalize(vViewPosition))); fi *= fi; fi *= fi; outgoingLight += uFilo.rgb * fi * (0.35 + 0.65 * saturate(nl.y * 0.8 + 0.4)) * oc; }
       #include <opaque_fragment>`);
