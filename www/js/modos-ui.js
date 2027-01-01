@@ -3,8 +3,8 @@
 // Aquí se registran Zombis y Guerra; Polígono lo registra su propio módulo (se carga aparte, si existe).
 // El último modo usado queda resaltado (botón principal), para repetir con un toque.
 // Orden (Brian, 22 dic): Guerra es la línea principal y va primero; Zombis va segundo. Quien entra por
-// primera vez ve Guerra "A distancia" (duelo por enlace) como botón principal: propuesta de la estrategia,
-// sin aprobar aún por Brian. "Mismo cuarto" sigue a un toque.
+// primera vez ve Guerra "Contra la máquina" como botón principal: se juega de una, sin esperar a nadie. Invitar a alguien
+// ("A distancia", "Mismo cuarto") sigue a un toque, y se ofrece otra vez al terminar cada duelo.
 import { registrarModo, listarModos, botonesDe, alCambiar } from './modos/registro.js';
 import { t, onLang } from './i18n.js';
 import * as Esc from './escenarios.js';
@@ -12,7 +12,7 @@ import * as Esc from './escenarios.js';
 const CLAVE = 'sv.modo.v1';
 let ctxBase = null;     // lo da screens.js: { jugarSolo, crearSala, prepararSensores, conTutorial, antesDeJugar, mostrar, ... }
 let caja = null;
-const PRIMERA_VEZ = { id: 'guerra', con: 'remoto' }; // botón principal la primera vez (ver arriba)
+const PRIMERA_VEZ = { id: 'guerra', con: 'maquina' }; // botón principal la primera vez (ver arriba)
 export const evento = { linea: null, tocar: null }; // fin de semana de Guerra (carrera/): linea() -> html, tocar()
 let candado = null;     // opcional (prueba gratis / tienda): fn(def, con) -> null | { texto, alTocar() }
 
@@ -27,12 +27,21 @@ registrarModo({
 registrarModo({
   id: 'guerra', nombreKey: 'modo.guerra.nombre', descKey: 'modo.guerra.desc', orden: 10,
   multijugador: true, gratisSiempre: false, // igual que cuenta.js (modosGratis): tras la prueba, con Pase
-  botones: [{ id: 'cuarto', key: 'sel.cuarto' }, { id: 'remoto', key: 'sel.remoto' }, { id: 'reto', key: 'sel.reto' }],
+  botones: [{ id: 'maquina', key: 'sel.maquina', sub: lineaMaquina }, { id: 'remoto', key: 'sel.remoto' }, { id: 'cuarto', key: 'sel.cuarto' }, { id: 'reto', key: 'sel.reto' }],
   iniciar(ctx) {
+    if (ctx.con === 'maquina') { ctx.ui.maquina(); return; }
     if (ctx.con === 'reto') { ctx.ui.retar(); return; } // el duelo que espera (reto.js)
     ctx.ui.crearSala(ctx.con === 'cuarto' ? { modo: 'cuarto' } : { modo: 'guerra', lugar: 'remoto' });
   },
 });
+
+// Contra la máquina: con qué rival se va, sin bajar el módulo (modos/maquina.js) solo para decirlo.
+function lineaMaquina() {
+  try {
+    const o = JSON.parse(localStorage.getItem('sv.maquina.v1') || 'null'); if (!o || !(o.n > 0 || o.v > 0)) return '';
+    const n = Math.min(5, o.n | 0); return t('maq.linea', { n: n + 1, total: 6, rival: t('maq.' + ['tiza', 'cobre', 'grillo', 'muralla', 'aguja', 'norte'][n]) });
+  } catch (e) { return ''; }
+}
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -75,7 +84,7 @@ export function html() {
     for (const b of botonesDe(def)) {
       const prim = def.id === u.id && b.id === u.con;
       const lb = !lock && candado ? candado(def, b.id) : null; // solo este botón pide el Pase (crear sala)
-      h += `<button type="button" class="btn ${prim ? 'primario' : 'secundario'}" data-modo="${esc(def.id)}" data-con="${esc(b.id)}">${esc(t(b.key))}${lb && lb.texto ? `<em class="ms-lock ms-lock-b">${esc(lb.texto)}</em>` : ''}</button>`;
+      h += `<button type="button" class="btn ${prim ? 'primario' : 'secundario'}" data-modo="${esc(def.id)}" data-con="${esc(b.id)}">${esc(t(b.key))}${lb && lb.texto ? `<em class="ms-lock ms-lock-b">${esc(lb.texto)}</em>` : b.sub && b.sub() ? `<small class="ms-sub">${esc(b.sub())}</small>` : ''}</button>`;
     }
     h += '</div>';
     if (def.id === 'zombis') h += htmlEscenario();
@@ -160,9 +169,9 @@ function estilos() {
 .ms-lock{font-style:normal;font-size:12px;color:#ffcf4a}
 .ms-bts .btn{flex-direction:column;gap:2px}
 .ms-lock-b{font-weight:600}
+.ms-sub{font-size:13px;font-weight:600;opacity:.85;line-height:1.1}
 .ms-bts{display:flex;flex-wrap:wrap;gap:8px}
 .ms-bts .btn{flex:1 1 40%;min-height:52px;margin:0;font-size:16px;white-space:nowrap;padding-left:8px;padding-right:8px}
-.ms-modo[data-modo="guerra"] .ms-bts .btn[data-con="reto"]{flex-basis:100%;min-height:44px;font-size:15px}
 ${'' /* Polígono y lo que tenga un solo botón: una fila baja, para que Guerra y Zombis queden a la vista */}.ms-modo.ms-mini{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px}
 .ms-mini .ms-txt b{font-size:17px;text-transform:none;letter-spacing:.01em}
 .ms-mini .ms-txt small{font-size:13px}

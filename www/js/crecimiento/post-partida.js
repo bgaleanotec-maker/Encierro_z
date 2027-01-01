@@ -59,7 +59,7 @@ function botones(enSala, guerra) {
 export function pintarFin(r) {
   ultimo = r;
   const p = asegurarPanel();
-  botones(r.enSala, !!(r.st && r.st.versus));
+  if (!(r.st && r.st.maquina)) botones(r.enSala, !!(r.st && r.st.versus)); // contra la máquina los pone screens.js
   if (!p) return;
   let h = extra.fin ? extra.fin() : '';
   if (r.premio && r.premio.dias > 0) {

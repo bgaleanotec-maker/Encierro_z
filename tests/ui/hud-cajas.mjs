@@ -81,6 +81,10 @@ for (const zurdo of [false, true]) {
       if (W > H && (n[i] === 'equipo8' || n[j] === 'equipo8')) continue; // de lado, 8 jugadores no caben (pendiente en tarjeta.js)
       const x = cruce(a, b); if (x && x.w > 2 && x.h > 2) p.push(`${n[i]} y ${n[j]} se tapan ${x.w.toFixed(0)}×${x.h.toFixed(0)}`);
     }
+    if (!enMira) { // las tres mejoras entre oleadas (mejoras.js): no quedan donde va el dedo que dispara
+      const de = W > H && H <= 560, w = de ? Math.min(W * 0.54, 620) : Math.min(W * 0.88, 380), alto = de ? 68 + 118 : 68 + 3 * 64 + 16, M = { x: (W - w) / 2, y: H * (de ? 0.22 : 0.27), w, h: alto };
+      if (M.y + M.h > H) p.push('las mejoras se salen'); for (const k of ['disparar', 'apuntar']) { const x = cruce(C[k], M); if (x && x.w > 2 && x.h > 2) p.push(`las mejoras y ${k} se tapan ${x.w.toFixed(0)}×${x.h.toFixed(0)}`); }
+    }
     const mira = { x: W / 2 - 34, y: H / 2 - 34, w: 68, h: 68 };
     for (const k of n) if (!C[k].soloSala && cruce(C[k], mira)) p.push(`${k} tapa la mira`);
     ok(!p.length, `${W}×${H}${nota ? ' ' + nota : ''}${zurdo ? ', zurdo' : ''}${enMira ? ', con la mira' : ''}${p.length ? ': ' + p.join(' · ') : ''}`);
