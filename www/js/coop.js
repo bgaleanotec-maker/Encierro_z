@@ -104,7 +104,7 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
 export const SALA_MS = 10 * 60000;
 const NOTA_SALA = 'sv.salaAbierta.v1';
 function anotarSala() {
-  try { if (coop.s && coop.host && !coop.enPartida) localStorage.setItem(NOTA_SALA, JSON.stringify({ c: coop.codigo, n: coop.nombre, t: Date.now() })); } catch (e) { /* sin almacenamiento */ }
+  try { if (coop.s && coop.host && !coop.enPartida && !coop.s.local) localStorage.setItem(NOTA_SALA, JSON.stringify({ c: coop.codigo, n: coop.nombre, t: Date.now() })); } catch (e) { /* sin almacenamiento */ }
 }
 function olvidarSala() { try { localStorage.removeItem(NOTA_SALA); } catch (e) { /* nada */ } }
 /** { codigo, nombre } si hace un momento había una sala esperando amigos y el juego se cerró sin que nadie la cancelara. */
@@ -162,6 +162,15 @@ export async function crear(nombre, opts) {
   anotarSala();
   return coop.s.code;
 }
+
+/** Sala que no sale de este celular: el rival es la máquina (modos/maquina.js). s: sesión con la misma forma que las de net.js. */
+export function crearLocal(s, nombre) {
+  cerrar();
+  coop.nombre = nombre; coop.max = 2; coop.s = s; coop.host = true; coop.codigo = s.code; coop.myId = s.myId;
+  cablear();
+}
+/** ¿El rival es la máquina? */
+export function esLocal() { return !!(coop.s && coop.s.local); }
 
 /**
  * vuelta: la de vueltaPendiente(), para volver al mismo puesto. Devuelve true si volvió a su puesto.
@@ -353,7 +362,7 @@ let pasoLatido = 0;
 function latido() {
   if (!coop.s) return;
   const ahora = performance.now();
-  for (const f of coop.jugadores.values()) f.lento = f.conectado && ahora - f.visto > 2500;
+  for (const f of coop.jugadores.values()) f.lento = f.conectado && !coop.s.local && ahora - f.visto > 2500;
   pasoLatido++;
   // también en la pantalla final: quien recarga ahí vuelve a la sala
   if (coop.enPartida && pasoLatido % 16 === 0 && aDistancia(coop.modoPartida) && G.estado !== 'titulo') anotarVuelta();

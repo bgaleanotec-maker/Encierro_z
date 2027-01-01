@@ -55,6 +55,7 @@ export const G = {
   oleadaActiva: false, entreT: -1, clearEnviado: false,
   inv: crearInventario(), cur: 0, cambioK: 1, recargaT: -1, recargaFase: 0, recargaV: 1, recargaPide: 0, // recargaPide: 0 sin intentar, 1 a tiempo, -1 falló
   sobre: false, // la mira está sobre un zombi (solo contra zombis)
+  rojo: false,  // … o sobre un rival: la retícula se pone roja
   fuegoCd: 0,
   gatillo: false, latch: false, pedido: 0, // pedido: s que se recuerda el último toque del gatillo
   apuntando: false, ads: 0,
@@ -636,6 +637,7 @@ function enPausaConOtros(dt) {
 
 function actualizar(dt) {
   const w = armaActual(); aim.fino = G.ads; G.sobre = !enGuerra() && !G.caido && Z.bajo(cam.cx + G.retX, cam.cy + G.retY);
+  G.rojo = G.sobre || !!(G.modo && G.modo.sobre && !G.caido && G.modo.sobre(cam.cx + G.retX + Cb.C.swayX, cam.cy + G.retY + Cb.C.swayY));
   Z.mundo.apura = !G.modo && !G.coop && G.oleadaActiva && G.porGenerar <= 0 && Z.vivos() <= 2 ? 1.7 : 1; // sin ratos muertos al final de la oleada
   // aim down sights
   const garras = sinArma();
@@ -837,14 +839,19 @@ function dibujar(dt) {
     else if (!G.caido) {
       const w = armaActual();
       const baja = Math.max(Cub.cub.v, Cb.bajarArma(dt, Gr.mano.activo)); // curándose o con la granada: el arma baja
+      // Apuntando sin visor, el arma baja un poco: la punta de la mira queda justo debajo del blanco y se ve a quién se le dispara.
+      // Antes lo tapaba del cuello para abajo, y de lejos, entero. Con lente (punto rojo) se ve a través y no hace falta.
+      const asp = Niv.aspecto(w.def.id, skinTienda), bajo = porMira || asp.mira ? 0 : Hh * BAJO_MIRA * G.ads * G.ads * (3 - 2 * G.ads);
+      if (bajo) { ctx.save(); ctx.translate(0, bajo); }
       dibujarArma(ctx, {
-        id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: Niv.aspecto(w.def.id, skinTienda),
+        id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: asp,
         recarga: G.recargaT >= 0 ? G.recargaT / tiempoRecarga(w) : -1,
         cambio: Math.min(G.cambioK, 1 - 0.75 * baja), t: G.t,
         swayX: Math.max(-0.028, Math.min(0.028, -aim.deltaYaw * 0.75)) + Math.sin(G.t * 0.9) * 0.002 + (Cb.C.swayX + G.sacX) * 0.0006,
         swayY: Math.max(-0.026, Math.min(0.026, aim.deltaPitch * 0.75)) - (Cb.C.swayY + G.sacY) * 0.0006,
         flash: G.flashT > 0, oculta: porMira,
       });
+      if (bajo) ctx.restore();
       if (porMira) {
         if (G.kick > 0.95) Mira.sacudir(0.5 + 0.2 * w.def.retroceso);
         Mira.dibujar(ctx, w, { dt, dpr: G.dpr, x: W / 2 + G.retX + Cb.C.swayX, y: Hh / 2 + G.retY + Cb.C.swayY, hp: G.hp, lagX: -aim.deltaYaw, lagY: aim.deltaPitch, marca: G.marcaT, muerte: G.marcaMuerte, modo: G.modo, libre: G.municionLibre && !enGuerra(), quieto: false });
@@ -872,27 +879,29 @@ function retrocesoEnPantalla() {
   }
 }
 
+const BAJO_MIRA = 0.040; // parte del alto de la pantalla
 function dibujarMira(ctx, w) {
   const cx = G.W / 2 + G.retX + Cb.C.swayX, cy = G.H / 2 + G.retY + Cb.C.swayY;
   const spread = w.def.dispersion * (1 - 0.6 * G.ads) + w.bloom + Cb.dispersionExtra();
-  const r = Math.max(10, Math.tan(spread) * cam.focal + 8) * (1 - G.ads * 0.5);
+  const r = Math.max(10, Math.tan(spread) * cam.focal + 8) * (1 - G.ads * 0.5) * (G.rojo ? 1.3 : 1); // sobre alguien se abre, para no taparlo
   const a = 1 - G.ads * 0.75;
   ctx.lineWidth = 2;
   ctx.strokeStyle = `rgba(0,0,0,${0.45 * a})`;
   // cuatro arcos abiertos, el mismo signo de los botones y del visor
-  const arcos = () => { ctx.beginPath(); for (let i = 0; i < 4; i++) { const m = Math.PI / 4 + i * Math.PI / 2; ctx.moveTo(cx + Math.cos(m - 0.5) * r, cy + Math.sin(m - 0.5) * r); ctx.arc(cx, cy, r, m - 0.5, m + 0.5); } ctx.stroke(); };
-  ctx.lineWidth = 3.6; arcos();
-  ctx.strokeStyle = `rgba(255,255,255,${0.88 * a})`;
-  ctx.lineWidth = 1.7; arcos();
+  const ab = 0.4, arcos = () => { ctx.beginPath(); for (let i = 0; i < 4; i++) { const m = Math.PI / 4 + i * Math.PI / 2; ctx.moveTo(cx + Math.cos(m - ab) * r, cy + Math.sin(m - ab) * r); ctx.arc(cx, cy, r, m - ab, m + ab); } ctx.stroke(); };
+  const conLente = G.ads > 0.6 && Niv.aspecto(w.def.id, skinTienda).mira; // con punto rojo manda el de la lente: los arcos lo ensuciaban
+  if (!conLente) { ctx.lineWidth = 3; arcos(); }
+  ctx.strokeStyle = G.rojo ? `rgba(255,86,66,${Math.max(0.7, a)})` : `rgba(255,255,255,${0.88 * a})`;
+  ctx.lineWidth = G.rojo ? 1.9 : 1.5; if (!conLente) arcos();
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, 6.2832); ctx.fill();
-  ctx.fillStyle = G.marcaT > 0 && G.marcaMuerte ? '#ff3b30' : '#ffffff';
-  ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, 6.2832); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, 2.7, 0, 6.2832); ctx.fill(); // chico: a 20 m la cabeza del rival mide 10 puntos
+  ctx.fillStyle = (G.marcaT > 0 && G.marcaMuerte) || G.rojo ? '#ff5642' : '#ffffff';
+  ctx.beginPath(); ctx.arc(cx, cy, 1.7, 0, 6.2832); ctx.fill();
   // marca de impacto
   if (G.marcaT > 0) {
     ctx.strokeStyle = G.marcaMuerte ? '#ff3b30' : '#ffffff';
     ctx.lineWidth = 2.5;
-    const a1 = 9, a2 = 17;
+    const a1 = Math.max(9, r * 0.72 + 3), a2 = a1 + 8; // por fuera de la retícula: no tapa a quien se le dio
     ctx.beginPath();
     ctx.moveTo(cx - a1, cy - a1); ctx.lineTo(cx - a2, cy - a2);
     ctx.moveTo(cx + a1, cy - a1); ctx.lineTo(cx + a2, cy - a2);
