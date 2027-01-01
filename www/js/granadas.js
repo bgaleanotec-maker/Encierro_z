@@ -8,12 +8,14 @@
 import { cam, proyectar, OJO } from './world.js';
 import { wrap } from './aim.js';
 import * as Z from './enemies.js';
-import { explosion, chispas, destelloPantalla, sangre, Des } from './fx.js';
+import { explosion, chispas, destelloPantalla, estallo, sangre, Des } from './fx.js';
 import { haptico } from './fx-haptics.js';
 import * as S from './audio.js';
 import { G, impactoZombi, danarJugador } from './game.js';
 import { Mundo } from './fisica.js';
 import * as FJ from './fisica-juego.js';
+import * as Lugar from './mundo3d/vista.js';
+import * as Luz from './armas/destello.js';
 
 export const MECHA = 2.2;       // s
 export const RADIO = 3;         // m
@@ -278,17 +280,20 @@ export function estallar(x, y, z, ajena) { explotar({ x, y, z, vivo: true, remot
 function explotar(o) {
   o.vivo = false;
   soltarCuerpo(o);
-  if (Des.m) Des.m.ajena = !!o.remota;
+  const dist = Math.hypot(o.x, o.y + OJO * 0.5, o.z);
+  // un solo permiso para todo lo que alumbra: pantalla, bola de fuego, lugar y figuras (máximo 3 grandes por segundo)
+  // destelloMayor (si está) deja que la explosión le gane el turno a los tiros, y cuenta una sola vez aunque el lugar también pregunte
+  const fuerte = destelloPantalla(0.12 + 0.6 * Math.max(0, 1 - dist / 12), Luz.destelloMayor ? Luz.destelloMayor() === 0 : undefined);
+  Lugar.estallido?.(o.x, o.z, 1); estallo.x = o.x; estallo.y = o.y + 0.5; estallo.z = o.z; estallo.k = fuerte ? 1 : 0.3; estallo.en = performance.now();
+  if (Des.m) { Des.m.ajena = !!o.remota; Des.m.fuerte = fuerte; }
   explosion(o.x, o.y, o.z, 1);
-  FJ.escombros(o.x, o.y, o.z, 10);
+  if (!(Des.m && Des.m.listo())) FJ.escombros(o.x, o.y, o.z, 10); // con las imágenes ya cargadas, los pedazos los pone huellas.js
   FJ.impulso(o.x, o.y, o.z, RADIO * 1.6, 7); // casquillos, escombros y cuerpos que caen salen volando
   fis.impulso(o.x, o.y, o.z, RADIO, 5);     // y las otras granadas del piso
-  const dist = Math.hypot(o.x, o.y + OJO * 0.5, o.z);
   const pan = Math.sin(wrap(Math.atan2(o.x, o.z) - cam.yaw));
   if (!(Des.m && Des.m.sonidoExplosion(pan, dist))) S.sfxExplosion(pan, dist);
   haptico(dist < 9 ? 'explosion' : 'explosionLejos');
   G.shake = Math.min(34, G.shake + 30 * Math.max(0.3, 1 - dist / 16));
-  destelloPantalla(0.12 + 0.6 * Math.max(0, 1 - dist / 12));
   if (o.remota) return; // el daño lo decide quien la lanzó
   danoZombis(o.x, o.z);
   // a uno mismo (la explosión no perdona)
@@ -335,7 +340,7 @@ export function danoZombis(x, z, radio, dano) {
 const tp = { x: 0, y: 0, d: 0, s: 0 };
 const tq = { x: 0, y: 0, d: 0, s: 0 };
 let sprLuz = null;
-export function rehacerDibujos() { sprLuz = null; }
+export function rehacerDibujos() { sprLuz = sprGranada = null; }
 function luz() {
   if (sprLuz || typeof document === 'undefined') return sprLuz;
   sprLuz = document.createElement('canvas');
@@ -349,7 +354,7 @@ function luz() {
 }
 
 /** Hace ya el dibujo de la luz (si no, en la primera explosión). */
-export function precalentar() { luz(); }
+export function precalentar() { luz(); granada(); }
 
 /** Luz de las bengalas sobre el piso (antes que los zombis, para que se vean iluminados por delante). */
 export function dibujarLuces(ctx) {
@@ -370,39 +375,48 @@ export function dibujarLuces(ctx) {
   ctx.globalAlpha = 1;
 }
 
-/** Granadas y bengalas en vuelo / en el piso, y la trayectoria mientras se apunta. */
-export function dibujar(ctx) {
-  for (const o of objetos) {
-    if (!o.vivo) continue;
-    if (!proyectar(o.x, o.y, o.z, tp, 0.25)) continue;
-    const r = Math.max(2.5, (o.tipo === 'granada' ? 0.055 : 0.04) * tp.s);
-    ctx.save();
-    ctx.translate(tp.x, tp.y);
-    ctx.rotate(o.rot);
-    if (o.tipo === 'granada') {
-      ctx.fillStyle = '#2f3524';
-      ctx.beginPath(); ctx.ellipse(0, 0, r, r * 1.25, 0, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = '#5a6146';
-      ctx.beginPath(); ctx.ellipse(-r * 0.35, -r * 0.4, r * 0.35, r * 0.45, 0, 0, 6.2832); ctx.fill();
-      ctx.fillStyle = '#9a9a92';
-      ctx.fillRect(-r * 0.35, -r * 1.55, r * 0.7, r * 0.4);
-      const parp = o.mecha < 0.8 ? 14 : 6;
-      if (Math.sin(o.t * parp * 3.1416) > 0) {
-        ctx.fillStyle = '#ff3b30';
-        ctx.beginPath(); ctx.arc(0, -r * 1.35, Math.max(1.5, r * 0.25), 0, 6.2832); ctx.fill();
-      }
-    } else {
-      ctx.fillStyle = '#b3261e';
-      ctx.fillRect(-r * 0.4, -r * 1.6, r * 0.8, r * 3.2);
-      if (o.mecha > 0) {
-        ctx.fillStyle = '#fff4e0';
-        ctx.beginPath(); ctx.arc(0, -r * 1.7, Math.max(2, r * 0.7), 0, 6.2832); ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
-  if (mano.activo) dibujarTrayectoria(ctx);
+// La granada, dibujada una vez: cuerpo de fundición con sus gajos, luz de arriba a la izquierda, boca y palanca.
+let sprGranada = null;
+function granada() {
+  if (sprGranada) return sprGranada; const L = 64, c = sprGranada = document.createElement('canvas'); c.width = c.height = L; const x = c.getContext('2d');
+  x.translate(L / 2, L * 0.57); const g = x.createRadialGradient(-7, -9, 2, 0, 0, 24); g.addColorStop(0, '#7d8562'); g.addColorStop(0.45, '#454c33'); g.addColorStop(1, '#14170e');
+  x.fillStyle = g; x.beginPath(); x.ellipse(0, 0, 18, 22, 0, 0, 6.2832); x.fill(); x.save(); x.clip(); x.lineWidth = 1.6;
+  for (let i = -2; i <= 2; i++) for (const q of [0, 1]) { x.strokeStyle = q ? 'rgba(170,180,135,0.22)' : 'rgba(6,8,3,0.6)'; x.beginPath(); x.ellipse(q * 1.3, 0, Math.abs(i) * 8 + 0.1, 23, 0, i < 0 ? 1.57 : -1.57, i < 0 ? 4.71 : 1.57); x.stroke(); x.beginPath(); x.ellipse(0, i * 8 - 3 + q * 1.3, 20, 4, 0, 0, 3.1416); x.stroke(); }
+  x.restore(); const m = x.createLinearGradient(-6, 0, 7, 0); m.addColorStop(0, '#a9a79b'); m.addColorStop(0.5, '#6c6b62'); m.addColorStop(1, '#2c2b27');
+  x.fillStyle = m; x.fillRect(-6, -29, 12, 9); x.strokeStyle = m; x.lineWidth = 4; x.beginPath(); x.moveTo(1, -30); x.lineTo(11, -28); x.quadraticCurveTo(19, -18, 19, -2); x.stroke(); return c;
 }
+function pintarObjeto(ctx) {
+  const o = this; if (!proyectar(o.x, o.y, o.z, tp, 0.25)) return;
+  const r = Math.max(2.5, (o.tipo === 'granada' ? 0.055 : 0.04) * tp.s);
+  if (o.y < -OJO + 0.5 && proyectar(o.x, -OJO, o.z, tq, 0.25)) { const k = 1 - (o.y + OJO) / 0.5; ctx.globalAlpha = 0.45 * k; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(tq.x, tq.y, r * 1.3, r * 1.3 * Math.min(0.9, OJO / (tq.d || 1)), 0, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1; } // su sombra: dice a qué altura va
+  ctx.save(); ctx.translate(tp.x, tp.y); ctx.rotate(o.rot);
+  if (o.tipo === 'granada') {
+    const w = r * 3.4; ctx.drawImage(granada(), -w / 2, -w * 0.57, w, w);
+    if (Math.sin(o.t * (o.mecha < 0.8 ? 14 : 6) * 3.1416) > 0) { ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(0, -r * 1.35, Math.max(1.5, r * 0.25), 0, 6.2832); ctx.fill(); }
+  } else {
+    ctx.fillStyle = '#b3261e'; ctx.fillRect(-r * 0.4, -r * 1.6, r * 0.8, r * 3.2);
+    if (o.mecha > 0) { ctx.fillStyle = '#fff4e0'; ctx.beginPath(); ctx.arc(0, -r * 1.7, Math.max(2, r * 0.7), 0, 6.2832); ctx.fill(); }
+  }
+  ctx.restore();
+}
+// Van en la misma lista que barriles, rivales y pedazos (enemies.js > intercalar), por distancia: antes se pintaban encima de todo.
+const orden = [], previa = { lista: null, pintar: null, puesta: false };
+const pintarUno = (ctx, f) => { if (f.pinta) f.pinta(ctx); else previa.pintar(ctx, f); };
+const lejosPrimero = (a, b) => b.prof - a.prof;
+/** Justo antes de dibujar a los zombis, y después de que los demás pusieron lo suyo. */
+export function intercalar() {
+  let n = 0; for (const o of objetos) if (o.vivo) n++; if (!n) return;
+  const I = Z.intercalar; orden.length = 0; if (I.lista) for (const f of I.lista) orden.push(f);
+  for (const o of objetos) if (o.vivo) { o.pinta = pintarObjeto; o.prof = o.x * cam.fx - OJO * cam.fy + o.z * cam.fz; orden.push(o); }
+  orden.sort(lejosPrimero); previa.lista = I.lista; previa.pintar = I.pintar; previa.puesta = true; I.lista = orden; I.pintar = pintarUno;
+}
+/** Deja la lista como estaba. Si los zombis no se dibujaron en este cuadro, pinta aquí las granadas. */
+export function despues(ctx) {
+  if (!previa.puesta) return; previa.puesta = false; const I = Z.intercalar; I.lista = previa.lista; I.pintar = previa.pintar;
+  if (!I.hecho) { for (const f of orden) if (f.pinta === pintarObjeto) f.pinta(ctx); } else if (!previa.lista) I.hecho = false;
+}
+/** La trayectoria mientras se apunta. */
+export function dibujar(ctx) { if (mano.activo) dibujarTrayectoria(ctx); }
 
 // Simula el vuelo con la mecha que queda y dibuja puntos + el radio de la explosión donde caería.
 function dibujarTrayectoria(ctx) {
