@@ -130,10 +130,10 @@ const suave = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x)
 const meseta = (k, a, b, c, d) => suave((k - a) / (b - a)) * (1 - suave((k - c) / (d - c)));
 // Cómo queda el arma a mitad de la recarga, sobre la pose de gun.js: sitio (m) y giros. Ladeada hacia adentro se ve por
 // dónde entra la munición y la mano que la trae; más lejos que eso el guante no tapa la pantalla.
-const QUEDA = { pistola: { x: 0.030, y: -0.010, z: 0.065, roll: 0.84, yaw: -0.24, pitch: -0.20 }, magnum: { x: 0.030, y: -0.005, z: 0.065, roll: 0.78, yaw: -0.24, pitch: -0.18 }, rifle: { x: 0.01, y: 0.03, z: 0.05, roll: 0.80, yaw: -0.25, pitch: -0.10 }, escopeta: { x: -0.02, y: 0.06, z: -0.03, roll: 0.16, yaw: -0.16, pitch: 0.05 } };
-/** Pone el arma de modo que se vea la mecánica. pose: la de gun.js. */
+const QUEDA = { pistola: { x: 0.030, y: -0.010, z: 0.065, roll: 0.84, yaw: -0.24, pitch: -0.20 }, magnum: { x: 0.030, y: -0.005, z: 0.065, roll: 0.78, yaw: -0.24, pitch: -0.18 }, rifle: { x: 0.01, y: 0.03, z: 0.05, roll: 0.80, yaw: -0.25, pitch: -0.10 }, escopeta: { x: -0.015, y: 0.05, z: -0.01, roll: 0.68, yaw: -0.23, pitch: -0.05 } };
+/** Pone el arma de modo que se vea la mecánica; la escopeta se endereza antes, para mover la bomba. pose: la de gun.js. */
 export function recarga(id, k, pose, vert) {
-  const h = meseta(k, 0.03, 0.20, 0.82, 0.98), q = QUEDA[id] || QUEDA.pistola; for (const e in q) pose[e] += q[e] * h; if (!vert) pose.y += 0.02 * h;
+  const fin = id === 'escopeta' ? 0.66 : 0.82, h = meseta(k, 0.03, 0.20, fin, fin + 0.16), q = QUEDA[id] || QUEDA.pistola; for (const e in q) pose[e] += q[e] * h; if (!vert) pose.y += 0.02 * h;
   // el tirón al sacar, el golpe al meter y el del cerrojo
   const g1 = meseta(k, 0.13, 0.16, 0.16, 0.24), g2 = meseta(k, 0.55, 0.575, 0.575, 0.66), g3 = meseta(k, 0.8, 0.825, 0.825, 0.9);
   pose.y += -0.010 * g1 + 0.014 * g2; pose.roll += -0.07 * g1 + 0.05 * g2 - 0.06 * g3; pose.pitch += 0.05 * g2 + 0.03 * g3; pose.z -= 0.012 * g3;

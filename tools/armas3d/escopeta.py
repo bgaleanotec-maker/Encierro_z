@@ -1,7 +1,7 @@
 """Escopeta de bomba de diseño propio: no copia un modelo ni una marca real."""
 from comun import *
 
-AG = Agarre((0, -0.052, -0.022), (0, -0.110, -0.0760), gw=0.0145, gf=0.0172, gatillo=(0, -0.0545, 0.045), pulgar=((-0.0205, -0.004, 0.0), (-0.0208, -0.005, 0.021), (-0.0192, -0.006, 0.036)),
+AG = Agarre((0, -0.052, -0.022), (0, -0.110, -0.0760), gw=0.0138, gf=0.0160, gatillo=(0, -0.0545, 0.045), pulgar=((-0.0205, -0.004, 0.0), (-0.0208, -0.005, 0.021), (-0.0192, -0.006, 0.036)),
             dedos=(0.24, 0.47, 0.69), brazo=(0.25, -0.35, -0.90), indice=0.02)
 AP = Apoyo((0, -0.036, 0.342), 0.0215, brazo=(-0.75, -0.40, -0.55), alto=0.018)
 YC, YT = -0.0105, -0.0318      # eje del cañón y del tubo
@@ -76,7 +76,7 @@ def canon(p):
 def _culata(p):
     y, z = p[:, 1], p[:, 2]
     e, q = AG.cuerpo(p, onda=0.0010)
-    e = np.maximum(e, np.abs(q[:, 2] - F(AG.LEN * 0.40)) - F(AG.LEN * 0.62))
+    e = cruza(e, np.abs(q[:, 2] - F(AG.LEN * 0.44)) - F(AG.LEN * 0.66), 0.006)      # el pie, redondeado
     # cuerpo: sale del cajón, baja al pistolete y sigue hasta la cantonera
     t = np.clip((F(-0.030) - z) / F(0.270), 0, 1)
     arriba = F(-0.0275) - F(0.0400) * t - F(0.0060) * np.sin(t * 3.14); abajo = F(-0.0600) - t * F(0.0640)
@@ -93,6 +93,8 @@ def culata(p):
     P = Pieza(len(p))
     b, e = _culata(p)
     P.mas(b, MADERA); P.mas(e, MADERA, 0.0120)
+    fin = AG.local(p)[:, 2] - F(AG.LEN * 1.05)                                # remate de goma abajo: la empuñadura termina, no parece cortada
+    P.mas(np.maximum(e - F(0.0004), -fin), GOMA, 0.0005); P.menos(np.maximum(np.abs(fin) - F(0.0007), np.abs(e - F(0.0006)) - F(0.0012)), 0.0004)
     z = p[:, 2]
     ax = np.abs(p[:, 0])
     # apoyo de goma para la mejilla, con surcos
@@ -182,7 +184,7 @@ PARTES = [
 # las manos (manos.py): lado 1 derecha, -1 izquierda; hacia dónde van los dedos y mira la palma, dónde agarra, y el antebrazo
 NO = float('nan')
 MANOS = {
-    'mano': dict(lado=1, dedos=(-.17, -.12, .97), palma=(-.96, -.20, -.20), centro=(.0200, -.0700, -.0480), techo=-.008, brazo=(.36, -.62, -.70), codo=(.1, .6, -.5), fin=.32, meta=((6, (.0010, -.0545, .0530), 520), (3, (-.0160, -.0400, -.0260), 520), (9, (-.0165, -.074, -.040), 420), (12, (-.0165, -.088, -.054), 420), (15, (-.016, -.100, -.068), 420)), pose=(NO,) * 9 + (0, 1.1, 1.3, .8) * 3, pulgar=(1.0, 1.0, 1., .55, .5), libre=(4, 5, 6, 1, 2, 3)),
+    'mano': dict(lado=1, dedos=(-.17, -.12, .97), palma=(-.96, -.20, -.20), centro=(.0200, -.0700, -.0480), techo=-.008, brazo=(.36, -.62, -.70), codo=(.1, .6, -.5), fin=.32, meta=((6, (.0010, -.0545, .0530), 520), (3, (-.0160, -.0400, -.0260), 520), (9, (-.0150, -.074, -.046), 420), (12, (-.0150, -.088, -.060), 420), (15, (-.0150, -.100, -.072), 420)), pose=(NO,) * 9 + (0, 1.1, 1.3, .8) * 3, pulgar=(1.0, 1.0, 1., .55, .5), libre=(4, 5, 6, 1, 2, 3), cierra=(1, 2, 3)),
     'apoyo': dict(lado=-1, mueve='bomba', dedos=(.82, -.02, .55), palma=(.22, .97, 0), centro=(-.0050, -.0600, .295), brazo=(-.44, -.58, -.68), codo=(-.55, .25, -.80), meta=((3, (-.0340, -.0330, .3450), 120),), libre=(1, 2, 3)),
     'recarga': dict(lado=-1, sale=True, toca=['_cartucho'], largo=.132, dedos=(.70, .60, .28), palma=(-.62, .75, -.1), centro=(-.0045, .0215, .0110), brazo=(-.26, -.74, -.62), codo=(-.5, .3, -.8), fin=.34, pose=(.3, .7, .2, .4, .3, 0, .45, .7, .35, 0, .55, .8, .4, 0, .8, 1., .5, 0, .9, 1., .5), meta=((3, (-.0230, .0500, .0100), 300),), libre=(1, 2, 10, 11, 12, 13, 14, 15)),
 }
