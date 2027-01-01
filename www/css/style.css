@@ -170,6 +170,8 @@ body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
 .opcion.con-lista { flex-wrap: wrap; gap: 6px 12px; }
 .opcion.con-lista > span { flex: 1 1 5.5em; }
 .opcion.con-lista > select { max-width: 100%; margin-left: auto; }
+@media (max-width: 340px) { .opcion.con-lista > select { font-size: 13px; padding: 6px 4px; } }
+.ajustes[open] { width: min(340px, calc(100vw - 32px)); } /* de lado, con 40vw cortaba esas listas */
 
 .tutorial { background: rgba(4,5,6,.65); }
 .tutorial canvas { width: 100%; height: auto; border-radius: 12px; background: #0d1012; }

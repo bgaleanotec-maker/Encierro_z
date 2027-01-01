@@ -49,7 +49,7 @@ function medir(f, estado) {
     if (!visible(e)) continue;
     const c = v.getComputedStyle(e);
     if (/auto|scroll/.test(c.overflowX) && e.scrollWidth > e.clientWidth + 1) mal.push(`«${e.id || e.className}» se desliza de lado ${e.scrollWidth - e.clientWidth} px`);
-    if (e.tagName === 'SELECT') {
+    if (e.tagName === 'SELECT' && !e.closest('details:not([open])')) {
       const g = d.createElement('canvas').getContext('2d'); g.font = c.font;
       const falta = g.measureText(e.selectedOptions[0].text).width + parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + 16 - e.clientWidth; // 16: la flecha
       if (falta > 1) mal.push(`no cabe «${e.selectedOptions[0].text}»: faltan ${falta.toFixed(0)} px`);
