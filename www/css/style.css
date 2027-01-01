@@ -432,6 +432,8 @@ body.perm-abierta #pTutorial { visibility: hidden; }
 /* Versión y estado del 3D al final de Ajustes (para leerlo o fotografiarlo si algo se ve raro) */
 .ajustes-info { margin: 8px 0 4px; font-size: 12px; line-height: 1.4; color: var(--suave); text-align: left; user-select: text; -webkit-user-select: text; }
 
+@media (orientation: portrait) and (max-width: 340px) { .arma small { font-size: 10px; } } /* «Oleada 4» no cabe más grande */
+
 /* ------------------------------------------------- mientras baja el juego
    Con señal lenta el menú se veía armado a medias y los botones no respondían. Tapa todo hasta que el juego arranca
    (main.js la quita). Con buena señal no alcanza a verse: aparece a los 0,4 s. */
