@@ -19,10 +19,10 @@ export function mio() {
   const o = datos(), n = rangoDe(o.x), de = NIVELES[n], a = NIVELES[n + 1] || 0;
   return { n, x: o.x, de, a, k: a ? (o.x - de) / (a - de) : 1, jugadas: o.j, ganadas: o.g };
 }
-/** Terminó una partida de Guerra. r: { gano, empate, bajas, cabezas }. Devuelve { sumo, antes, ahora }. */
+/** Terminó una partida de Guerra. r: { gano, empate, bajas, cabezas, mitad: contra la máquina suma la mitad }. Devuelve { sumo, antes, ahora }. */
 export function sumar(r) {
   const o = datos(), antes = mio();
-  const sumo = Math.min(TOPE_PARTIDA, (r.empate ? PUNTOS.empate : r.gano ? PUNTOS.ganar : PUNTOS.perder) + PUNTOS.baja * Math.max(0, r.bajas | 0) + PUNTOS.cabeza * Math.max(0, r.cabezas | 0));
+  const sumo = Math.ceil((r.mitad ? 0.5 : 1) * Math.min(TOPE_PARTIDA, (r.empate ? PUNTOS.empate : r.gano ? PUNTOS.ganar : PUNTOS.perder) + PUNTOS.baja * Math.max(0, r.bajas | 0) + PUNTOS.cabeza * Math.max(0, r.cabezas | 0)));
   o.x += sumo; o.j++; if (r.gano && !r.empate) o.g++;
   try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch (e) { /* nada */ }
   return { sumo, antes, ahora: mio() };

@@ -22,7 +22,7 @@ const DURA = 0.052;
 const NUBES = 14, CASCOS = 14;
 const nubes = [], cascos = [];
 for (let i = 0; i < NUBES; i++) nubes.push({ t: 9, vida: 1, x: 0, y: 0, vx: 0, vy: 0, r: 1, va: 0, a: 0, n: 0, op: 0 });
-for (let i = 0; i < CASCOS; i++) cascos.push({ t: 9, x: 0, y: 0, vx: 0, vy: 0, va: 0, a: 0, giro: 0, vg: 0, s: 1, vs: 0, tipo: 'casr' });
+for (let i = 0; i < CASCOS; i++) cascos.push({ t: 9, x: 0, y: 0, vx: 0, vy: 0, va: 0, a: 0, giro: 0, vg: 0, s: 1, vs: 0, caer: false, tipo: 'casr' });
 let ni = 0, ci = 0, bruma = 0, brumaT = 0, brumaX = 0, brumaY = 0;
 const llama = { t: 9, grande: false, a: 0, b: 0, rot: 0, id: 'pistola' };
 
@@ -34,6 +34,10 @@ function nube(x, y, r, vx, vy, op, vida) {
   const n = nubes[ni]; ni = (ni + 1) % [5, 9, NUBES][calidad()];
   n.t = 0; n.vida = vida; n.x = x; n.y = y; n.r = r; n.vx = vx; n.vy = vy; n.a = Math.random() * 6.28; n.va = az(-0.7, 0.7); n.n = (Math.random() * 4) | 0; n.op = op;
 }
+
+// El humo no tapa a quien se está apuntando: una nube nace entera en la boca del cañón y, en una décima de segundo, se aclara lo que
+// cubre la mira y se corre hacia su lado. 0 = encima de la mira, 1 = lejos.
+const libre = (x, y, r, F) => { const k = (Math.hypot(x - cam.W / 2, y - cam.H / 2) - r * 0.85) / (F * 0.16); return k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k); };
 
 /** Un tiro. o: { id, F, x, y, dx, dy (hacia dónde apunta el cañón en pantalla), flash, a (0..1 en la mira), grande, sil } */
 export function disparo(o) {
@@ -58,11 +62,12 @@ export function vaho(x, y, F) { nube(x, y, F * 0.014, F * az(-0.03, 0.03), -F * 
 export function detras(ctx, dt, F) {
   const q = calidad();
   bruma *= Math.exp(-dt * 0.55); if (bruma < 0.02) bruma = 0;
-  if (bruma > 0.28 && q > 0) { // aire cargado: dos nubes muy grandes y suaves que suben despacio
-    brumaT += dt; const k = Math.min(1, (bruma - 0.28) / 0.5), R = F * 0.62;
+  if (bruma > 0.28 && q > 0) { // aire cargado: dos nubes muy grandes y suaves, una a cada lado de la mira, que suben despacio
+    brumaT += dt; const k = Math.min(1, (bruma - 0.28) / 0.5), R = F * 0.62, y = Math.max(brumaY, cam.H / 2 + R * 0.10);
     for (let i = 0; i < (q > 1 ? 2 : 1); i++) {
-      ctx.globalAlpha = 0.24 * k; const w = R * (1.5 + 0.25 * i);
-      ctx.save(); ctx.translate(brumaX - R * (0.28 - 0.5 * i) + Math.sin(brumaT * 0.5 + i * 2) * R * 0.08, brumaY - R * (0.12 + 0.14 * i) - Math.sin(brumaT * 0.3 + i) * R * 0.06); ctx.rotate(brumaT * (i ? -0.05 : 0.04) + i * 2);
+      const lado = i === (brumaX < cam.W / 2 ? 1 : 0) ? 1 : -1; // con calidad media hay una sola: la del lado del arma
+      ctx.globalAlpha = 0.30 * k; const w = R * (1.3 + 0.2 * i);
+      ctx.save(); ctx.translate(cam.W / 2 + lado * R * (0.60 + 0.05 * Math.sin(brumaT * 0.5 + i * 2)), y - R * 0.1 * i - Math.sin(brumaT * 0.3 + i) * R * 0.06); ctx.rotate(brumaT * (i ? -0.05 : 0.04) + i * 2);
       Arte.pieza(ctx, i ? 'nube2' : 'nube0', w, w); ctx.restore();
     }
   }
@@ -70,7 +75,9 @@ export function detras(ctx, dt, F) {
     const n = nubes[i]; if (n.t >= n.vida) continue;
     n.t += dt; const k = n.t / n.vida; if (k >= 1) continue;
     const fr = Math.exp(-dt * 5.5); n.vx *= fr; n.vy = n.vy * fr - F * 0.10 * dt; n.x += n.vx * dt; n.y += n.vy * dt - F * 0.035 * dt; n.a += n.va * dt; n.r += F * (0.30 * Math.exp(-n.t * 7) + 0.045) * dt;
-    ctx.globalAlpha = n.op * Math.min(1, n.t * 26) * (1 - k) * (1 - k * 0.4);
+    const tapa = (1 - libre(n.x, n.y, n.r, F)) * Math.min(1, n.t * 8);
+    if (tapa > 0) n.vx += (n.x < cam.W / 2 ? -1 : 1) * F * 3.4 * tapa * dt;
+    ctx.globalAlpha = n.op * Math.min(1, n.t * 26) * (1 - k) * (1 - k * 0.4) * (1 - 0.84 * tapa);
     ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.a); Arte.pieza(ctx, 'nube' + n.n, n.r * 2.6, n.r * 2.6); ctx.restore();
   }
   ctx.globalAlpha = 1;
@@ -92,26 +99,36 @@ export function fuego(ctx, dt, x, y, dx, dy, F, flash, ads) {
 }
 
 // ---------------------------------------------------------------- casquillos que cruzan la vista
-const TIPOS = { p9: ['casp', 0.030], r556: ['casr', 0.050], esc: ['case', 0.072], m357: ['casp', 0.036] };
-/** (x, y): por donde salen. caer: a los pies (revólver). */
-export function expulsar(tipo, caer, x, y, F) {
+const TIPOS = { p9: ['casp', 0.030], r556: ['casr', 0.050], esc: ['case', 0.072], m357: ['casm', 0.035] };
+/** (x, y): por donde salen. caer: a los pies (revólver); i: cuál de las seis, (ex, ey): hacia dónde la empuja el extractor en pantalla. */
+export function expulsar(tipo, caer, x, y, F, i = 0, ex = 0, ey = 1) {
   const c = cascos[ci], T = TIPOS[tipo] || TIPOS.p9; ci = (ci + 1) % CASCOS;
-  c.t = 0; c.tipo = T[0]; c.s = T[1] * F / 0.40; c.vs = caer ? 0 : c.s * az(0.5, 1.1); c.x = x; c.y = y; c.a = Math.random() * 6.28; c.giro = Math.random() * 6;
-  if (caer) { c.vx = F * az(-0.5, 0.3); c.vy = F * az(0, 0.35); c.va = az(-9, 9); c.vg = az(6, 14); return; }
+  c.t = 0; c.tipo = T[0]; c.s = T[1] * F / 0.40; c.caer = !!caer; c.x = x; c.y = y;
+  if (caer) { // resbala por su hueco con el culote por delante, una detrás de otra, y se abren en abanico al caer
+    const k = F * az(0.34, 0.46), ab = (i - 2.5) * 0.17 + az(-0.05, 0.05);
+    c.t = -0.016 * ((i * 5) % 6); c.vs = -c.s * 0.3; c.vx = ex * k + ab * F; c.vy = ey * k + F * az(-0.10, 0.25);
+    c.a = Math.atan2(-ey, -ex); c.va = ab * 9 + az(-2, 2); c.giro = 2.5; c.vg = (i & 1 ? 1 : -1) * az(5, 12); return;
+  }
+  c.vs = c.s * az(0.5, 1.1); c.a = Math.random() * 6.28; c.giro = Math.random() * 12;
   // salen hacia el lado contrario del arma, por debajo de la mira, dando vueltas
   c.vx = -F * az(1.25, 2.0); c.vy = -F * az(0.85, 1.35); c.va = -az(7, 15); c.vg = az(16, 30);
+}
+// Seis posturas hacen media vuelta; la otra media es la misma en espejo.
+function vaina(ctx, c, x, y, a, w) {
+  const g = ((Math.floor(c.giro) % 12) + 12) % 12, otra = g > 5;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); if (otra) ctx.scale(-1, 1); Arte.pieza(ctx, c.tipo + (otra ? 11 - g : g), w, w * 0.625); ctx.restore();
 }
 export function delante(ctx, dt, F) {
   for (let i = 0; i < CASCOS; i++) {
     const c = cascos[i]; if (c.t > 1.1) continue;
-    c.t += dt; c.vy += F * 5.2 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; c.giro += c.vg * dt; c.s += c.vs * dt;
+    c.t += dt; if (c.t < 0) continue;
+    c.vy += F * (c.caer ? 8.5 : 5.2) * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; c.giro += c.vg * dt; c.s += c.vs * dt;
     if (c.y > cam.H + c.s || c.x < -c.s) { c.t = 9; continue; }
-    const w = c.s * 1.25, h = w * 0.625, n = c.tipo + (Math.floor(c.giro) % 6);
-    if (calidad() > 0) { // estela corta del movimiento
-      ctx.globalAlpha = 0.28; ctx.save(); ctx.translate(c.x - c.vx * 0.012, c.y - c.vy * 0.012); ctx.rotate(c.a - c.va * 0.012); Arte.pieza(ctx, n, w, h); ctx.restore();
-      ctx.globalAlpha = 1;
+    const w = c.s * 1.16;
+    if (!c.caer && calidad() > 0) { // estela corta del movimiento: solo en las que cruzan la vista
+      ctx.globalAlpha = 0.28; vaina(ctx, c, c.x - c.vx * 0.012, c.y - c.vy * 0.012, c.a - c.va * 0.012, w); ctx.globalAlpha = 1;
     }
-    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); Arte.pieza(ctx, n, w, h); ctx.restore();
+    vaina(ctx, c, c.x, c.y, c.a, w);
   }
 }
 
@@ -120,10 +137,10 @@ const suave = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x)
 const meseta = (k, a, b, c, d) => suave((k - a) / (b - a)) * (1 - suave((k - c) / (d - c)));
 // Cómo queda el arma a mitad de la recarga, sobre la pose de gun.js: sitio (m) y giros. Ladeada hacia adentro se ve por
 // dónde entra la munición y la mano que la trae; más lejos que eso el guante no tapa la pantalla.
-const QUEDA = { pistola: { x: 0.030, y: -0.010, z: 0.065, roll: 0.84, yaw: -0.24, pitch: -0.20 }, magnum: { x: 0.030, y: -0.005, z: 0.065, roll: 0.78, yaw: -0.24, pitch: -0.18 }, rifle: { x: 0.01, y: 0.03, z: 0.05, roll: 0.80, yaw: -0.25, pitch: -0.10 }, escopeta: { x: -0.02, y: 0.06, z: -0.03, roll: 0.16, yaw: -0.16, pitch: 0.05 } };
-/** Pone el arma de modo que se vea la mecánica. pose: la de gun.js. */
+const QUEDA = { pistola: { x: 0.030, y: -0.010, z: 0.065, roll: 0.84, yaw: -0.24, pitch: -0.20 }, magnum: { x: 0.030, y: -0.005, z: 0.065, roll: 0.78, yaw: -0.24, pitch: -0.18 }, rifle: { x: 0.01, y: 0.03, z: 0.05, roll: 0.80, yaw: -0.25, pitch: -0.10 }, escopeta: { x: -0.015, y: 0.05, z: -0.01, roll: 0.68, yaw: -0.23, pitch: -0.05 } };
+/** Pone el arma de modo que se vea la mecánica; la escopeta se endereza antes, para mover la bomba. pose: la de gun.js. */
 export function recarga(id, k, pose, vert) {
-  const h = meseta(k, 0.03, 0.20, 0.82, 0.98), q = QUEDA[id] || QUEDA.pistola; for (const e in q) pose[e] += q[e] * h; if (!vert) pose.y += 0.02 * h;
+  const fin = id === 'escopeta' ? 0.66 : 0.82, h = meseta(k, 0.03, 0.20, fin, fin + 0.16), q = QUEDA[id] || QUEDA.pistola; for (const e in q) pose[e] += q[e] * h; if (!vert) pose.y += 0.02 * h;
   // el tirón al sacar, el golpe al meter y el del cerrojo
   const g1 = meseta(k, 0.13, 0.16, 0.16, 0.24), g2 = meseta(k, 0.55, 0.575, 0.575, 0.66), g3 = meseta(k, 0.8, 0.825, 0.825, 0.9);
   pose.y += -0.010 * g1 + 0.014 * g2; pose.roll += -0.07 * g1 + 0.05 * g2 - 0.06 * g3; pose.pitch += 0.05 * g2 + 0.03 * g3; pose.z -= 0.012 * g3;

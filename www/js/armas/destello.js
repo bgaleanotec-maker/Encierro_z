@@ -52,13 +52,30 @@ let enXR = false;
 export function marcarXR(v) { enXR = !!v; if (enXR) apagar(); }
 
 // ------------------------------------------------------------------ límite de 3 por segundo
-let ultimo = -1e9;
+let ultimo = -1e9, mayor = -1e9, mayor0 = -1e9; // mayor, mayor0: las dos últimas explosiones
+const previos = new Float64Array(MAX_POR_SEGUNDO).fill(-1e9); // los últimos tres, del más viejo al más nuevo
+const cuenta = (t) => { ultimo = t; previos.copyWithin(0, 1); previos[MAX_POR_SEGUNDO - 1] = t; };
 /** Pide permiso para un destello grande. true = se puede; cuenta para el límite. */
 export function pedirDestello() {
   const t = reloj();
-  if (t - ultimo < SEPARACION) return false;
-  ultimo = t;
+  if (t - ultimo < SEPARACION || t - previos[0] < 1000) return false;
+  cuenta(t);
   return true;
+}
+/**
+ * La luz de una explosión: no espera la separación entre tiros y manda sobre ellos. Devuelve cuántos ms falta para prenderla: 0 casi
+ * siempre; si acaban de salir tres fogonazos, hasta un tercio de segundo, y ese turno le queda apartado. -1 = no cabe (varias explosiones
+ * seguidas; de ellas solo caben dos por segundo): solo un resplandor leve. Así nunca son más de tres por segundo. Dos avisos de la misma explosión cuentan una vez.
+ */
+export function destelloMayor() {
+  const t = reloj();
+  if (t - mayor < 60) return Math.max(0, mayor - t);
+  if (t - mayor0 < 1000) return -1;
+  if (t - ultimo < 60) { mayor0 = mayor; mayor = t; return 0; } // el fogonazo que la causó: se funden en un solo destello
+  const espera = Math.max(0, previos[0] + 1000 - t);
+  if (espera > SEPARACION) return -1;
+  mayor0 = mayor; mayor = t + espera; cuenta(mayor);
+  return espera;
 }
 
 // ------------------------------------------------------------------ luz del disparo en pantalla
@@ -192,7 +209,7 @@ export function apagar() {
   if (led.pista && led.tiene) mandar();
 }
 
-function reiniciar() { enXR = false; pedidaManual = false; ultimo = -1e9; luzT = -1e9; luzV = 0; linternaFija = false; sinLed = false; bateria.pedida = false; bateria.baja = false; led.pista = null; led.fallos = 0; led.ocupado = false; }
+function reiniciar() { enXR = false; pedidaManual = false; ultimo = mayor = -1e9; previos.fill(-1e9); luzT = -1e9; luzV = 0; linternaFija = false; sinLed = false; bateria.pedida = false; bateria.baja = false; led.pista = null; led.fallos = 0; led.ocupado = false; }
 
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) apagar(); });

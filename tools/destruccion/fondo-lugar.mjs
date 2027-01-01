@@ -11,7 +11,7 @@ const Lu = await J('mundo3d/vista.js'), { cam } = await J('world.js'), De = awai
 Lu.preparar({ contexto: g.gl, lienzo: g.lienzo, leer: g.leer(R + '/www'), dpr: +Q }); await Lu.pedir(id); if (!Lu.lista(id)) { console.error('no cargó', id); process.exit(1); }
 let r = 0; De.ponerReloj(() => r);
 process.on('message', (m) => {
-  Object.assign(cam, m.cam); r += 1000; De.destelloDisparo(m.tiro); for (const k of ['deltaYaw', 'deltaPitch']) try { aim[k] = m[k]; } catch (e) { /* de solo lectura */ }
+  Object.assign(cam, m.cam); if (Lu.est) Lu.est.fijo = m.ex || null; r += 1000; De.destelloDisparo(m.tiro); for (const k of ['deltaYaw', 'deltaPitch']) try { aim[k] = m[k]; } catch (e) { /* de solo lectura */ }
   Lu.dibujar(id, m.t); const w = g.lienzo.width, h = g.lienzo.height, p = new Uint8Array(w * h * 4); g.gl.readPixels(0, 0, w, h, g.gl.RGBA, g.gl.UNSIGNED_BYTE, p); process.send({ w, h, p });
 });
 process.on('disconnect', () => process.exit(0)); process.send('listo');

@@ -17,7 +17,7 @@ import * as Av from '../avatares.js';
 import * as Duelo from './duelo.js';
 import { cargar as cargarFotos } from '../guerra/foto-rival.js';
 import { cub, reponer as reponerBarricada } from '../cubrirse.js';
-import { danoDesde, textoFlotante, marcaImpacto, sangre } from '../fx.js';
+import { danoDesde, textoFlotante, marcaImpacto, polvoChaleco, Des } from '../fx.js';
 import { vibrar, settings } from '../settings.js';
 import { WEAPONS, reponerMunicion } from '../weapons.js';
 import { selloPuesto, selloValido, SELLOS } from '../cuenta.js';
@@ -50,12 +50,13 @@ const modo = {
   invulnerable: () => R.yo.invul > 0,
   actualizar, dibujar, antesDeZombis: preparar, disparo, finDisparo,
   blancos(f) { const j = R.rival; if (j.vis && j.vivo && !j.cub) f(j.hx, j.hy, j.hr, Math.min(j.bx0, j.hx - j.hr), j.hy - j.hr * 1.1, Math.max(j.bx1, j.hx + j.hr), j.by1, j.d, false); },
+  sobre(px, py) { const h = R.rival.vis && R.rival.vivo ? Av.impacto(R.rival, px, py) : ''; return !!h && h !== 'cubierta'; },
   indicadores(ctx) { if (R.rival.vivo && R.rival.wx !== undefined) Av.indicador(ctx, R.rival, COLOR_RIVAL); },
   morir() { cai(); return true; },
   hud: pintarHud,
   moviles(anotar) { anotar(R.yo, PISO); if (R.rival.vivo) anotar(R.rival, CUERPO); }, // se pintan parejos en cualquier pantalla (suave.js)
   fin: resultado,
-  alSalir() { controles(false); H.hudSinGranadas(false); H.hudReaparicion(null); Duelo.reiniciar(); },
+  alSalir() { Av.capaAvatar.seVen = false; controles(false); H.hudSinGranadas(false); H.hudReaparicion(null); Duelo.reiniciar(); },
 };
 
 // ------------------------------------------------------------ empezar
@@ -66,7 +67,7 @@ export function jugar(reto) { empezar('juega', reto); }
 
 function empezar(papel, reto) {
   cargarFotos(); // el rival, si el celular no puede con el 3D
-  nuevaPartida(false);
+  nuevaPartida(false); Av.capaAvatar.seVen = true;
   G.red = null; G.modo = modo;
   armasPara('guerra');
   Cb.reiniciar(0); // se cae y se vuelve
@@ -233,7 +234,8 @@ function disparo(px, py, def) {
   A.dano += dano; marcaImpacto(cab, false);
   if (settings.numerosDano) textoFlotante(px, py - 20, String(Math.round(dano)), cab ? '#ffcf4a' : '#ffffff');
   const k = (f.d - 0.25) / f.d;
-  sangre(f.wx * k, cab ? 0.03 : -0.5, f.wz * k, cab ? 8 : 4, f.wx / f.d, f.wz / f.d, cab);
+  // contra una persona no hay sangre: polvo del chaleco, igual que en Guerra
+  if (!(Des.m && Des.m.chaleco(f.wx * k, cab ? 0.03 : -0.5, f.wz * k, f.wx / f.d, f.wz / f.d, cab))) polvoChaleco(f.wx * k, cab ? 0.03 : -0.5, f.wz * k, f.wx / f.d, f.wz / f.d, cab);
   if (cab) S.sfxCasco(Math.sin(wrap(f.ca - cam.yaw)), 0); else { S.sfxImpacto(false, Math.sin(wrap(f.ca - cam.yaw))); S.sfxDiste(); }
   return true;
 }

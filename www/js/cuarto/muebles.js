@@ -5,8 +5,7 @@
 // la cámara, o sea el mueble real. Cuesta unos polígonos por cuadro; sin muebles no cuesta nada.
 import { cam, OJO, proyectar } from '../world.js';
 import { wrap } from '../aim.js';
-import { contorno } from '../calibracion.js';
-import { Mu } from './contorno.js';
+import { contorno, Mu } from '../calibracion.js';
 import { verCamara } from '../escenarios.js';
 import { G } from '../game.js';
 
@@ -51,7 +50,7 @@ export function juntar(lista) { if (hay()) for (const o of partes()) if (maqueta
 // ------------------------------------------------------------------ zombis
 /** Por dónde sale el que iba a quedar metido en un mueble: detrás si cabe alguien, o al lado. */
 export function acomodar(e) {
-  if (!hay()) return;
+  e.mueble = null; if (!hay()) return;
   for (const m of contorno.c.muebles) {
     const q = wrap(e.a - m.centro), lado = m.abre / 2 + CUERPO / m.d;
     if (Math.abs(q) > lado) continue;
@@ -64,11 +63,11 @@ export function rodear(e, dt, v) {
   for (const m of contorno.c.muebles) {
     if (e.d < m.d - 0.05) continue; // ya lo pasó
     const q = wrap(e.a - m.centro), lado = m.abre / 2 + CUERPO / m.d;
-    if (Math.abs(q) >= lado) { if (e.rodea === m) e.rodea = null; continue; }
-    if (e.rodea !== m) { e.rodea = m; e.va = q >= 0 ? 1 : -1; }
+    if (Math.abs(q) >= lado) { if (e.mueble === m) e.mueble = null; continue; }
+    if (e.mueble !== m) { e.mueble = m; e.porMueble = q >= 0 ? 1 : -1; }
     const atras = m.fondo >= CABE ? m.d + CABE * 0.55 : m.d; // no se acerca más mientras no salga de detrás
     if (e.d < atras) e.d = Math.min(atras, e.d + v * dt * 1.6);
-    e.a = wrap(e.a + e.va * Math.max(0.5, v) * 1.15 * dt / Math.max(1, e.d));
+    e.a = wrap(e.a + e.porMueble * Math.max(0.5, v) * 1.15 * dt / Math.max(1, e.d));
     return;
   }
 }

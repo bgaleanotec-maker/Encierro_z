@@ -201,7 +201,8 @@ function dibujarPresenta(c, W, H) {
   c.fillStyle = `rgba(5,7,8,${0.92 * (1 - suave(s / 0.35))})`; c.fillRect(0, 0, W, H); // abre desde negro
   const arriba = H * (acostado ? 0.10 : 0.125), kt = suave((s - 0.1) / 0.3);
   c.globalAlpha = kt; rotulo(c, S.info.titulo.toUpperCase(), W / 2, arriba + u * 0.03, u * 0.062, W * 0.8, AMBAR);
-  if (S.info.sub) { letra(c, u * 0.036, 700); c.textAlign = 'center'; c.fillStyle = HUESO; c.fillText(S.info.sub, W / 2, arriba + u * 0.085, W * 0.9); }
+  if (S.info.sub) { letra(c, u * 0.036, 700); c.textAlign = 'center'; c.fillStyle = HUESO; const l = S.info.sub, k = c.measureText(l).width > W * 0.9 ? l.indexOf('. ') + 1 : 0; // no cabe: en dos renglones, sin apretar la letra
+    if (k) { c.fillText(l.slice(0, k), W / 2, arriba + u * 0.085, W * 0.9); c.fillText(l.slice(k + 1), W / 2, arriba + u * 0.133, W * 0.94); } else c.fillText(l, W / 2, arriba + u * 0.085, W * 0.9); }
   c.globalAlpha = 1;
   if (l.length === 2) {
     const yo = l.find((j) => j.yo) || l[0], el = l.find((j) => j !== yo), h = acostado ? H * 0.17 : Math.min(84, H * 0.092), y1 = H * (acostado ? 0.62 : 0.655), y2 = acostado ? y1 : y1 + h * 1.62;

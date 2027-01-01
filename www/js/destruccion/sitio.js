@@ -5,11 +5,10 @@
 // en los lugares sin cámara) va en la arena y se convierte con marco, que pone versus.js; en los demás modos es cero.
 import { cam, OJO } from '../world.js';
 import { verCamara } from '../escenarios.js';
-import { limite, calibrado } from '../calibracion.js';
+import { limite, calibrado, Mu } from '../calibracion.js';
 import { muestraColor } from '../camera.js';
 import { superficie3d, color3d } from './lugar3d.js';
 import { lugarActual } from '../mundo3d/vista.js';
-import { Mu } from '../cuarto/contorno.js';
 
 export const marco = { x: 0, z: 0, s: 0, c: 1 };
 export function ponerMarco(x, z, off) { marco.x = x; marco.z = z; marco.s = Math.sin(off || 0); marco.c = Math.cos(off || 0); }
@@ -78,3 +77,12 @@ export function luz() {
   let s = 0; for (let i = 0; i < m.d.length; i += 16) s += m.d[i] + m.d[i + 1] + m.d[i + 2];
   return Math.max(0.35, Math.min(1, 0.3 + s / (m.d.length / 16) / 3 / 150));
 }
+
+// Lo mismo, medido unas cuatro veces por segundo (lo piden varias cosas en cada cuadro), y el color del cuarto: 1 = neutro.
+const medida = { t: -1e9, k: 0.8, c: [1, 1, 1] };
+function medir() {
+  const t = performance.now(); if (t - medida.t < 250 && t >= medida.t) return medida; medida.t = t; medida.k = luz(); const m = muestraColor, c = medida.c; c[0] = c[1] = c[2] = 1;
+  if (enCasa() && m.d) { let r = 1, g = 1, b = 1; for (let i = 0; i < m.d.length; i += 16) { r += m.d[i]; g += m.d[i + 1]; b += m.d[i + 2]; } const s = (r + g + b) / 3; c[0] = 1 + (r / s - 1) * 0.35; c[1] = 1 + (g / s - 1) * 0.35; c[2] = 1 + (b / s - 1) * 0.35; }
+  return medida;
+}
+export const luzCasa = () => medir().k, tono = () => medir().c;

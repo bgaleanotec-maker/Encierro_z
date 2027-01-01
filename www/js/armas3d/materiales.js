@@ -79,7 +79,7 @@ float rEm = 0.0, rPi = 0.0;
 void remate(inout vec3 c, vec2 uv) {
   float d = distance(vQuieto, uGol.xyz), n = rn(vQuieto * 11.0) * 0.6 + rn(vQuieto * 31.0) * 0.4;
   if (uRem.z > 0.0) { float f = clamp((1.75 - vQuieto.y) / 1.75, 0.0, 1.0); f = abs(f - (1.75 - uGol.y) / 1.75) * 0.62 + n * 0.46; float b = uRem.z * 1.12 - f; if (b > 0.0) discard; rEm += 1.9 * smoothstep(-0.045, -0.002, b) + 0.5 * smoothstep(-0.20, -0.03, b) * n; c *= 1.0 - 0.9 * smoothstep(-0.22, -0.03, b); }
-  if (uRem.y > 0.0) { float b = uRem.y - d - 0.16 * n; rPi = smoothstep(0.0, 0.05, b); float g = rn(vQuieto * 90.0); vec3 p = vec3(0.225, 0.212, 0.190) * (0.55 + 0.75 * n + 0.28 * g); c = mix(c, p, rPi); rEm += 1.3 * smoothstep(-0.05, 0.0, b) * (1.0 - smoothstep(0.0, 0.045, b)); }
+  if (uRem.y > 0.0) { float b = uRem.y - d - 0.16 * n; rPi = smoothstep(0.0, 0.05, b); float g = rn(vQuieto * 90.0); vec3 p = vec3(0.098, 0.094, 0.086) * (0.45 + 0.95 * n + 0.36 * g); c = mix(c, p, rPi); rEm += 1.3 * smoothstep(-0.05, 0.0, b) * (1.0 - smoothstep(0.0, 0.045, b)); }
   if (uRem.x > 0.0) { float l = raja(vQuieto / ${TROZO}), a = smoothstep(uRem.x, uRem.x * 0.55, d + 0.1 * n), h = (1.0 - smoothstep(0.012, 0.085, l)) * a; c *= 1.0 - 0.92 * h; rEm += uGol.w * a * (1.7 * (1.0 - smoothstep(0.0, 0.026, l)) + 0.09 * (1.0 - smoothstep(0.0, 0.30, l))); }
 }`;
 
@@ -89,7 +89,7 @@ const CAB = `
 uniform vec4 uHer[4]; varying vec3 vQuieto;
 #endif
 #ifdef LUGAR
-uniform mat3 uGiro; uniform sampler2D uLejos; uniform vec4 uNiebla; uniform vec3 uLuzF; uniform float uTapa;
+uniform mat3 uGiro; uniform sampler2D uLejos; uniform vec4 uNiebla, uFilo; uniform vec3 uLuzF, uTono; uniform vec2 uMugre; uniform vec4 uPielZ; uniform float uLiso; uniform float uTapa, uDentro;
 #endif
 uniform sampler2D uTrama; uniform vec3 uDet; uniform vec3 uBorde;
 #ifdef CAPSULAS
@@ -104,7 +104,7 @@ float tapado(vec3 p) {
   return l;
 }
 #endif
-float esTela = 0.0; vec4 orm;
+float esTela = 0.0, liso = 0.0; vec4 orm;
 `;
 // Sombra en el piso: la misma figura con menos triángulos, aplastada sobre el suelo. Se desvanece al alejarse de los
 // pies, como una sombra real. Va toda a la misma profundidad: donde dos partes se tapan, solo cuenta la primera.
@@ -159,17 +159,17 @@ export function vestir(T, m, o, comun) {
   if (o.capsulas) { u.uCapA = { value: Array.from({ length: CAPSULAS }, () => new T.Vector4(0, -99, 0, 0.001)) }; u.uCapB = { value: Array.from({ length: CAPSULAS }, () => new T.Vector3()) }; u.uSol = comun.sol; u.uCerca = { value: 1 }; }
   if (o.piel) { u.uPiel = { value: 0 }; u.uPropia = { value: new T.Matrix4() }; }
   if (o.heridas) u.uHer = { value: Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 0)) };
-  if (o.lugar) Object.assign(u, { uGiro: comun.giro, uLejos: comun.lejos, uTapa: comun.tapa, uNiebla: { value: new T.Vector4(0, 0, 0, 0) }, uLuzF: { value: new T.Vector3(1, 1, 1) } });
+  if (o.lugar) Object.assign(u, { uGiro: comun.giro, uLejos: comun.lejos, uTapa: comun.tapa, uNiebla: { value: new T.Vector4(0, 0, 0, 0) }, uLuzF: { value: new T.Vector3(1, 1, 1) }, uDentro: { value: 1 }, uTono: { value: new T.Vector3(1, 1, 1) }, uMugre: { value: new T.Vector2(0, 0) }, uPielZ: { value: new T.Vector4(1, 1, 1, 0) }, uLiso: { value: 0 }, uFilo: { value: new T.Vector4(0, 0, 0, 0) } });
   if (o.heridas || o.remate) u.uMide = { value: new T.Vector4(0, 0, 0, 1) }; // de las unidades de la malla (viene cuantizada) a metros del cuerpo de pie: lo pone figuras.js
   if (o.remate) Object.assign(u, { uRem: { value: new T.Vector4(0, 0, 0, 0) }, uGol: { value: new T.Vector4(0, 1.3, -0.14, 0) }, uGolM: { value: new T.Vector3() }, uArr: { value: new T.Vector3(0, 1, 0) }, uFuerza: { value: 1 }, uPisoM: { value: new T.Vector3() } });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     const cambia = (a, b) => { if (!s.fragmentShader.includes(a)) throw new Error('material: falta ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); };
     cambia('#include <common>', '#include <common>\n' + (o.capsulas ? `#define CAPSULAS ${CAPSULAS}\n` : '') + (o.lugar ? '#define LUGAR\n' : '') + (o.heridas ? '#define HERIDAS\n' : '') + CAB + (o.piel ? PIEL : '') + (o.remate ? REM_F : ''));
-    cambia('#include <roughnessmap_fragment>', 'orm = texture2D(roughnessMap, vRoughnessMapUv); float roughnessFactor = roughness * orm.g;');
+    cambia('#include <roughnessmap_fragment>', (o.lugar ? 'orm = texture2D(roughnessMap, vRoughnessMapUv, liso);' : 'orm = texture2D(roughnessMap, vRoughnessMapUv);') + ' float roughnessFactor = roughness * orm.g;');
     cambia('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * orm.b;');
     cambia('#include <normal_fragment_maps>', `
-      vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0; mapN.xy *= normalScale;
+      vec3 mapN = texture2D(normalMap, vNormalMapUv${o.lugar ? ', liso' : ''}).xyz * 2.0 - 1.0; mapN.xy *= normalScale;
       esTela = smoothstep(0.70, 0.82, roughnessFactor) * (1.0 - metalnessFactor);
       vec4 tr = texture2D(uTrama, vNormalMapUv * uDet.x); vec2 dt = mix(tr.ba, tr.rg, esTela) * 2.0 - 1.0; float ma = 1.0 - metalnessFactor;
       mapN.xy += dt * uDet.y * (0.2 + 0.8 * ma); normal = normalize(tbn * mapN);
@@ -198,8 +198,11 @@ export function vestir(T, m, o, comun) {
     if (o.heridas) { // balazos: un hueco oscuro y mojado con sangre alrededor, pegado al cuerpo aunque se mueva
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uMide; varying vec3 vQuieto;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQuieto = (bindMatrix * vec4(position, 1.0)).xyz * uMide.w + uMide.xyz;');
       cambia('#include <map_fragment>', `#include <map_fragment>
-      float hu = 0.0; { float ru = texture2D(uTrama, vMapUv * 5.0).b - 0.5; for (int i = 0; i < 4; i++) { if (uHer[i].w <= 0.0) continue; vec3 q = vQuieto - uHer[i].xyz; q.z *= 0.55; q.y *= q.y < 0.0 ? 0.55 : 1.0; float d = length(q) / uHer[i].w + ru * 0.9; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.070, 0.004, 0.003), 0.92 * smoothstep(2.2, 1.0, d)); diffuseColor.rgb *= 1.0 - 0.85 * smoothstep(0.55, 0.30, d); hu = max(hu, smoothstep(1.9, 0.9, d)); } }`);
-      cambia('float metalnessFactor', 'roughnessFactor = mix(roughnessFactor, 0.22, hu); float metalnessFactor');
+      float hu = 0.0, hc = 0.0; if (uHer[0].w > 0.0) {${'' /* por capas: hueco casi negro, carne granate en el borde y la sangre que empapó alrededor; el borde, roto */}
+        float ru = rn(vQuieto * 70.0) - 0.5, rf = rn(vQuieto * 190.0) - 0.5, hm = 0.0, hh = 0.0;
+        for (int i = 0; i < 4; i++) { if (uHer[i].w <= 0.0) continue; vec3 q = vQuieto - uHer[i].xyz; q.z *= 0.22; q.y *= q.y < 0.0 ? 0.42 + 0.45 * abs(ru) : 1.0; float d = length(q) / uHer[i].w + ru * 0.95 + rf * 0.50; hm = max(hm, smoothstep(2.5, 1.5, d)); hc = max(hc, smoothstep(1.45, 1.10, d)); hh = max(hh, smoothstep(0.98, 0.66, d)); }
+        vec3 c0 = diffuseColor.rgb; diffuseColor.rgb = mix(c0, c0 * 0.34 + vec3(0.030, 0.0016, 0.0020), 0.90 * hm); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.060, 0.0034, 0.0042) * (0.55 + 1.5 * (rf + 0.5)), hc); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0022, 0.0006, 0.0006), hh); hu = hm; hc = max(hc, hh); }`);
+      cambia('float metalnessFactor', 'roughnessFactor = mix(mix(roughnessFactor, 0.55, hu * 0.7), 0.16, hc); float metalnessFactor');
     }
     if (o.remate) {
       const v = (a, b) => { if (!s.vertexShader.includes(a)) throw new Error('material: falta ' + a); s.vertexShader = s.vertexShader.replace(a, b); };
@@ -220,11 +223,36 @@ export function vestir(T, m, o, comun) {
       cambia('float metalnessFactor', 'roughnessFactor = mix(roughnessFactor, 0.93, rPi); orm.b *= 1.0 - rPi; float metalnessFactor');
       cambia('#include <opaque_fragment>', 'outgoingLight += vec3(1.0, 0.34, 0.07) * rEm;\n#include <opaque_fragment>');
     }
-    if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa, y la bruma y la luz de ese punto le caen encima
+    // el pliegue que la camisa trae bajo el pecho: engordada, al bruto le quedaba como un cinturón. Ahí se leen las texturas más borrosas
+    if (o.lugar) cambia('#include <map_fragment>', `#include <map_fragment>
+      if (uLiso > 0.0) { liso = uLiso * smoothstep(1.02, 1.09, vQuieto.y) * (1.0 - smoothstep(1.34, 1.42, vQuieto.y)) * (1.0 - smoothstep(0.17, 0.22, abs(vQuieto.x))); if (liso > 0.0) diffuseColor.rgb = diffuse * texture2D(map, vMapUv, liso).rgb; }`);
+    if (o.lugar) { // figuras: el tono de la ropa de cada una, su mugre a escala grande, la cara de adentro casi a oscuras y el filo de luz del rival
+      // solo lo casi negro: el pasamontañas deja de ser un hueco
+      cambia('diffuseColor.rgb *= 1.0 + (dt.x + dt.y) * uDet.z * ma;', `diffuseColor.rgb *= 1.0 + (dt.x + dt.y) * uDet.z * ma; diffuseColor.rgb *= mix(vec3(1.0), uTono, esTela);
+      if (uPielZ.a > 0.0) {${'' /* la piel del zombi: gris verdosa y húmeda a parches; la sangre seca se queda granate; la ropa no brilla */}
+        float pz = (1.0 - esTela) * (1.0 - metalnessFactor)${o.heridas ? ' * (1.0 - hc)' : ''}, lz = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)), ve = smoothstep(0.12, 0.24, roughnessFactor), ro = smoothstep(1.7, 3.2, diffuseColor.r / (diffuseColor.g + 0.004));
+        float pc0 = pz * ve; pz *= max(max(smoothstep(0.24, 0.27, abs(vQuieto.x)), smoothstep(1.36, 1.44, vQuieto.y)), max(0.10, 0.45 * smoothstep(0.16, 0.10, vQuieto.y)));${'' /* solo lo destapado: las manchas de la ropa tienen la misma aspereza que la piel */}
+        diffuseColor.rgb *= mix(0.75, 1.0, max(ve, esTela)); pz *= ve;${'' /* el ojo: apagado, y su punto de luz lo pone la lámpara */}
+        vec3 pc = mix(vec3(lz), diffuseColor.rgb, 0.60) * uPielZ.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, mix(pc, diffuseColor.rgb * vec3(0.78, 0.55, 0.60), ro), pc0);
+        float hz = ${o.heridas ? 'pz < 0.05 ? 0.0 : smoothstep(0.34, 0.66, rn(vQuieto * vec3(26.0, 17.0, 26.0) + uMugre.x))' : '0.5'}; roughnessFactor = mix(roughnessFactor, mix(0.62, 0.36, max(hz, ro * 0.8)) + 0.10 * abs(dt.x), pz * uPielZ.a); roughnessFactor = max(roughnessFactor, 0.80 * esTela${o.heridas ? ' * (1.0 - hu)' : ''}); }${o.heridas ? `
+      if (uMugre.y > 0.0) { float mu = rn(vQuieto * vec3(7.0, 4.5, 7.0) + uMugre.x + 0.6 * dt.x), ba = smoothstep(0.55, 0.05, vQuieto.y), su = smoothstep(0.50, 0.72, mu + 0.22 * ba) * uMugre.y * esTela;
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 + 0.55 * (mu - 0.5) * esTela), diffuseColor.rgb * 0.30 + vec3(0.016, 0.012, 0.008), su * 0.75); roughnessFactor = clamp(roughnessFactor + (0.5 - mu) * 0.30 * esTela, 0.35, 1.0); }` : ''}
+      diffuseColor.rgb += uFilo.a * smoothstep(0.050, 0.004, dot(diffuseColor.rgb, vec3(0.333)));`);
+    }
+    if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa (en Guerra no: se ve a través, un poco más clara), y la bruma y la luz de ese punto le caen encima
+      // la cara de adentro (cuello, ruedo, rotos, pelo): casi a oscuras y sin calcular luces, que sale antes: con todo el cálculo las figuras costaban un tercio más
       cambia('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) discard; }`);
-      cambia('#include <opaque_fragment>', 'outgoingLight *= uLuzF;\n#include <opaque_fragment>');
-      cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a);');
+      float tras = 0.0; if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) { if (uTapa < 1.5) discard; tras = 1.0; } }
+      if (!gl_FrontFacing${o.remate ? ' && uRem.x + uRem.y + uRem.z + uRem.w <= 0.0' : ''}) { vec4 td = texture2D(map, vMapUv);
+        if (uDentro < 0.0 && vQuieto.y > 1.50) discard;
+        #ifdef USE_ALPHATEST
+        if (td.a * opacity < alphaTest) discard;
+        #endif
+        gl_FragColor = linearToOutputTexel(vec4((td.rgb * diffuse + 0.003) * uBorde * abs(uDentro) * uLuzF, 1.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a * (1.0 - 0.6 * tras)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.60, 0.57, 0.50), 0.22 * tras); return; }`);
+      cambia('#include <opaque_fragment>', `outgoingLight *= uLuzF;
+      if (uFilo.g > 0.0 && gl_FrontFacing) { vec3 nl = normalize(vNormal); float fi = 1.0 - saturate(dot(nl, normalize(vViewPosition))); fi *= fi; fi *= fi; outgoingLight += uFilo.rgb * fi * (0.35 + 0.65 * saturate(nl.y * 0.8 + 0.4)) * oc; }
+      #include <opaque_fragment>`);
+      cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a * (1.0 - 0.6 * tras)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.60, 0.57, 0.50), 0.22 * tras);');
     }
   };
   const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : '') + (o.piel ? 'P' : '') + (o.remate ? 'R' : '') + (o.filo || ''); m.customProgramCacheKey = () => clave;

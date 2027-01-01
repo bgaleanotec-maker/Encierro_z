@@ -10,6 +10,7 @@ import { t, onLang } from '../i18n.js';
 import * as K from './contorno.js';
 import * as Lente from './lente.js';
 import './muebles.js';
+export { K };
 import { cal, contorno, cuarto, tocarMarcar, calibrado, usarContorno, limpiarContorno, fmt, RADIO_MAX } from '../calibracion.js';
 
 const D2R = Math.PI / 180;

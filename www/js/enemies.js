@@ -33,6 +33,7 @@ export const mundo = {
   frente: null, arco: Math.PI,
   // sin cámara, en un lugar 3D: acomodar(e, cabe) corre al que va a salir a un rumbo despejado (mundo3d/vista.js)
   acomodar: null,
+  cabeza: 1, frena: null, // mejoras de la partida (mejoras.js): daño a la cabeza y frena(d), cuánto se frena el que está cerca
   apura: 1, // los últimos de la oleada, si quedaron lejos, vienen más rápido (game.js)
   restos: false, // los cuerpos se quedan en el piso: solo donde el jugador no camina (Zombis)
 };
@@ -63,14 +64,15 @@ function dejarRestos() {
     const e = enemigos[i]; if (!e.muerto || e.tm < (e.rem ? e.rem.dura - 0.75 : 1.65) || e.tm > 90 || !e.vis || (e.rem && (e.rem.quema || e.rem.roto > 0)) || e.T.id === 'garra') continue;
     const r = capaZombi.recorte(e); if (!r) continue; // si no se ve entero, se desvanece como siempre
     if (restos.length >= RESTOS) { let v = null, n = 0; for (const x of restos) if (x.t < QUEDAN - SE_VA) { n++; if (!v || x.t > v.t) v = x; } if (v && n >= RESTOS) v.t = QUEDAN - SE_VA; if (restos.length > RESTOS + 2) { e.tm = 99; continue; } }
-    restos.push({ img: r.img, x: (r.x - e.sx) / e.s, y: (r.y - e.sy) / e.s, w: r.w / e.s, h: r.h / e.s, wx: e.wx, wz: e.wz, a: e.a, d: e.d, T: e.T, t: 0, prof: 0 }); e.tm = 99; // ya no hace falta la figura
+    restos.push({ img: r.img, x: (r.x - e.sx) / (e.s / e.est), y: (r.y - e.sy) / (e.s / e.est), w: r.w / (e.s / e.est), h: r.h / (e.s / e.est), wx: e.wx, wz: e.wz, a: e.a, d: e.d, T: e.T, A: copiaApoyo(e), t: 0, prof: 0, seed: e.seed, como: e.como, rem: e.rem, t0: e.tm }); e.tm = 99; // ya no hace falta la figura
   }
 }
+const copiaApoyo = (e) => { const A = capaZombi.apoyo ? capaZombi.apoyo(e) : null; return A ? Float32Array.from(A) : null; };
 const pr = { x: 0, y: 0, s: 0, z: 0 };
 function dibujarResto(ctx, r) {
   if (!proyectar(r.wx, -OJO, r.wz, pr, 0.3)) return; const al = Math.min(1, (QUEDAN - r.t) / SE_VA), s = pr.s; if (al <= 0) return;
   if (pr.x + (r.x + r.w) * s < 0 || pr.x + r.x * s > cam.W) return;
-  if (sombras()) sombraPiso(ctx, r, al, 0.7);
+  charco(ctx, r, r.t0 + r.t, al, r.A); if (sombras()) sombraPiso(ctx, r, al, 0.8, r.A);
   ctx.globalAlpha = al; ctx.drawImage(r.img, pr.x + r.x * s, pr.y + r.y * s, r.w * s, r.h * s); ctx.globalAlpha = 1;
 }
 
@@ -83,14 +85,37 @@ export function vivos() {
   return n;
 }
 
-export function generar(tipo, yawCentro, rango, dMin, dMax) {
+const numero = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// Qué cabeza y qué ropa le toca a cada uno: [cabeza, pintura]. La malla es la misma; una segunda tirada cambia la cabeza o la ropa y da más parejas.
+const CABEZAS = ['cabeza', 'cabezaB', 'cabezaC', 'cabezaD'], CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabezaD', 'militar'], ['cabezaC', 'obrero'], ['cabezaB', ''], ['cabeza', 'oficina'], ['cabezaC', 'militar'], ['cabezaB', 'corredor'], ['cabezaD', 'obrero'], ['cabezaC', 'corredor']];
+const CORREDORES = ['cabeza', 'cabezaC', 'cabezaB', 'cabezaC'];
+export function aspecto(id, seed, bata) {
+  if (id === 'brute') return ['cabezaD', 'bruto']; if (bata) return ['cabeza', 'hospital'];
+  if (id === 'runner') { const r = numero(seed + 5); return [CORREDORES[(numero(seed) * 4) | 0], r < 0.3 ? 'militar' : r > 0.82 ? 'obrero' : 'corredor']; }
+  const a = CAMINANTES[(numero(seed + 3) * CAMINANTES.length) | 0]; return numero(seed + 31) < 0.6 ? a : [CABEZAS[(numero(seed + 32) * 4) | 0], a[1]];
+}
+/** Cuál de las cinco maneras de andar le toca (armas3d/poses.js: ANDAR). */
+export const manera = (seed) => Math.floor(((seed * 17.31 + 0.13) % 1) * 5);
+/** Una semilla que no repita la pinta ni la manera de andar de los que ya están en pie. */
+function semillaLibre(id, bata) {
+  let mejor = 0, pm = 99; for (let k = 0; k < 8 && pm > 0; k++) {
+    const s = Math.random(), [c, r] = aspecto(id, s, bata), m = manera(s), t = numero(s + 21); let p = 0;
+    for (const o of enemigos) if (!o.muerto && o.T.id === id) { const [c2, r2] = aspecto(id, o.seed, o.bata); p += (r2 === r ? (c2 === c ? 4 : 0.6) : 0) + (manera(o.seed) === m ? 1 : 0) + (r2 === r && Math.abs(numero(o.seed + 21) - t) < 0.2 ? 1 : 0); }
+    if (p < pm) { pm = p; mejor = s; }
+  }
+  return mejor;
+}
+// Metros que avanza en un ciclo de dos pasos: con esto el pie que apoya no patina.
+const CICLO = { walker: 1.24, runner: 2.0, brute: 1.55 };
+/** grupo: el rumbo ya viene escogido (ritmo.js); aquí solo se deja dentro del frente. */
+export function generar(tipo, yawCentro, rango, dMin, dMax, grupo) {
   const e = pool.pop();
   if (!e) return null;
   const T = TIPOS[tipo] || TIPOS.walker;
   e.T = T;
   const pu = mundo.puerta ? mundo.puerta() : null;
   let r = Math.max(rango, mundo.rangoMin), c = yawCentro;
-  if (limitado()) { r = Math.min(r, mundo.arco); c = mundo.frente; } // al frente de la partida, no alrededor
+  if (grupo) { if (limitado()) { const q = mundo.arco - r; c = mundo.frente + Math.max(-Math.max(0, q), Math.min(Math.max(0, q), wrap(c - mundo.frente))); r = Math.min(r, mundo.arco); } } else if (limitado()) { r = Math.min(r, mundo.arco); c = mundo.frente; } // al frente de la partida, no alrededor
   if (pu !== null && pu !== undefined && dentroDelArco(pu) && Math.random() < 0.65) e.a = wrap(pu + (Math.random() * 2 - 1) * 0.08); // entra por la puerta
   else e.a = wrap(c + (Math.random() * 2 - 1) * r);
   e.d = mundo.sala && mundo.aparicion ? mundo.aparicion(e.a, Math.random()) : dMin + Math.random() * (dMax - dMin);
@@ -101,7 +126,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.hp = T.hp;
   e.fase = Math.random() * 6.28;
   e.sw = Math.random() * 6.28;
-  e.seed = Math.random();
+  e.seed = semillaLibre(T.id, e.bata); e.est = 0.95 + 0.10 * numero(e.seed + 41); // estatura: cinco por ciento más o menos, y la zona de tiro con ella
   e.flash = 0;
   e.muerto = false;
   e.tm = 0;
@@ -120,6 +145,9 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
   e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
   e.rag = null;          // muñeco de 3 puntos mientras cae (fisica-juego.js); false = sin cupo
+  // solo para verse bien: anda (radianes) avanza con lo que de verdad camina, no con el reloj (armas3d/poses.js)
+  e.anda = e.fase; e.ciclo = CICLO[T.id] * (0.92 + 0.16 * ((e.seed * 5.3) % 1)); e.zan = e.ciclo; e.quieto = 0; e.gira = 0; e.amaga = 0; e.va = 0; e.rodea = 0; e.traba = 0;
+  e.mira = e.miraP = 0; e.sep = 0; e.vm = T.vel * 0.8; e.trop = 0; e.tropT = 3 + 9 * numero(e.seed + 43); e.cojea = 0; e.malo = numero(e.seed + 47) < 0.5 ? -1 : 1; e.rod = -1; e.hunde = 0; e.atras = 0; e.turno = false; e.cede = 0;
   enemigos.push(e);
   return e;
 }
@@ -131,9 +159,67 @@ export function titere() {
   return e;
 }
 
+// Zombis: camina a tirones, parejo con el paso (arranca sobre la pierna buena), la cadencia sube y baja despacio y de vez en
+// cuando tropieza. Todo promedia lo mismo que antes: no llegan ni antes ni después (tests/armas/zombis.mjs).
+const TROPIEZO = 0.8, RODILLA = 1.35;
+function ritmo(e, dt) {
+  const w = e.T.id === 'walker', b = e.pierna ? (w ? 0.55 : 0.35) : w ? 0.38 : 0; let k = w ? 0.8365 : 1;
+  if (b) k *= (1 - b * Math.cos(e.anda - 1.9 + (ladoMalo(e) < 0 ? Math.PI : 0))) / Math.sqrt(1 - b * b);
+  if (w) { const s = e.seed * 50; k *= 1 + 0.13 * Math.sin(e.fase * 0.21 + s) + 0.07 * Math.sin(e.fase * 0.094 + s * 2.3); }
+  if (e.trop > 0) { e.trop = Math.max(0, e.trop - dt); k *= 1 + 0.5 * Math.sin((1 - e.trop / TROPIEZO) * 6.2832); }
+  else if (w && e.d > 2.6 && (e.tropT -= dt) <= 0) { e.tropT = 6 + 9 * numero(e.seed + e.fase); if (!e.pierna && !e.re) e.trop = TROPIEZO; }
+  return k;
+}
+/** La pierna que arrastra: la herida o, si no, la que le tocó. 1 a su derecha, -1 a su izquierda. */
+const ladoMalo = (e) => (e.pierna && e.cojea) || e.malo;
+/** Un tiro en la pierna lo manda sobre esa rodilla: cae con su peso, se queda un momento y se para. */
+function rodilla(e, dt) {
+  if (e.rod < 0) { e.hunde = 0; return; } const s = (e.rod += dt); if (s > RODILLA) { e.rod = -1; e.hunde = 0; return; }
+  const sube = Math.max(0, Math.min(1, (s - 0.62) / (RODILLA - 0.62))); e.hunde = Math.min(1, (s + 0.05) ** 2 * 11) * (1 - sube * sube * (3 - 2 * sube));
+}
+const sigue = (e, dt) => { // la cabeza te busca con retraso y hasta donde da el cuello; el pecho, menos y más tarde
+  const g = Math.max(-0.95, Math.min(0.95, -e.gira)); e.mira += (g - e.mira) * (1 - Math.exp(-dt * 3.2)); e.miraP += (g - e.miraP) * (1 - Math.exp(-dt * 1.6));
+};
+
+/** Lo que se ve al caminar. v: m/s hacia el jugador; lat: m/s de lado. No cambia dónde está. */
+function andar(e, v, lat, dt) {
+  const k = Math.max(0.76, Math.min(1.1, 0.7 + 0.3 * v / e.T.vel)); // más despacio, pasos más cortos
+  e.ciclo += (e.zan * k - e.ciclo) * Math.min(1, dt * 0.8); // a tirones: el largo del paso sigue a la velocidad media, que si no el pie patina
+  e.vm += (v - e.vm) * Math.min(1, dt * (v < 0.05 ? 8 : 1)); const r = Math.hypot(v, lat); e.anda += r * dt * 6.2832 / e.ciclo;
+  e.quieto += ((r < 0.12 ? 1 : 0) - e.quieto) * (1 - Math.exp(-dt * 8));
+  e.gira += ((r < 0.12 ? 0 : Math.max(-1.1, Math.min(1.1, Math.atan2(lat, Math.max(0.5, e.vm))))) - e.gira) * (1 - Math.exp(-dt * 7)); // mira hacia donde va
+}
+
+// Lo que hay en pie delante (barriles, cajas, muros): le da la vuelta por el lado más corto en vez de atravesarlo.
+const RO = { lat: 0, freno: 1 };
+function rodear(e, v, dt) {
+  RO.lat = 0; RO.freno = 1; const M = Des.m, L = M && M.cosas; if (!L || !L.length || !(v > 0)) { e.rodea = e.traba = 0; return RO; }
+  if (e.traba > 1.2) { if ((e.traba += dt) < 3) return RO; e.traba = 0; } // no encontró por dónde: sigue derecho, que nadie se quede atascado
+  let i1 = 0, i0 = 0, choca = false, cerca = 9; const ve = 1.5 + v * 0.6;
+  for (let n = 0; n < 3; n++) for (const o of L) { // tramo tapado, sumando los vecinos que no dejan pasar entre los dos
+    if (o.roto) continue; const q = M.aqui(o.x, o.z), d = Math.hypot(q.x, q.z), hueco = e.d - d; if (d < 1.5 || hueco < -0.35 || hueco > ve) continue;
+    const da = wrap(Math.atan2(q.x, q.z) - e.a), m = (o.T.ancho / 2 + Math.max(0.35, e.T.ancho * 0.62)) / d, a = da - m, b = da + m;
+    if (!choca ? a < 0 && b > 0 : a < i1 && b > i0) { if (choca) { i0 = Math.min(i0, a); i1 = Math.max(i1, b); } else { i0 = a; i1 = b; choca = true; } cerca = Math.min(cerca, hueco); }
+  }
+  if (!choca) { e.rodea = 0; e.traba = Math.max(0, e.traba - dt); return RO; }
+  let s = e.rodea || (i1 < -i0 ? 1 : -1); // el lado que escogió no lo cambia a mitad de camino
+  if (limitado()) { const x = wrap(e.a - mundo.frente), t = mundo.arco + 0.13; if (s > 0 ? x + i1 > t : x + i0 < -t) { if (s > 0 ? x + i0 >= -t : x + i1 <= t) s = -s; else { e.traba = 1.3; return RO; } } }
+  e.rodea = s; const falta = (s > 0 ? i1 : -i0) * e.d; // metros de lado
+  RO.lat = s * Math.max(0.35 * v, Math.min(1.1 * v, falta / Math.max(0.3, cerca - 0.3) * v * 1.25)); RO.freno = cerca < 0.45 && falta > 0.12 ? 0 : Math.sqrt(Math.max(0.15, 1 - (RO.lat / v) ** 2 * 0.8));
+  if (!RO.freno) e.traba += dt; return RO;
+}
+
+// Turnos: dos no pegan en el mismo instante. El que iba a coincidir espera un poco con el brazo arriba y descuenta esa
+// espera de su siguiente golpe: pegan igual de seguido que antes, pero cada zarpazo se ve venir.
+export const AVISO = 0.42; const ENTRE = 0.24, CEDE = 0.45; let reloj = 0, libre = 0;
+function turno(e) {
+  e.turno = true; if (libre > reloj + 2) libre = 0; const pega = reloj + Math.max(0, e.atk), esp = Math.min(CEDE, Math.max(0, libre - pega)); // partida nueva: el reloj no importa
+  e.atk += esp; e.cede = esp; libre = Math.max(libre, pega + esp) + ENTRE;
+}
+
 // Actualiza movimiento. cb.atacar(e) cuando golpean; cb.gemido(e, pan, vol)
 export function actualizar(dt, t, cb, pacificos) {
-  temblor *= Math.exp(-dt * 9);
+  temblor *= Math.exp(-dt * 9); reloj += dt;
   for (let i = restos.length - 1; i >= 0; i--) if ((restos[i].t += dt) > QUEDAN) restos.splice(i, 1);
   for (let i = enemigos.length - 1; i >= 0; i--) {
     const e = enemigos[i];
@@ -152,6 +238,7 @@ export function actualizar(dt, t, cb, pacificos) {
     if (e.titere) {
       if (e.golpe > 0) e.golpe -= dt;
       if (e.lunge > 0) e.lunge -= dt;
+      andar(e, e.va, 0, dt); sigue(e, dt); // va: su velocidad de verdad (infeccion.js)
       e.gem -= dt;
       if (e.gem <= 0) { e.gem = 3 + Math.random() * 4; if (e.d < 24) cb.gemido(e, Math.sin(wrap(e.a - cam.yaw)), 0.5 * (1 - e.d / 26)); }
       continue;
@@ -159,14 +246,37 @@ export function actualizar(dt, t, cb, pacificos) {
     if (e.kvx || e.kvz) empujar(e, dt);
     const T = e.T;
     let v = T.vel * mundo.velMult * mundo.calma * (mundo.apura > 1 && e.d > 7 ? mundo.apura : 1);
+    if (mundo.frena) v *= mundo.frena(e.d);
     if (e.entra > 0) { e.entra -= dt; v = 0; }
     if (e.golpe > 0) e.golpe -= dt;
     if (e.aturdido > 0) { e.aturdido -= dt; v *= 0.25; }
     if (e.pierna) v *= 0.55; // tiro en la pierna: cojea
-    const cojera = T.id === 'walker' ? (0.55 + 0.45 * Math.abs(Math.sin(e.fase * 0.5))) : 1;
-    const s0 = Math.sin(e.fase);
+    rodilla(e, dt); let cojera = ritmo(e, dt);
+    if (e.hunde > 0.02) { e.atras += v * cojera * e.hunde * dt; cojera *= 1 - e.hunde; } // de rodillas no avanza, y luego recupera lo que dejó de andar
+    else if (e.atras > 0) { e.atras -= 0.3 * v * cojera * dt; cojera *= 1.3; }
+    const s0 = Math.sin(e.anda); let va = 0, vl = 0;
     e.fase += dt * (T.id === 'runner' ? 9 : T.id === 'brute' ? 3.2 : 4.2);
-    if (T.id === 'brute' && !e.pacifico && !pacificos && (s0 < 0) !== (Math.sin(e.fase) < 0) && e.d > 1.2) {
+    if (e.d > 1.15) {
+      va = v * cojera; const ro = rodear(e, va, dt), v0 = va; va *= ro.freno; e.d -= va * dt;
+      if (e.d < 1.15) e.d = 1.15;
+      let lat = (T.id === 'runner' ? 1.2 : 0.45) * (0.68 * Math.sin(t * (T.id === 'runner' ? 1.7 : 0.8) * (0.8 + 0.4 * numero(e.seed + 45)) + e.sw) + 0.32 * (e.sw > 3.14 ? 1 : -1)); if (ro.lat) lat = ro.lat; lat *= 1 - e.hunde; // viene en arco, cada uno a su compás
+      e.a = wrap(e.a + (lat / Math.max(2, e.d)) * dt); if (v0) vl = lat * e.d / Math.max(2, e.d);
+      if (mundo.rodear && va > 0) { const a0 = e.a; mundo.rodear(e, dt, va); vl += wrap(e.a - a0) * e.d / dt; } // un mueble de verdad: lo que camina de lado también mueve los pies
+    } else if (!pacificos) {
+      e.atk -= dt; if (!e.turno && e.atk <= AVISO) turno(e);
+      if (e.atk <= 0) {
+        e.atk = T.ataque - e.cede; e.cede = 0; e.turno = false;
+        e.lunge = 0.35;
+        danoDesde(e.a, T.id === 'brute' ? 1.25 : 1);
+        haptico('golpe');
+        cb.atacar(e);
+      }
+    }
+    // avisa el zarpazo: alza el brazo antes de pegar (poses.js)
+    const am = e.d <= 1.15 && !pacificos && e.lunge <= 0 ? Math.max(0, 1 - e.atk / AVISO) : 0;
+    if (e.lunge <= 0) e.amaga = am > e.amaga ? Math.min(am, e.amaga + dt * 6) : Math.max(am, e.amaga - dt * 5);
+    andar(e, va, vl + e.sep, dt); sigue(e, dt);
+    if (T.id === 'brute' && !e.pacifico && !pacificos && (s0 < 0) !== (Math.sin(e.anda) < 0) && e.d > 1.2) {
       // pisada del bruto: retumba más cuanto más cerca
       const k = Math.max(0, 1 - e.d / 16);
       if (k > 0) {
@@ -175,30 +285,15 @@ export function actualizar(dt, t, cb, pacificos) {
         if (k > 0.55) haptico('pisada');
       }
     }
-    if (e.d > 1.15) {
-      e.d -= v * cojera * dt;
-      if (e.d < 1.15) e.d = 1.15;
-      const lat = (T.id === 'runner' ? 1.2 : 0.45) * Math.sin(t * (T.id === 'runner' ? 1.7 : 0.8) + e.sw);
-      e.a = wrap(e.a + (lat / Math.max(2, e.d)) * dt);
-      if (mundo.rodear && v > 0) mundo.rodear(e, dt, v * cojera);
-    } else if (!pacificos) {
-      e.atk -= dt;
-      if (e.atk <= 0) {
-        e.atk = T.ataque;
-        e.lunge = 0.35;
-        danoDesde(e.a, T.id === 'brute' ? 1.25 : 1);
-        haptico('golpe');
-        cb.atacar(e);
-      }
-    }
-    if (e.lunge > 0) e.lunge -= dt;
+    if (e.lunge > 0 && (e.lunge -= dt) <= 0) e.amaga = 0;
     e.gem -= dt;
     if (e.gem <= 0) {
       e.gem = 2.5 + Math.random() * 5;
       if (e.d < 24) cb.gemido(e, Math.sin(wrap(e.a - cam.yaw)), 0.45 * (1 - e.d / 26));
     }
   }
-  // separación simple para que no se encimen
+  // separación para que no se encimen: se abren caminando de lado, no de un salto (e.sep: a cuántos m/s)
+  for (let i = 0; i < enemigos.length; i++) enemigos[i].sep = 0;
   for (let i = 0; i < enemigos.length; i++) {
     const a = enemigos[i];
     if (a.muerto || a.titere) continue;
@@ -209,8 +304,8 @@ export function actualizar(dt, t, cb, pacificos) {
       const da = wrap(a.a - b.a);
       const sep = (a.T.ancho + b.T.ancho) * 0.6 / Math.max(1.5, (a.d + b.d) * 0.5);
       if (Math.abs(da) < sep) {
-        const push = (sep - Math.abs(da)) * 0.5 * (da >= 0 ? 1 : -1);
-        a.a = wrap(a.a + push); b.a = wrap(b.a - push);
+        const f = (sep - Math.abs(da)) * 0.5, s = da >= 0 ? 1 : -1, m = (e) => Math.min(f, Math.max((e.T.id === 'runner' ? 1.5 : 0.8) * dt / Math.max(1.15, e.d), f > sep * 0.3 ? f * 0.10 : 0)) * s, pa = m(a), pb = m(b);
+        a.a = wrap(a.a + pa); b.a = wrap(b.a - pb); a.sep += pa * a.d / dt; b.sep -= pb * b.d / dt;
       }
     }
   }
@@ -264,6 +359,7 @@ function limitar(e) {
 
 function porProfundidad(a, b) { return b.prof - a.prof; }
 
+const HUNDE = 0.265; // cuánto le baja la cabeza de rodillas, en partes de su alto: la cadera (armas3d/poses.js) y lo que se inclina
 const HR = 0.064;
 function encorvado(T) { return T.id === 'runner' ? 0.16 : T.id === 'brute' ? 0.04 : 0.02; }
 function cabezaLocalY(T, alto) { return -(alto * 0.81 + alto * HR * 1.25) + encorvado(T) * 1.5; }
@@ -279,33 +375,36 @@ export function maquetar() {
     e.prof = X * cam.fx - OJO * cam.fy + Z * cam.fz;
     e.vis = false; e.on = false;
     if (!proyectar(X, -OJO, Z, tmp, 0.3)) continue;
-    const alto = T.alto * (e.lunge > 0 ? 1.04 : 1);
-    if (!proyectar(X, -OJO + alto * 0.93, Z, tmp2, 0.05)) continue;
-    e.sx = tmp.x; e.sy = tmp.y; e.s = tmp.s;
+    const em = e.lunge > 0 ? Math.sin(Math.min(1, e.lunge / 0.35) * Math.PI) : 0, alto = T.alto * (1 + 0.04 * em); // se echa encima y vuelve, sin salto de tamaño
+    if (!proyectar(X, -OJO + alto * e.est * 0.93, Z, tmp2, 0.05)) continue;
+    e.sx = tmp.x; e.sy = tmp.y; e.s = tmp.s * e.est; // todo lo suyo va en su escala: dibujo y zona de tiro
     e.sv = (tmp.y - tmp2.y) / (alto * 0.93);
-    if (e.lunge > 0) { e.s *= 1.06; }
+    if (em) e.s *= 1 + 0.06 * em;
     e.vis = true;
     // formas de impacto
     const hr = alto * HR;
-    e.hx = e.sx + (e.tilt * 0.05) * e.s;
-    e.hy = e.sy + cabezaLocalY(T, alto) * e.sv;
+    e.hx = e.sx + (e.tilt * 0.05 + (capaZombi.cuadro ? 0.27 * Math.sin(e.gira) : 0)) * e.s; // la cabeza va adelante del cuerpo: si camina en diagonal, se ve de ese lado
+    const ba = e.hunde && capaZombi.cuadro ? e.hunde * HUNDE * T.alto * e.sv : 0; // de rodillas, la zona de tiro baja con él
+    e.hy = e.sy + cabezaLocalY(T, alto) * e.sv + ba;
     e.hr = hr * 1.45 * e.s;
     const w = T.ancho * 0.6 * e.s;
     e.bx0 = e.sx - w; e.bx1 = e.sx + w;
-    e.by0 = e.sy - alto * 0.8 * e.sv; e.by1 = e.sy;
+    e.by0 = e.sy - alto * 0.8 * e.sv + ba; e.by1 = e.sy;
     e.on = e.bx1 > 0 && e.bx0 < W && e.sy > 0 && e.hy - e.hr < H;
   }
   enemigos.sort(porProfundidad);
 }
 
 // Heridas que se quedan en el modelo 3D: dónde pegó, en metros sobre la figura de pie (x a su derecha, frente en -z). Las últimas cuatro.
-function herir(e, zona, x, y, dano) {
+function herir(e, zona, x, y, dano, px, py) {
   const r = 0.028 + Math.min(0.03, dano / 2500) + Math.random() * 0.012, l = x < 0 ? 1 : -1, c = (v, a, b) => Math.max(a, Math.min(b, v)); let h;
   if (zona === 'cabeza') h = [c(-x, -0.055, 0.055), 1.62 + Math.random() * 0.09, -0.10]; else if (zona === 'pierna') h = [l * 0.12, c(y * 1.78, 0.35, 0.85), -0.075];
   else if (zona === 'brazo') h = [l * 0.27, 1.27 + Math.random() * 0.05, -0.04]; else h = [c(-x, -0.15, 0.15), c(y * 1.78, 1.02, 1.42), -0.125];
-  h.push(r); if (!e.her) e.her = []; if (e.her.length > 3) e.her.shift(); e.her.push(h);
+  let q = null; try { q = capaZombi.toca && capaZombi.toca(e, px, py, zona); } catch (x) { /* queda en el sitio de siempre */ } if (q) h = q; // en 3D, justo donde pegó
+  h.push(r, !!q); if (!e.her) e.her = []; if (e.her.length > 3) e.her.shift(); e.her.push(h);
 }
 
+const T_RODILLA = { walker: 1, runner: 1 }; // el bruto no se arrodilla por un tiro
 // Un escopetazo de cerca llega con varios perdigones a la vez: ese sí los levanta.
 function perdigon(e, dano) { return dano < 20 && e.d < 7; }
 // Disparo en coordenadas de pantalla. Devuelve número de impactos.
@@ -326,8 +425,8 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
       if (py > e.sy - (e.sy - e.by0) * 0.65) zona = 'pierna';
       else if (Math.abs(px - e.sx) > (e.bx1 - e.sx) * 0.66) zona = 'brazo';
     }
-    if (zona === 'pierna') e.pierna = true; else if (zona === 'brazo') e.brazo = true;
-    const d = dano * (cabeza ? 2.2 : zona === 'pierna' ? 0.75 : zona === 'brazo' ? 0.8 : 1);
+    if (zona === 'pierna') { if (!e.pierna || !e.cojea) e.cojea = px < e.sx ? 1 : -1; if (!e.pierna && e.rod < 0 && T_RODILLA[e.T.id] && e.d > 1.3) e.rod = 0; e.pierna = true; } else if (zona === 'brazo') e.brazo = true;
+    const d = dano * (cabeza ? 2.2 * mundo.cabeza : zona === 'pierna' ? 0.75 : zona === 'brazo' ? 0.8 : 1);
     e.hp -= d;
     e.flash = Des.m ? 0.03 : 0.07; // con la destrucción, el golpe se ve en la sangre y el polvo, no en el blanco
     const ux = Math.sin(e.a), uz = Math.cos(e.a);
@@ -335,8 +434,8 @@ export function disparo(px, py, perfora, dano, empuje, cb) {
     e.aturdido = Math.max(e.aturdido, 0.12 * e.T.empujeRes + (cabeza ? 0.1 : 0));
     e.golpe = 0.22; e.golpeCab = cabeza;
     e.golpeLado = px < e.sx ? 1 : -1;
-    { const f = Math.min(1, dano / 90 + empuje * 0.8); if (!e.re || e.re.s > 0.12 || f > e.re.f) e.re = { zona, lado: px < e.sx ? 1 : -1, f, s: 0 }; } // cómo lo acusa (armas3d/coreografia.js: acusar)
-    herir(e, zona, (px - e.sx) / e.s, (e.sy - py) / e.sv / e.T.alto, dano);
+    { const f = Math.min(1, dano / 90 + empuje * 0.8); if (!e.re || e.re.s > 0.12 || f > e.re.f) e.re = { zona, lado: px < e.sx ? 1 : -1, f, s: 0, y: (e.sy - py) / Math.max(1, e.sy - e.by0) }; } // cómo lo acusa (armas3d/coreografia.js: acusar)
+    herir(e, zona, (px - e.sx) / e.s, (e.sy - py) / e.sv / e.T.alto, dano, px, py);
     const hy = cabeza ? -OJO + e.T.alto * 0.88 : -OJO + e.T.alto * (0.45 + Math.random() * 0.3);
     const k = (e.d - 0.25) / e.d;
     sangre(e.wx * k, hy, e.wz * k, cabeza ? 16 : 8, e.wx / e.d, e.wz / e.d, cabeza);
@@ -438,7 +537,7 @@ function hash(s, k) { const x = Math.sin(s * 127.1 + k * 311.7) * 43758.5453; re
 
 // Zombis en 3D (armas3d/figuras.js), apagados si nadie los pone. cuadro(lista, escala) los pinta todos de una
 // vez; pintar(ctx, e) copia uno y dice si pudo. Si no puede o falla, sale el dibujo de siempre.
-export const capaZombi = { cuadro: null, pintar: null, foto: null, piel: null, prepara: null, recorte: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
+export const capaZombi = { cuadro: null, pintar: null, foto: null, piel: null, prepara: null, recorte: null, toca: null, apoyo: null, n: 0 }; // n: cuántos hay (para saber si hace falta cargarla)
 
 // Otras figuras del mundo que se intercalan con los zombis por profundidad (rivales en Guerra con zombis):
 // lista = figuras con .prof (misma medida que los zombis), pintar(ctx, figura). Sin esto, un rival lejano
@@ -539,41 +638,58 @@ function piesDesvanecidos(ctx, e) {
   return true;
 }
 
-// Sombra de contacto apoyada en el piso: un disco proyectado con la misma cámara que el
-// zombi (perspectiva y giro correctos), más oscuro bajo los pies, y una mancha tenue.
+// Sombra de contacto apoyada en el piso: manchas suaves proyectadas con la misma cámara que el zombi (perspectiva y giro
+// correctos). En 3D van bajo cada pie de verdad, más claras si el pie sube, y bajo la pelvis, el pecho y la cabeza cuando el
+// cuerpo está en el suelo (A: los puntos de figuras.js, x, z y alto de cada uno). Sin 3D, una ancha y dos donde irían los pies.
 const qc = { x: 0, y: 0, d: 0, s: 0 }, ql = { x: 0, y: 0, d: 0, s: 0 }, qr = { x: 0, y: 0, d: 0, s: 0 };
-let gradSombra = null, gradMancha = null;
-export function sombraPiso(ctx, e, alpha, a3 = 1) { // a3: menos fuerte si la figura 3D además proyecta la suya
+let gradSombra = null, gradMancha = null, gradCharco = null;
+// de cada punto: [radio, hasta qué alto hace sombra, fuerza]
+const CONTACTO = [[0.27, 0.42, 1], [0.27, 0.42, 1], [0.54, 0.80, 1.2], [0.52, 0.80, 1.2], [0.28, 0.60, 0.9], [0.28, 0.50, 0.7], [0.28, 0.50, 0.7]];
+function mancha(ctx, x, z, r, sa, ca, al) {
+  if (al < 0.02 || !proyectar(x, -OJO, z, qc, 0.1) || !proyectar(x + ca * r, -OJO, z - sa * r, ql, 0.1) || !proyectar(x + sa * r, -OJO, z + ca * r, qr, 0.1)) return false;
+  ctx.save(); ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y); ctx.globalAlpha = al; ctx.fillStyle = gradSombra; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill(); ctx.restore(); return true;
+}
+/** La sangre del que cayó: oscura, de borde disparejo, crece despacio debajo de donde le pegaron. Solo zombis. */
+function charco(ctx, e, tm, al, A) {
+  const t = tm - (e.rem ? 1.7 : 1.15); if (!A || t <= 0 || (e.rem && (e.rem.quema || e.rem.tipo.piedra))) return; const c = e.como && e.como.zona, i = c === 'cabeza' ? 16 : c === 'pierna' ? 8 : 12, D = Math.hypot(A[i], A[i + 1]) || 1, x = A[i] * (1 + 0.26 / D), z = A[i + 1] * (1 + 0.26 / D), a = e.seed * 40, /* un poco detrás: que salga de debajo del cuerpo */ sa = Math.sin(a), ca = Math.cos(a);
+  const r = (0.10 + (0.30 + 0.16 * numero(e.seed + 61)) * (1 - Math.exp(-t / 2.6))) * (e.T.id === 'brute' ? 1.45 : 1); if (A[i + 2] > 0.5 || !proyectar(x, -OJO, z, qc, 0.1) || !proyectar(x + ca * r, -OJO, z - sa * r, ql, 0.1) || !proyectar(x + sa * r, -OJO, z + ca * r, qr, 0.1)) return;
+  if (!gradCharco) { gradCharco = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [k, c] of [[0, 'rgba(14,2,2,1)'], [0.62, 'rgba(17,3,3,0.97)'], [1, 'rgba(25,6,5,0.45)']]) gradCharco.addColorStop(k, c); }
+  ctx.save(); ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y);
+  for (let k = 0; k < 2; k++) { // un cerco tenue, lo que ya chupó el piso, y encima lo mojado
+    const N = 11, p = (j) => (k ? 1 : 1.10) * (0.76 + 0.24 * numero(e.seed * 9 + (j % N))), X = (j) => Math.cos(j / N * 6.2832) * p(j), Y = (j) => Math.sin(j / N * 6.2832) * p(j);
+    ctx.globalAlpha = al * (k ? 0.92 : 0.30); ctx.fillStyle = k ? gradCharco : 'rgb(22,7,6)'; ctx.beginPath(); ctx.moveTo((X(0) + X(N - 1)) / 2, (Y(0) + Y(N - 1)) / 2); for (let j = 0; j < N; j++) ctx.quadraticCurveTo(X(j), Y(j), (X(j) + X(j + 1)) / 2, (Y(j) + Y(j + 1)) / 2); ctx.fill();
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+export function sombraPiso(ctx, e, alpha, a3 = 1, A = null) { // a3: menos fuerte si la figura 3D además proyecta la suya
   const T = e.T, X = e.wx, Z = e.wz, sa = Math.sin(e.a), ca = Math.cos(e.a);
   const r = T.ancho * 0.8;
-  if (!proyectar(X, -OJO, Z, qc, 0.1)) return false;
-  if (!proyectar(X + ca * r, -OJO, Z - sa * r, ql, 0.1)) return false;
-  if (!proyectar(X + sa * r, -OJO, Z + ca * r, qr, 0.1)) return false;
   if (!gradSombra) {
     gradSombra = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    gradSombra.addColorStop(0, 'rgba(0,0,0,0.62)');
-    gradSombra.addColorStop(0.45, 'rgba(0,0,0,0.42)');
-    gradSombra.addColorStop(1, 'rgba(0,0,0,0)');
+    for (const [k, a] of [[0, 0.62], [0.2, 0.55], [0.4, 0.38], [0.6, 0.19], [0.8, 0.06], [1, 0]]) gradSombra.addColorStop(k, `rgba(0,0,0,${a})`);
     gradMancha = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     gradMancha.addColorStop(0, 'rgba(40,6,6,0.5)');
     gradMancha.addColorStop(0.6, 'rgba(30,6,6,0.22)');
     gradMancha.addColorStop(1, 'rgba(30,6,6,0)');
   }
-  ctx.save();
-  ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y);
-  ctx.globalAlpha = alpha * a3;
-  ctx.fillStyle = gradSombra;
-  ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill();
-  // oclusión bajo cada pie
-  ctx.beginPath(); ctx.ellipse(-0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.ellipse(0.28, 0, 0.3, 0.22, 0, 0, 6.2832); ctx.fill();
-  if (mundo.sala && e.seed !== undefined) { // mancha arrastrada hacia el jugador
+  if (A) {
+    const g = T.ancho > 0.7 ? 1.3 : 1, pie = Math.max(0, Math.min(1, (A[10] - 0.35) / 0.4)); // de pie: la sombra ancha entre los dos pies, que se va al caer
+    mancha(ctx, (A[0] + A[4]) / 2, (A[1] + A[5]) / 2, 0.62 * g, sa, ca, 0.62 * pie * alpha * a3);
+    for (let i = 0; i < CONTACTO.length; i++) { const [R, h, f] = CONTACTO[i], k = 1 - A[i * 4 + 2] / (h * g); if (k > 0) mancha(ctx, A[i * 4], A[i * 4 + 1], R * g * (1.25 - 0.25 * k), sa, ca, f * k * alpha * a3); }
+  } else {
+    if (!mancha(ctx, X, Z, r, sa, ca, alpha * a3)) return false;
+    for (let s = -1; s <= 1; s += 2) mancha(ctx, X + ca * r * 0.34 * s, Z - sa * r * 0.34 * s, r * 0.36, sa, ca, alpha * a3 * 0.8);
+  }
+  if (mundo.sala && e.seed !== undefined && proyectar(X, -OJO, Z, qc, 0.1) && proyectar(X + ca * r, -OJO, Z - sa * r, ql, 0.1) && proyectar(X + sa * r, -OJO, Z + ca * r, qr, 0.1)) { // mancha arrastrada hacia el jugador
+    ctx.save();
+    ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y);
     ctx.globalAlpha = alpha * 0.8;
     ctx.fillStyle = gradMancha;
     ctx.translate((e.seed - 0.5) * 0.5, -0.9);
     ctx.scale(0.55, 1.1);
     ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill();
+    ctx.restore();
   }
-  ctx.restore();
   return true;
 }
 
@@ -614,8 +730,9 @@ function dibujarUno(ctx, e) {
   }
   if (e.entra > 0) alpha *= 1 - e.entra / 0.6;
   if (alpha <= 0.01) return;
+  if (e.muerto && capaZombi.apoyo) charco(ctx, e, e.tm, alpha, capaZombi.apoyo(e));
   // sombra en el piso, en perspectiva
-  if (!(sombras() && sombraPiso(ctx, e, alpha, capaZombi.cuadro ? 0.7 : 1))) {
+  if (!(sombras() && sombraPiso(ctx, e, alpha, capaZombi.cuadro ? 0.8 : 1, capaZombi.apoyo ? capaZombi.apoyo(e) : null))) {
     const rx = T.ancho * 0.85 * e.s;
     const ry = rx * Math.max(0.08, Math.min(0.5, OJO / e.d * 0.4));
     ctx.globalAlpha = 0.38 * alpha;

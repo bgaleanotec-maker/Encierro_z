@@ -9,7 +9,6 @@
 import { aim, wrap } from './aim.js';
 import { distanciaPiso, OJO } from './world.js';
 import { t, getLang } from './i18n.js';
-import * as K from './cuarto/contorno.js';
 
 const CLAVE = 'sv.cuarto.v1';
 const CLAVE_SESION = 'sv.sesion.v1';
@@ -23,13 +22,19 @@ const HUECO_MAX = 2.62;              // rad (150°): más allá no se interpola 
 // medidas: [{ yaw, d, puerta }] ; anclado: false si vienen de otra sesión (sin direcciones)
 export const cuarto = { medidas: [], puerta: null, anclado: true, t: 0 };
 // Lo repasado en esta sesión (paredes, muebles y pasos por rumbo). Se vacía al cerrar el juego.
-export const contorno = { c: K.nuevo(), usa: false, n: 0 }; // n: cambia cada vez que se recalcula
+export const contorno = { c: null, usa: false, n: 0 }; // n: cambia cada vez que se recalcula
 
-// La pantalla de repasar (cuarto/escaneo.js) se carga la primera vez que se abre: no alarga el arranque del juego.
+/** El ángulo de la cámara de este celular: 70° mientras no se mida (cuarto/lente.js). Vive aquí porque el juego lo lee siempre y lo de medir se carga después. */
+export const DEFECTO = 70 * Math.PI / 180, lente = { fov: DEFECTO, medido: false, retraso: 0, calidad: 0 };
+
+/** Los muebles en la partida. Hasta que se reconoce un cuarto no hay ninguno: cuarto/muebles.js llega con la pantalla de repasar y llena esto. */
+export const Mu = { hay: () => false, juntar() {}, acomodar() {}, rodear() {}, libre: () => true, golpe: () => null, tapa: () => null };
+
+// La pantalla de repasar (cuarto/escaneo.js, y con ella las cuentas de contorno.js) se carga la primera vez que se abre: no alarga el arranque del juego.
 // fase: 'repasar' | 'revisar'. traza: el botón está apretado. aviso: clave del consejo que se ve. alto: mueble que se corrige.
 export const cal = { activa: false, fase: 'repasar', traza: false, marca: 0, aviso: '', alto: null };
-let E = null, cargando = null, espera = null;
-export function cargar() { return cargando || (cargando = import('./cuarto/escaneo.js').then((m) => (E = m), (e) => { cargando = null; throw e; })); }
+let K = null, E = null, cargando = null, espera = null;
+export function cargar() { return cargando || (cargando = import('./cuarto/escaneo.js').then((m) => { K = m.K; if (!contorno.c) contorno.c = K.nuevo(); return (E = m); }, (e) => { cargando = null; throw e; })); }
 /** Abre la pantalla. fin(listo) se llama al cerrar. alAbrir() oculta lo que haya debajo. */
 export function abrir(fin, alAbrir) {
   if (E) { E.abrir(fin, alAbrir); return; }
@@ -191,7 +196,7 @@ export function usarContorno() {
   return true;
 }
 /** Empezar de cero a repasar. */
-export function limpiarContorno() { contorno.c = K.nuevo(); contorno.usa = false; contorno.n++; }
+export function limpiarContorno() { contorno.c = K ? K.nuevo() : null; contorno.usa = false; contorno.n++; }
 
 export function borrar() {
   limpiarContorno();

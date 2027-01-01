@@ -13,6 +13,16 @@ Cada lugar trae capas que `www/js/mundo3d/vista.js` suma en vivo:
 | `franja.avif` | la misma foto en una tira, para celulares sin WebGL y mientras llega lo demás |
 | `ficha.json` | linterna, parpadeo, bruma, luz del arma y tinte de las fotos de respaldo |
 
+Campos de la ficha que se ajustan a ojo, sin repetir el render:
+
+| Campo | Qué es |
+|---|---|
+| `piso` | grano fijo al piso: `fuerza` (relieve), `escala` (piedras por metro: más es más fino), `tono` (claras y oscuras), `seco` (entre qué claridades hay grano: así los charcos quedan lisos). Solo con efectos altos o medios |
+| `claro`, `velo` | claridad media de las cosas y velo de la capa `c`: con eso la explosión sabe cuánto alumbrar |
+| `tiro`, `lados`, `cerca` | fogonazo: fuerza, cuánto alumbra a los lados y a qué distancia (m²) deja de quemar lo cercano |
+| `corre` | hacia dónde cae la sombra de las figuras: [x, z], metros por metro de alto |
+| `parpadeo` (baliza) | `color` y `color2`: sus dos lados; `en`: dónde está [x, z]; `vel`: radianes por segundo. Cada punto ve dos cambios por vuelta: no pasar de 9 |
+
 ## Rehacer o crear un lugar
 
 ```bash

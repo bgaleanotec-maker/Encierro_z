@@ -8,7 +8,7 @@ import { cam } from './world.js';
 import { efectos } from './rendimiento.js';
 
 let ctx = null;
-let master = null, seco = null, reverb = null, eco = null;
+let master = null, seco = null, reverb = null, eco = null, baja = null, tapon = null, grande = null;
 let noiseBuf = null, crunch = null;
 let groans = 0;
 
@@ -27,6 +27,8 @@ function impulso(seg, caida) {
   return b;
 }
 
+const VOL_GRANDE = 0.33; // con esto el golpe llega al tope sin recortarse
+const ABIERTO = 20000; // Hz: el filtro deja pasar todo
 const alArrancar = [];
 /** Llama a f cuando haya sonido: ya, o con el primer toque. */
 export function conAudio(f) { if (ctx) f(); else alArrancar.push(f); }
@@ -40,7 +42,10 @@ export function initAudio() {
     comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = 0.002; comp.release.value = 0.12;
     master = ctx.createGain();
     master.gain.value = settings.sonido ? 0.85 : 0;
-    master.connect(comp); comp.connect(ctx.destination);
+    // todo lo de siempre pasa por aquí: una explosión lo baja medio segundo (baja) y, pegada a uno, lo tapa un instante (tapon)
+    baja = ctx.createGain(); tapon = ctx.createBiquadFilter(); tapon.type = 'lowpass'; tapon.Q.value = 0.1; tapon.frequency.value = ABIERTO;
+    master.connect(baja); baja.connect(tapon); tapon.connect(comp); comp.connect(ctx.destination);
+    grande = ctx.createGain(); grande.gain.value = settings.sonido ? VOL_GRANDE : 0; grande.connect(comp); // la explosión misma, que no se baja a sí misma
     seco = ctx.createGain(); seco.connect(master);
     // reverberación por convolución con ruido generado
     reverb = ctx.createConvolver();
@@ -67,7 +72,7 @@ export function initAudio() {
 }
 
 export function setSonido(on) {
-  if (master) master.gain.setTargetAtTime(on ? 0.85 : 0, ctx.currentTime, 0.02);
+  if (master) { master.gain.setTargetAtTime(on ? 0.85 : 0, ctx.currentTime, 0.02); grande.gain.setTargetAtTime(on ? VOL_GRANDE : 0, ctx.currentTime, 0.02); }
 }
 export function suspender() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }
 // 'interrupted' es de iPhone: una llamada o Siri tomó el sonido.
@@ -220,6 +225,22 @@ export function guardarSonido(nombre, hacer, frec) {
 export function tocar(nombre, o) {
   if (!ok() || !otros.get(nombre)) return false;
   return pieza(nombre, espacial(o.pan, o.dist, o.rev || 0, 0), o.vol === undefined ? 1 : o.vol, 0, o.tono);
+}
+/**
+ * Una explosión, por capas que se siguen: el golpe ya hecho (nombre), la cola con el eco del lugar y los restos que caen (restos).
+ * Lo demás baja medio segundo para que se sienta grande sin subirle el volumen. o: { pan, dist (m), adentro, menor: otra igual acaba de sonar }.
+ */
+export function estallido(nombre, restos, o) {
+  if (!ok() || !otros.get(nombre)) return false;
+  const d = Math.max(0, o.dist), t = d / 340, k = 1 / (1 + Math.max(0, d - 1.5) / 14) * (o.menor ? 0.7 : 1), ya = ctx.currentTime + t; // el sonido tarda en llegar
+  const lp = ctx.createBiquadFilter(), p = salida(o.pan * 0.6, o.adentro ? 0.75 : 0.4, o.adentro ? 0.1 : 0.55), g = ctx.createGain(); // p: lo que rebota; g: el golpe directo
+  lp.type = 'lowpass'; lp.frequency.value = Math.max(1100, 17000 * Math.exp(-d / 11)); g.gain.value = 1; lp.connect(g); g.connect(grande);
+  const q = ctx.createGain(); q.gain.value = 0.5; lp.connect(q); q.connect(p);
+  pieza(nombre, lp, k, t, 0.94 + Math.random() * 0.12); pieza('larga', p, (o.adentro ? 2 : 2.8) * k, t + 0.03, o.adentro ? 0.9 : 0.68);
+  if (!o.menor) pieza(restos, espacial(-o.pan * 0.4 + rnd(-0.3, 0.3), d * 0.6, 0.3, 0), 1.5, t + rnd(0.2, 0.34), rnd(0.9, 1.1));
+  baja.gain.cancelScheduledValues(ya); baja.gain.setTargetAtTime(1 - 0.62 * k, ya, 0.012); baja.gain.setTargetAtTime(1, ya + 0.5, 0.16);
+  if (d < 3.4 && settings.ensordece !== false) { const f = tapon.frequency; f.cancelScheduledValues(ya); f.setTargetAtTime(700 + 500 * d, ya + 0.06, 0.03); f.setTargetAtTime(ABIERTO, ya + 0.75, 0.3); } // oído tapado: suave, corto y sin pitido
+  return true;
 }
 // La cola del último tiro: una sola a la vez. El tiro nuevo apaga la anterior y pone la suya, así que en una ráfaga
 // nunca hay más de una (y la que se va), y al soltar el gatillo la última queda sonando entera.

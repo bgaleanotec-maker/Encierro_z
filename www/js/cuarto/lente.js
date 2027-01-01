@@ -5,7 +5,7 @@
 // Se mira solo una franja de 192 puntos del centro del video, se compara con la anterior y se bota. Lo único que queda
 // es un número (el ángulo), en memoria. El video llega con retraso respecto al giroscopio: se busca a la vez.
 // Las cuentas (estimar) se prueban en Node: tests/cuarto/lente.mjs.
-import { DEFECTO, lente } from './contorno.js';
+import { DEFECTO, lente } from '../calibracion.js';
 export { DEFECTO, lente };
 export const MENOR = 52 * Math.PI / 180, MAYOR = 86 * Math.PI / 180;
 export const ANCHO = 192, CORRE = 44;

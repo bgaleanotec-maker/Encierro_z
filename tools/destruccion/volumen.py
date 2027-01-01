@@ -1,4 +1,4 @@
-"""Nubes, fuego y fogonazos: volúmenes calculados y dibujados con numpy (sin imágenes de nadie).
+"""Nubes y fogonazos (la bola de fuego, en fuego.py): volúmenes calculados y dibujados con numpy (sin imágenes de nadie).
 Cada función devuelve RGBA en coma flotante (0..1, alfa recto). Los junta atlas.py."""
 import numpy as np
 from scipy.ndimage import map_coordinates, zoom
@@ -28,41 +28,12 @@ def fbm(p, esc, semilla=1, oct=4):
 def rampa(x, ks):
     xs = [k[0] for k in ks]
     return np.stack([np.interp(x, xs, [k[1][c] for k in ks]) for c in range(3)], -1)
-FUEGO = [(0, (0, 0, 0)), (0.18, (0.10, 0.012, 0.002)), (0.38, (0.85, 0.16, 0.02)), (0.58, (1.9, 0.62, 0.10)), (0.78, (3.2, 1.75, 0.55)), (1, (4.6, 3.9, 2.5))]
 suave = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 
 def rayos(n, pasos, lado=1.0):
     y, x = np.meshgrid(np.linspace(lado, -lado, n), np.linspace(-lado, lado, n), indexing='ij')
     z = np.linspace(-lado, lado, pasos)
     return x.astype(np.float32), y.astype(np.float32), z.astype(np.float32)
-
-def explosion(t, n=192, pasos=72, semilla=3):
-    """Un cuadro del estallido. t de 0 a 1: bola blanca, llamas que ruedan, humo oscuro que sube."""
-    x, y, z = rayos(n, pasos)
-    R = 0.22 + 0.50 * (1 - np.exp(-t * 8)) + 0.08 * t
-    sube = 0.02 + 0.24 * t ** 1.3
-    trans = np.ones((n, n), np.float32); col = np.zeros((n, n, 3), np.float32); dz = 2 / pasos * 9.5
-    calor = 1.12 * np.exp(-t * 2.6)
-    for k in range(pasos - 1, -1, -1):  # del ojo hacia atrás
-        X, Y, Z = x, y + 0.42 - sube, np.full_like(x, z[k])
-        Yb = np.where(Y < -0.16, Y * 1.75 + 0.12, Y * 0.92)  # contra el piso se aplasta
-        r = np.sqrt(X * X + Yb * Yb + Z * Z) + 1e-5
-        q = np.stack([X, Y - 0.9 * t, Z]) / (0.55 + 0.75 * R)
-        n1 = fbm(q, 0.17, semilla, 5); n2 = fbm(q + 3.1, 0.34, semilla + 1, 4)
-        borde = R * (1 + 0.95 * (n1 - 0.5) + 0.35 * (n2 - 0.5))
-        d = suave(0.0, 0.16 * R + 0.02, borde - r) * (0.35 + 1.1 * n2)
-        d *= 1 - 0.75 * suave(0.45, 1.0, t)
-        T = np.clip(calor * (1.18 - 0.62 * r / R) + 1.25 * (n2 - 0.5) * (0.35 + 0.9 * t), 0, 1) * suave(1.0, 0.55, t)
-        a = 1 - np.exp(-d * dz * (0.55 + 1.2 * t))
-        arriba = np.clip(0.5 + 0.55 * Yb / R + 0.35 * X / R * -1, 0, 1)  # luz de arriba a la izquierda sobre el humo
-        humo = (np.array([0.105, 0.095, 0.085]) * (0.45 + 1.5 * arriba[..., None] * (0.55 + 0.9 * n1[..., None])))
-        c = rampa(T, FUEGO) + humo
-        col += (trans * a)[..., None] * c; trans *= 1 - a
-    al = np.clip(1 - trans, 0, 1)
-    al = al * (1 - suave(0.86, 1.0, np.sqrt(x * x + y * y))) * (1 - suave(0.8, 1.0, t) * 0.55)
-    rgb = col / np.maximum(1 - trans, 1e-3)[..., None]
-    rgb = 1 - np.exp(-rgb * 1.25)
-    return np.concatenate([rgb ** (1 / 2.2), al[..., None]], -1)
 
 def nube(semilla, n=160, pasos=56, forma=(1.0, 1.0), grumo=1.0, denso=1.0):
     """Polvo o humo con volumen: gris, con su luz y su sombra. El color se le pone en el juego."""
