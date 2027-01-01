@@ -21,7 +21,7 @@ export function crearLuz(T, r, escena) {
   eq.dispose(); pm.dispose();
 
   const sol = new T.DirectionalLight(0xffffff, 1), cielo = new T.HemisphereLight(0xffffff, 0x222222, 0.5);
-  const fuego = new T.PointLight(0xffb060, 0, 1.2, 2);
+  const fuego = new T.PointLight(0xffd8b4, 0, 1.2, 2);
   sol.position.set(-0.5, 0.9, 0.45); escena.add(sol, sol.target, cielo, fuego);
 
   const SIN_CAMARA = { luz: 0.10, c: [0.96, 1, 1.04], x: -0.3, alto: [0.1, 0.1, 0.1], bajo: [0.05, 0.05, 0.05] };
@@ -85,6 +85,6 @@ export function crearLuz(T, r, escena) {
       haciaSol.value.copy(sol.position).normalize(); borde.value.set(o.alto[0], o.alto[1], o.alto[2]).multiplyScalar(o.borde);
       if (o.golpe && o.golpe.k > 0) { fuego.distance = 6; fuego.decay = 1.6; fuego.intensity = o.golpe.k; fuego.position.copy(o.golpe.p); }
     },
-    fogonazo(k, x, y, z) { ultimo = k; fuego.distance = 1.2; fuego.decay = 2; fuego.intensity = Math.min(1, k) * 0.13; fuego.position.set(x, y + 0.03, z + 0.05); },
+    fogonazo(k, x, y, z) { ultimo = k; fuego.distance = 1.2; fuego.decay = 2; fuego.intensity = Math.min(1, k) * 0.10; fuego.position.set(x, y + 0.03, z + 0.05); },
   };
 }
