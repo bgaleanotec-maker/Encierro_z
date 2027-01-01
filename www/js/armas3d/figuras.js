@@ -126,7 +126,7 @@ function comunDe(luz) {
   return COMUN;
 }
 const plano = (d, w, h) => { const t = new T.DataTexture(d, w, h, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t; };
-function lugarCuadro() {
+function lugarCuadro() { CORRE = Lugar.corre();
   if (!COMUN.luz) return; const z = Lugar.distancias(); COMUN.tapa.value = z ? 1 : 0; if (!z || COMUN.de === z) return;
   if (COMUN.lejos.value !== COMUN.vacia) COMUN.lejos.value.dispose();
   COMUN.lejos.value = plano(z.d, z.w, z.h); COMUN.de = z;
@@ -158,7 +158,7 @@ function copia(t) {
 const numero = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 let Q0 = null, Q1, V0 = null, S0, P0, MV, MM, M3, V1, SO = null;
 // hacia dónde cae la sombra, en el mundo: metros por metro de alto. No gira con el celular.
-const CORRE = [0.22, -0.16];
+let CORRE = [0.22, -0.16]; // cada lugar dice la suya (Lugar.corre)
 function vestirZombi(t, u, e, lod) {
   const id = e.T.id, par = id === 'runner' ? [CORREDORES[(numero(e.seed) * 4) | 0], numero(e.seed + 5) < 0.3 ? 'militar' : 'corredor'] : id === 'brute' ? ['cabezaD', 'bruto'] : e.bata ? ['cabeza', 'hospital'] : CAMINANTES[(numero(e.seed + 3) * CAMINANTES.length) | 0];
   const R = e.muerto && e.rem && capaZombi.piel ? e.rem : null; if (R) capaZombi.piel(e);

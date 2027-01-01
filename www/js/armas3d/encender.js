@@ -17,7 +17,7 @@ import { settings } from '../settings.js';
 import { CONFIG } from '../config.js';
 import { muestraColor } from '../camera.js';
 import { verCamara } from '../escenarios.js';
-import { muestra as muestraLugar, tinte as tinteLugar } from '../mundo3d/vista.js';
+import { muestra as muestraLugar, tinte as tinteLugar, avisos as avisosLugar } from '../mundo3d/vista.js';
 import { capa3d, capaGolpe } from '../gun.js';
 import { esNativa } from '../acceso.js';
 import * as Visor from './visor.js';
@@ -70,6 +70,12 @@ function traerOtra() {
   const mio = turno;
   V.pedir(id).then((m) => { llegando = false; if (!m && mio === turno) fallidas.add(id); });
 }
+// Mientras dura una explosión, el arma mide la luz del lugar cada 60 ms en vez de una vez por segundo.
+let pulso = 0;
+avisosLugar.estallido = (ms) => {
+  clearInterval(pulso); const fin = performance.now() + ms + 120;
+  pulso = setInterval(() => { if (performance.now() > fin || (estado.fase !== 'prueba' && estado.fase !== 'lista')) { clearInterval(pulso); return; } if (!verCamara()) V.ponerLuz(muestraLugar); }, 60);
+};
 function calidadDa() { return settings.calidad !== 'ahorro' && rend.escalon <= 1; }
 /** Promedio del cuadro mientras se juega. null = todavía faltan segundos. */
 function promedio() { suma += rend.media; n++; return n >= MUESTRAS ? suma / n : null; }

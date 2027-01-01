@@ -830,7 +830,7 @@ function dibujar(dt) {
   if (!(G.modo && G.modo.sinCapa) && !hayLugar()) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
   if (Rz && jugando0) Rz.dibujarEncima(ctx, W, Hh);
   if (jugando0) Comodo.dibujar(ctx, W, Hh); // viñeta al girar rápido (contra el mareo)
-  luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
+  luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : hayLugar() ? 0 : 0.3; // el fogonazo alumbra más en la oscuridad; en un lugar 360 ya lo alumbra el lugar
 
   if (jugando && !(escena && escena.sola)) {
     Z.indicadores(ctx);

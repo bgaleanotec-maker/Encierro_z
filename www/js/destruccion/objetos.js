@@ -20,7 +20,8 @@ export const TIPOS = {
   muro: { alto: 0.95, ancho: 1.32, vida: 520, mat: 'concreto' },
 };
 const cosas = []; // { i, tipo, x, z (arena), vida, roto, lien, huecos, danos, mecha, sx, sy, s, prof, pinta }
-const mc = MEDIDA.caja, mb = MEDIDA.barril, mm = MEDIDA.muro, CORRE = [0.22, -0.16]; // la sombra cae hacia donde las de figuras.js
+const mc = MEDIDA.caja, mb = MEDIDA.barril, mm = MEDIDA.muro;
+let CORRE = Lugar.corre(); // la sombra cae hacia donde las de figuras.js
 const BASE = { caja: [mc.w / 2, mc.d / 2, 0.01, mc.h], barril: [mb.r, mb.r, mb.r, mb.h], muro: [mm.w / 2, mm.d / 2, 0.02, mm.h] }; // huella en el piso y alto, para la sombra
 const PARTE = { caja: 3, barril: 5, muro: 0.8 };  // cuántos grados se inclina con un tiro fuerte
 const semilla = (a, b) => { const q = Math.sin(Math.abs(a) * 127.1 + Math.abs(b) * 311.7) * 43758.5453; return q - Math.floor(q); }; // la misma en todos los celulares, y en la cosa y su reflejo
@@ -72,6 +73,7 @@ const aFoto = [];
 /** En la capa del piso: fotos de lo que cambió (cosas3d.js) y sombras de los pedazos. */
 export function suelo(ctx, dt) {
   if (!cosas.length && !Tr.lista.length) return; ver(); const t3 = C3.abrir(); aFoto.length = 0;
+  CORRE = Lugar.corre();
   if (t3) { for (const o of cosas) if (o.vis) aFoto.push(o); for (const t of Tr.lista) if (t.vis) aFoto.push(t); C3.fotografiar(aFoto, ctx.canvas ? ctx.canvas.width / cam.W : 1); Tr.sombras(ctx, CORRE); } else if (Tr.lista.length) Tr.vaciar();
 }
 /** Calcula dónde se ve cada una. */

@@ -14,7 +14,7 @@ import * as He from './hechuras.js';
 
 export const DANOS = 24;              // balazos que se ven a la vez en una cosa
 const LADO = 1024, MARGEN = 60;       // álbum; cuánto más allá de la pantalla llega una foto (px)
-const CORRE = [0.22, -0.16];          // hacia dónde cae la sombra, como en armas3d/figuras.js
+let CORRE = Lugar.corre();            // hacia dónde cae la sombra, como en armas3d/figuras.js
 let I = null, T = null, paso = 0, espera = 0, R = null, album = null, actx = null, listas = false;
 export const medidas = { fotos: 0, ms: 0, triangulos: 0 };
 
@@ -177,6 +177,7 @@ const pend = [];
 export function fotografiar(lista, escala) {
   if (!activa() || !lista.length) return; const t0 = performance.now(), q = calidad();
   if (!M0) { M0 = new T.Matrix4(); M1 = new T.Matrix4(); MV = new T.Matrix4(); P0 = new T.Vector3(); Q0 = new T.Quaternion(); Q1 = new T.Quaternion(); S0 = new T.Vector3(1, 1, 1); V0 = new T.Vector3(); luz0 = nuevaLuz(); }
+  if (R.som && CORRE !== Lugar.corre()) { CORRE = Lugar.corre(); R.som.uniforms.uC.value.set(CORRE[0], CORRE[1]); for (const c of lista) if (c.foto) c.foto.ok = false; }
   ambiente(); pend.length = 0; let otra = false; const k = Math.min(escala || 1, I.ligera ? 1.4 : 2) * (q ? 1 : 0.8), gira0 = [0.035, 0.05, 0.08][2 - q], om = giroMarco();
   for (const c of lista) {
     const g = c.n < 0 ? R[c.tipo].entera : R[c.tipo].trozos[c.n], f = c.foto || (c.foto = { celda: null, ok: false, album: null, x0: 0, y0: 0, w: 0, h: 0, pw: 0, ph: 0, yaw: 0, pitch: 0, dx: 0, dy: 0, dz: 0, b: 0, ver: -1, e: [0, 0, 0, 0, 0, 0, 0, 0, 0], luz: nuevaLuz(), nx: 0, ny: 0, nw: 0, nh: 0, err: 0 });

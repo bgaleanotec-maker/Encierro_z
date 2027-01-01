@@ -209,10 +209,12 @@ const DURA = 550; let boomT = -1e9, boomK = 0; // si tiene que esperar turno (de
  * Una explosión en (x, z), en metros: alumbra el lugar, las figuras y el arma durante medio segundo. Entra en el límite de 3 destellos por
  * segundo (armas/destello.js) y manda sobre los tiros: el fogonazo que sigue se queda sin destello. Sin destellos, un resplandor leve y lento.
  */
+export const avisos = { estallido: null }; // lo pone armas3d/encender.js: el arma mide su luz una vez por segundo y se perdería la explosión
 export function estallido(x, z, k) {
   const t = performance.now(), e = destelloMayor(), v = Math.max(0, Math.min(1.5, k === undefined ? 1 : k)) * (e < 0 || !destellosFuertes() ? 0.15 : 1);
   if (!(v > 0) || (boomK * caida(t) / (est.ex.x * est.ex.x + est.ex.z * est.ex.z + 9) > v / (x * x + z * z + 9))) return; // sigue viéndose la más fuerte de las dos
   boomT = t + Math.max(0, e); boomK = v; est.ex.x = x; est.ex.z = z;
+  if (avisos.estallido) avisos.estallido(Math.max(0, e) + DURA);
 }
 function caida(t) { const u = (t - boomT) / DURA; return u < 0 && boomK > 0 && u > -1 ? 0.12 : u < 0 || u >= 1 ? 0 : (boomK <= 0.3 ? Math.min(1, u * 5) : 1) * (1 - u) * (1 - u); }
 function luces(f, t) {
