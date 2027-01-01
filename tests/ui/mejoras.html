@@ -14,8 +14,10 @@ for (const [w, h] of TAM) {
   const d = f.contentDocument, $ = (x) => d.getElementById(x);
   const s = d.createElement('style'); s.textContent = '.aviso-luces,.girar{display:none!important}'; d.head.appendChild(s);
   d.body.classList.remove('en-titulo'); d.body.classList.add('jugando'); $('pTitulo').hidden = true; $('hud').hidden = false;
-  const M = await f.contentWindow.eval("import('./js/mejoras.js')");
-  M.ofrecer(() => {}, false);
+  const sc = d.createElement('script'); sc.type = 'module';
+  sc.textContent = "import * as M from './js/mejoras.js'; M.ofrecer(() => {}, false); window.__mejLista = 1;";
+  d.body.appendChild(sc);
+  for (let i = 0; i < 100 && !f.contentWindow.__mejLista; i++) await espera(100);
   await espera(300);
   const c = $('mejoras'), r = c.getBoundingClientRect(), fuera = [...c.querySelectorAll('b,small')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > w || e.getBoundingClientRect().left < 0).length;
   L.push(`${w}×${h}: tarjetas de ${Math.round(r.left)} a ${Math.round(r.right)} px, alto ${Math.round(r.height)}, textos cortados ${fuera}`);
