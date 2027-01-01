@@ -66,9 +66,23 @@ huecos se calculan en el sombreador, inclinados como iba la bala: se ve el groso
 cuerpo que se ve, con su giro; sin 3D, en la lámina de siempre (con la luz del lugar). Al romperse, `trozos.js` suelta 2, 4 o 5 pedazos
 grandes que caen y se van a los 16 s, y un resto bajo que no tapa balas; `Ob.deshacer(o, { x, z })` recibe el centro de la explosión en la arena.
 
-**Explosión.** 16 cuadros de fuego hechos con `tools/destruccion/fuego.py` (cambia solo esos cuadros de la hoja; no pide Blender ni scipy), un
-resplandor que se suma 0,16 s, chispas y humo negro que aparece cuando el fuego se apaga. `granadas.js` pide UN permiso de destello y con él alumbran
-pantalla, bola, lugar (`Lugar.estallido`) y, con la cámara, las figuras (`armas3d/luz.js`): máximo tres grandes por segundo.
+**Explosión.** Por fases: destello pegado a la bola (0-0,06 s), bola que crece en curva de logaritmo (hasta 0,5 s), fuego que se queda en las grietas
+mientras el hollín lo tapa (0,2-0,9 s), columna de humo que se abre en jirones (hasta unos 4 s) y brasas. Son 12 cuadros de `fuego.webp`, hechos con
+`tools/destruccion/fuego.py` (no pide Blender ni scipy): un volumen de ruido cuya temperatura decide color, transparencia y borde. `huellas.js` los
+agranda con la misma curva y funde cada uno con el siguiente; `Hu.preparar()` deja todo dibujado antes de la primera. El anillo de polvo toma el color de
+ese piso, corre y se frena; la pantalla no se deforma y la cámara no se mueve. Máximo dos completas a la vez: la tercera es solo la bola.
+Luz: `granadas.js` pide UN permiso de destello y con él alumbran pantalla (velo de 0,18 como mucho), bola, lugar (`Lugar.estallido`, que cae más rápido que el
+cuadrado de la distancia) y, con la cámara, las figuras (`armas3d/luz.js`). Tope: tres destellos grandes por segundo entre todo y dos entre explosiones; si no
+cabe, o sin destellos, sale sin el blanco del comienzo. Empuje: de cerca vuelan, en la orilla se desploman, y hasta 9 m acusan la onda cuando les llega
+(`granadas.js`: `correrOndas`; no quita vida, ni frena, ni mueve). Sonido (`audio.js`: `estallido`): golpe seco con cuerpo entre 150 y 300 Hz, cola con el
+eco del lugar y restos a los 0,2-0,34 s; llega tarde según la distancia, lo demás baja medio segundo y, a menos de 3,4 m, el oído se tapa un instante
+(Ajustes > «Oído tapado al explotar algo cerca»).
+
+De dónde salió cada técnica (solo la idea; nada de arte ni código ajeno): crecer en logaritmo, [Gil Herrera sobre Halo Infinite](https://gamedeveloper.com/design/vfx-as-game-design-tools-the-ludology-of-vfx-in-god-of-war-ragnarok-and-halo-infinite);
+destello corto y polvo que se frena en el piso, [cEssex, Real Time VFX](https://realtimevfx.com/t/looking-for-feedback-on-explosion-vfx/29528); una tabla de temperatura que va de fuego a humo, [Lorach, NVIDIA](https://developer.download.nvidia.com/SDK/9.5/Samples/DEMOS/OpenGL/src/cg_explosion/docs/Bigger%20bang%20with%20fewer%20sprites.pdf)
+y [Essex, Star Citizen](https://80.lv/articles/vfx-of-star-citizen-working-on-explosions/); tiempos de chispas y escombro, [McClelland](https://gamedev.net/articles/visual-arts/make-a-particle-explosion-effect-r2701); capas del sonido,
+[DICE, Battlefield 1](https://www.asoundeffect.com/battlefield-1-sound/) y [Schütze, FMOD](https://gamedev.net/tutorials/audio/music-and-sound-fx/using-fmod-designer-to-create-explosion-sound-e-r2752); bajar lo demás, [PC Gamer](https://www.pcgamer.com/how-great-game-explosions-are-made);
+tope de destellos, [WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html). Los tiempos del oído tapado y del polvo son criterio propio: no se halló fuente.
 
 **Pedazos.** Salen del centro hacia afuera (`Hu.soplar`), dan vueltas con un segundo giro que los aplasta y oscurece de canto, ruedan, se acuestan de a
 poco y van ordenados por distancia con zombis y rivales. `desliza` (`fisica.js`) es solo para ellos y los casquillos: las granadas siguen con fricción pura,

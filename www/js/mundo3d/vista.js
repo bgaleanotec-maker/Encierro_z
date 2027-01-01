@@ -58,7 +58,7 @@ void main() {
     float pi = Z.b, lejos = min(6.0 - 6.25 * Z.r, 1.0); vec3 L = uEx.xyz - r * z, alb = max(l - uVelo, 0.0) * (zz + zz * (z * 0.625 - 1.0) * pi); D = dot(L, L); i = inversesqrt(D); vec2 s = clamp(z * vec2(0.2857, 0.25) - vec2(0.7143, 1.25), 0.0, 1.0); s *= s * (3.0 - 2.0 * s);
     f = mix(0.5 - 0.5 * dot(r, L) * i, max(0.0, L.y * i + dot(nr, L.xz) * min(0.5, 1.3 * i)), pi);
     alb = min(mix(vec3(dot(alb, vec3(0.333))), alb, 0.75 - 0.6 * s.x), uPiso.w * 3.0); alb = mix(alb, uPiso.w * (0.15 + min(a * 5.0, 1.2)), s.y); // de lejos la linterna ya no dice el color: sale del brillo de la foto
-    a += uFue * alb * (f * lejos * lejos * (3.0 - 2.0 * lejos) / (D + 1.6));
+    a += uFue * alb * (f * lejos * lejos * (3.0 - 2.0 * lejos) / (D * (1.0 + D * 0.055) + 1.6)); // cae más rápido que el cuadrado: lo cercano se enciende y el techo del fondo casi no
   }
   a += halo;
 #endif
@@ -306,7 +306,7 @@ export function luzHacia(x, y, z, o) {
   const k = mira(lugar.mini, x, y, z, o), x1 = est.ex, hay = lugar.miniB && lugar.miniB[0], d = lugar.zm ? lugar.zm[k >> 8][k & 255] : 8;
   if (hay) { mira(lugar.miniB, x, y, z, colB); if (est.gira) { if (vivo) baliza(x * d, z * d, cB); else for (let i = 0; i < 3; i++) cB[i] = (est.b[i] + est.b2[i]) * 0.16; for (let i = 0; i < 3; i++) o[i] += colB[i] * cB[i]; } else for (let i = 0; i < 3; i++) o[i] += colB[i] * est.b[i]; }
   if (vivo && x1.k > 0.01) { // lo que alumbra alrededor y, mirando hacia ella, la bola misma
-    const a = x1.x - x * d, b = x1.y - y * d, c = x1.z - z * d, D = a * a + b * b + c * c, h = x1.x * x1.x + x1.y * x1.y + x1.z * x1.z, m = Math.max(0, (x * x1.x + y * x1.y + z * x1.z) / Math.sqrt(h)), v = x1.k * (d < 60 ? 5 * (0.5 - 0.5 * (x * a + y * b + z * c) / Math.sqrt(D)) / (D + 1.6) : 0) + x1.k * 9 * m * m * m * m / (h + 4);
+    const a = x1.x - x * d, b = x1.y - y * d, c = x1.z - z * d, D = a * a + b * b + c * c, h = x1.x * x1.x + x1.y * x1.y + x1.z * x1.z, m = Math.max(0, (x * x1.x + y * x1.y + z * x1.z) / Math.sqrt(h)), v = x1.k * (d < 60 ? 5 * (0.5 - 0.5 * (x * a + y * b + z * c) / Math.sqrt(D)) / (D * (1 + D * 0.055) + 1.6) : 0) + x1.k * 9 * m * m * m * m / (h + 4);
     for (let i = 0; i < 3; i++) o[i] += v * x1.c[i];
   }
   return o;

@@ -810,6 +810,7 @@ export default {
   'ajustes.comoJugar': 'How to play',
   'ajustes.temblor': 'Screen shake',
   'ajustes.camaraLenta': 'Slow motion on the deciding shot',
+  'ajustes.ensordece': 'Muffled hearing after a close blast',
   'ajustes.desenfoque': 'Blurred background while reloading',
   'ajustes.giro': 'Zombies come from',
   'ajustes.giro90': 'Front only (90°)',

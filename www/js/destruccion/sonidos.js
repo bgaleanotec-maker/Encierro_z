@@ -24,13 +24,14 @@ export const HACER = {
   astillas(r) { const o = nuevo(0.9); ruidoFiltrado(o, r, FR, 6000, 700, 0.05, 1.6, false, 0.8); golpe(o, 0, 190, 70, 0.07, 1); modos(o, 0, [[330, 0.7, 0.05], [610, 0.6, 0.04], [1100, 0.5, 0.025]], 1); granos(o, r, 0.02, 0.75, 70, 700, 4200, 0.6); return normal(o, 0.9); },
   derrumbe(r) { const o = nuevo(1.5); ruidoFiltrado(o, r, FR, 3000, 200, 0.24, 1.6, false, 0.8); golpe(o, 0, 120, 42, 0.16, 1.2); granos(o, r, 0.05, 1.35, 110, 350, 2600, 0.7); return normal(o, 0.92); },
   cae(r) { const o = nuevo(0.22); golpe(o, 0, 260, 120, 0.02, 0.8); granos(o, r, 0, 0.12, 6, 700, 2200, 0.7); return normal(o, 0.5); },
-  explosion(r) { // golpe de aire, bola, retumbo largo y lluvia de escombros
-    const o = nuevo(3.4); ruidoFiltrado(o, r, FR, 9500, 700, 0.05, 2.0, false, 0.8); ruidoFiltrado(o, r, FR, 2600, 160, 0.42, 2.6, false, 0.75); ruidoFiltrado(o, r, FR, 420, 90, 0.85, 1.5, false, 0.7);
-    for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * 1.7);
-    golpe(o, 0, 130, 30, 0.38, 1.1); granos(o, r, 0.28, 2.6, 150, 500, 3600, 0.34); for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * 1.1); return normal(o, 1);
+  explosion(r) { // golpe seco, cuerpo y retumbo. El cuerpo vive entre 150 y 300 Hz, lo más grave que un parlante de celular alcanza a dar; el eco y los restos van aparte (audio.js: estallido)
+    const o = nuevo(2.2), v = 1 + r() * 0.06; ruidoFiltrado(o, r, FR, 10000, 1400, 0.014, 2.0, false, 0.8); ruidoFiltrado(o, r, FR, 3000, 320, 0.26, 2.2, false, 0.75);
+    ruidoFiltrado(o, r, FR, 360 * v, 210 * v, 0.36, 3.6, true, 1.3); ruidoFiltrado(o, r, FR, 420, 90, 0.5, 1.3, false, 0.7); for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * 1.6);
+    golpe(o, 0, 330 * v, 185 * v, 0.22, 1); golpe(o, 0, 170 * v, 56, 0.26, 0.95); for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * 2.3) * Math.min(1, (i + 20) / 110); return normal(o, 0.98);
   },
+  restos(r) { const o = nuevo(1.9); granos(o, r, 0, 1.7, 120, 450, 3600, 0.5); for (let j = 0; j < 7; j++) golpe(o, Math.round(1.1 * Math.abs(r()) * FR), 250 + 90 * r(), 120, 0.022, 0.5 * Math.abs(r())); return normal(o, 0.6); },
 };
-const VERSIONES = { concreto: 3, yeso: 3, madera: 3, lata: 3, rebote: 2, cae: 2 };
+const VERSIONES = { concreto: 3, yeso: 3, madera: 3, lata: 3, rebote: 2, cae: 2, explosion: 2, restos: 2 };
 let n = 0;
 /** Los deja hechos de a uno por turno. */
 export function preparar() {
@@ -39,9 +40,12 @@ export function preparar() {
   S.conAudio(() => setTimeout(paso, 300));
 }
 let tU = -1;
-/** mat: concreto, yeso, madera, lata, astillas, derrumbe, cae, rebote o explosion. */
+let tE = -1e9;
+/** Una explosión completa. adentro: el lugar tiene techo y paredes cerca. */
+export function estallar(pan, dist, adentro) { const t = performance.now(), menor = t - tE < 350; tE = t; n++; return S.estallido(`d:explosion${n & 1}`, `d:restos${n & 1}`, { pan, dist, adentro, menor }); }
+/** mat: concreto, yeso, madera, lata, astillas, derrumbe, cae o rebote. */
 export function tocar(mat, pan, dist, vol = 1, rev = 0.22) {
-  const t = performance.now(); if (mat !== 'explosion' && mat !== 'derrumbe' && mat !== 'astillas') { if (t - tU < 28 && t >= tU) return false; tU = t; }
+  const t = performance.now(); if (mat !== 'derrumbe' && mat !== 'astillas') { if (t - tU < 28 && t >= tU) return false; tU = t; }
   n++; const ok = S.tocar(`d:${mat}${n % (VERSIONES[mat] || 1)}`, { pan, dist, vol, rev, tono: 0.92 + Math.random() * 0.17 });
   if (ok && (mat === 'concreto' || mat === 'lata') && Math.random() < 0.14) S.tocar(`d:rebote${n % 2}`, { pan: -pan * 0.6 + (Math.random() - 0.5) * 0.8, dist, vol: 0.5, rev: 0.4, tono: 0.8 + Math.random() * 0.5 });
   return ok;
