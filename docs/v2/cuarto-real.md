@@ -52,6 +52,7 @@ Fuente: [lista de ARCore](https://developers.google.com/ar/devices). Que esté e
 | Sala del simulador, 60 repasos | el sofá, 60 de 60; la puerta, 55 de 60 |
 | Ángulo de la cámara, de 62° a 76° | error de 1,4° o menos; casi a oscuras no mide y deja 70° |
 | Costo en la partida | 0,01 ms por cuadro en calcular los muebles; en un navegador de escritorio, 60 cuadros por segundo con y sin muebles |
+| Arranque | un módulo y 5 KB más que antes: la pantalla y los muebles se cargan al abrirla |
 | Costo del análisis al repasar | menos de 1 ms, siete veces por segundo |
 
 Un mueble que tapa toda la pared, sin dejar ver nada detrás, se ve como una pared: para eso está «Es un mueble».
