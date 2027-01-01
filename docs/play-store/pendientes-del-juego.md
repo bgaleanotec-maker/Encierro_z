@@ -2,30 +2,41 @@
 
 Para quien trabaja en `www/` y `android/`. Esta carpeta no cambia código.
 
+Revisado contra la versión con la mejora de Guerra (PR 40), que Brian aprobó el 28 de diciembre de 2026.
+
 ## Antes de la prueba cerrada
 
-1. **Regenerar `www/privacidad.html`.** La copia de `v2` (d2c14ae) salió del borrador de la 1.0 y no menciona la detección de personas, la posición en el cuarto, el identificador de instalación, la tabla de amigos ni la foto que se comparte. `docs/play-store/privacidad.html` ya es el de la versión 2: basta con `npm run marca`.
-2. **No pasar `v2` a `main` con la política sin aprobar.** `main` publica el sitio solo, y hoy la página diría «[PENDIENTE: dirección]». Faltan los datos de Brian (`DATOS_PRIVADOS`), su aprobación y quitar el bloque `BORRADOR`.
-3. **Enlace a la política junto al aviso de cámara.** Ya está en Ajustes y en la presentación; falta en la tarjeta que explica el permiso (`crecimiento/permisos.js`).
-4. **`marca.json`:** `correoSoporte` sigue con una dirección de ejemplo, y `desarrollador` ya dice «Encierro Studio» (propuesta; sin relación con otras empresas). La dirección web ya quedó corregida.
-5. **`versionCode`:** debe subir en cada paquete. El primero que se cargue gasta el 1.
+1. **Llave de firma nueva.** El certificado de la actual todavía lleva el nombre de la sociedad de Brian. La crea Brian con el paso «Crea la llave de firma nueva» de `checklist-publicacion.md`, antes de compilar el paquete que se suba.
+2. **Política publicada.** Aprobada el 28 de diciembre de 2026; sale con el PR 41, junto con la mejora de Guerra. Cualquier cambio en lo que el juego lee, guarda o envía exige corregirla antes.
+3. **Enlaces a la política.** Ya salen en Ajustes y en la presentación. Faltan la tarjeta que explica la cámara (`crecimiento/permisos.js`) y el aviso del reto grabado («El enlace lleva tu nombre, tus movimientos y tus disparos»).
+4. **Autorización junto al nombre.** Antes de entrar a una sala, una línea con enlace a la política que diga que el nombre y la partida llegan a los demás y que también pueden conocer la IP. En Colombia la autorización debe quedar clara antes de usar los datos (Decreto 1377, artículos 5 y 7).
+5. **Identificador:** confirmado por Brian el 28 de diciembre de 2026, `com.encierroz.juego`. No cambiarlo en `marca.json`.
+6. **`versionCode`:** debe subir en cada paquete. El primero que se cargue gasta el 1.
+7. **`playStoreUrl`:** sigue vacío. Sin él, la app nunca podrá pedir que la actualicen; hay que ponerlo antes del paquete de producción.
+8. **Avisos de misiones nuevas.** Ya están hechos como los describe la política: apagados, sin servidor y con el permiso al activarlos. Desde la 1.0.13, «Borrar mis datos» también los cancela. Al compilar, comparar los permisos del paquete con la sección 5 de la política.
+9. **Mejora de Guerra (PR 40).** Publicar esta política antes o junto con la versión que la traiga, nunca después. El aviso del juego (`cu.privacidad`) ya dice lo mismo.
+10. **Reconocimiento de personas.** No cambiar la versión de MediaPipe sin revisar: las nuevas mandan métricas a Google y harían falsa la política. `tests/seguridad/deteccion.mjs` lo vigila.
 
 ## Antes del lanzamiento
 
-6. **Aviso de destellos** si se usa el flash o el fogonazo repetido, con la opción de apagarlos.
-7. **Aviso de seguridad** al empezar: despejar el espacio, nada de escaleras ni ventanas.
-8. **Expulsar a alguien de la sala.** Los nombres los escribe la gente. Con salas por invitación el riesgo es bajo, pero quien crea la sala debería poder sacar a otro.
-9. **Señales de edad de Google** antes de abrir Brasil, Texas y California.
-10. **Memoria:** desde el 15 de febrero de 2027 Google limita el consumo. Medir en *Android vitals* durante la prueba.
-11. **Modo AR:** si se publica, mostrar que funciona con los Servicios de Google Play para RA y enlazar la política de Google.
-12. **Copia de seguridad:** `allowBackup` está activo. Si se guarda el estado de una compra en el celular, conviene excluirlo para que no se restaure en otro.
-13. **Tabla de amigos e identificador:** la versión 2 guarda en los celulares ajenos el nombre, el puntaje y un identificador al azar. Conviene un botón «Borrar mis datos y mi tabla» en Ajustes.
-14. **Guerra en el mismo cuarto:** la cámara apunta a personas. Debe quedar claro que solo participan quienes aceptaron, y que no se use con desconocidos ni en la calle.
-15. **Al activar el cobro:** la política publicada debe salir de `privacidad-lanzamiento.html` (compras y servidor que las comprueba), y `marca.mjs` hoy solo copia `privacidad.html`.
+11. **Cupo del servidor de salas.** Ya hay uno propio en Cloudflare, en el plan gratis, y la política lo explica. Aguanta unas 280 partidas de dos al día por ese camino; antes de abrir al público hay que mirar el uso y decidir si se paga un plan. Que siga sin guardar registros: la política lo promete.
+12. **Expulsar a alguien de la sala.** Los nombres los escribe la gente. Con salas por invitación el riesgo es bajo, pero quien crea la sala debería poder sacar a otro.
+13. **Señales de edad de Google** antes de abrir Brasil y Estados Unidos. Con 18+ y el acceso a menores restringido, revisar si aún aplican; Texas ya las exige y Brasil y California desde enero de 2027.
+14. **Memoria:** desde el 15 de febrero de 2027 Google limita el consumo. Medir en *Android vitals* durante la prueba, sobre todo con las figuras 3D.
+15. **Modo AR:** si se publica, mostrar que funciona con los Servicios de Google Play para RA y enlazar la política de Google.
+16. **Guerra en el mismo cuarto:** la cámara apunta a personas. El juego reconoce a cualquier persona que aparezca. El aviso ya dice que en el área solo estén los que juegan; falta decir que no se use con desconocidos ni en la calle.
+17. **Al activar el cobro:** la política publicada debe salir de `privacidad-lanzamiento.html`, y `marca.mjs` hoy solo copia `privacidad.html`.
 
 ## Ya cumple
 
 - Nivel de API 36, el exigido hoy para apps nuevas.
-- Solo cuatro permisos y ninguno especial.
+- Solo cuatro permisos y ninguno especial. Con los avisos de misiones se suma el de notificaciones.
 - Sin anuncios, analítica ni identificador de publicidad.
+- **Pregunta «¿Tienes 18 años o más?» antes del nombre y de la cámara**, también a quien entra por un enlace.
+- **«Borrar mis datos» en Ajustes**, incluida la tabla de amigos y el identificador.
+- **Copia de seguridad solo cifrada.** Una compra restaurada en otro celular se vuelve a comprobar con Google Play.
 - Sin cámara también se puede jugar.
+- Explica la cámara antes de pedirla y avisa de los destellos, que se pueden apagar.
+- Aviso de seguridad obligatorio antes de Guerra en el mismo cuarto.
+- El invitado por enlace solo juega en su sala.
+- Capturas e imágenes de la ficha con las figuras 3D actuales.

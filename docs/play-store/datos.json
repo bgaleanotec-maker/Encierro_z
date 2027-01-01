@@ -1,11 +1,11 @@
 {
   "_nota": "Datos de la publicación que mandan sobre marca.json. El nombre, la dirección, el teléfono y el correo son los de la política, que Brian aprobó publicar el 28 de diciembre de 2026. No subas aquí la cédula ni ningún otro dato personal: el repositorio es público.",
   "desarrollador": "Encierro Studio",
+  "paquete": "com.encierroz.juego",
   "responsable": "Brayan Galeano Tobón",
   "direccion": "Calle 66C # 60-65",
   "telefono": "3195742278",
   "email_soporte": "encierroandz@gmail.com",
-  "verificador_compras": "",
   "domicilio": "Bogotá D.C., Colombia",
   "url_privacidad": "https://encierro-z.onrender.com/privacidad.html",
   "edad": "18",
