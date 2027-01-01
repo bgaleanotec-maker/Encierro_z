@@ -67,7 +67,7 @@ cuerpo que se ve, con su giro; sin 3D, en la lámina de siempre (con la luz del 
 grandes que caen y se van a los 16 s, y un resto bajo que no tapa balas; `Ob.deshacer(o, { x, z })` recibe el centro de la explosión en la arena.
 
 **Acabado de las cosas** (1 ene 2027, segunda tanda). *Revelado del sitio*: `ambiente()` (`cosas3d.js`) saca de la foto del lugar su color medio y con él, al final
-del sombreador, baja la saturación (64 %; el barril, 82 %, para reconocerlo), el contraste (84 %) y el brillo, y lee la pintura un poco borrosa: la nitidez de la foto 360
+del sombreador, baja apenas la saturación (88 %; el barril, 94 %, para reconocerlo), el contraste (97 %) y el brillo, y lee la pintura un poco borrosa (con más, a ciegas se veían apagadas): la nitidez de la foto 360
 es de 14 px por grado y la caja traía el triple. Con la cámara casi no se toca. *Concreto*: cada corte plano se divide y se corre con ruido según el punto, sin salirse de las caras
 de afuera que toca (`correr`), así el borde queda mordido y dos caras vecinas siguen pegadas; por dentro, grava por celdas en el sombreador y varillas dobladas que no cuentan
 para apoyarse (`fin`). Es lo que Houdini llama Edge Detail e Interior Detail ([Concrete, documentación de SideFX](https://sidefx.com/docs/houdini/destruction/concrete.html)). *Madera*: puntas en astillas desiguales,
