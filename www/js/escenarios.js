@@ -125,6 +125,7 @@ export function sincronizar(estado) {
   M.limite = sala ? Cal.limite : null;
   M.aparicion = sala ? Cal.distanciaAparicion : null;
   M.puerta = sala ? Cal.puerta : null;
+  const mu = sala && Cal.Mu.hay(); M.salida = mu ? Cal.Mu.acomodar : null; M.rodear = mu ? Cal.Mu.rodear : null;
   M.velMult = (sala ? VEL_CUARTO : 1) * E.vel;
   M.rangoMin = E.rangoMin;
   M.bata = E.bata;

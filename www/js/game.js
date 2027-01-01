@@ -17,6 +17,8 @@ import { haptico, reiniciarHapticos } from './fx-haptics.js';
 import { linterna, bloquearLed } from './armas/destello.js';
 import * as Gp from './armas/golpe.js';
 import * as Esc from './escenarios.js';
+import { lente } from './calibracion.js';
+import { cu } from './modos/guerra-cuarto.js';
 import * as Niv from './armas-niveles.js';
 import * as FJ from './fisica-juego.js';
 import * as Rend from './rendimiento.js';
@@ -30,7 +32,8 @@ import { precalentar as precalentarFx } from './fx.js';
 import { aspectoArma, onEntitlementChange } from './cuenta.js';
 
 const D2R = Math.PI / 180;
-const FOV_HIP = 70 * D2R, FOV_ADS = 48 * D2R;
+const FOV_HIP = 70 * D2R, FOV_ADS = 48 * D2R; // con cámara, el ángulo medido de este celular (cuarto/lente.js); en Mismo cuarto no: guerra-cuarto.js hace sus cuentas con 70°
+const deCadera = () => (lente.medido && Esc.verCamara() && !cu.activo ? lente.fov : FOV_HIP);
 // La mira con aumento (mira.js) se descarga al empezar a jugar; mientras llega se apunta con la mira del arma.
 let Mira = null, miraPedida = false;
 function traerMira() { if (miraPedida) return Promise.resolve(Mira); miraPedida = true; return import('./mira.js').then((m) => { Mira = m; }).catch(() => { miraPedida = false; }); }
@@ -815,13 +818,14 @@ function dibujar(dt) {
   H.hudDolor(Math.max(G.dolor * 0.9, lowHp));
 
   const porMira = Mira && Mira.mira.abierta && (G.estado === 'juego' || G.estado === 'pausa') && !G.caido;
-  let fov = porMira ? 2 * Math.atan(Math.tan(FOV_HIP / 2) / Mira.mira.aum) : FOV_HIP + (FOV_ADS - FOV_HIP) * G.ads;
+  const cadera = deCadera();
+  let fov = porMira ? 2 * Math.atan(Math.tan(cadera / 2) / Mira.mira.aum) : cadera + (FOV_ADS - cadera) * G.ads;
   const escena = G.modo && G.modo.camara ? G.modo.camara(fov, aim.yaw, aim.pitch, W, Hh) : null; // presentación y final de Guerra: la cámara la lleva la escena
   if (escena) fov = escena.fov; else if (Rz && !porMira) fov *= Rz.zoom();
   // Contra el mareo (comodo.js): el retroceso y la sacudida ya no mueven el mundo, que con cámara se
   // despegaba de la imagen real. El retroceso sube la mira (la bala sale por ahí) y la sacudida va al arma, al 30 %.
   ponerCamara(escena ? escena.yaw : aim.yaw, escena ? escena.pitch : aim.pitch, W, Hh, fov, 0, 0);
-  Esc.alinearVideo(fov, FOV_HIP, 0, 0, zoomCamara.puesto); // el video hace el mismo zoom que el mundo
+  Esc.alinearVideo(fov, cadera, 0, 0, zoomCamara.puesto); // el video hace el mismo zoom que el mundo
   H.hudMira(porMira ? Mira.mira.aum : 0);
   retrocesoEnPantalla();
   const sac = settings.temblor !== false ? (G.shake + Z.temblorActual()) * Comodo.SACUDIDA_ARMA : 0;

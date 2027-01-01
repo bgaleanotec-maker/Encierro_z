@@ -127,6 +127,39 @@ export async function crearVista3D(session, funciones, opciones = {}) {
     return g;
   }
 
+  // ------------------------------------------------------------ lo que reconoció el celular: cada cosa con su color y su trama
+  const TRAMA = { piso: ['#4be38a', 'puntos'], pared: ['#58b7ff', 'lineas'], mueble: ['#ff9d3c', 'rayas'] }, matPlano = {};
+  for (const [k, [color, trama]] of Object.entries(TRAMA)) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = color; x.globalAlpha = 0.16; x.fillRect(0, 0, 64, 64); x.globalAlpha = 0.9; x.strokeStyle = color; x.lineWidth = 3;
+    if (trama === 'puntos') { x.beginPath(); x.arc(32, 32, 5, 0, 7); x.fill(); } else { x.beginPath(); if (trama === 'lineas') { x.moveTo(32, 0); x.lineTo(32, 64); } else for (const d of [-64, 0, 64]) { x.moveTo(d, 64); x.lineTo(d + 64, 0); } x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    matPlano[k] = { lleno: new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }), borde: new THREE.LineBasicMaterial({ color, transparent: true }) };
+  }
+  const vistos3 = new Map(); // id del plano -> { g, firma }
+  let verPlanos = 1;
+  function dibujarPlanos(L, dt) {
+    const quiere = L.fase === 'escanear' || L.fase === 'colocar' ? 1 : 0; verPlanos += (quiere - verPlanos) * Math.min(1, dt * 2); // al empezar se desvanecen
+    const hay = new Set();
+    if (verPlanos > 0.02) for (const p of L.planos) {
+      const M = matPlano[p.tipo]; if (!M) continue; hay.add(p.id);
+      const firma = p.tipo + p.puntos.length + '|' + p.area.toFixed(2); let e = vistos3.get(p.id);
+      if (!e || e.firma !== firma) {
+        if (e) soltarPlano(e);
+        const n = p.normal, u = Math.abs(n[1]) > 0.7 ? [1, 0, 0] : normal2(n), v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], pos = [], uv = [], ind = [], k = 1 / 0.3; // la trama se repite cada 30 cm
+        const pon = (q) => { const a = [q[0] - p.centro[0], q[1] - p.centro[1], q[2] - p.centro[2]]; pos.push(...a); uv.push((q[0] * u[0] + q[1] * u[1] + q[2] * u[2]) * k, (q[0] * v[0] + q[1] * v[1] + q[2] * v[2]) * k); };
+        pon(p.centro); p.puntos.forEach(pon); for (let i = 1; i <= p.puntos.length; i++) ind.push(0, i, i === p.puntos.length ? 1 : i + 1); // los planos de ARCore son convexos
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ind);
+        const gb = new THREE.BufferGeometry(); gb.setAttribute('position', new THREE.Float32BufferAttribute(pos.slice(3), 3));
+        const g = new THREE.Group(); g.add(new THREE.Mesh(geo, M.lleno), new THREE.LineLoop(gb, M.borde)); escena.add(g); e = { g, firma }; vistos3.set(p.id, e);
+      }
+      e.g.position.set(p.centro[0] + p.normal[0] * 0.006, p.centro[1] + p.normal[1] * 0.006, p.centro[2] + p.normal[2] * 0.006);
+    }
+    for (const M of Object.values(matPlano)) { M.lleno.opacity = 0.8 * verPlanos; M.borde.opacity = verPlanos; }
+    for (const [id, e] of vistos3) if (!hay.has(id)) { soltarPlano(e); vistos3.delete(id); }
+  }
+  const normal2 = (n) => { const l = Math.hypot(n[0], n[2]) || 1; return [-n[2] / l, 0, n[0] / l]; };
+  function soltarPlano(e) { escena.remove(e.g); e.g.children.forEach((o) => o.geometry.dispose()); }
+
   const fijos = new Map();   // id -> Group (puerta y misiones)
   const zombis = new Map();  // id -> { m, sombra }
   let nVariante = 0;
@@ -194,6 +227,7 @@ export async function crearVista3D(session, funciones, opciones = {}) {
     const pisoY = L.pisoY;
     planoPiso.constant = -pisoY + 0.002;
 
+    dibujarPlanos(L, dt);
     // Retícula: solo mientras se escanea o se colocan cosas.
     const r = L.reticula;
     reticula.visible = !!r && (L.fase === 'escanear' || L.fase === 'colocar');
@@ -295,6 +329,7 @@ export async function crearVista3D(session, funciones, opciones = {}) {
       renderer.properties.get(uProf.uProfTex.value).__webglTexture = undefined;
       escena.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       mats.todos.forEach((m) => m.dispose());
+      for (const M of Object.values(matPlano)) { M.lleno.map.dispose(); M.lleno.dispose(); M.borde.dispose(); }
       texSombra.dispose();
       renderer.dispose();
       canvas.remove();

@@ -5,7 +5,7 @@
 // en los lugares sin cámara) va en la arena y se convierte con marco, que pone versus.js; en los demás modos es cero.
 import { cam, OJO } from '../world.js';
 import { verCamara } from '../escenarios.js';
-import { limite, calibrado } from '../calibracion.js';
+import { limite, calibrado, Mu } from '../calibracion.js';
 import { muestraColor } from '../camera.js';
 import { superficie3d, color3d } from './lugar3d.js';
 import { lugarActual } from '../mundo3d/vista.js';
@@ -52,6 +52,7 @@ export function superficie(dx, dy, dz) {
     }
     if (dy > 0.05) { const c = (TECHO - OJO) / dy; if (c < t) { t = c; g.nx = 0; g.ny = -1; g.nz = 0; g.mat = 'yeso'; } }
   }
+  if (casa) { const m = Mu.golpe(dx, dy, dz, t); if (m) return Object.assign(g, m); } // un mueble real, antes que la pared
   if (t > 30) return null;
   g.d = t; g.x = dx * t; g.y = dy * t; g.z = dz * t;
   return g;

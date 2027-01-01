@@ -9,6 +9,10 @@ const CSS = `
 .xr-msg{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);max-width:86%;
   background:rgba(0,0,0,.55);padding:10px 16px;border-radius:14px;text-align:center;font-size:16px;line-height:1.3}
 .xr-msg:empty{display:none}
+.xr-leyenda{position:absolute;left:50%;top:max(84px,calc(env(safe-area-inset-top) + 76px));transform:translateX(-50%);display:flex;gap:6px;margin:0;padding:0;list-style:none}
+.xr-leyenda li{display:flex;align-items:center;gap:6px;font-size:13px;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.2);opacity:.55;white-space:nowrap}
+.xr-leyenda li.si{opacity:1;border-color:var(--c);font-weight:700}
+.xr-leyenda i{width:12px;height:12px;border-radius:3px;background:var(--c)}
 .xr-aviso{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font-size:20px;font-weight:700;
   text-shadow:0 2px 8px #000;opacity:0;transition:opacity .25s;text-align:center;max-width:90%}
 .xr-aviso.ver{opacity:1}
@@ -54,6 +58,7 @@ export function crearCapa(raiz, opciones = {}) {
     <div class="xr-dolor"></div>
     <div class="xr-mira" hidden></div>
     <div class="xr-msg" role="status" aria-live="polite"></div>
+    <ul class="xr-leyenda" hidden><li data-p="piso" style="--c:#4be38a"><i></i><span></span></li><li data-p="pared" style="--c:#58b7ff"><i></i><span></span></li><li data-p="mueble" style="--c:#ff9d3c"><i></i><span></span></li></ul>
     <div class="xr-aviso" aria-live="polite"></div>
     <div class="xr-marcador" hidden>
       <div><span data-x="oleada"></span> · <span data-x="quedan"></span></div>
@@ -114,8 +119,10 @@ export function crearCapa(raiz, opciones = {}) {
       btnDisparar.hidden = !(jugando && conDisparo);
       q('.xr-mira').hidden = !(jugando || f === 'colocar' || f === 'escanear');
       q('.xr-marcador').hidden = !(jugando && conMarcador);
+      q('.xr-leyenda').hidden = jugando || f === 'fin';
     },
     actualizar(L) {
+      if (L.fase === 'escanear' || L.fase === 'colocar') for (const li of capa.querySelectorAll('.xr-leyenda li')) { const k = li.dataset.p, n = k === 'piso' && L.reticula && L.reticula.valida ? 1 : L.cuenta[k]; li.className = n ? 'si' : ''; const s = tx(k) + (n > 1 ? ' ' + n : ''); if (li.lastChild.textContent !== s) li.lastChild.textContent = s; }
       if (L.fase === 'colocar') {
         btnEmpezar.disabled = !L.puedeEmpezar();
         if (!L.puerta) this.mensaje(tx('colocarPuerta'));

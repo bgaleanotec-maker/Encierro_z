@@ -3,6 +3,7 @@
 import { marcarXR } from '../armas/destello.js';
 import { LogicaAR } from './logica.js';
 import { posicionDe, ejeYDe, frenteDe, distPiso } from './mat.js';
+import { leerPlano } from './planos.js';
 import { tipoProfundidad, zombiTapado, profundidadCentro } from './profundidad.js';
 import { tx } from './textos.js';
 
@@ -73,6 +74,7 @@ export async function abrirSesionAR(p) {
     profundidad: tipoProfundidad(session),
     formatoProfundidad: session.depthDataFormat || null,
     overlay: !!session.domOverlayState || (activas ? activas.includes('dom-overlay') : false),
+    planos: tiene('plane-detection'),
     luz: tiene('light-estimation') && typeof session.requestLightProbe === 'function',
   };
 
@@ -98,6 +100,8 @@ export async function abrirSesionAR(p) {
     else if (tipo === 'mision') { ui.aviso(tx('mision_' + d.tipo)); llamar('onMision', d); }
     else if (tipo === 'fuera' || tipo === 'dentro') { ui.fuera(tipo === 'fuera', L.o.radioSeguro); llamar('onFuera', tipo === 'fuera'); }
     else if (tipo === 'muyCerca') ui.aviso(tx('muyCerca'));
+    else if (tipo === 'ocupado') ui.aviso(tx('ocupado'));
+    else if (tipo === 'plano') llamar('onPlano', d);
     else if (tipo === 'fin') { ui.fin(d); llamar('onFin', d); }
     if (vista && vista.evento) vista.evento(tipo, d);
   });
@@ -177,7 +181,17 @@ export async function abrirSesionAR(p) {
   session.addEventListener('end', limpiar);
 
   // ------------------------------------------------------------ cuadro a cuadro
-  let tAnterior = null;
+  let tAnterior = null, tPlanos = -1e9;
+  const planos = new Map(); // XRPlane -> { datos, cambio }
+  let idPlano = 1;
+  function leerPlanos(t, frame, camY) { // 4 veces por segundo: casi no cambian
+    if (!funciones.planos || t - tPlanos < 250) return; tPlanos = t;
+    let det = null; try { det = frame.detectedPlanes; } catch (e) { det = null; }
+    if (!det || typeof det.forEach !== 'function') return; // Chrome viejo: el modo sigue solo con el piso
+    for (const p of planos.keys()) if (!det.has(p)) planos.delete(p);
+    det.forEach((p) => { const pose = frame.getPose(p.planeSpace, refSpace); if (!pose) return; const a = planos.get(p); planos.set(p, leerPlano(a ? a.id : idPlano++, p, pose.transform.matrix)); });
+    L.ponerPlanos([...planos.values()], camY);
+  }
   function paso(t, frame) {
     if (terminada) return;
     const dt = tAnterior === null ? 0 : Math.min(0.05, Math.max(0, (t - tAnterior) / 1000));
@@ -197,6 +211,7 @@ export async function abrirSesionAR(p) {
       if (hp) hit = { pos: posicionDe(hp.transform.matrix), normal: ejeYDe(hp.transform.matrix) };
     }
     L.actualizarReticula(hit, ultimaPose.pos);
+    leerPlanos(t, frame, ultimaPose.pos[1]);
 
     // Los anclajes se corrigen con el rastreo.
     for (const [id, a] of anclas) {
