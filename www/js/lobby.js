@@ -97,9 +97,7 @@ function estilosGuerra() {
 .md-pen select{max-width:60%}
 .md-estilo{width:100%;min-height:48px;padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:rgba(255,255,255,.05);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .md-estilo b{display:block;font-size:14px}.md-estilo span{font-size:13px}.md-estilo em{font-style:normal;font-weight:700;color:#ffb52e}
-/* En un celular de pie (unos 360-420 px) todo cabe en el ancho: la penitencia más larga ya no ensancha el formulario
-   ni deja Duración, Área y Máximo sin su lista a la vista. */
-#mdOpciones,#mdSala{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
+${'' /* De pie (unos 360-420 px) todo cabe a lo ancho: la penitencia más larga no ensancha el formulario ni esconde Duración, Área y Máximo. */}#mdOpciones,#mdSala{min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
 #mdOpciones .md-op,#mdSala .md-op{min-width:0}
 #mdOpciones .md-op>span:first-child,#mdSala .md-op>span:first-child{flex:1 1 auto;min-width:0}
 #mdOpciones .md-op select,#mdSala .md-op select{flex:0 0 54%;width:54%;min-width:0;max-width:54%;text-overflow:ellipsis;background:#1c2125;color:#f3f5f6;border:1px solid rgba(255,255,255,.22);min-height:44px}

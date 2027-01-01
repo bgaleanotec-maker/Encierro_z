@@ -46,7 +46,7 @@ export function estilos() {
 .md-tabla th,.md-tabla td{padding:4px 6px;text-align:right}
 .md-tabla th:first-child,.md-tabla td:first-child{text-align:left}
 .md-tabla tr.yo td{color:#ffcf4a;font-weight:700}
-.md-lado{position:fixed;bottom:calc(36px + env(safe-area-inset-bottom,0px));left:calc(50% - 16px);transform:translateX(-50%);display:flex;gap:6px;z-index:4;pointer-events:none}
+.md-lado{position:fixed;bottom:calc(36px + env(safe-area-inset-bottom,0px));left:calc(50% - 16px);transform:translateX(-50%);display:flex;gap:8px;z-index:4;pointer-events:none}
 .md-lado button{pointer-events:auto;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.35);color:#fff;font:700 22px system-ui;touch-action:none;user-select:none;-webkit-user-select:none}
 .md-lado button:active,.md-lado button.on{background:rgba(255,255,255,.22)}
 .md-lado[hidden]{display:none}
