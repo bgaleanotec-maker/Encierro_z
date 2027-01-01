@@ -12,52 +12,70 @@ import { aim } from '../aim.js';
 import { luzDisparo, parpadeo, destelloMayor, destellosFuertes } from '../armas/destello.js';
 
 const CARAS = ['e', 'o', 'u', 'd', 'n', 's']; // el orden de WebGL: +x, -x, +y, -y, +z, -z
-const VS = 'attribute vec2 a; varying vec2 p; uniform vec2 uT, uC; void main() { p = a * uT + uC; gl_Position = vec4(a, 0.0, 1.0); }';
-// q y n, dentro: la bruma son dos capas que van despacio, más donde hay más aire de por medio.
-// P = dónde queda ese punto en el mundo, en metros desde el ojo. La capa de la linterna (l), sin su velo y por la distancia al cuadrado, dice
-// de qué color es cada cosa (alb): con eso la explosión alumbra de verdad y se sabe qué piso es charco (liso) y cuál está seco (con grano).
-// pi = es piso; nr = para dónde mira cada piedrita: cada luz la alumbra por su lado (1 + nr · hacia la luz / alto de la luz).
-const FS = `precision highp float; varying vec2 p;
-uniform samplerCube uA, uB, uL, uZ; uniform sampler2D uR, uP; uniform vec3 uFr, uDe, uAr, uMira, uAz; uniform vec4 uLuz, uBri, uGiro, uPiso, uSeco, uEx; uniform float uT0, uTiro, uHayB, uCurva, uVelo; uniform vec2 uCono, uCorre, uTm;
-vec2 corto(vec2 v) { return v * min(1.0, 2.6 / (length(v) + 0.001)); }
+// Todo lo que cambia parejo en la pantalla (el rayo, el grano, el rumbo) lo calculan los tres vértices y no cada punto.
+const VS = `attribute vec2 a; uniform vec2 uT, uC; uniform vec3 uFr, uDe, uAr; uniform vec4 uRu; varying vec3 v; varying vec2 gr, k;
+void main() { vec2 p = a * uT + uC; v = uFr + uDe * p.x + uAr * p.y; k = vec2(p.x, v.z * uDe.x - v.x * uDe.z); gr = (a * 0.5 + 0.5) * uRu.zw + uRu.xy; gl_Position = vec4(a, 0.0, 1.0); }`;
+// Se compila una variante por cada combinación que el lugar puede necesitar (claveDe()), al cargarlo: HAYB 0 sin luz que cambia, 1 tubo, 2 baliza;
+// GRANO piso con piedritas; EX explosión. Así el celular no paga lo que no se ve, y en la partida solo se cambia de una a otra ya lista.
+// uZ trae horneado al cargar lo que no cambia (horno()): r = distancia, g = cuánta bruma se mueve ahí, b = es piso y a = cuánto grano.
+// La bruma son dos capas que van despacio. La capa de la linterna (l), sin su velo y por la distancia al cuadrado, dice de qué color es cada cosa (alb):
+// con eso la explosión alumbra de verdad. nr = para dónde mira cada piedrita: cada luz la alumbra por su lado (1 + nr · hacia la luz / alto de la luz).
+const FS = `precision highp float; varying vec3 v; varying vec2 gr, k;
+uniform samplerCube uA, uB, uL, uZ; uniform sampler2D uR, uP; uniform vec3 uMira, uAz, uLin, uTiro, uFue; uniform vec4 uBri, uGiro, uPiso, uEx, uCono, uNu; uniform float uRumbo, uVelo, uBruma; uniform vec2 uCorre, uTm;
 void main() {
-  vec3 r = normalize(uFr + uDe * p.x + uAr * p.y); vec3 a = textureCube(uA, r).rgb; vec4 az = texture2D(uR, gl_FragCoord.xy / 128.0 + fract(uT0 * vec2(7.13, 3.71)));
-  float zc = textureCube(uZ, r).r, z = 0.5 * pow(160.0, zc);
-  if (zc > 0.96) { vec3 j = textureCube(uA, r + (az.gba - 0.5) * 0.014).rgb - a; a += j * step(max(abs(j.r), max(abs(j.g), abs(j.b))), 0.0105); } // el cielo viene comprimido y se le ven bandas: se revuelven los vecinos
-  a *= a * a * 4.0; vec3 l = textureCube(uL, r).rgb; l *= l * l * 4.0;
-  vec3 P = r * z, alb = max(l - uVelo, 0.0) * z * z; float t = 1.6 / max(-r.y, 0.03), pi = smoothstep(0.25, 0.08, abs(t - z) / t), tono = 1.0; vec2 w = r.xz * t, nr = vec2(0.0);
-  alb *= mix(1.0, z / 1.6, pi);
-  if (uPiso.x > 0.0 && r.y < -0.05) {
-    vec3 u = texture2D(uP, w * uPiso.y).rgb - 0.5, v = texture2D(uP, w.yx * uPiso.y * 0.34 + 0.31).rgb - 0.5; float s = dot(alb, vec3(0.333));
-    s = pi * smoothstep(0.05, 0.09, -r.y) * smoothstep(uSeco.x, uSeco.y, s) * (1.0 - smoothstep(uSeco.z, uSeco.w, s)); nr = (u.rg + v.gr * 0.5) * uPiso.x * s; tono = 1.0 + (u.b + v.b * 0.7) * uPiso.z * s;
+  vec3 r = v * inversesqrt(dot(v, v)); mediump vec4 az = texture2D(uR, gr) - 0.5, Z = textureCube(uZ, r); float m = dot(r, uMira);
+#if HAYB == 2 || defined(EX)
+  float z = exp2(Z.r * 7.321928 - 1.0), zz = z * z;
+#endif
+  vec3 a = textureCube(uA, r).rgb;
+  if (Z.r > 0.96) { mediump vec3 j = textureCube(uA, r + az.gba * 0.014).rgb - a; a += j * step(max(abs(j.r), max(abs(j.g), abs(j.b))), 0.0105); } // el cielo viene comprimido y se le ven bandas: se revuelven los vecinos
+  a *= a * a * 4.0;
+  vec3 l = textureCube(uL, r).rgb; l *= l * l * 4.0;
+  float tono = 1.0, aqui = 1.0; vec2 nr = vec2(0.0);
+#ifdef GRANO
+  if (Z.a > 0.02) {
+    float t = -1.6 / r.y; vec2 w = r.xz * (t * uPiso.y); mediump vec3 u = texture2D(uP, w, -0.5).rgb - 0.5, q = texture2D(uP, w.yx * 0.34 + 0.31).rgb - 0.5;
+    nr = (u.rg + q.gr * 0.5) * (uPiso.x * Z.a); tono = 1.0 + (u.b + q.b * 0.7) * (uPiso.z * Z.a);
+    aqui = max(0.0, tono * (1.0 - dot(nr, r.xz) * min(t * 0.8125, 2.1125 + r.y * r.y * 1.2))); a *= max(0.0, tono * (1.0 - dot(nr, uCorre)));
   }
-  float aqui = 1.0 - dot(nr, corto(w) / 1.6) * 1.3;
-  a *= max(0.0, tono * (1.0 - dot(nr, uCorre)));
-  if (uHayB > 0.5) {
-    vec3 b = textureCube(uB, r).rgb; b *= b * b * 4.0;
-    if (uHayB > 1.5) { vec2 h = P.xz - uGiro.xy; float c = dot(h, uGiro.zw) / (length(h) + 0.05), d = c * c; d *= d * d; b *= c > 0.0 ? uBri.rgb * d + 0.03 : uAz * d + 0.03; b *= max(0.0, mix(1.0, tono, 0.45) - 0.6 * dot(nr, corto(h * 0.6))); b /= 1.0 + 0.5 * dot(b, vec3(0.333)); } else b *= uBri.rgb * tono;
-    a += b;
+#endif
+#if HAYB == 1
+  vec3 b = textureCube(uB, r).rgb; a += b * b * b * uBri.rgb * tono;
+#elif HAYB == 2
+  vec3 b = textureCube(uB, r).rgb; vec2 h = r.xz * z - uGiro.xy; float d = inversesqrt(dot(h, h) + 0.002), e = dot(h, uGiro.zw) * (d - 0.05 * d * d); bool rojo = e > 0.0; e *= e; e *= e * e;
+  b *= b * b * 4.0 * ((rojo ? uBri.rgb : uAz) * e + 0.03);
+  #ifdef GRANO
+  b *= max(0.0, 0.55 + 0.45 * tono - dot(nr, h) * min(0.36, 1.56 * d));
+  #endif
+  a += b / (1.0 + dot(b, vec3(0.1667)));
+#endif
+  mediump vec2 c = clamp(m * uCono.xz + uCono.yw, 0.0, 1.0); c *= c * (3.0 - 2.0 * c); vec3 luz = uLin * (c.x * (0.62 + 0.38 * c.y) + 0.03);
+  if (uTiro.x > 0.0) { m = max(0.0, m); luz += uTiro * ((uTm.x + (1.0 - uTm.x) * m * m) / (1.0 + uTm.y * 4.0 * exp2(Z.r * -14.643856))); } // z² / (z² + cerca)
+  a += l * (luz * aqui);
+#ifdef EX
+  float i = inversesqrt(dot(uEx.xyz, uEx.xyz)), f = max(0.0, dot(r, uEx.xyz) * i), D = f * f; D *= D * D; D *= D * f * f; D *= min(1.0, z * i) * uBruma; vec3 halo = uFue * D; // f a la 14: el resplandor en la bruma
+  if (Z.r < 0.96) {
+    float pi = Z.b, lejos = min(6.0 - 6.25 * Z.r, 1.0); vec3 L = uEx.xyz - r * z, alb = max(l - uVelo, 0.0) * (zz + zz * (z * 0.625 - 1.0) * pi); D = dot(L, L); i = inversesqrt(D); vec2 s = clamp(z * vec2(0.2857, 0.25) - vec2(0.7143, 1.25), 0.0, 1.0); s *= s * (3.0 - 2.0 * s);
+    f = mix(0.5 - 0.5 * dot(r, L) * i, max(0.0, L.y * i + dot(nr, L.xz) * min(0.5, 1.3 * i)), pi);
+    alb = min(mix(vec3(dot(alb, vec3(0.333))), alb, 0.75 - 0.6 * s.x), uPiso.w * 3.0); alb = mix(alb, uPiso.w * (0.15 + min(a * 5.0, 1.2)), s.y); // de lejos la linterna ya no dice el color: sale del brillo de la foto
+    a += uFue * alb * (f * lejos * lejos * (3.0 - 2.0 * lejos) / (D + 1.6));
   }
-  float m = dot(r, uMira), c = smoothstep(uCono.x, uCono.y, m); c = c * (0.62 + 0.38 * smoothstep(uCono.y, 1.0, m)); m = max(0.0, m);
-  a += l * max(0.0, tono * aqui) * (uLuz.rgb * (c + 0.03) + uTiro * vec3(1.0, 0.80, 0.55) * (uTm.x + (1.0 - uTm.x) * m * m) * z * z / (z * z + uTm.y));
-  if (uEx.w > 0.0) {
-    vec3 L = uEx.xyz - P; float D = dot(L, L), d = sqrt(D), f = mix(0.5 - 0.5 * dot(r, L) / d, max(0.0, L.y / d + dot(nr, corto(L.xz)) * 0.5), pi);
-    alb = min(mix(vec3(dot(alb, vec3(0.333))), alb, 0.75 - 0.6 * smoothstep(2.5, 6.0, z)), uPiso.w * 3.0); alb = mix(alb, uPiso.w * (0.15 + min(a * 5.0, 1.2)), smoothstep(5.0, 9.0, z)); // de lejos la linterna ya no dice el color: sale del brillo de la foto
-    a += alb * uAz_EX * (uEx.w * f * smoothstep(0.96, 0.80, zc) / (D + 1.6));
-    d = length(uEx.xyz); a += uAz_EX * uEx.w * uLuz.a * 0.02 * pow(max(0.0, dot(r, uEx.xyz) / d), 14.0) * min(1.0, z / d);
+  a += halo;
+#endif
+  if (Z.g > 0.03) {
+    float g = uRumbo + k.x * k.y / (k.y * k.y + 0.28125 * k.x * k.x + 0.0001); g -= 6.283185 * floor(g * 0.1591549 + 0.5); // el rumbo de r, sin atan
+    vec4 n = vec4(g, r.y, g, r.y) * vec4(0.496, 1.1, 1.184, 2.5) + uNu; a *= 1.0 + (texture2D(uR, n.xy).r + texture2D(uR, n.zw).r - 1.0) * Z.g;
   }
-  vec2 q = vec2(atan(r.x, r.z) * 1.6, r.y * 5.0);
-  float n = texture2D(uR, q * vec2(0.31, 0.22) + vec2(uT0 * 0.006, uT0 * 0.0021)).r + texture2D(uR, q * vec2(0.74, 0.5) - vec2(uT0 * 0.0095, 0.0)).r - 1.0;
-  a *= 1.0 + uLuz.a * n * smoothstep(3.0, 26.0, z) * smoothstep(0.55, 0.02, abs(r.y));
-  a *= 0.72; a = clamp(a * (2.51 * a + 0.03) / (a * (2.43 * a + 0.59) + 0.14), 0.0, 1.0);
-  a = pow(a, vec3(uCurva)); float g = az.g - 0.5; a += g * (0.030 - 0.018 * a.g) + (az.gba - 0.5) * 0.009 * smoothstep(14.0, 50.0, z) * (1.0 - smoothstep(0.25, 0.6, a.g)); gl_FragColor = vec4(a, 1.0);
-}`.replace(/uAz_EX/g, 'uFue').replace('uCorre, uTm;', 'uCorre, uTm; uniform vec3 uFue;');
+  a = sqrt(a); a = min(a * (0.578027 + a * (0.808987 + 10.306726 * a)) / (1.0 + a * (1.502504 + a * (0.873484 + 10.16424 * a))), 1.0); // la curva de película y la de la pantalla, juntas: a 0,2 de 255 de las exactas
+  a += az.g * (0.030 - 0.018 * a.g) + az.gba * (0.009 * clamp(Z.r * 4.0 - 2.63, 0.0, 1.0) * clamp(1.714 - 2.857 * a.g, 0.0, 1.0)); gl_FragColor = vec4(a, 1.0);
+}`;
+const UNI = ['uFr', 'uDe', 'uAr', 'uT', 'uC', 'uRu', 'uMira', 'uAz', 'uLin', 'uTiro', 'uFue', 'uBri', 'uGiro', 'uPiso', 'uEx', 'uCono', 'uNu', 'uRumbo', 'uVelo', 'uBruma', 'uCorre', 'uTm'];
 
-let gl = null, lienzo = null, pr = null, U = {}, op = {}, roto = false, turno = 0, pidiendo = '', plana = null, planaId = '', visible = false;
+let gl = null, lienzo = null, progs = {}, op = {}, roto = false, turno = 0, pidiendo = '', plana = null, planaId = '', visible = false;
 let lugar = null;                      // { id, f (ficha), A, B, L, Z, mini }
 export const medidas = { px: 0, ms: 0, kb: 0 };
 /** Para las pruebas sin navegador: { contexto, lienzo, leer }. */
-export function preparar(o) { op = o || {}; roto = false; gl = null; lugar = null; grano = null; }
+export function preparar(o) { op = o || {}; roto = false; gl = null; lugar = null; grano = null; progs = {}; }
 
 function abrir() {
   if (gl || roto) return !!gl;
@@ -66,18 +84,46 @@ function abrir() {
     const o = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false };
     gl = op.contexto || lienzo.getContext('webgl2', o) || lienzo.getContext('webgl', o);
     if (!gl) throw new Error('sin WebGL');
-    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(x)); return x; };
-    pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('enlace');
-    U = {}; for (const n of ['uA', 'uB', 'uL', 'uZ', 'uR', 'uFr', 'uDe', 'uAr', 'uMira', 'uLuz', 'uBri', 'uT', 'uC', 'uT0', 'uTiro', 'uHayB', 'uCurva', 'uCono', 'uP', 'uAz', 'uGiro', 'uPiso', 'uSeco', 'uEx', 'uVelo', 'uCorre', 'uTm', 'uFue']) U[n] = gl.getUniformLocation(pr, n);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     ruido();
-    if (lienzo.addEventListener) lienzo.addEventListener('webglcontextlost', (e) => { if (e.preventDefault) e.preventDefault(); gl = null; grano = null; lugar = null; pidiendo = ''; mostrar(false); if (lienzo.remove) lienzo.remove(); });
+    if (lienzo.addEventListener) lienzo.addEventListener('webglcontextlost', (e) => { if (e.preventDefault) e.preventDefault(); gl = null; grano = null; progs = {}; lugar = null; pidiendo = ''; mostrar(false); if (lienzo.remove) lienzo.remove(); });
     const v = !op.contexto && document.getElementById('view'); if (v && v.before) v.before(lienzo);
     return true;
   } catch (e) { try { console.warn('[mundo 3D] sin WebGL:', e && e.message); } catch (x) { /* nada */ } gl = null; roto = true; return false; }
 }
+/** Qué variantes puede necesitar un lugar: HAYB (0 a 2) + 3 si hay grano + 6 si hay explosión. */
+const claveDe = (f, g, ex) => (f.parpadeo ? (f.parpadeo.tipo === 'baliza' ? 2 : 1) : 0) + (g ? 3 : 0) + (ex ? 6 : 0);
+/**
+ * Compila las variantes de un lugar mientras bajan sus fotos. Se piden todas y se espera a que el celular las tenga (si sabe hacerlo aparte, sin
+ * trabar la pantalla; si no, una por cuadro). false = ni la más simple sirve. Un contexto perdido no cuenta como falla: lo vuelve a pedir dibujar().
+ */
+async function compilar(f) {
+  const g = gl, hay = progs, sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; }, nuevas = [], ext = g.getExtension && g.getExtension('KHR_parallel_shader_compile');
+  for (const gra of f.piso && f.piso.fuerza && (grano || rend.escalon < 2) ? [0, 1] : [0]) for (const ex of [0, 1]) {
+    const k = claveDe(f, gra, ex); if (hay[k]) continue; const p = g.createProgram(), s = [sh(g.VERTEX_SHADER, VS), sh(g.FRAGMENT_SHADER, `#define HAYB ${k % 3}\n${gra ? '#define GRANO\n' : ''}${ex ? '#define EX\n' : ''}` + FS)];
+    for (const x of s) g.attachShader(p, x); g.bindAttribLocation(p, 0, 'a'); g.linkProgram(p); nuevas.push({ k, p, s }); if (!ext) { await cuadro(); if (gl !== g) return true; }
+  }
+  for (const { k, p, s } of nuevas) {
+    for (let i = 0; ext && i < 600 && !g.getProgramParameter(p, ext.COMPLETION_STATUS_KHR); i++) { await cuadro(); if (gl !== g) return true; }
+    if (g.getProgramParameter(p, g.LINK_STATUS)) {
+      const U = {}; for (const n of UNI) U[n] = g.getUniformLocation(p, n); g.useProgram(p);
+      ['uA', 'uB', 'uL', 'uZ', 'uR', '', 'uP'].forEach((n, i) => { const u = n && g.getUniformLocation(p, n); if (u) g.uniform1i(u, i); }); hay[k] = { p, U };
+    } else if (!g.isContextLost()) try { console.warn('[mundo 3D] variante', k, g.getProgramInfoLog(p), g.getShaderInfoLog(s[1])); } catch (e) { /* nada */ }
+    for (const x of s) g.deleteShader(x); await cuadro(); if (gl !== g) return true;
+  }
+  return !!hay[claveDe(f, 0, 0)] || g.isContextLost();
+}
+/** Muchos celulares terminan de compilar en el primer dibujo: se hace aquí, en un cuadrito de 1 × 1 que no se ve, y no cuando suena la primera explosión. */
+async function estrenar(l) {
+  const g = gl, t = g.createTexture(), b = g.createFramebuffer(); g.activeTexture(g.TEXTURE5); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+  for (const gra of [0, 1]) for (const ex of [0, 1]) {
+    const q = progs[claveDe(l.f, gra, ex)]; if (!q || q.ya) continue; q.ya = true; atar(l); g.bindFramebuffer(g.FRAMEBUFFER, b); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0);
+    g.viewport(0, 0, 1, 1); g.useProgram(q.p); g.drawArrays(g.TRIANGLES, 0, 3); g.bindFramebuffer(g.FRAMEBUFFER, null); await cuadro(); if (gl !== g) return;
+  }
+  g.deleteFramebuffer(b); g.deleteTexture(t);
+}
+function atar(l) { for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_CUBE_MAP, l['ABLZ'[i]] || l.L); } }
 // una textura chica hecha aquí: R = nubes que se repiten; G, B y A = grano de la imagen
 function ruido() {
   const n = 128, d = new Uint8Array(n * n * 4); let s = 9; const az = () => (s = (s * 16807) % 2147483647) / 2147483647, g = [8, 16, 32, 64].map((k) => ({ k, v: Array.from({ length: k * k }, az) }));
@@ -106,8 +152,7 @@ async function piedras() {
   for (let k = 0; k < n * n; k++) { H[k] += 0.14 * az(); T[k] += (az() - 0.5) * 0.5; }
   const d = new Uint8Array(n * n * 4), r = (x, y) => H[((y + n) % n) * n + (x + n) % n], b = (v) => Math.max(0, Math.min(255, 127.5 + 127.5 * v));
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const o = (y * n + x) * 4; d[o] = b((r(x - 1, y) - r(x + 1, y)) * 0.9); d[o + 1] = b((r(x, y - 1) - r(x, y + 1)) * 0.9); d[o + 2] = b(T[y * n + x]); d[o + 3] = 255; }
-  grano = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, grano); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  const x = gl.getExtension && gl.getExtension('EXT_texture_filter_anisotropic'); if (x && !chica()) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 2); // el piso se mira de lado: el grano llega un poco más lejos. Con 4 se ve casi igual y cuesta el doble
+  grano = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, grano); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); // un solo nivel por lectura: con dos, o con filtro para mirar de lado, se ve casi igual y cuesta 10 a 20 % más; lo nítido de lejos lo da el -0.5 del dibujo
 }
 
 const leer = async (u) => { if (op.leer) return new Blob([await op.leer(u)]); const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.blob(); };
@@ -120,13 +165,13 @@ const cuadro = () => new Promise((r) => (op.contexto || typeof requestAnimationF
 const chica = () => { try { return !!(navigator.deviceMemory && navigator.deviceMemory <= 4); } catch (e) { return false; } };
 
 /** Todas las caras de un cubo miden lo mismo: el cielo y el piso, que vienen más chicos, se agrandan aquí. */
-async function cubo(id, letra, lado, mini) {
+async function cubo(id, letra, lado, mini, cada) {
   const im = await Promise.all(CARAS.map((c) => imagen(`mundo/${id}/${letra}${c}.avif`)));
   const t = gl.createTexture(), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: false }); c.width = c.height = lado;
   for (let i = 0; i < 6; i++) {
     await cuadro(); if (!gl) throw new Error('perdido');
     const q = im[i]; let s = q; if (q.width !== lado) { x.imageSmoothingQuality = 'high'; x.drawImage(q, 0, 0, lado, lado); s = c; }
-    subir(t, i, s); if (mini) mini[i] = resumen(q); if (q.close) q.close();
+    subir(t, i, s); if (mini) mini[i] = resumen(q); if (cada) await cada(i, q); if (q.close) q.close();
   }
   c.width = c.height = 1; filtro(gl.TEXTURE_CUBE_MAP); return t;
 }
@@ -141,9 +186,36 @@ function resumen(q) { const c = document.createElement('canvas'); c.width = c.he
 /** La distancia de cada uno de esos 16 × 16 cuadros, en metros. */
 function cerca(k, n) { const r = new Float32Array(256), e = n / 16; for (let j = 0; j < 256; j++) { let s = 0; for (let v = 0; v < 4; v++) for (let u = 0; u < 4; u++) s += k[(((j >> 4) + (v + 0.5) / 4) * e | 0) * n + (((j & 15) + (u + 0.5) / 4) * e | 0)]; r[j] = 0.5 * Math.pow(160, s / 4080); } return r; }
 async function distancia(id) {
-  const q = await imagen(`mundo/${id}/z.avif`), n = q.height, t = gl.createTexture(), c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true });
-  const orden = 'nesoud', px = []; for (let i = 0; i < 6; i++) { x.drawImage(q, orden.indexOf(CARAS[i]) * n, 0, n, n, 0, 0, n, n); subir(t, i, c); const d = x.getImageData(0, 0, n, n).data, k = new Uint8Array(n * n); for (let j = 0; j < k.length; j++) k[j] = d[j * 4]; px.push(k); }
-  filtro(gl.TEXTURE_CUBE_MAP); if (q.close) q.close(); return { t, n, px, libre: caminos(px, n) };
+  const q = await imagen(`mundo/${id}/z.avif`), n = q.height, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true });
+  const orden = 'nesoud', px = []; for (let i = 0; i < 6; i++) { x.drawImage(q, orden.indexOf(CARAS[i]) * n, 0, n, n, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data, k = new Uint8Array(n * n); for (let j = 0; j < k.length; j++) k[j] = d[j * 4]; px.push(k); }
+  if (q.close) q.close(); return { n, px, libre: caminos(px, n) };
+}
+const suave = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+/**
+ * Lo que no cambia en todo el juego se calcula una vez, al cargar, y va en la misma textura de la distancia: cuánta bruma se mueve en cada punto, qué es
+ * piso y qué piso lleva grano (los charcos no: los delata la capa de la linterna).
+ */
+function horno(z, f) {
+  const n = z.n, D = new Float32Array(256), N = new Float32Array(256), lz = new Float32Array(256), b = [], g = [], c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true });
+  for (let i = 0; i < 256; i++) { D[i] = 0.5 * Math.pow(160, i / 255); N[i] = 255 * (f.bruma || 0) * suave(3, 26, D[i]); lz[i] = (i / 255) ** 3 * 4; }
+  const alto = (i, u, v) => { const s = (u + 0.5) * 2 / n - 1, t = (v + 0.5) * 2 / n - 1; return (i === 2 ? 1 : i === 3 ? -1 : -t) / Math.sqrt(1 + s * s + t * t); }, leerCara = (q) => { x.imageSmoothingQuality = 'high'; x.drawImage(q, 0, 0, n, n); return x.getImageData(0, 0, n, n).data; }, piso = f.piso || NADA, S = piso.seco || SECO, ve = f.velo || 0;
+  return {
+    linterna: async (i, q) => { // piso y grano
+      const B = b[i] = new Uint8Array(n * n), G = g[i] = new Uint8Array(n * n); if (i === 2) return; const d = leerCara(q), P = z.px[i]; await cuadro();
+      for (let v = i === 3 ? 0 : n >> 1; v < n; v++) for (let u = 0; u < n; u++) {
+        const k = v * n + u, y = alto(i, u, v), m = D[P[k]], t = 1.6 / Math.max(-y, 0.03), pi = suave(0.25, 0.08, Math.abs(t - m) / t); if (!pi) continue; B[k] = 255 * pi + 0.5;
+        const s = (Math.max(lz[d[k * 4]] - ve, 0) + Math.max(lz[d[k * 4 + 1]] - ve, 0) + Math.max(lz[d[k * 4 + 2]] - ve, 0)) * 0.333 * m * m * (1 - pi + pi * m / 1.6); G[k] = 255 * pi * suave(0.05, 0.09, -y) * suave(S[0], S[1], s) * (1 - suave(S[2], S[3], s)) + 0.5;
+      }
+    },
+    sacar: async () => {
+      const t = gl.createTexture(), o = new Uint8Array(n * n * 4);
+      for (let i = 0; i < 6; i++) {
+        const P = z.px[i], B = b[i], G = g[i]; for (let k = 0, v = 0; v < n; v++) for (let u = 0; u < n; u++, k++) { const y = N[P[k]] && Math.abs(alto(i, u, v)); o[k * 4] = P[k]; o[k * 4 + 1] = y && y < 0.55 ? N[P[k]] * suave(0.55, 0.02, y) + 0.5 : 0; o[k * 4 + 2] = B[k]; o[k * 4 + 3] = G[k]; }
+        gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_CUBE_MAP, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0); gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, o); await cuadro(); if (!gl) throw new Error('perdido');
+      }
+      c.width = c.height = 1; filtro(gl.TEXTURE_CUBE_MAP); return t;
+    },
+  };
 }
 
 /** Para la foto de la jugada: vuelve a pintar el último cuadro y lo entrega. null = no hay lugar a la vista. */
@@ -159,7 +231,8 @@ export async function pedir(id) {
     const f = JSON.parse(await (await leer(`mundo/${id}/ficha.json`)).text()); if (mio !== turno) return;
     if (!abrir()) { lugar = { id, f }; pidiendo = ''; return; }
     soltarLugar(); const mini = [], l = chica() ? f.lado / 2 : f.lado, nuevo = { id, f, mini };
-    const z = await distancia(id); nuevo.Z = z.t; nuevo.z = z; nuevo.zm = z.px.map((k) => cerca(k, z.n)); const gr = piedras().catch(() => { /* sin grano */ }); nuevo.L = await cubo(id, 'c', f.ladoC); if (f.parpadeo) nuevo.B = await cubo(id, 'b', f.ladoC, nuevo.miniB = []); nuevo.A = await cubo(id, 'a', l, mini); await gr;
+    const pg = compilar(f).catch(() => !gl), z = await distancia(id), ho = horno(z, f); nuevo.z = z; nuevo.zm = z.px.map((k) => cerca(k, z.n)); const gr = piedras().catch(() => { /* sin grano */ }); nuevo.L = await cubo(id, 'c', f.ladoC, null, ho.linterna); if (f.parpadeo) nuevo.B = await cubo(id, 'b', f.ladoC, nuevo.miniB = []); nuevo.A = await cubo(id, 'a', l, mini); nuevo.Z = await ho.sacar(); await gr;
+    if (!await pg) { roto = true; gl = null; progs = {}; if (mio === turno) { lugar = { id, f }; pidiendo = ''; } return; } if (gl && mio === turno) await estrenar(nuevo);
     if (mio !== turno || !gl) { if (gl) for (const k of 'ZLBA') if (nuevo[k]) gl.deleteTexture(nuevo[k]); return; }
     lugar = nuevo; pidiendo = ''; const c = [0, 0, 0]; let p = 0; for (let i = 0; i < 24; i++) { const a = i * 0.2618; mira(lugar.mini, Math.sin(a), i & 1 ? -0.25 : -0.5, Math.cos(a), c); p += (c[0] + c[1] + c[2]) / 72; } nuevo.piso = p;
   } catch (e) { if (mio === turno) { pidiendo = ''; roto = roto || !!lugar; fallas++; otraVez = performance.now() + Math.min(60000, 1000 * 2 ** fallas); try { console.warn('[mundo 3D]', id, e && e.message); } catch (x) { /* nada */ } } }
@@ -179,19 +252,19 @@ export function dibujar(id, t) {
   const k = Math.min(Math.min(2, op.dpr || globalThis.devicePixelRatio || 1), Math.sqrt(tope / (W * H))), w = Math.round(W * k), h = Math.round(H * k);
   if (Math.abs(lienzo.width - w) > 2 || Math.abs(lienzo.height - h) > 2) { lienzo.width = w; lienzo.height = h; }
   medidas.px = w * h;
-  gl.viewport(0, 0, w, h); gl.useProgram(pr);
-  [['uA', lugar.A], ['uB', lugar.B || lugar.L], ['uL', lugar.L], ['uZ', lugar.Z]].forEach(([n, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_CUBE_MAP, x); gl.uniform1i(U[n], i); });
-  gl.uniform1i(U.uR, 4); gl.uniform1i(U.uP, 6);
+  luces(f, t); const x = est.ex, g = f.piso || NADA, gra = grano && e < 2 && g.fuerza, q = progs[claveDe(f, gra, x.k > 0)] || progs[claveDe(f, 0, x.k > 0)] || progs[claveDe(f, 0, 0)], U = q && q.U; if (!q) { mostrar(false); return false; } // nunca se compila aquí; sin ninguna es que se acaba de perder el contexto
+  gl.viewport(0, 0, w, h); gl.useProgram(q.p); atar(lugar);
   gl.uniform2f(U.uT, W / 2 / cam.focal, H / 2 / cam.focal); gl.uniform2f(U.uC, (W / 2 - cam.cx) / cam.focal, (cam.cy - H / 2) / cam.focal);
-  gl.uniform3f(U.uFr, cam.fx, cam.fy, cam.fz); gl.uniform3f(U.uDe, cam.rx, 0, cam.rz); gl.uniform3f(U.uAr, cam.ux, cam.uy, cam.uz);
+  gl.uniform3f(U.uFr, cam.fx, cam.fy, cam.fz); gl.uniform3f(U.uDe, cam.rx, 0, cam.rz); gl.uniform3f(U.uAr, cam.ux, cam.uy, cam.uz); gl.uniform1f(U.uRumbo, Math.atan2(-cam.rz, cam.rx));
   // la linterna va con la mano: llega un instante después que la vista
   mx += (Math.max(-0.10, Math.min(0.10, -aim.deltaYaw * 2.5)) - mx) * 0.18; my += (Math.max(-0.08, Math.min(0.08, -aim.deltaPitch * 2.5)) - my) * 0.18;
-  const a = mx + 0.012 * Math.sin(t * 0.9), b = my - 0.035 + 0.008 * Math.sin(t * 1.3), n = Math.hypot(1, a, b);
+  const a = mx + 0.012 * Math.sin(t * 0.9), b = my - 0.035 + 0.008 * Math.sin(t * 1.3), n = Math.hypot(1, a, b), T = t % 1000, c = f.linterna, c0 = Math.cos(c.ancho), c1 = Math.cos(c.ancho * 0.45), v = est.tiro * f.tiro;
   gl.uniform3f(U.uMira, (cam.fx + cam.rx * a + cam.ux * b) / n, (cam.fy + cam.uy * b) / n, (cam.fz + cam.rz * a + cam.uz * b) / n);
-  luces(f, t); const c = f.linterna; gl.uniform4f(U.uLuz, c.color[0] * est.lint, c.color[1] * est.lint, c.color[2] * est.lint, f.bruma); gl.uniform2f(U.uCono, Math.cos(c.ancho), Math.cos(c.ancho * 0.45));
-  gl.uniform4f(U.uBri, est.b[0], est.b[1], est.b[2], 0); gl.uniform3f(U.uAz, est.b2[0], est.b2[1], est.b2[2]); gl.uniform4f(U.uGiro, est.en[0], est.en[1], est.en[2], est.en[3]); gl.uniform1f(U.uHayB, lugar.B ? (est.gira ? 2 : 1) : 0);
-  const g = f.piso || NADA, x = est.ex, o = corre(); gl.uniform4f(U.uPiso, grano && e < 2 ? g.fuerza || 0 : 0, g.escala || 2, g.tono || 0, f.claro || 1); gl.uniform4f(U.uSeco, ...(g.seco || SECO)); gl.uniform1f(U.uVelo, f.velo || 0); gl.uniform2f(U.uCorre, o[0] * 1.8, o[1] * 1.8);
-  gl.uniform4f(U.uEx, x.x, x.y, x.z, x.k * 8 / (0.6 + (f.claro || 1))); gl.uniform3f(U.uFue, x.c[0], x.c[1], x.c[2]); gl.uniform2f(U.uTm, f.lados ?? 0.1, f.cerca ?? 6); gl.uniform1f(U.uTiro, est.tiro * f.tiro); gl.uniform1f(U.uT0, t % 1000); gl.uniform1f(U.uCurva, 1 / 2.2);
+  gl.uniform4f(U.uRu, T * 7.13 % 1, T * 3.71 % 1, w / 128, h / 128); gl.uniform4f(U.uNu, T * 0.006 % 1, T * 0.0021 % 1, -T * 0.0095 % 1, 0);
+  gl.uniform3f(U.uLin, c.color[0] * est.lint, c.color[1] * est.lint, c.color[2] * est.lint); gl.uniform4f(U.uCono, 1 / (c1 - c0), -c0 / (c1 - c0), 1 / (1 - c1), -c1 / (1 - c1)); gl.uniform3f(U.uTiro, v, v * 0.8, v * 0.55); gl.uniform2f(U.uTm, f.lados ?? 0.1, f.cerca ?? 6);
+  if (lugar.B) { const s = est.gira ? 1 : 4; gl.uniform4f(U.uBri, est.b[0] * s, est.b[1] * s, est.b[2] * s, 0); if (est.gira) { gl.uniform3f(U.uAz, est.b2[0], est.b2[1], est.b2[2]); gl.uniform4f(U.uGiro, est.en[0], est.en[1], est.en[2], est.en[3]); } }
+  if (gra) { const o = corre(); gl.uniform2f(U.uCorre, o[0] * 1.8, o[1] * 1.8); } gl.uniform4f(U.uPiso, gra || 0, g.escala || 2, g.tono || 0, f.claro || 1);
+  if (x.k > 0) { const s = x.k * 8 / (0.6 + (f.claro || 1)); gl.uniform4f(U.uEx, x.x, x.y, x.z, 0); gl.uniform3f(U.uFue, x.c[0] * s, x.c[1] * s, x.c[2] * s); gl.uniform1f(U.uVelo, f.velo || 0); gl.uniform1f(U.uBruma, f.bruma * 0.02); }
   gl.drawArrays(gl.TRIANGLES, 0, 3); mostrar(true); if (op.alDibujar) op.alDibujar();
   medidas.ms += (performance.now() - t0 - medidas.ms) * 0.05; return true;
 }
