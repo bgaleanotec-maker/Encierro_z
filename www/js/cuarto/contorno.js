@@ -98,15 +98,20 @@ export function analizar(c) {
   }
   limpiarSueltos(c);
   for (const t of tramos(c, MUEBLE)) {
+    // en la esquina del mueble la mano va saltando a la pared: ese sector de en medio es del mueble
+    const z = t.length - 1; if (z > 1) for (const [x, y] of [[t[0], t[1]], [t[z], t[z - 1]]]) if (d[x] - d[y] > 0.3) d[x] = d[y];
     let m = Infinity, f = 0; for (const i of t) { m = Math.min(m, d[i]); f = Math.max(f, c.fondo[i]); }
     const a0 = (t[0] - 0.5) * PASO, abre = t.length * PASO, ancho = 2 * m * Math.tan(Math.min(1.3, abre / 2));
     if (ancho > 3.4 && !t.some((i) => c.fijo[i])) { for (const i of t) c.que[i] = PARED; continue; } // tan ancho es un muro que entra al cuarto
     const clave = t[t.length >> 1]; let alto = 0; for (const [k, v] of c.altos) if (t.includes(k)) alto = v;
-    c.muebles.push({ a0, a1: a0 + abre, centro: vuelta(a0 + abre / 2), abre, d: m, ancho, alto: alto || (ancho < 0.7 ? 0.85 : 0.75), fondo: Math.max(0, f - m), clave });
+    c.muebles.push({ a0, a1: a0 + abre, centro: vuelta(a0 + abre / 2), abre, d: m, ancho, alto: alto || (ancho < 0.7 ? 0.85 : altoDe(m)), fondo: Math.max(0, f - m), clave });
   }
   for (const t of tramos(c, PASILLO)) { const a0 = (t[0] - 0.5) * PASO, abre = t.length * PASO; let m = 0; for (const i of t) m = Math.max(m, c.fondo[i] || d[i]); c.pasos.push({ a0, a1: a0 + abre, centro: vuelta(a0 + abre / 2), abre, d: m, ancho: 2 * m * Math.tan(Math.min(1.3, abre / 2)) }); }
   return c;
 }
+// Alto con que se ve un mueble ancho, medido en su orilla: lo que tapa es el borde de atrás (0,85 m de alto, 0,8 m más
+// allá), y desde los ojos eso cae más arriba. Da cerca de 1 m; con cama o mesa queda parecido.
+const altoDe = (d) => 1.35 - (1.35 - 0.85) * d / (d + 0.8);
 const HUECO = 1.3, FRENTE = 0.1; // m: hasta aquí un hueco es una puerta; cuánto resta lo que queda adelante
 /** ¿Junto a este sector el piso sigue de golpe mucho más lejos? Entonces lo de acá termina en el aire: es un objeto, no una pared. */
 const salta = (d, normal, D, i, l) => { for (let k = 1; k < 3; k++) { const j = (i + l * k + SECTORES * 2) % SECTORES, a = vuelta(j * PASO - normal); if (Math.abs(a) < 1.3 && d[j] * Math.cos(a) - D > 0.15 + 0.05 * d[i]) return true; } return false; };
