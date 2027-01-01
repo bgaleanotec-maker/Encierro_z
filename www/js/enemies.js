@@ -82,6 +82,8 @@ export function vivos() {
   return n;
 }
 
+// Metros que avanza en un ciclo de dos pasos: con esto el pie que apoya no patina.
+const CICLO = { walker: 1.24, runner: 2.0, brute: 1.55 };
 export function generar(tipo, yawCentro, rango, dMin, dMax) {
   const e = pool.pop();
   if (!e) return null;
@@ -118,6 +120,8 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.kvx = 0; e.kvz = 0;  // empuje (m/s en el piso) que se frena solo: retroceso al recibir un tiro o una explosión
   e.kx = 0; e.kz = 0;    // empuje al morir (para la caída con física)
   e.rag = null;          // muñeco de 3 puntos mientras cae (fisica-juego.js); false = sin cupo
+  // solo para verse bien: anda (radianes) avanza con lo que de verdad camina, no con el reloj (armas3d/poses.js)
+  e.anda = e.fase; e.ciclo = CICLO[T.id] * (0.92 + 0.16 * ((e.seed * 5.3) % 1)); e.zan = e.ciclo; e.quieto = 0; e.gira = 0; e.amaga = 0; e.va = 0; e.rodea = 0; e.traba = 0;
   enemigos.push(e);
   return e;
 }
@@ -127,6 +131,34 @@ export function titere() {
   const e = generar('walker', 0, 0, 10, 10);
   if (e) { e.titere = true; e.entra = 0; }
   return e;
+}
+
+/** Lo que se ve al caminar. v: m/s hacia el jugador; lat: m/s de lado. No cambia dónde está. */
+function andar(e, v, lat, dt) {
+  const k = Math.max(0.76, Math.min(1.1, 0.7 + 0.3 * v / e.T.vel)); // más despacio, pasos más cortos
+  e.ciclo += (e.zan * k - e.ciclo) * Math.min(1, dt * 3);
+  const r = Math.hypot(v, lat); e.anda += r * dt * 6.2832 / e.ciclo;
+  e.quieto += ((r < 0.12 ? 1 : 0) - e.quieto) * (1 - Math.exp(-dt * 8));
+  e.gira += ((r < 0.12 ? 0 : Math.max(-1.1, Math.min(1.1, Math.atan2(lat, Math.max(0.5, v))))) - e.gira) * (1 - Math.exp(-dt * 7)); // mira hacia donde va
+}
+
+// Lo que hay en pie delante (barriles, cajas, muros): le da la vuelta por el lado más corto en vez de atravesarlo.
+const RO = { lat: 0, freno: 1 };
+function rodear(e, v, dt) {
+  RO.lat = 0; RO.freno = 1; const M = Des.m, L = M && M.cosas; if (!L || !L.length || !(v > 0)) { e.rodea = e.traba = 0; return RO; }
+  if (e.traba > 1.2) { if ((e.traba += dt) < 3) return RO; e.traba = 0; } // no encontró por dónde: sigue derecho, que nadie se quede atascado
+  let i1 = 0, i0 = 0, choca = false, cerca = 9; const ve = 1.5 + v * 0.6;
+  for (let n = 0; n < 3; n++) for (const o of L) { // tramo tapado, sumando los vecinos que no dejan pasar entre los dos
+    if (o.roto) continue; const q = M.aqui(o.x, o.z), d = Math.hypot(q.x, q.z), hueco = e.d - d; if (d < 1.5 || hueco < -0.35 || hueco > ve) continue;
+    const da = wrap(Math.atan2(q.x, q.z) - e.a), m = (o.T.ancho / 2 + Math.max(0.35, e.T.ancho * 0.62)) / d, a = da - m, b = da + m;
+    if (!choca ? a < 0 && b > 0 : a < i1 && b > i0) { if (choca) { i0 = Math.min(i0, a); i1 = Math.max(i1, b); } else { i0 = a; i1 = b; choca = true; } cerca = Math.min(cerca, hueco); }
+  }
+  if (!choca) { e.rodea = 0; e.traba = Math.max(0, e.traba - dt); return RO; }
+  let s = e.rodea || (i1 < -i0 ? 1 : -1); // el lado que escogió no lo cambia a mitad de camino
+  if (limitado()) { const x = wrap(e.a - mundo.frente), t = mundo.arco + 0.13; if (s > 0 ? x + i1 > t : x + i0 < -t) { if (s > 0 ? x + i0 >= -t : x + i1 <= t) s = -s; else { e.traba = 1.3; return RO; } } }
+  e.rodea = s; const falta = (s > 0 ? i1 : -i0) * e.d; // metros de lado
+  RO.lat = s * Math.max(0.35 * v, Math.min(1.1 * v, falta / Math.max(0.3, cerca - 0.3) * v * 1.25)); RO.freno = cerca < 0.45 && falta > 0.12 ? 0 : Math.sqrt(Math.max(0.15, 1 - (RO.lat / v) ** 2 * 0.8));
+  if (!RO.freno) e.traba += dt; return RO;
 }
 
 // Actualiza movimiento. cb.atacar(e) cuando golpean; cb.gemido(e, pan, vol)
@@ -150,6 +182,7 @@ export function actualizar(dt, t, cb, pacificos) {
     if (e.titere) {
       if (e.golpe > 0) e.golpe -= dt;
       if (e.lunge > 0) e.lunge -= dt;
+      andar(e, e.va, 0, dt); // va: su velocidad de verdad (infeccion.js)
       e.gem -= dt;
       if (e.gem <= 0) { e.gem = 3 + Math.random() * 4; if (e.d < 24) cb.gemido(e, Math.sin(wrap(e.a - cam.yaw)), 0.5 * (1 - e.d / 26)); }
       continue;
@@ -162,22 +195,13 @@ export function actualizar(dt, t, cb, pacificos) {
     if (e.aturdido > 0) { e.aturdido -= dt; v *= 0.25; }
     if (e.pierna) v *= 0.55; // tiro en la pierna: cojea
     const cojera = T.id === 'walker' ? (0.55 + 0.45 * Math.abs(Math.sin(e.fase * 0.5))) : 1;
-    const s0 = Math.sin(e.fase);
+    const s0 = Math.sin(e.anda); let va = 0, vl = 0;
     e.fase += dt * (T.id === 'runner' ? 9 : T.id === 'brute' ? 3.2 : 4.2);
-    if (T.id === 'brute' && !e.pacifico && !pacificos && (s0 < 0) !== (Math.sin(e.fase) < 0) && e.d > 1.2) {
-      // pisada del bruto: retumba más cuanto más cerca
-      const k = Math.max(0, 1 - e.d / 16);
-      if (k > 0) {
-        temblor = Math.max(temblor, 7 * k);
-        sfxPisada(Math.sin(wrap(e.a - cam.yaw)), 0.15 + 0.6 * k, e);
-        if (k > 0.55) haptico('pisada');
-      }
-    }
     if (e.d > 1.15) {
-      e.d -= v * cojera * dt;
+      va = v * cojera; const ro = rodear(e, va, dt), v0 = va; va *= ro.freno; e.d -= va * dt;
       if (e.d < 1.15) e.d = 1.15;
-      const lat = (T.id === 'runner' ? 1.2 : 0.45) * Math.sin(t * (T.id === 'runner' ? 1.7 : 0.8) + e.sw);
-      e.a = wrap(e.a + (lat / Math.max(2, e.d)) * dt);
+      let lat = (T.id === 'runner' ? 1.2 : 0.45) * Math.sin(t * (T.id === 'runner' ? 1.7 : 0.8) + e.sw); if (ro.lat) lat = ro.lat;
+      e.a = wrap(e.a + (lat / Math.max(2, e.d)) * dt); if (v0) vl = lat * e.d / Math.max(2, e.d);
     } else if (!pacificos) {
       e.atk -= dt;
       if (e.atk <= 0) {
@@ -188,7 +212,20 @@ export function actualizar(dt, t, cb, pacificos) {
         cb.atacar(e);
       }
     }
-    if (e.lunge > 0) e.lunge -= dt;
+    // avisa el zarpazo: alza el brazo en el último cuarto de segundo (poses.js)
+    const am = e.d <= 1.15 && !pacificos && e.lunge <= 0 ? Math.max(0, 1 - e.atk / 0.25) : 0;
+    if (e.lunge <= 0) e.amaga = am > e.amaga ? Math.min(am, e.amaga + dt * 6) : Math.max(am, e.amaga - dt * 5);
+    andar(e, va, vl, dt);
+    if (T.id === 'brute' && !e.pacifico && !pacificos && (s0 < 0) !== (Math.sin(e.anda) < 0) && e.d > 1.2) {
+      // pisada del bruto: retumba más cuanto más cerca
+      const k = Math.max(0, 1 - e.d / 16);
+      if (k > 0) {
+        temblor = Math.max(temblor, 7 * k);
+        sfxPisada(Math.sin(wrap(e.a - cam.yaw)), 0.15 + 0.6 * k, e);
+        if (k > 0.55) haptico('pisada');
+      }
+    }
+    if (e.lunge > 0 && (e.lunge -= dt) <= 0) e.amaga = 0;
     e.gem -= dt;
     if (e.gem <= 0) {
       e.gem = 2.5 + Math.random() * 5;
@@ -276,11 +313,11 @@ export function maquetar() {
     e.prof = X * cam.fx - OJO * cam.fy + Z * cam.fz;
     e.vis = false; e.on = false;
     if (!proyectar(X, -OJO, Z, tmp, 0.3)) continue;
-    const alto = T.alto * (e.lunge > 0 ? 1.04 : 1);
+    const em = e.lunge > 0 ? Math.sin(Math.min(1, e.lunge / 0.35) * Math.PI) : 0, alto = T.alto * (1 + 0.04 * em); // se echa encima y vuelve, sin salto de tamaño
     if (!proyectar(X, -OJO + alto * 0.93, Z, tmp2, 0.05)) continue;
     e.sx = tmp.x; e.sy = tmp.y; e.s = tmp.s;
     e.sv = (tmp.y - tmp2.y) / (alto * 0.93);
-    if (e.lunge > 0) { e.s *= 1.06; }
+    if (em) e.s *= 1 + 0.06 * em;
     e.vis = true;
     // formas de impacto
     const hr = alto * HR;

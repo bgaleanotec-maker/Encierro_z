@@ -50,6 +50,7 @@ const pintarUno = (ctx, f) => { if (f.pinta) f.pinta(ctx); else capaP.antes(ctx,
 /** Lo que el juego llama. Si falta (o falla), fx.js y enemies.js hacen lo de siempre. */
 export const capa = {
   listo,
+  cosas: Ob.lista, aqui: Sitio.aqui, // para que los zombis les den la vuelta (enemies.js: rodear)
   /** Bala que no dio en nadie: hueco, polvo y pedazos donde pegue. */
   fallo(px, py, fuerza) {
     if (!listo()) return false;

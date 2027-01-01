@@ -84,7 +84,7 @@ export function actualizar(dt, g) {
     if (!e) { e = Z.titere(); if (!e) continue; titeres.set(f.id, e); }
     const [a, d] = g.relativo(f);
     e.a = a; e.d = d; e.pacifico = zombi; // entre zombis no hay flecha roja
-    e.fase += dt * (1.2 + Math.min(4, Math.hypot(f.vx || 0, f.vz || 0)) * 1.5);
+    e.fase += dt * (1.2 + Math.min(4, Math.hypot(f.vx || 0, f.vz || 0)) * 1.5); e.va = Math.hypot(f.vx || 0, f.vz || 0);
     if (f.golpeT > 0.86) e.golpe = 0.22;
   }
 }

@@ -179,21 +179,21 @@ function tonos(u, e) {
 }
 const CUERPO = { walker: 1.78, runner: 1.70, brute: 1.83 }; // alto del modelo que corresponde al alto del juego
 // Al caer, el cuerpo sale de la postura que tenía en ese momento y sigue una de las caídas de coreografia.js.
-const OP = { esp: false, hacia: 0 };
+const OP = { esp: false, hacia: 0, cae: null, sem: undefined };
 function posarZombi(u, e) {
   if (!e.muerto || e.rag) { u.cae = null; Poses.posarZombi(u.z, e); if (e.re && !e.muerto) Coreo.acusar(T, u.z, e.re, false); return; }
   if (!u.cae || u.cae.e !== e || e.tm < u.cae.tm) { // un cuadro vivo antes de caer: de ahí sale
     e.muerto = false; Poses.posarZombi(u.z, e); e.muerto = true; const c = e.como || {}, hac = c.ux === undefined ? 0 : Math.atan2(c.ux, c.uz) - Math.atan2(e.wx, e.wz);
     let hacia = -Math.atan2(Math.sin(hac), Math.cos(hac)); const n = Coreo.cualCaida({ hacia, zona: c.zona || (e.muerteCab ? 'cabeza' : 'torso'), fuerza: c.fuerza, tipo: e.T.id, semilla: numero(e.seed + 11) });
-    u.cae = { e, tm: 0, de: Coreo.copiar(u.z), C: e.rem || Coreo.CAIDAS[n], esp: numero(e.seed + 17) < 0.5, hacia: e.rem ? (Math.abs(hacia) < 1.6 ? hacia : 0) : Coreo.rumbo(n, hacia) };
+    u.cae = { e, tm: 0, de: Coreo.copiar(u.z), C: e.rem || Coreo.variante(n, e.seed), sem: e.rem ? undefined : e.seed, peso: e.rem ? null : {}, esp: numero(e.seed + 17) < 0.5, hacia: e.rem ? (Math.abs(hacia) < 1.6 ? hacia : 0) : Coreo.rumbo(n, hacia) };
   }
-  u.cae.tm = e.tm; OP.esp = u.cae.esp; OP.hacia = u.cae.hacia; u.S = Coreo.posar(T, u.z, u.cae.C.K, e.tm, u.cae.de, OP);
+  u.cae.tm = e.tm; OP.esp = u.cae.esp; OP.hacia = u.cae.hacia; OP.cae = u.cae.peso; OP.sem = u.cae.sem; u.S = Coreo.posar(T, u.z, u.cae.C.K, e.tm, u.cae.de, OP);
 }
 function ubicarCaida(u, k) { const S = u.S; V0.set(S.x, S.y, S.z).multiplyScalar(k).applyQuaternion(Q0); P0.add(V0); Q0.multiply(S.q); }
 function ubicarZombi(u, e) {
-  const k = e.T.alto / CUERPO[e.T.id] * (e.lunge > 0 ? 1.04 : 1), fl = e.T.id === 'runner' ? 0.90 : 1;
+  const k = e.T.alto / CUERPO[e.T.id], fl = e.T.id === 'runner' ? 0.90 : 1;
   S0.set(k * fl, k, k * fl); P0.set(e.wx, -OJO, -e.wz);
-  Q0.setFromAxisAngle(V0.set(0, 1, 0), Math.atan2(e.wx, -e.wz) + (e.muerto ? 0 : 0.18 * Math.sin(e.fase * 0.5 + e.seed * 6)));
+  Q0.setFromAxisAngle(V0.set(0, 1, 0), Math.atan2(e.wx, -e.wz) + (e.gira || 0) * (e.muerto ? 1 - Poses.suave(e.tm / 0.5) : 1));
   if (u.cae) { if (e.rem) (u.fr = u.fr || new T.Matrix4()).compose(P0, Q0, S0); ubicarCaida(u, k); return; }
   if (e.muerto) {
     let dx = Math.sin(e.a) * 0.9 + Math.cos(e.a) * 0.4 * e.lado, dz = Math.cos(e.a) * 0.9 - Math.sin(e.a) * 0.4 * e.lado, ang = Poses.suave(e.tm / 0.75) * 1.5;
@@ -216,11 +216,11 @@ function posarSoldado(u, f) {
   if (f.o3.rem) { posarRemate(u, f); return; }
   if (f.o3.muerto) { // cae con la caída que toca; al reaparecer se olvida
     const o = f.o3; if (!u.cae || u.cae.e !== f || o.tm < u.cae.tm) {
-      const s = numero((o.semilla || 0) + String(o.nombre || '').length * 0.37), hacia = o.empuja || 0, n = Coreo.cualCaida({ hacia, zona: o.zona || 'torso', fuerza: o.fuerza, tipo: '', semilla: s }); u.cae = { e: f, tm: 0, de: Coreo.copiar(u.z), arma: { p: u.z.h.arma.position.clone(), q: u.z.h.arma.quaternion.clone() }, C: Coreo.CAIDAS[n], hacia: Coreo.rumbo(n, hacia), esp: numero(s + 3) < 0.5, agarre: null };
+      const s = numero((o.semilla || 0) + String(o.nombre || '').length * 0.37), hacia = o.empuja || 0, n = Coreo.cualCaida({ hacia, zona: o.zona || 'torso', fuerza: o.fuerza, tipo: '', semilla: s }); u.cae = { e: f, tm: 0, de: Coreo.copiar(u.z), arma: { p: u.z.h.arma.position.clone(), q: u.z.h.arma.quaternion.clone() }, C: Coreo.variante(n, s), sem: s, peso: {}, hacia: Coreo.rumbo(n, hacia), esp: numero(s + 3) < 0.5, agarre: null };
     }
-    const c = u.cae, K = c.C.K; c.tm = o.tm; OP.esp = c.esp; OP.hacia = c.hacia; const h = u.z.h.arma, base = () => { h.position.copy(c.arma.p); h.quaternion.copy(c.arma.q); };
+    const c = u.cae, K = c.C.K; c.tm = o.tm; OP.esp = c.esp; OP.hacia = c.hacia; OP.cae = null; OP.sem = c.sem; const h = u.z.h.arma, base = () => { h.position.copy(c.arma.p); h.quaternion.copy(c.arma.q); };
     if (!c.agarre) { base(); c.agarre = Coreo.agarre(T, u.z, Coreo.posar(T, u.z, K, K.arma.s, c.de, OP)); }
-    base(); u.S = Coreo.posar(T, u.z, K, o.tm, c.de, OP); if (o.tm > K.arma.s) Coreo.armaSuelta(u.z, u.S, c.agarre, K.arma, o.tm - K.arma.s);
+    base(); OP.cae = c.peso; u.S = Coreo.posar(T, u.z, K, o.tm, c.de, OP); if (o.tm > K.arma.s) Coreo.armaSuelta(u.z, u.S, c.agarre, K.arma, o.tm - K.arma.s);
     if (u.est) u.est.muerto = true; return;
   }
   u.cae = null;
