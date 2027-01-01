@@ -134,7 +134,7 @@ export function dibujarHuellas(ctx, dt) {
     if (Math.abs(h.ny) > 0.5) { ux = 1; uz = 0; vx = 0; vy = 0; vz = 1; } else { const l = Math.hypot(nx, nz) || 1; ux = nz / l; uz = -nx / l; vx = 0; vy = 1; vz = 0; }
     const r = h.r;
     if (!proyectar(x + ux * r, h.y, z + uz * r, p1, 0.2) || !proyectar(x + vx * r, h.y + vy * r, z + vz * r, p2, 0.2)) continue;
-    if (r * p.s < 0.8) continue;
+    if (r * p.s < 3.5) continue; // más chico se lee como un punto negro suelto, no como un hueco
     const im = chica(h, r * 2 * p.s * nit);
     ctx.save();
     ctx.globalAlpha = h.tipo === 'quemado' ? 0.85 : 1;
@@ -189,7 +189,7 @@ function sombra() {
 }
 function alumbrarP(b) { const q = b.datos.l ? b : Sitio.aqui(b.x, b.z); b.datos.k = luzEn(q.x, q.z); }
 function pintaPedazo(ctx) {
-  const b = this, D = b.datos, a = Math.min(1, (VIDA - b.t) / 1.2), w = b.sw; if (a <= 0) return;
+  const b = this, D = b.datos, w = b.sw, a = Math.min(1, ((w < 7 ? 1.4 : VIDA) - b.t) / 1.2); if (a <= 0) return;
   if (D.q && b.t < 0.06) return; // todavía va dentro del fuego
   if (D.estela && b.t < 0.9 && b.vy * b.vy + b.vx * b.vx + b.vz * b.vz > 1) estela(ctx, b, D);
   const palo = D.n[0] === 'a', e = D.e, cara = Math.abs(Math.cos(D.f)), canto = D.g + (1 - D.g) * cara, echado = Math.max(D.g, Math.min(0.9, OJO / b.sd)); // en el piso se ve tan aplastado como el piso mismo

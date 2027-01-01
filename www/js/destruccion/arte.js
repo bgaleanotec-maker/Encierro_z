@@ -22,8 +22,11 @@ export const hoja = (h) => hojas[h];
 export function pieza(ctx, n, w, h) { const s = donde[n]; ctx.drawImage(hojas[s[0]], s[1], s[2], s[3], s[4], -w / 2, -h / 2, w, h); }
 /** Copia la pieza n con una esquina en (x, y). */
 export function piezaEn(ctx, n, x, y, w, h) { const s = donde[n]; ctx.drawImage(hojas[s[0]], s[1], s[2], s[3], s[4], x, y, w, h); }
+// Las astillas vienen rosadas y las piedras lilas, hechas a plena luz: al teñirlas bajan al tono de la caja y del muro en 3D.
+const REVELA = { astilla: [0.61, 0.57, 0.50], piedra: [0.86, 0.88, 0.80] };
 /** Un lienzo aparte con la pieza pintada de un color (multiplica): polvo de yeso, de concreto o de madera. */
 export function tenida(n, r, g, b) {
+  const R = REVELA[n.slice(0, -1)]; if (R) { r *= R[0]; g *= R[1]; b *= R[2]; }
   const s = donde[n], c = document.createElement('canvas'); c.width = s[3]; c.height = s[4];
   const x = c.getContext('2d'); x.drawImage(hojas[s[0]], s[1], s[2], s[3], s[4], 0, 0, s[3], s[4]);
   x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`; x.fillRect(0, 0, s[3], s[4]);

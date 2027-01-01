@@ -1,7 +1,7 @@
 // De qué están hechos el barril, la caja y el muro: las mallas y las pinturas, todo por código (no se descarga nada).
 //   mallas(T)          cada cosa entera y los trozos en que se parte, en metros: x a la derecha, y arriba, z hacia su frente
 //   PINTURAS[n](T, k)  madera, lata y concreto: color y, en el canal alfa, el relieve
-// Cada punto lleva aE = (cuánta luz le llega, 1 si es una cara rota).
+// Cada punto lleva aE = (cuánta luz le llega, qué tan rota está ahí: concreto 1 por dentro y 2 varilla; madera 1 en la punta astillada; lata 1 en el filo del rasgón).
 const azar = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 export const MEDIDA = { caja: { w: 0.74, h: 0.735, d: 0.66 }, barril: { r: 0.29, h: 0.90 }, muro: { w: 1.32, h: 0.95, d: 0.30, arriba: 0.21 } };
 
@@ -9,16 +9,18 @@ export const MEDIDA = { caja: { w: 0.74, h: 0.735, d: 0.66 }, barril: { r: 0.29,
 const suma = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], resta = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], punto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], uni = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 class Malla {
-  constructor() { this.p = []; this.n = []; this.u = []; this.e = []; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.e = []; this.fin = 0; } // fin: hasta dónde va el cuerpo; lo demás (varillas) no cuenta para apoyarse
   v(p, n, u, v, luz, roto) { this.p.push(...p); this.n.push(...n); this.u.push(u, v); this.e.push(luz, roto || 0); }
   /** a, b, c, d en contra de las agujas vistos desde afuera; uv: [u0, v0, u1, v1] con a = (u0, v1), c = (u1, v0). */
   cara(a, b, c, d, n, q, luz, roto) { const A = [a, q[0], q[3]], B = [b, q[2], q[3]], C = [c, q[2], q[1]], D = [d, q[0], q[1]]; for (const [p, u, v] of [A, B, C, A, C, D]) this.v(p, n, u, v, luz, roto); }
   /** Lista para Three. centrar: el origen pasa al centro (los trozos giran alrededor de él). */
   hacer(T, centrar) {
-    const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < this.p.length; i++) { const k = i % 3; a[k] = Math.min(a[k], this.p[i]); b[k] = Math.max(b[k], this.p[i]); }
-    const c = [0, 1, 2].map((k) => (a[k] + b[k]) / 2), e = [0, 1, 2].map((k) => (b[k] - a[k]) / 2); if (centrar) for (let i = 0; i < this.p.length; i++) this.p[i] -= c[i % 3];
-    const g = new T.BufferGeometry(); for (const [n, l, k] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['aE', this.e, 2]]) g.setAttribute(n, new T.BufferAttribute(new Float32Array(l), k));
-    return { g, c, e, tri: this.p.length / 9 };
+    const p = this.p, n = this.fin || p.length, mide = (n) => { const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < n; i++) { const k = i % 3; a[k] = Math.min(a[k], p[i]); b[k] = Math.max(b[k], p[i]); } return [a, b]; };
+    const [a, b] = mide(n), todo = mide(p.length), c = [0, 1, 2].map((k) => (a[k] + b[k]) / 2), e = [0, 1, 2].map((k) => (b[k] - a[k]) / 2), o = centrar ? c : [0, 0, 0]; if (centrar) for (let i = 0; i < p.length; i++) p[i] -= c[i % 3];
+    const ver = todo.map((q) => q.map((v, k) => v - o[k])), pisa = []; // ver: todo lo que se ve, para el recuadro de la foto. pisa: sus puntas más salidas, con las que toca el piso
+    if (centrar) { const ya = new Set(), salta = n > 1800 ? 9 : 3; for (let y = -2; y < 3; y++) for (let t = 0; t < 12; t++) { const r = Math.sqrt(1 - y * y / 4.01), d = [Math.sin(t * 0.5236) * r, y / 2, Math.cos(t * 0.5236) * r]; let m = -9, j = 0; for (let i = 0; i < n; i += salta) { const q = p[i] * d[0] + p[i + 1] * d[1] + p[i + 2] * d[2]; if (q > m) { m = q; j = i; } } if (!ya.has(j)) { ya.add(j); pisa.push(p[j], p[j + 1], p[j + 2]); } } }
+    const g = new T.BufferGeometry(); for (const [n, l, k] of [['position', p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['aE', this.e, 2]]) g.setAttribute(n, new T.BufferAttribute(new Float32Array(l), k));
+    return { g, c, e, ver, pisa, tri: p.length / 9 };
   }
 }
 // La hoja de la madera (512 × 512): cuatro tablas, dos listones y los retazos de abajo.
@@ -29,16 +31,19 @@ const TABLA = (i) => i * 88, LISTON = (i) => 352 + i * 54, PLACA = [4, 464, 48, 
  */
 function tabla(m, c, A, a, B, b, C, t, fila, alto, luz = 1, rompe) {
   const r = rompe || [0, 0, 0, 0], P = (s, h, k) => suma(suma(suma(c, A, s), B, h), C, k), v0 = (fila + 1) / 512, v1 = (fila + alto - 1) / 512, U = (s) => (s + a) * Math.min(PX / 512, 0.5 / a);
-  // el borde, de izquierda a derecha por abajo y de vuelta por arriba; las puntas rotas tienen dientes
-  const dientes = (s, x0, x1) => { const o = []; const n = 4; for (let i = 1; i < n; i++) { const q = i / n; o.push([x0 + (x1 - x0) * q + s * (i % 2 ? 0.055 : -0.02) * (0.6 + 0.4 * Math.sin(c[1] * 91 + i * 5)), q]); } return o; };
-  const rd = r[2] || r[3], ri = r[0] || r[1], bo = [[-a + r[1], -b], [a - r[3], -b], ...(rd ? dientes(-1, a - r[3], a - r[2]).map(([x, q]) => [x, -b + 2 * b * q]) : []), [a - r[2], b], [-a + r[0], b], ...(ri ? dientes(1, -a + r[0], -a + r[1]).map(([x, q]) => [x, b - 2 * b * q]) : [])];
-  const V = (h) => v1 + (v0 - v1) * (h + b) / (2 * b), cen = [(-a + r[1] + a - r[3]) / 2, 0], n = bo.length;
-  const tri = (x, y, z, k, no, l) => { for (const q of k > 0 ? [x, y, z] : [x, z, y]) m.v(P(q[0], q[1], k), no, U(q[0]), V(q[1]), l, 0); }, atras = uni([-C[0], -C[1], -C[2]]);
+  // el borde, de izquierda a derecha por abajo y de vuelta por arriba; las puntas rotas se abren en astillas
+  const fu = Math.min(1, a / 0.22), az = azar(1 + Math.abs(Math.round((c[0] * 7 + c[1] * 91 + c[2] * 13) * 997))), dientes = (s, x0, x1) => { const o = []; const n = 10; for (let i = 1; i < n; i++) { const q = (i + 0.7 * (az() - 0.5)) / n, h = az(); o.push([x0 + (x1 - x0) * q + s * fu * (i % 2 ? 0.02 + 0.11 * h * h : -0.005 - 0.05 * h * h), q]); } return o; }; // astillas: unas cortas y pocas largas
+  const rd = r[2] || r[3], ri = r[0] || r[1], bo = [[-a + r[1], -b], [a - r[3], -b], ...(rd ? dientes(-1, a - r[3], a - r[2]).map(([x, q]) => [x, -b + 2 * b * q]) : []), [a - r[2], b], [-a + r[0], b], ...(ri ? dientes(1, -a + r[0], -a + r[1]).map(([x, q]) => [x, b - 2 * b * q]) : [])], pr = (q) => (q[2] ? 1 : 0); for (const q of rd ? bo.slice(1, 12) : []) q.push(1); for (const q of ri ? bo.slice(rd ? 12 : 3).concat([bo[0]]) : []) q.push(1); // pr: ¿es de la punta rota?
+  const V = (h) => v1 + (v0 - v1) * (h + b) / (2 * b), n = bo.length;
+  const tri = (x, y, z, k, no, l) => { for (const q of k > 0 ? [x, y, z] : [x, z, y]) m.v(P(q[0], q[1], k), no, U(q[0]), V(q[1]), l, pr(q)); }, atras = uni([-C[0], -C[1], -C[2]]);
   if (n === 4) for (const [k, no, l] of [[t, C, luz], [-t, atras, luz * 0.3]]) { tri(bo[0], bo[1], bo[2], k, no, l); tri(bo[0], bo[2], bo[3], k, no, l); }
-  else for (let i = 0; i < n; i++) { tri(cen, bo[i], bo[(i + 1) % n], t, C, luz); tri(cen, bo[i], bo[(i + 1) % n], -t, atras, luz * 0.3); }
+  else { // el cuerpo entero hasta donde empiezan las astillas, y de ahí una tira hasta cada punta
+    const de = bo.slice(1, rd ? 12 : 3), iz = ri ? bo.slice(rd ? 12 : 3).concat([bo[0]]) : [bo[n - 1], bo[0]]; let xr = Math.min(...de.map((q) => q[0])) - 0.004, xl = Math.max(...iz.map((q) => q[0])) + 0.004; if (xl > xr) xl = xr = (xl + xr) / 2;
+    for (const [k, no, l] of [[t, C, luz], [-t, atras, luz * 0.3]]) { tri([xl, -b], [xr, -b], [xr, b], k, no, l); tri([xl, -b], [xr, b], [xl, b], k, no, l); for (const [L, x] of [[de, xr], [iz, xl]]) for (let i = 0; i < L.length - 1; i++) { const p = L[i], q = L[i + 1]; tri([x, p[1]], p, q, k, no, l); tri([x, p[1]], q, [x, q[1]], k, no, l); } }
+  }
   for (let i = 0; i < n; i++) { // los cantos: a lo largo, veta; en las puntas, el corte
     const p = bo[i], q = bo[(i + 1) % n], largo = Math.abs(p[1] - q[1]) < 1e-6, no = uni(cruz(suma([0, 0, 0], resta(P(q[0], q[1], 0), P(p[0], p[1], 0)), 1), C)), uv = largo ? [U(p[0]), V(p[1] * 0.9), U(q[0]), V(p[1] * 0.9) + 0.012] : [PUNTA[0] / 512, PUNTA[1] / 512, PUNTA[2] / 512, PUNTA[3] / 512];
-    m.cara(P(p[0], p[1], -t), P(q[0], q[1], -t), P(q[0], q[1], t), P(p[0], p[1], t), no, uv, luz * (largo ? 0.62 : 0.85), 0);
+    m.cara(P(p[0], p[1], -t), P(q[0], q[1], -t), P(q[0], q[1], t), P(p[0], p[1], t), no, uv, luz * (largo ? 0.62 : 0.85), !largo && pr(p) && pr(q) ? 1 : 0);
   }
 }
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], NX = [-1, 0, 0], NZ = [0, 0, -1];
@@ -60,24 +65,23 @@ function caja(T) {
   for (let l = 0; l < 4; l++) { for (let i = 0; i < 5; i++) K.tab(m, l, i); for (const s of [-1, 1]) { K.poste(m, l, s, 0.0, 0.70); K.placa(m, l, s, 0); K.placa(m, l, s, 1); } }
   K.diagonal(m, 0, -0.44, 0.44); K.diagonal(m, 2, -0.44, 0.44); for (let i = 0; i < 5; i++) K.tapa(m, i); K.travesano(m, -1); K.travesano(m, 1);
   // rota: lo que queda en el piso y cinco pedazos grandes
-  const t = [], n = () => { const q = new Malla(); t.push(q); return q; }; let q = n();
-  K.fondo(q); K.tab(q, 0, 0); K.tab(q, 0, 1, [0, 0, 0.36, 0.30]); K.tab(q, 1, 0); K.tab(q, 2, 0, [0.22, 0.16, 0, 0]); K.tab(q, 2, 1, [0.44, 0.40, 0, 0]); K.tab(q, 3, 0); K.tab(q, 3, 1, [0.20, 0.26, 0, 0]);
-  K.poste(q, 0, -1, 0, 0.34, [0, 0, 0.05, 0.01]); K.poste(q, 0, 1, 0, 0.17, [0, 0, 0.01, 0.04]); K.poste(q, 2, -1, 0, 0.15, [0, 0, 0.03, 0.01]); K.poste(q, 2, 1, 0, 0.30, [0, 0, 0.01, 0.06]); K.poste(q, 1, -1, 0, 0.15, [0, 0, 0.02, 0.05]); K.poste(q, 3, 1, 0, 0.30, [0, 0, 0.05, 0.01]); for (const s of [-1, 1]) { K.placa(q, 0, s, 0); K.placa(q, 2, s, 0); }
-  q = n(); K.tapa(q, 0, [0, 0, 0.26, 0.20]); K.tapa(q, 1); K.tapa(q, 2); K.tapa(q, 3); K.tapa(q, 4, [0.18, 0.12, 0, 0]); K.travesano(q, -1); K.travesano(q, 1, [0, 0, 0.16, 0.10]);
-  q = n(); K.tab(q, 0, 2, [0, 0, 0.34, 0.28]); K.tab(q, 0, 3, [0, 0, 0.20, 0.27]); K.tab(q, 0, 4, [0, 0, 0.36, 0.30]); K.poste(q, 0, -1, 0.22, 0.70, [0.02, 0.06, 0, 0]); K.placa(q, 0, -1, 1); K.diagonal(q, 0, -0.44, 0.02, [0, 0, 0.02, 0.07]);
-  q = n(); for (let i = 1; i < 5; i++) K.tab(q, 1, i, i === 2 ? [0.12, 0.17, 0, 0] : i === 1 ? [0, 0, 0.20, 0.26] : undefined); K.poste(q, 1, -1, 0.10, 0.70, [0.05, 0.01, 0, 0]); K.poste(q, 1, 1, 0.06, 0.70); K.placa(q, 1, -1, 1); K.placa(q, 1, 1, 1);
-  q = n(); K.tab(q, 2, 2, [0.10, 0.16, 0, 0]); K.tab(q, 2, 3, [0.05, 0, 0.06, 0]); K.tab(q, 2, 4); K.poste(q, 2, 1, 0.26, 0.70, [0.05, 0.01, 0, 0]); K.diagonal(q, 2, -0.10, 0.44, [0.02, 0.08, 0, 0]); K.placa(q, 2, 1, 1);
-  q = n(); for (let i = 2; i < 5; i++) K.tab(q, 3, i, i === 3 ? [0, 0, 0.14, 0.20] : undefined); K.poste(q, 3, -1, 0.14, 0.70, [0.01, 0.06, 0, 0]); K.placa(q, 3, -1, 1);
-  return { entera: m.hacer(T), trozos: t.map((x, i) => x.hacer(T, i > 0)) };
+  const t = [(q) => { K.fondo(q); K.tab(q, 0, 0); K.tab(q, 0, 1, [0, 0, 0.36, 0.30]); K.tab(q, 1, 0); K.tab(q, 2, 0, [0.22, 0.16, 0, 0]); K.tab(q, 2, 1, [0.44, 0.40, 0, 0]); K.tab(q, 3, 0); K.tab(q, 3, 1, [0.20, 0.26, 0, 0]);
+  K.poste(q, 0, -1, 0, 0.34, [0, 0, 0.05, 0.01]); K.poste(q, 0, 1, 0, 0.17, [0, 0, 0.01, 0.04]); K.poste(q, 2, -1, 0, 0.15, [0, 0, 0.03, 0.01]); K.poste(q, 2, 1, 0, 0.30, [0, 0, 0.01, 0.06]); K.poste(q, 1, -1, 0, 0.15, [0, 0, 0.02, 0.05]); K.poste(q, 3, 1, 0, 0.30, [0, 0, 0.05, 0.01]); for (const s of [-1, 1]) { K.placa(q, 0, s, 0); K.placa(q, 2, s, 0); } },
+    (q) => { K.tapa(q, 0, [0, 0, 0.26, 0.20]); K.tapa(q, 1); K.tapa(q, 2); K.tapa(q, 3); K.tapa(q, 4, [0.18, 0.12, 0, 0]); K.travesano(q, -1); K.travesano(q, 1, [0, 0, 0.16, 0.10]); },
+    (q) => { K.tab(q, 0, 2, [0, 0, 0.34, 0.28]); K.tab(q, 0, 3, [0, 0, 0.20, 0.27]); K.tab(q, 0, 4, [0, 0, 0.36, 0.30]); K.poste(q, 0, -1, 0.22, 0.70, [0.02, 0.06, 0, 0]); K.placa(q, 0, -1, 1); K.diagonal(q, 0, -0.44, 0.02, [0, 0, 0.02, 0.07]); },
+    (q) => { for (let i = 1; i < 5; i++) K.tab(q, 1, i, i === 2 ? [0.12, 0.17, 0, 0] : i === 1 ? [0, 0, 0.20, 0.26] : undefined); K.poste(q, 1, -1, 0.10, 0.70, [0.05, 0.01, 0, 0]); K.poste(q, 1, 1, 0.06, 0.70); K.placa(q, 1, -1, 1); K.placa(q, 1, 1, 1); },
+    (q) => { K.tab(q, 2, 2, [0.10, 0.16, 0, 0]); K.tab(q, 2, 3, [0.05, 0, 0.06, 0]); K.tab(q, 2, 4); K.poste(q, 2, 1, 0.26, 0.70, [0.05, 0.01, 0, 0]); K.diagonal(q, 2, -0.10, 0.44, [0.02, 0.08, 0, 0]); K.placa(q, 2, 1, 1); },
+    (q) => { for (let i = 2; i < 5; i++) K.tab(q, 3, i, i === 3 ? [0, 0, 0.14, 0.20] : undefined); K.poste(q, 3, -1, 0.14, 0.70, [0.01, 0.06, 0, 0]); K.placa(q, 3, -1, 1); }];
+  return { entera: m.hacer(T), trozos: t.map((f, i) => () => { const q = new Malla(); f(q); return q.hacer(T, i > 0); }) };
 }
 
 // El barril: un perfil (alto, radio) que da la vuelta. u va dos veces por vuelta: nunca se ven las dos copias a la vez.
 const PERFIL = [[0, 0.281], [0.006, 0.290], [0.020, 0.290], [0.028, 0.283], [0.285, 0.283], [0.300, 0.294], [0.315, 0.283], [0.585, 0.283], [0.600, 0.294], [0.615, 0.283], [0.872, 0.283], [0.880, 0.290], [0.894, 0.290], [0.900, 0.283]], LATA_V = 384 / 512, TAPA = [64, 448, 60], DENTRO = [192, 448, 58];
 function pared(m, seg, de, a, filas, cambia, luz) { // entre dos ángulos; cambia(alto, radio, ángulo) -> [x, y, z]
-  const P = filas.map(([y, r]) => Array.from({ length: seg + 1 }, (_, i) => { const t = de + (a - de) * i / seg; return { p: cambia ? cambia(y, r, t) : [Math.sin(t) * r, y, Math.cos(t) * r], u: t / Math.PI, v: (1 - y / 0.9) * LATA_V }; }));
+  const P = filas.map(([y, r]) => Array.from({ length: seg + 1 }, (_, i) => { const t = de + (a - de) * i / seg; const p = cambia ? cambia(y, r, t) : [Math.sin(t) * r, y, Math.cos(t) * r]; return { p: p.slice(0, 3), x: p[3] || 0, u: t / Math.PI, v: (1 - y / 0.9) * LATA_V }; }));
   const nor = (j, i) => { const g = a - de > 6.2, I = (k) => (g ? (k + seg) % seg : Math.max(0, Math.min(seg, k))), q = P[Math.max(0, j - 1)][i].p, s = P[Math.min(P.length - 1, j + 1)][i].p, n = uni(cruz(resta(P[j][I(i + 1)].p, P[j][I(i - 1)].p), resta(s, q))); return n; };
   const N = P.map((f, j) => f.map((_, i) => nor(j, i)));
-  for (let j = 0; j < P.length - 1; j++) for (let i = 0; i < seg; i++) for (const [jj, ii] of [[j, i], [j, i + 1], [j + 1, i + 1], [j, i], [j + 1, i + 1], [j + 1, i]]) { const q = P[jj][ii]; m.v(q.p, N[jj][ii], q.u, q.v, luz ? luz(filas[jj][0]) : 1); }
+  for (let j = 0; j < P.length - 1; j++) for (let i = 0; i < seg; i++) for (const [jj, ii] of [[j, i], [j, i + 1], [j + 1, i + 1], [j, i], [j + 1, i + 1], [j + 1, i]]) { const q = P[jj][ii]; m.v(q.p, N[jj][ii], q.u, q.v, luz ? luz(filas[jj][0]) : 1, q.x); }
 }
 function disco(m, y, r, seg, zona, dobla, luz, borde) { // tapa: dobla(x, z) -> cuánto sube ahí
   const P = (i, k) => { const t = i / seg * Math.PI * 2, x = Math.sin(t) * r * k, z = Math.cos(t) * r * k; return [[x, y + (dobla ? dobla(x, z) : 0), z], (zona[0] + Math.sin(t) * k * zona[2]) / 512, (zona[1] + Math.cos(t) * k * zona[2]) / 512, k]; };
@@ -88,13 +92,17 @@ function barril(T, seg) {
   const m = new Malla(), vu = Math.PI * 2, luzY = (y) => 0.62 + 0.38 * Math.min(1, y / 0.12), B = [[1.1, 0.46, 0.13, 0.010], [3.9, 0.20, 0.10, 0.013], [5.2, 0.74, 0.12, 0.011], [2.4, 0.70, 0.09, 0.007]]; // abolladuras de uso: [ángulo, alto, tamaño, hondo]
   const uso = (y, r, t) => { let q = r; for (const [a, h, s, k] of B) { const da = Math.atan2(Math.sin(t - a), Math.cos(t - a)) * 0.29; q -= k * Math.exp(-(da * da + (y - h) * (y - h)) / (s * s)); } return [Math.sin(t) * q, y, Math.cos(t) * q]; };
   pared(m, seg, 0, vu, PERFIL, uso, luzY); pared(m, seg, 0, vu, [[0.900, 0.283], [0.894, 0.274], [0.876, 0.272]], null, (y) => (y > 0.89 ? 0.9 : 0.5)); disco(m, 0.876, 0.272, seg, TAPA, null, 1, 0.6); tapon(m, 0.17, 0.06, 0.034, 0.012); tapon(m, -0.18, -0.07, 0.018, 0.010);
-  // reventado: el casco aplastado y abierto por arriba, la tapa doblada y dos tiras de lámina
-  const S = azar(77), ondas = Array.from({ length: 9 }, () => [S() * 6.28, 0.1 + S() * 0.75, 0.09 + S() * 0.13, 0.03 + S() * 0.06]), casco = new Malla();
-  const roto = (y, r, t) => { let q = r, h = y; for (const [a, al, s, k] of ondas) { const da = Math.atan2(Math.sin(t - a), Math.cos(t - a)) * 0.29; q -= k * Math.exp(-(da * da + (y - al) * (y - al)) / (s * s)); } const c = Math.max(0, (y - 0.60) / 0.3), f = Math.sin(t * 3.0 + 0.6) * 0.5 + Math.sin(t * 7.0 + 2) * 0.35; q += c * c * (0.07 + 0.09 * f); h -= c * (0.05 + 0.17 * (0.5 + 0.5 * Math.sin(t * 5.0 + 1)) + 0.05 * Math.sin(t * 11)); return [Math.sin(t) * q + 0.05 * c, h, Math.cos(t) * q]; };
-  pared(casco, seg, 0, vu, [[0, 0.281], [0.01, 0.290], [0.028, 0.283], [0.12, 0.283], [0.21, 0.283], [0.285, 0.283], [0.300, 0.294], [0.315, 0.283], [0.40, 0.283], [0.49, 0.283], [0.585, 0.283], [0.600, 0.294], [0.615, 0.283], [0.70, 0.283], [0.79, 0.283], [0.872, 0.283]], roto, () => 1); disco(casco, 0.02, 0.28, seg, DENTRO, null, 0.3, 1);
+  // reventado: el casco hundido y rasgado (el filo lo recorta el dibujo con ruido, según lo que falta para llegar a él), la tapa doblada y tres tiras de lámina
+  const S = azar(77), ondas = Array.from({ length: 9 }, () => [S() * 6.28, 0.1 + S() * 0.6, 0.09 + S() * 0.13, 0.02 + S() * 0.045]), filo = (d) => Math.max(0.02, Math.min(1.7, 1 - d / 0.15)), vu2 = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b)) * 0.283;
+  const roto = (y, r, t) => {
+    let q = r; for (const [a, al, s, k] of ondas) { const da = vu2(t, a); q -= k * Math.exp(-(da * da + (y - al) * (y - al)) / (s * s)); }
+    const arriba = 0.71 + 0.05 * Math.sin(t * 2 + 0.6) + 0.035 * Math.sin(t * 5 + 1) - y, b = Math.abs(vu2(t, 1.2)), raja = y > 0.24 ? b - (y - 0.24) * 0.24 : Math.hypot(b, y - 0.24), hueco = Math.hypot(vu2(t, 4.1), (y - 0.45) * 0.8) - 0.055, d = Math.min(arriba, raja, hueco); // m que faltan hasta el borde de arriba, la rajadura del costado y el hueco
+    const c = Math.max(0, 1 - Math.max(0, d) / 0.09); q += c * c * (d === hueco || d === raja ? 0.030 : 0.022 * Math.sin(t * 3)); return [Math.sin(t) * q, y, Math.cos(t) * q, filo(d)];
+  };
+  const fina = seg > 14 ? 40 : 26, casco = () => { const q = new Malla(); pared(q, fina, 0, vu, [[0, 0.281], [0.01, 0.290], [0.028, 0.283], [0.10, 0.283], [0.17, 0.283], [0.23, 0.283], [0.285, 0.283], [0.300, 0.294], [0.315, 0.283], [0.37, 0.283], [0.42, 0.283], [0.47, 0.283], [0.53, 0.283], [0.585, 0.283], [0.600, 0.294], [0.615, 0.283], [0.66, 0.283], [0.71, 0.283], [0.76, 0.283], [0.81, 0.283]], roto, () => 1); disco(q, 0.02, 0.28, seg, DENTRO, null, 0.3, 1); const i0 = q.p.length; disco(q, 0.014, 0.283, seg, TAPA, null, 0.85, 0.45); for (let i = i0; i < q.p.length; i += 9) for (let k = 0; k < 3; k++) { const v = q.p[i + 3 + k]; q.p[i + 3 + k] = q.p[i + 6 + k]; q.p[i + 6 + k] = v; } for (let i = i0; i < q.n.length; i++) q.n[i] *= -1; for (let i = i0 / 3 * 2; i < q.u.length; i += 6) for (const L of [q.u, q.e]) for (let k = 0; k < 2; k++) { const v = L[i + 2 + k]; L[i + 2 + k] = L[i + 4 + k]; L[i + 4 + k] = v; } return q; }; // el segundo disco es el fondo visto por debajo
   const tapa = new Malla(), dob = (x, z) => 0.9 * Math.max(0, x - 0.02) ** 2 - 0.10 * Math.max(0, -z - 0.05); disco(tapa, 0, 0.283, seg, TAPA, dob, 1, 1); pared(tapa, seg, 0, vu, [[-0.03, 0.281], [0, 0.290], [0.006, 0.283]], (y, r, t) => { const x = Math.sin(t) * r, z = Math.cos(t) * r; return [x, y + dob(x, z), z]; }, () => 1);
-  const tira = (de, a, y0, y1, k) => { const q = new Malla(), n = 7; pared(q, n, de, a, Array.from({ length: 6 }, (_, i) => [y0 + (y1 - y0) * i / 5, 0.283]), (y, r, t) => { const s = (t - de) / (a - de) * 2 - 1, v = (y - y0) / (y1 - y0) * 2 - 1, R = r * (1 + k * v * v), diente = Math.abs(v) > 0.9 ? 0.03 * Math.sin(t * 23) : 0, t2 = t + k * 0.5 * s * v + (Math.abs(s) > 0.9 ? 0.05 * Math.sin(y * 41) : 0); return [Math.sin(t2) * R, y + diente, Math.cos(t2) * R]; }, () => 1); return q; };
-  return { entera: m.hacer(T), trozos: [casco, tapa, tira(0.4, 1.35, 0.40, 0.80, 0.18), tira(3.2, 3.95, 0.30, 0.62, -0.12), tira(4.6, 5.7, 0.58, 0.84, 0.22)].map((x) => x.hacer(T, true)) };
+  const tira = (de, a, y0, y1, k) => () => { const q = new Malla(), n = 10; pared(q, n, de, a, Array.from({ length: 9 }, (_, i) => [y0 + (y1 - y0) * i / 8, 0.283]), (y, r, t) => { const s = (t - de) / (a - de) * 2 - 1, v = (y - y0) / (y1 - y0) * 2 - 1, R = r * (1 + k * v * v), t2 = t + k * 0.5 * s * v, d = Math.min((1 - Math.abs(s)) * (a - de) * 0.14, (1 - Math.abs(v)) * (y1 - y0) * 0.5); return [Math.sin(t2) * R, y, Math.cos(t2) * R, filo(d + 0.025)]; }, () => 1); return q; };
+  return { entera: m.hacer(T), trozos: [casco, () => tapa, tira(0.4, 1.35, 0.40, 0.80, 0.18), tira(3.2, 3.95, 0.30, 0.62, -0.12), tira(4.6, 5.7, 0.58, 0.84, 0.22)].map((x) => () => x().hacer(T, true)) };
 }
 
 // El muro: un sólido convexo que se recorta con planos. Los trozos son el mismo sólido repartido.
@@ -107,17 +115,50 @@ function recortar(C, n, d, roto) { // se queda con lo que cumple n · p <= d
   if (borde.length > 2) { const c = borde.reduce((a, q) => suma(a, q, 1 / borde.length), [0, 0, 0]), N = uni(n), u = uni(resta(borde[0], c)), v = cruz(N, u), an = (q) => Math.atan2(punto(resta(q, c), v), punto(resta(q, c), u)); borde.sort((a, b) => an(a) - an(b)); s.push({ p: borde.filter((q, i) => i === 0 || Math.hypot(...resta(q, borde[i - 1])) > 1e-5), n: N, roto }); }
   return s;
 }
-function muro(T) {
+// Concreto partido: el corte plano se divide en puntos que se corren con ruido. Cada punto se corre según dónde está, sin
+// salirse de las caras de afuera que toca: así dos caras vecinas siguen pegadas y el borde queda mordido, no cortado a tijera.
+const gr = Float32Array.from({ length: 4096 }, azar(613)), gi = (x, y, z) => gr[(x & 15) | (y & 15) << 4 | (z & 15) << 8], su = (t) => t * t * (3 - 2 * t);
+function ruido3(x, y, z) { const X = Math.floor(x), Y = Math.floor(y), Z0 = Math.floor(z), a = su(x - X), b = su(y - Y), c = su(z - Z0), f = (k) => { const p = gi(X, Y, k), q = gi(X, Y + 1, k), u = p + (gi(X + 1, Y, k) - p) * a; return u + (q + (gi(X + 1, Y + 1, k) - q) * a - u) * b; }, v = f(Z0); return v + (f(Z0 + 1) - v) * c - 0.5; }
+const TALADRO = [[9, 0.085], [27, 0.034]]; // [veces por metro, m]
+function correr(p, fuera) {
+  let v = [0, 0, 0]; for (const [f, k] of TALADRO) for (let i = 0; i < 3; i++) v[i] += k * ruido3(p[0] * f + i * 17.3, p[1] * f + i * 5.1, p[2] * f + 40);
+  for (let k = 0; k < 2; k++) for (const [n, d] of fuera) if (Math.abs(punto(n, p) - d) < 1e-5) v = suma(v, n, -punto(n, v)); return suma(p, v, 1);
+}
+/** Una varilla de acero por los puntos L. */
+function varilla(m, L, r = 0.0075) {
+  const A = L.map((p, i) => { const d = uni(resta(L[Math.min(L.length - 1, i + 1)], L[Math.max(0, i - 1)])), u = uni(cruz(d, Math.abs(d[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])), v = cruz(d, u); return Array.from({ length: 6 }, (_, k) => { const a = k * Math.PI / 3, n = suma(suma([0, 0, 0], u, Math.cos(a)), v, Math.sin(a)); return [suma(p, n, r), n]; }); });
+  for (let i = 0; i < L.length - 1; i++) for (let k = 0; k < 6; k++) { const a = A[i][k], b = A[i][(k + 1) % 6], c = A[i + 1][(k + 1) % 6], d = A[i + 1][k]; for (const q of [a, b, c, a, c, d]) m.v(q[0], q[1], i, k / 6, 0.9, 2); }
+}
+function muro(T, ligera) {
   const { w, h, d, arriba } = MEDIDA.muro, W = w / 2, D = d / 2, c = [[-W, 0, -D], [W, 0, -D], [W, h, -D], [-W, h, -D], [-W, 0, D], [W, 0, D], [W, h, D], [-W, h, D]], k = (D - arriba / 2) / h, R = 0.7071;
   let C = [[4, 5, 6, 7, Z], [1, 0, 3, 2, NZ], [5, 1, 2, 6, X], [0, 4, 7, 3, NX], [7, 6, 2, 3, Y], [0, 1, 5, 4, [0, -1, 0]]].map(([a, b, e, f, n]) => ({ p: [c[a], c[b], c[e], c[f]], n, roto: 0 }));
-  for (const s of [-1, 1]) { const n = uni([0, k, s]); C = recortar(C, n, punto(n, [0, 0, s * D]), 0); }
-  for (const s of [-1, 1]) { C = recortar(C, [0, R, s * R], R * (h + arriba / 2 - 0.022), 0); C = recortar(C, [s * R, R, 0], R * (W + h - 0.018), 0); for (const t of [-1, 1]) { const n = uni([s, k, t]); C = recortar(C, n, punto(n, [s * W, 0, t * D]) - 0.018, 0); } }
-  const malla = (L) => { const m = new Malla(); for (const S of L) for (const f of S) { const ax = Math.abs(f.n[0]) > 0.75, ay = Math.abs(f.n[1]) > 0.75, uv = (p) => (ax ? [p[2] / w + 0.3, 1 - p[1] / h] : ay ? [p[0] / w + 0.5, p[2] / h + 0.60] : [p[0] / w + 0.5, 1 - p[1] / h]); for (let i = 1; i < f.p.length - 1; i++) for (const p of [f.p[0], f.p[i], f.p[i + 1]]) { const q = uv(p); m.v(p, f.n, q[0], q[1], 0.58 + 0.42 * Math.min(1, p[1] / 0.16), f.roto); } } return m; };
+  const fuera = C.map((f) => [f.n, punto(f.n, f.p[0])]), lijar = (n, d) => { const g = Math.hypot(...n); fuera.push([uni(n), d / g]); C = recortar(C, n, d, 0); };
+  for (const s of [-1, 1]) { const n = uni([0, k, s]); lijar(n, punto(n, [0, 0, s * D])); }
+  for (const s of [-1, 1]) { lijar([0, R, s * R], R * (h + arriba / 2 - 0.022)); lijar([s * R, R, 0], R * (W + h - 0.018)); for (const t of [-1, 1]) { const n = uni([s, k, t]); lijar(n, punto(n, [s * W, 0, t * D]) - 0.018); } }
+  const uvDe = (f, p) => (Math.abs(f.n[0]) > 0.75 ? [p[2] / w + 0.3, 1 - p[1] / h] : Math.abs(f.n[1]) > 0.75 ? [p[0] / w + 0.5, p[2] / h + 0.60] : [p[0] / w + 0.5, 1 - p[1] / h]), luzDe = (p) => 0.58 + 0.42 * Math.min(1, p[1] / 0.16), paso = ligera ? 0.09 : 0.06;
+  const malla = (L) => {
+    const m = new Malla(), pon = (f, p, n) => { const q = uvDe(f, p); m.v(p, n, q[0], q[1], luzDe(p), f.roto); };
+    for (const S of L) {
+      const cortes = S.filter((f) => f.roto).map((f) => [f.n, punto(f.n, f.p[0])]), ya = new Map(), corre = (p) => { const k = Math.round(p[0] * 1e4) * 1e8 + Math.round(p[1] * 1e4) * 1e4 + Math.round(p[2] * 1e4); let q = ya.get(k); if (!q) ya.set(k, q = mueve(p)); return q; }, mueve = (p) => (cortes.some(([n, d]) => Math.abs(punto(n, p) - d) < 1e-5) ? correr(p, fuera) : p);
+      for (const f of S) {
+        const B = []; f.p.forEach((a, i) => { const b = f.p[(i + 1) % f.p.length], me = suma(a, resta(b, a), 0.5), l = Math.hypot(...resta(b, a)), n = cortes.some(([q, d]) => Math.abs(punto(q, me) - d) < 1e-5) ? Math.max(1, Math.round(l / paso)) : 1; for (let k = 0; k < n; k++) B.push(suma(a, resta(b, a), k / n)); }); // el borde, con más puntos donde se partió
+        const c = B.reduce((a, q) => suma(a, q, 1 / B.length), [0, 0, 0]), N = B.length; if (!f.roto) { const C = B.map(corre), ce = C.reduce((a, q) => suma(a, q, 1 / N), [0, 0, 0]); for (let i = 0; i < N; i++) for (const p of [ce, C[i], C[(i + 1) % N]]) pon(f, p, f.n); continue; }
+        const an = ligera ? [0.5, 1] : [0.34, 0.68, 1], G = an.map((k) => B.map((q) => corre(suma(c, resta(q, c), k)))), ce = corre(c), no = an.map(() => B.map(() => [0, 0, 0])), nc = [0, 0, 0], T3 = []; // anillos del centro al borde
+        for (let j = 0; j < an.length; j++) for (let i = 0; i < N; i++) { const i2 = (i + 1) % N; if (!j) T3.push([[ce, nc], [G[0][i], no[0][i]], [G[0][i2], no[0][i2]]]); else T3.push([[G[j - 1][i], no[j - 1][i]], [G[j][i], no[j][i]], [G[j][i2], no[j][i2]]], [[G[j - 1][i], no[j - 1][i]], [G[j][i2], no[j][i2]], [G[j - 1][i2], no[j - 1][i2]]]); }
+        for (const t of T3) { const q = cruz(resta(t[1][0], t[0][0]), resta(t[2][0], t[0][0])); for (const v of t) for (let k = 0; k < 3; k++) v[1][k] += q[k]; } for (const t of T3) for (const v of t) pon(f, v[0], uni(v[1]));
+      }
+    }
+    // varillas: dos a lo largo y tres de pie. Salen dobladas por donde se partió
+    m.fin = m.p.length; const r = azar(7 + Math.round(1e4 * Math.abs(L[0][0].p[0][0]))), V = [[[0, 0.27, 0.055], X], [[0, 0.64, -0.035], X], [[-0.40, 0, 0], Y], [[0.07, 0, 0.02], Y], [[0.45, 0, -0.01], Y]];
+    for (const S of L) for (const [o, d] of V) { let a = -9, b = 9, ra = 0, rb = 0; for (const f of S) { const k = punto(f.n, d), l = punto(f.n, f.p[0]) - punto(f.n, o); if (Math.abs(k) < 1e-6) { if (l < 0) a = 9; } else if (k > 0) { if (l / k < b) { b = l / k; rb = f.roto; } } else if (l / k > a) { a = l / k; ra = f.roto; } } if (b - a < 0.05) continue;
+      for (const [t, s, si] of [[a, -1, ra], [b, 1, rb]]) if (si && r() < 0.72) { const l = 0.07 + r() * 0.11, x = [r() - 0.5, r() * 0.3 - 0.25, r() - 0.5], P = (k, g) => suma(suma(o, d, t + s * l * k), x, g * l); varilla(m, [P(-0.6, 0), P(0.35, 0.02), P(0.72, 0.25), P(0.95, 0.75)]); } }
+    return m;
+  };
   const S = [[-0.36, 0.02, 0.02], [0.34, 0.00, -0.02], [-0.47, 0.47, 0.03], [0.02, 0.38, -0.05], [0.47, 0.50, 0.04], [-0.21, 0.83, -0.03], [0.24, 0.86, 0.05]];
   const celda = S.map((a, i) => { let q = C; S.forEach((b, j) => { if (i !== j) q = recortar(q, resta(b, a), (punto(b, b) - punto(a, a)) / 2, 1); }); return q; });
-  return { entera: malla([C]).hacer(T), trozos: [malla([celda[0], celda[1]]).hacer(T), ...celda.slice(2).map((q) => malla([q]).hacer(T, true))] };
+  return { entera: malla([C]).hacer(T), trozos: [() => malla([celda[0], celda[1]]).hacer(T), ...celda.slice(2).map((q) => () => malla([q]).hacer(T, true))] };
 }
-/** { caja, barril, muro }: cada una { entera, trozos }. trozos[0] de la caja y del muro es lo que se queda en su sitio. */
+/** { caja, barril, muro }: cada una { entera, trozos }. Cada trozo es una función que lo arma: cosas3d.js los hace de a uno, para no trabar un cuadro. trozos[0] de la caja y del muro es lo que se queda en su sitio. */
 export const mallas = { caja, barril: (T, ligera) => barril(T, ligera ? 14 : 18), muro };
 
 // ---------------------------------------------------------------- pinturas

@@ -176,9 +176,13 @@ export function deshacer(o, centro) {
   o.roto = true; o.foto = null; if (!Arte.listo()) return; const y = -OJO + o.T.alto * 0.5, de = o.tipo === 'barril' ? null : centro || o.de;
   o.ver++; const t3 = Tr.romper(o, de), k = t3 ? 0.6 : 1; // con pedazos de verdad hacen falta menos astillas sueltas
   if (o.tipo === 'barril') { Hu.pedazos(o.x, y, o.z, 0, 1, 0, 4.4, 7 * k, 'lata', 0.15 * (t3 ? 0.6 : 1), false, 1.8); return; }
-  const madera = o.tipo === 'caja', c = Hu.TONO[o.T.mat], n = [2, 4, 6][calidad()];
-  Hu.pedazos(o.x, y, o.z, 0, 0.8, 0, 3.2, (madera ? 15 : 16) * k, o.T.mat, (madera ? 0.17 : 0.13) * (t3 ? 0.7 : 1), false, 2);
-  for (let i = 0; i < n; i++) Hu.nube(o.x + az(-0.4, 0.4) * o.T.ancho, y + az(-0.3, 0.3), o.z + az(-0.2, 0.2), az(-0.9, 0.9), az(0, 0.5), az(-0.9, 0.9), 0.22, madera ? 0.4 : 0.62, az(1.8, 3.2), c, false, 0.4, 0.05);
+  const madera = o.tipo === 'caja', c = madera ? [158, 138, 112] : Hu.TONO.concreto, q = calidad(), n = [3, 4, 6][q], B = BASE[o.tipo], co = Math.cos(o.giro3), si = Math.sin(o.giro3);
+  Hu.pedazos(o.x, y, o.z, 0, 0.8, 0, 3.2, (madera ? 15 : 12) * k, o.T.mat, (madera ? 0.17 : 0.13) * (t3 ? 0.6 : 1), false, 2); if (!madera && q) Hu.pedazos(o.x, y, o.z, 0, 0.8, 0, 2.2, 9, 'concreto', 0.035, false, 2); // gravilla
+  // El polvo sale de donde se abre, a lo largo de toda la cosa: primero un chorro corto y tupido, y detrás la nube que se queda baja y se va abriendo
+  for (let i = 0; i < n; i++) {
+    const u = ((i + 0.5) / n * 2 - 1) * B[0], w = az(-1, 1) * B[1], x = u * co + w * si, z = -(w * co - u * si), l = Math.hypot(x, z) || 1, pronto = i % 2 === 0, v = pronto ? az(1.4, 2.6) : az(0.3, 0.8);
+    Hu.nube(o.x + x, -OJO + B[3] * az(0.25, 0.85), o.z + z, x / l * v + az(-0.4, 0.4), pronto ? az(0.4, 1.3) : 0, z / l * v + az(-0.4, 0.4), pronto ? 0.12 : 0.22, (madera ? 0.52 : 0.85) * (pronto ? 1 : 0.8), pronto ? az(0.7, 1.2) : az(1.8, 3.0), c, false, pronto ? 1.1 : 0.55, pronto ? 0 : 0.03);
+  }
 }
 const boca = { x: 0, y: 0, d: 0, s: 0 };
 /** Barriles prendidos: chorro de fuego y humo, y al acabarse la mecha, romper(). */

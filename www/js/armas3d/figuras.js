@@ -208,10 +208,13 @@ function vestirSoldado(t, u, f, lod) {
   const o = f.o3, R = o.rem, roto = !!R && R.roto > 0;
   for (const n in u.m) { const m = u.m[n]; m.geometry = roto ? trozos(t, n) : t.mallas[n].geo[Math.min(lod, t.mallas[n].geo.length - 1)]; vestirRemate(m, R); }
   u.m.cuerpo.material.color.setScalar(0.65 + 1.8 * I.luz.falta());
-  if (u.color !== o.color) { // el color del equipo, de tela: el canal que manda queda puro y los otros dos bajan; antes se lavaba a salmón o celeste
-    u.claro = 1; u.color = o.color; const c = u.m.equipo.material.color.set(o.color), M = Math.max(c.r, c.g, c.b); c.r = TINTE * c.r * (0.35 + 0.65 * c.r / M); c.g = TINTE * c.g * (0.35 + 0.65 * c.g / M); c.b = TINTE * c.b * (0.35 + 0.65 * c.b / M); if (c.b > c.r && c.b > c.g) u.claro = 1.6; // el azul se ve más oscuro que el rojo con la misma luz
+  const E = u.m.equipo, lej = Math.max(0, Math.min(1, (Math.hypot(f.wx, f.wz) - 3) / 9)), q = E.cap;
+  if (u.color !== o.color) { // dos tonos del mismo color: la cinta de tela, gastada, para cerca; y el puro, el que se lee de lejos. Antes iba siempre el puro y con luz propia: parecía pintado encima
+    const c = E.material.color.set(o.color), M = Math.max(c.r, c.g, c.b), p = [c.r, c.g, c.b]; u.color = o.color; u.claro = c.b > c.r && c.b > c.g ? 1.6 : 1; // el azul se ve más oscuro que el rojo con la misma luz
+    u.puro = p.map((v) => TINTE * v * (0.35 + 0.65 * v / M)); u.tela = p.map((v) => (0.19 * v + 0.012) * (v === M ? 1 : 0.8) * u.claro ** 0.5); q.uDet.value.set(26, 0.95, 0.42); E.material.roughness = 1.4; // trama más gruesa que la del uniforme, y mate: así materiales.js la trata como tela (borde, mugre y desgaste)
   }
-  u.m.equipo.material.emissive.copy(u.m.equipo.material.color).multiplyScalar((0.10 + 0.9 * I.luz.falta() + 0.38 * Math.min(1, Math.hypot(f.wx, f.wz) / 14)) * u.claro); // de cerca manda la sombra; de lejos, algo de luz propia para que se sepa de qué equipo es
+  const k = lej * lej * (3 - 2 * lej); E.material.color.setRGB(u.tela[0] + (u.puro[0] - u.tela[0]) * k, u.tela[1] + (u.puro[1] - u.tela[1]) * k, u.tela[2] + (u.puro[2] - u.tela[2]) * k);  if (o.muerto) E.material.color.multiplyScalar(0.55); /* caído se le ve por dentro: sin esto, un bloque rojo */ q.uMugre.value.set(5.3, 0.95 * (1 - k));
+  E.material.emissive.setRGB(u.puro[0], u.puro[1], u.puro[2]).multiplyScalar(((0.35 + 0.55 * k) * I.luz.falta() + 0.36 * k) * u.claro * (o.muerto ? 0.35 : 1)); // de cerca manda la sombra de los pliegues; de lejos, algo de luz propia para que se sepa de qué equipo es
 }
 function posarSoldado(u, f) {
   if (f.o3.rem) { posarRemate(u, f); return; }
