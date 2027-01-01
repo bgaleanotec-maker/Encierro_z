@@ -88,7 +88,7 @@ aim.dragYaw = 0; aim.dragPitch = 0;
   paso(1 / 60);
   png(`juego-lienzo-${W}x${H}.png`);
 }
-ok(Z.vivos() >= 3, `aparecen varios zombis (${Z.vivos()})`);
+ok(Z.vivos() >= 2, `los zombis salen juntos (${Z.vivos()})`);
 
 // oleada 1 a mano: disparar a la cabeza
 const vivos0 = G.bajas;

@@ -169,9 +169,9 @@ function estilos() {
 .ms-lock{font-style:normal;font-size:12px;color:#ffcf4a}
 .ms-bts .btn{flex-direction:column;gap:2px}
 .ms-lock-b{font-weight:600}
+.ms-sub{font-size:12px;font-weight:600;opacity:.85;line-height:1.1}
 .ms-bts{display:flex;flex-wrap:wrap;gap:8px}
 .ms-bts .btn{flex:1 1 40%;min-height:52px;margin:0;font-size:16px;white-space:nowrap;padding-left:8px;padding-right:8px}
-.ms-sub{font-size:12px;font-weight:600;opacity:.85;line-height:1.1}
 /* Polígono y lo que tenga un solo botón: una fila baja, para que Guerra y Zombis queden a la vista */
 .ms-modo.ms-mini{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px}
 .ms-mini .ms-txt b{font-size:17px;text-transform:none;letter-spacing:.01em}
