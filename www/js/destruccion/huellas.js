@@ -79,7 +79,7 @@ function pintaNube(ctx) {
   ctx.globalAlpha = n.op * Math.min(1, n.t * n.lento) * (1 - k) * (1 - k * 0.35);
   ctx.save(); ctx.translate(n.sx, n.sy); ctx.rotate(n.a); const w = n.sr * 2.7;
   if (n.spr2) { // el humo no se apaga parejo: se abre en jirones
-    const q = Math.max(0, Math.min(1, (k - 0.22) / 0.3)), a = ctx.globalAlpha; if (q < 1) { ctx.globalAlpha = a * (1 - q); ctx.drawImage(n.spr, -w / 2, -w / 2, w, w); } if (q > 0) { ctx.globalAlpha = a * q; ctx.drawImage(n.spr2, -w / 2, -w / 2, w, w); }
+    const q = Math.max(0, Math.min(1, (k - 0.26) / 0.16)), a = ctx.globalAlpha; if (q < 1) { ctx.globalAlpha = a * (1 - q); ctx.drawImage(n.spr, -w / 2, -w / 2, w, w); } if (q > 0) { ctx.globalAlpha = a * q; ctx.drawImage(n.spr2, -w / 2, -w / 2, w, w); }
   } else ctx.drawImage(n.spr, -w / 2, -w / 2, w, w);
   ctx.restore(); ctx.globalAlpha = 1;
 }
@@ -190,13 +190,14 @@ function sombra() {
 function alumbrarP(b) { const q = b.datos.l ? b : Sitio.aqui(b.x, b.z); b.datos.k = luzEn(q.x, q.z); }
 function pintaPedazo(ctx) {
   const b = this, D = b.datos, a = Math.min(1, (VIDA - b.t) / 1.2), w = b.sw; if (a <= 0) return;
+  if (D.q && b.t < 0.06) return; // todavía va dentro del fuego
   if (D.estela && b.t < 0.9 && b.vy * b.vy + b.vx * b.vx + b.vz * b.vz > 1) estela(ctx, b, D);
   const palo = D.n[0] === 'a', e = D.e, cara = Math.abs(Math.cos(D.f)), canto = D.g + (1 - D.g) * cara, echado = Math.max(D.g, Math.min(0.9, OJO / b.sd)); // en el piso se ve tan aplastado como el piso mismo
   ctx.globalAlpha = a; ctx.save(); ctx.translate(b.sx, b.sy);
   if (e > 0.3 && w > 7) { const h = w * 1.25 * Math.min(0.8, OJO / b.sd); ctx.globalAlpha = a * 0.6 * e; ctx.drawImage(sombra(), -w * 0.62, h * -0.4, w * 1.3, h); ctx.globalAlpha = a; } // lo que pisa, lo oscurece
   ctx.scale(1, 1 + (echado - 1) * e); ctx.rotate(b.giro); ctx.scale(1, canto + (1 - canto) * e);
-  const W = palo ? w * 1.5 : w, H = palo ? w * 0.75 : w; ctx.drawImage(tonoDe(D.n, D.k * (1 - 0.62 * D.q) * (1 - (1 - e) * 0.55 * (1 - cara))), -W / 2, -H / 2, W, H); // de canto le da menos luz
-  const rojo = D.q ? D.q * 1.1 - b.t : 0; if (rojo > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, rojo * 1.3); ctx.drawImage(caliente(D.n), -W / 2, -H / 2, W, H); ctx.globalCompositeOperation = 'source-over'; }
+  const W = palo ? w * 1.5 : w, H = palo ? w * 0.75 : w, rojo = D.q ? D.q * 1.1 - b.t : 0; if (rojo > 0) ctx.globalAlpha = a * Math.max(0.15, 1 - rojo * 1.1); ctx.drawImage(tonoDe(D.n, D.k * (1 - 0.62 * D.q) * (1 - (1 - e) * 0.55 * (1 - cara))), -W / 2, -H / 2, W, H); // de canto le da menos luz
+  if (rojo > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, rojo * 1.3); ctx.drawImage(caliente(D.n), -W / 2, -H / 2, W, H); ctx.globalCompositeOperation = 'source-over'; }
   ctx.restore(); ctx.globalAlpha = 1;
 }
 /** El humo que va dejando un pedazo grande: se saca de su velocidad, sin guardar por dónde pasó. */
@@ -268,13 +269,13 @@ function lugar(s) { if (s.l) { L[0] = s.x; L[2] = s.z; } else { const q = Sitio.
 // Fases (segundos): destello 0-0,06 · bola 0,03-0,5, crece de golpe y se frena · el fuego se queda en las grietas y el hollín lo tapa
 // 0,2-0,9 · la bola ya es humo y se deshace 0,8-1,6 · columna 0,4-4. Los cuadros (tools/destruccion/fuego.py) traen color y transparencia
 // de la misma cuenta; aquí se agrandan y se funde cada uno con el siguiente. Cómo lo hacen otros y dónde se leyó: docs/v2/destruccion.md.
-const MAXE = 4, bolas = [], TIEMPOS = [0.012, 0.045, 0.085, 0.135, 0.20, 0.28, 0.38, 0.50, 0.65, 0.84, 1.08, 1.40], DURA = 1.7, LADO = 4.3, ANILLO = 1.25;
-const GAJOS = 16, gajos = []; for (let i = 0; i < GAJOS; i++) gajos.push([az(-0.16, 0.16), az(0.82, 1.14), az(0.75, 1.3)]); // cada bulto del anillo: rumbo, alcance y tamaño
+const MAXE = 4, bolas = [], TIEMPOS = [0, 0.034, 0.085, 0.135, 0.20, 0.28, 0.38, 0.50, 0.65, 0.84, 1.08, 1.40], DURA = 1.3, LADO = 4.3, ANILLO = 0.95, CAJA = [4 / 224, 12 / 224, 216 / 224, 188 / 224]; // CAJA: qué parte del cuadro se guardó
 for (let i = 0; i < MAXE; i++) {
   const b = { t: 9, x: 0, y: 0, z: 0, l: false, r: 1, e: 1, a: 0, a0: 0, fuerte: true, piso: false, entera: true, pol: null, sp: 0, prof: 0, pinta: pintaBola, sx: 0, sy: 0, ss: 0, atras: null, frente: null };
   b.atras = { b, f: 1, prof: 0, pinta: pintaAnillo }; b.frente = { b, f: -1, prof: 0, pinta: pintaAnillo }; bolas.push(b);
 }
 let ce = 0;
+const alcance = (t) => 0.6 + 2.1 * Math.log1p(40 * t) / 3.85; // m que lleva el anillo de polvo: sale por delante del fuego y se frena
 const crece = (t) => 0.30 + 0.70 * Math.log1p(30 * t) / 3.434; // la misma de fuego.py
 let halo = null; // resplandor cálido que se suma
 function brillo() {
@@ -285,11 +286,11 @@ function brillo() {
 export function explosion(x, y, z, k, fuerte = true) {
   const q = calidad(), casa = Sitio.enCasa(), P = Sitio.alla(x, z), X = P.x, Z = P.z, piso = y < -OJO + 0.7;
   let arden = 0; for (const b of bolas) if (b.t < 0.8) arden++; const entera = arden < 2; // dos completas a la vez; la tercera, solo la bola y pocos pedazos
-  const claro = luzEn(x, z), pol = entera && piso ? polvoDe(tono('concreto', proyectar(x, -OJO, z, p, 0.3) ? Sitio.colorEn(p.x, p.y) : null, x, z), 1.12) : null; // antes de prender la bola: el polvo es del color de ese piso
+  const claro = luzEn(x, z), pol = entera && piso ? polvoDe(tono('concreto', proyectar(x, -OJO, z, p, 0.3) ? Sitio.colorEn(p.x, p.y) : null, x, z), 1.35) : null; // antes de prender la bola: el polvo es del color de ese piso
   const b = bolas[ce]; ce = (ce + 1) % MAXE;
   Object.assign(b, { t: fuerte ? 0 : 0.06, x: X, y: Math.max(y, -OJO + 0.55 * k), z: Z, r: k, e: Math.random() < 0.5 ? -1 : 1, a: az(-0.12, 0.12), a0: Math.random() * 6.28, fuerte, piso, entera, pol });
   if (piso) huella({ x, y: -OJO + 0.005, z, nx: 0, ny: 1, nz: 0, l: false }, 'quemado', 3.0 * k);
-  const n = entera ? [2, 4, 6][q] : 0;
+  const n = entera ? [2, 3, 4][q] : 0;
   for (let i = 0; i < n; i++) { const h = i / n; humareda(X + az(-0.35, 0.35), b.y + 0.15 + h * 0.9, Z + az(-0.3, 0.3), az(-0.35, 0.35), az(0.5, 0.9) + h * 1.1, az(-0.3, 0.3), az(0.40, 0.55) * k, 0.74 - 0.14 * h, az(2.5, 3.5), 0.55 * k, 0.30, 0.34 + (1 - h) * 0.35, claro); } // la columna toma el relevo cuando la bola se vuelve humo
   // restos: mucha piedrita, algo mediano y dos o tres grandes que humean; tiznados, al rojo el primer instante
   const antes = soplo, m = casa ? 'yeso' : 'concreto', e = entera ? 1 : 0.4; soplo = { x: X, z: Z }; quema = 1;
@@ -300,23 +301,27 @@ export function explosion(x, y, z, k, fuerte = true) {
 }
 function pintaBola(ctx) {
   const t = this.t, cerca = Math.max(0.35, Math.min(1, this.prof / 1.6)), w = this.r * LADO * this.ss * crece(t), luz = (t < 0.05 ? 1 : Math.exp(-(t - 0.05) * 9)) * cerca; // reventó encima: no tapa la pantalla de blanco
-  let i = 0; while (i < 11 && t >= TIEMPOS[i + 1]) i++; const f = i < 11 ? Math.max(0, (t - TIEMPOS[i]) / (TIEMPOS[i + 1] - TIEMPOS[i])) : 0;
+  let i = 0; while (i < 11 && t >= TIEMPOS[i + 1]) i++; const f = i < 11 ? Math.max(0, Math.min(1, ((t - TIEMPOS[i]) / (TIEMPOS[i + 1] - TIEMPOS[i]) - 0.3) / 0.6)) : 0, X = w * (CAJA[0] - 0.5), Y = w * (CAJA[1] - 0.57), A = w * CAJA[2], B = w * CAJA[3]; // se funden solo a mitad de camino: dos imágenes encima, el menor tiempo posible
   ctx.save(); ctx.translate(this.sx, this.sy);
-  if (this.piso && luz > 0.03 && !lugarActual()) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (this.fuerte ? 0.55 : 0.15) * luz; const r = this.r * 4.4 * this.ss; ctx.drawImage(brillo(), -r, this.sp - r * 0.3, r * 2, r * 0.6); ctx.globalCompositeOperation = 'source-over'; } // con la cámara, aquí se alumbra el piso; en un lugar 3D lo hace vista.js
-  const va = cerca * Math.min(1, (DURA - t) / 0.5); ctx.save(); ctx.rotate(this.a); ctx.scale(this.e, 1); ctx.translate(0, -w * 0.07);
-  const suave = calidad() > 0; ctx.globalAlpha = va * (suave ? Math.min(1, 2 - 2 * f) : 1); Arte.pieza(ctx, 'fuego' + i, w, w); if (suave && f > 0.02) { ctx.globalAlpha = va * f; Arte.pieza(ctx, 'fuego' + (i + 1), w, w); }
+  if (this.piso && luz > 0.1 && !lugarActual()) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (this.fuerte ? 0.55 : 0.15) * luz; const r = this.r * 3.4 * this.ss; ctx.drawImage(brillo(), -r, this.sp - r * 0.3, r * 2, r * 0.6); ctx.globalCompositeOperation = 'source-over'; } // con la cámara, aquí se alumbra el piso; en un lugar 3D lo hace vista.js
+  const va = cerca * Math.min(1, (DURA - t) / 0.5); ctx.save(); ctx.rotate(this.a); ctx.scale(this.e, 1);
+  const suave = calidad() > 0; if (!suave || f < 1) { ctx.globalAlpha = va * (suave ? Math.min(1, 2 - 2 * f) : 1); Arte.piezaEn(ctx, 'fuego' + i, X, Y, A, B); } if (suave && f > 0) { ctx.globalAlpha = va * f; Arte.piezaEn(ctx, 'fuego' + (i + 1), X, Y, A, B); }
   ctx.restore();
-  if (luz > 0.06) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (this.fuerte ? 0.9 : 0.25) * luz; const r = w * (0.62 + 0.16 * luz); ctx.drawImage(brillo(), -r, -r, r * 2, r * 2); } // el resplandor va pegado a la bola y se apaga con ella
+  if (luz > 0.12) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (this.fuerte ? 0.6 : 0.2) * luz; const r = w * (0.5 + 0.14 * luz); ctx.drawImage(brillo(), -r, -r, r * 2, r * 2); } // el resplandor va pegado a la bola y se apaga con ella
   ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
-/** La onda: un anillo de polvo del color del piso que corre a ras y se frena. Una mitad va detrás de la bola y la otra delante. */
+// El anillo visto desde arriba: nubes del color del piso puestas en rueda, más espesas en el borde que avanza. Se arma una vez por color.
+function rueda(t) {
+  if (t.r) return t.r; const c = t.r = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  for (let i = 0; i < 54; i++) { const f = i < 20 ? az(0.44, 0.66) : az(0.62, 0.80), a = i * 2.39996 + az(-0.1, 0.1), l = (i < 20 ? az(40, 74) : az(22, 66)); x.globalAlpha = i < 20 ? 0.3 : 0.62; x.save(); x.translate(128 + Math.cos(a) * f * 128, 128 + Math.sin(a) * f * 128); x.rotate(a * 3); x.drawImage(i & 1 ? t.a : t.b, -l / 2, -l / 2, l, l); x.restore(); }
+  return c;
+}
+/** La onda: un anillo de polvo que corre a ras de piso y se frena. Un círculo en el piso se ve como una elipse: la mitad del fondo va detrás de la bola y la otra, delante. */
 function pintaAnillo(ctx) {
-  const b = this.b, t = b.t, g = Math.log1p(16 * t) / 3.04, R = b.r * (0.35 + 2.75 * g), n = [8, 12, GAJOS][calidad()], q = Sitio.donde(b), cx = q.x, cz = q.z, k = 1 - t / ANILLO, a = 0.62 * Math.min(1, t * 14) * k * (0.4 + 0.6 * k);
-  for (let i = 0; i < n; i++) {
-    const G = gajos[i], an = b.a0 + (i / n) * 6.2832 + G[0], dx = Math.sin(an), dz = Math.cos(an); if ((dx * cam.fx + dz * cam.fz) * this.f <= 0) continue;
-    const r = R * G[1], T = b.r * G[2] * (0.30 + 0.62 * g) * (16 / n) ** 0.5; if (!proyectar(cx + dx * r, -OJO + T * 0.30, cz + dz * r, p, 0.4)) continue;
-    const w = Math.min(cam.H * 0.7, T * 2.3 * p.s), h = w * (0.46 + 0.16 * g); ctx.globalAlpha = a; ctx.drawImage(i & 1 ? b.pol.a : b.pol.b, p.x - w / 2, p.y - h / 2, w, h);
-  }
+  const b = this.b, t = b.t, q = Sitio.donde(b), d = Math.hypot(q.x, q.z) || 1, R = Math.min(b.r * alcance(t), d - 1.1), k = 1 - t / ANILLO; if (R < 0.3) return;
+  const ux = q.x / d * R, uz = q.z / d * R; if (!proyectar(q.x + ux, -OJO, q.z + uz, p, 0.3) || !proyectar(q.x - ux, -OJO, q.z - uz, p1, 0.3)) return;
+  const im = rueda(b.pol), x = (p.x + p1.x) / 2, y = (p.y + p1.y) / 2, h = (p1.y - p.y) / 2 * 1.3, w = b.ss * d * R / Math.sqrt(d * d - R * R) * 1.3, alto = (0.10 + 0.22 * Math.min(1, t * 2)) * b.ss, f = this.f > 0 ? 0 : 1, a = Math.min(1, t * 16) * k * (0.35 + 0.65 * k);
+  for (let i = 0; i < (calidad() && t < 0.6 ? 2 : 1); i++) { ctx.globalAlpha = a * (i ? Math.min(0.5, (0.6 - t) * 2) : 0.85); ctx.drawImage(im, 0, f * 128, 256, 128, x - w, y - h + f * h - i * alto * 0.7, w * 2, h); } // la segunda, más arriba: el polvo tiene cuerpo
   ctx.globalAlpha = 1;
 }
 /** Deja hechos, de a uno, los dibujos que usa la primera explosión: así no da tirón. */
@@ -358,7 +363,7 @@ export function actualizar(dt) {
 /** Mete en lista lo que se ve y hay que ordenar por distancia con zombis y rivales. */
 export function juntar(lista) {
   for (const n of nubes) if (n.t < n.vida && n.t >= 0) { const q = Sitio.donde(n); if (proyectar(q.x, n.y, q.z, p, 0.35)) { n.sx = p.x; n.sy = p.y; n.sr = Math.min(cam.H * 0.7, n.r * p.s); n.prof = p.d; if (n.sr > 1) lista.push(n); } }
-  for (const b of bolas) if (b.t < DURA) { const q = Sitio.donde(b); if (proyectar(q.x, b.y, q.z, p, 0.4)) { b.sx = p.x; b.sy = p.y; b.ss = p.s; b.prof = p.d; if (b.piso) b.sp = proyectar(q.x, -OJO, q.z, p2, 0.4) ? p2.y - b.sy : 0; lista.push(b); } if (b.pol && b.t < ANILLO) { const d = q.x * cam.fx - OJO * cam.fy + q.z * cam.fz, R = b.r * (0.35 + 2.75 * Math.log1p(16 * b.t) / 3.04) * 0.7; b.atras.prof = d + R; b.frente.prof = d - R; lista.push(b.atras, b.frente); } }
+  for (const b of bolas) if (b.t < DURA) { const q = Sitio.donde(b); if (proyectar(q.x, b.y, q.z, p, 0.4)) { b.sx = p.x; b.sy = p.y; b.ss = p.s; b.prof = p.d; if (b.piso) b.sp = proyectar(q.x, -OJO, q.z, p2, 0.4) ? p2.y - b.sy : 0; lista.push(b); } if (b.pol && b.t < ANILLO) { const d = q.x * cam.fx - OJO * cam.fy + q.z * cam.fz, R = b.r * alcance(b.t) * 0.7; b.atras.prof = d + R; b.frente.prof = d - R; lista.push(b.atras, b.frente); } }
   for (const b of fis.cuerpos) if (!b.dormido && verPedazo(b)) lista.push(b); // los que vuelan, detrás o delante de cada quien
 }
 export function dibujarSuelo(ctx, dt) { dibujarHuellas(ctx, dt); dibujarQuietos(ctx); }

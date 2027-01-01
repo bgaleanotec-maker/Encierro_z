@@ -255,7 +255,7 @@ export function actualizar(dt) {
       }
     }
   }
-  prepararFisica();
+  correrOndas(dt); prepararFisica();
   fis.paso(dt);
   for (const o of objetos) {
     if (!o.vivo) continue;
@@ -295,13 +295,26 @@ function explotar(o) {
   haptico(dist < 9 ? 'explosion' : 'explosionLejos');
   G.shake = Math.min(34, G.shake + 30 * Math.max(0.3, 1 - dist / 16));
   if (o.remota) return; // el daño lo decide quien la lanzó
-  danoZombis(o.x, o.z);
+  danoZombis(o.x, o.z); { const w = ondas[co]; co ^= 1; w.t = 0; w.x = o.x; w.z = o.z; }
   // a uno mismo (la explosión no perdona)
   const dj = Math.hypot(o.x, o.z);
   if (dj < RADIO) danarJugador(Math.round(DANO_JUGADOR * Math.pow(1 - dj / RADIO, 0.8)), { fuente: 'granada', yaw: Math.atan2(o.x, o.z) });
   if (G.modo && G.modo.explosion) G.modo.explosion(o.x, o.z, RADIO, o);
 }
 
+/** El cuerpo acusa la onda: se dobla si le llega de frente, se arquea si le llega por la espalda (armas3d/coreografia.js). Solo se ve. */
+function acusa(e, dx, dz, f) { e.re = { zona: dx * e.wx + dz * e.wz > 0 ? 'cabeza' : 'torso', lado: e.golpeLado, f, s: 0 }; }
+// La onda sigue más allá del daño: a los de atrás les llega un poco después y cada vez más débil. No les quita vida, ni los frena, ni los mueve.
+const LLEGA_ONDA = 9, V_ONDA = 28, ondas = [{ t: 9, x: 0, z: 0 }, { t: 9, x: 0, z: 0 }]; let co = 0;
+function correrOndas(dt) {
+  for (const o of ondas) {
+    if (o.t * V_ONDA > LLEGA_ONDA) continue; const r0 = Math.max(RADIO, o.t * V_ONDA); o.t += dt; const r1 = Math.min(LLEGA_ONDA, o.t * V_ONDA); if (r1 <= r0) continue;
+    for (const e of Z.enemigos) {
+      if (e.muerto || e.titere) continue; const dx = Math.sin(e.a) * e.d - o.x, dz = Math.cos(e.a) * e.d - o.z, d = Math.hypot(dx, dz); if (d < r0 || d >= r1) continue;
+      const f = 1 - (d - RADIO) / (LLEGA_ONDA - RADIO); e.golpeLado = dx * Math.cos(e.a) - dz * Math.sin(e.a) >= 0 ? -1 : 1; if (!e.re || e.re.s > 0.12) acusa(e, dx, dz, 0.12 + 0.5 * f);
+    }
+  }
+}
 /** Daño en área a los zombis con caída por distancia. Devuelve cuántos murieron. */
 export function danoZombis(x, z, radio, dano) {
   const R = radio || RADIO, D = dano || DANO;
@@ -325,10 +338,10 @@ export function danoZombis(x, z, radio, dano) {
     const emp = 1.6 * k * e.T.empujeRes;
     const ux = d > 0.01 ? dx / d : Math.sin(e.a), uz = d > 0.01 ? dz / d : Math.cos(e.a);
     if (emp > 0) Z.empujon(e, ux * emp * 8, uz * emp * 8);
-    sangre(ex * 0.97, -OJO + e.T.alto * 0.5, ez * 0.97, 10, dx / (d || 1), dz / (d || 1), false);
-    let murio = false;
+    if (k < 0.5) sangre(ex * 0.97, -OJO + e.T.alto * 0.5, ez * 0.97, 10, dx / (d || 1), dz / (d || 1), false);
+    let murio = false; acusa(e, dx, dz, 0.55 + 0.45 * k);
     if (e.hp <= 0) {
-      e.muerto = true; e.tm = 0; e.muerteCab = false; e.lado = e.golpeLado; murio = true; bajas++; e.como = { zona: 'explosion', fuerza: k, ux, uz };
+      e.muerto = true; e.tm = 0; e.muerteCab = false; e.lado = e.golpeLado; murio = true; bajas++; e.como = { zona: k > 0.4 ? 'explosion' : 'golpe', fuerza: k, ux, uz }; // de cerca vuela; en la orilla, se desploma
       const v = (2.5 + 4.5 * k) * (Des.m ? 1.35 : 1); e.kx = ux * v; e.kz = uz * v; // la explosión los tumba lejos del centro
     }
     impactoZombi(e, false, murio, dmg, 'explosion');

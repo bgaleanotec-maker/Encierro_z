@@ -84,7 +84,9 @@ def quemado(n=160,sem=9):
     g=(.045+.05*c+.06*suave(.5,0,al))[...,None]*np.array([1.05,1,.94],np.float32); return np.concatenate([g,al[...,None]],-1)
 CUADROS = {'fuego%d' % i: (lambda t=t: explosion(t)) for i, t in enumerate(TIEMPOS)}
 CUADROS.update({'humo0': lambda: bocanada(.1), 'humo1': lambda: bocanada(.85, sem=33)})
-def hacer(n): return n, Image.fromarray((np.clip(CUADROS[n](), 0, 1) * 255 + .5).astype('uint8'), 'RGBA')
+CAJA = (4, 12, 220, 200) # lo que de verdad ocupa la bola en sus 224: no se guardan ni se pintan orillas vacías (huellas.js usa los mismos números)
+def hacer(n):
+    im = Image.fromarray((np.clip(CUADROS[n](), 0, 1) * 255 + .5).astype('uint8'), 'RGBA'); return n, im.crop(CAJA) if n[0] == 'f' else im
 def acomodar(piezas, ancho):
     x = y = fila = 0; S = {}
     for n, im in sorted(piezas, key=lambda p: -p[1].height):
@@ -101,7 +103,7 @@ def sitios(JS, S):
         f.write('// Lo escriben tools/destruccion/atlas.py y fuego.py: [x, y, ancho, alto] de cada pieza en modelos/destruccion/*.webp.\nexport const SITIOS = {\n' + ''.join('  %s: %s,\n' % (k, json.dumps(v, separators=(',', ':')).replace('"', '')) for k, v in S.items()) + '};\n')
 def hoja(SAL): # fuego.webp: la bola y el humo, aparte de la hoja de huellas
     with Pool(4) as p: E = p.map(hacer, CUADROS, chunksize=1)
-    H, s = acomodar(E, 904); f = os.path.join(SAL, 'fuego.webp'); rebosar(H).save(f, quality=CAL, alpha_quality=70, method=6); print('fuego', H.size, round(os.path.getsize(f) / 1024), 'KB'); return s
+    H, s = acomodar(E, 872); f = os.path.join(SAL, 'fuego.webp'); rebosar(H).save(f, quality=CAL, alpha_quality=70, method=6); print('fuego', H.size, round(os.path.getsize(f) / 1024), 'KB'); return s
 CAL = 78
 if __name__ == '__main__':
     SAL, JS = sys.argv[1:3]; S = {k: json.loads(re.sub(r'(\w+):', r'"\1":', v)) for k, v in re.findall(r'^  (\w+): (\{.*\}),$', open(JS).read(), re.M)}; S['fuego'] = hoja(SAL); sitios(JS, S)
