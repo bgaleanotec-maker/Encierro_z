@@ -43,6 +43,7 @@ const R = {
 };
 export { R as _estado };
 
+const PISO = ['x', 'z'], CUERPO = ['x', 'z', 'a'];
 const modo = {
   id: 'guerra-reto', guerra: true, sinFin: true, maxVivos: 0, sinParedes: true, lateral: true, sinGranadas: true, armas: ARMAS,
   protege: () => true,
@@ -52,6 +53,7 @@ const modo = {
   indicadores(ctx) { if (R.rival.vivo && R.rival.wx !== undefined) Av.indicador(ctx, R.rival, COLOR_RIVAL); },
   morir() { cai(); return true; },
   hud: pintarHud,
+  moviles(anotar) { anotar(R.yo, PISO); if (R.rival.vivo) anotar(R.rival, CUERPO); }, // se pintan parejos en cualquier pantalla (suave.js)
   fin: resultado,
   alSalir() { controles(false); H.hudSinGranadas(false); H.hudReaparicion(null); Duelo.reiniciar(); },
 };

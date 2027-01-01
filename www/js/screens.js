@@ -18,7 +18,7 @@ import * as Esc from './escenarios.js';
 import * as TiendaUI from './tienda-ui.js';
 import * as ModosUI from './modos-ui.js';
 import * as Permisos from './crecimiento/permisos.js';
-import { ponerModo as ponerCalidad } from './rendimiento.js';
+import { ponerModo as ponerCalidad, medida } from './rendimiento.js';
 import { aplicarLuz, BRILLO_MIN, BRILLO_MAX } from './luz.js';
 import { esInvitadoWeb } from './acceso.js';
 import * as Inv from './invitado.js';
@@ -184,10 +184,12 @@ function pintarAjustes() {
 }
 
 let infoReloj = null;
+/** « · Última partida: 58 cuadros por segundo…» (rendimiento.js), para saber cómo va en un celular de verdad. */
+function fluidez() { const m = medida(); return m ? ' · ' + t('info3d.fluidez', { f: m.fps, p: m.peor1, l: m.lentos }) : ''; }
 /** Pinta «Versión 1.0.1 (2) · Armas en 3D: … · Zombis en 3D: …» y lo repite cada 2 s mientras haya un Ajustes abierto. */
 function pintarInfo3d() {
   const nueva = versionSitio > (CONFIG.versionCode || 0) ? ' · ' + t('info3d.nueva', { c: versionSitio }) : '';
-  const txt = t('info3d.version', { v: CONFIG.version || '', c: CONFIG.versionCode || '' }) + nueva + ' · ' + resumen3d();
+  const txt = t('info3d.version', { v: CONFIG.version || '', c: CONFIG.versionCode || '' }) + nueva + ' · ' + resumen3d() + fluidez();
   for (const p of document.querySelectorAll('[data-info3d]')) p.textContent = txt;
   if (!infoReloj) {
     // al abrir Ajustes se pinta enseguida: el texto de cuando se armó el panel puede ser de antes de arrancar el 3D

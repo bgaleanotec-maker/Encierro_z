@@ -70,7 +70,7 @@ varying vec3 vQuieto;
 ${AZAR}
 float rn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(rz3(i).x, rz3(i + vec3(1, 0, 0)).x, f.x), mix(rz3(i + vec3(0, 1, 0)).x, rz3(i + vec3(1, 1, 0)).x, f.x), f.y), mix(mix(rz3(i + vec3(0, 0, 1)).x, rz3(i + vec3(1, 0, 1)).x, f.x), mix(rz3(i + vec3(0, 1, 1)).x, rz3(i + vec3(1, 1, 1)).x, f.x), f.y), f.z); }
-float raja(vec3 p) { // qué tan cerca está del borde entre dos trozos
+float raja(vec3 p) {${'' /* qué tan cerca está del borde entre dos trozos */}
   p += 0.30 * (rn(p * 3.0) - 0.5); vec3 b = floor(p - 0.5); float m = 9.0, n = 9.0;
   for (int k = 0; k < 2; k++) for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { vec3 c = b + vec3(i, j, k), q = c + 0.5 + 0.5 * (rz3(c + 40.0) - 0.5) - p; float d = dot(q, q); if (d < m) { n = m; m = d; } else if (d < n) n = d; }
   return sqrt(n) - sqrt(m);
@@ -135,16 +135,16 @@ float pn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(pz(i), pz(i + vec3(1, 0, 0)), f.x), mix(pz(i + vec3(0, 1, 0)), pz(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(pz(i + vec3(0, 0, 1)), pz(i + vec3(1, 0, 1)), f.x), mix(pz(i + vec3(0, 1, 1)), pz(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 float pMet = -1.0, pRug = -1.0;
 void piel(inout vec3 c) {
-  float l = dot(c, vec3(0.3, 0.6, 0.1)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); if (sat > 0.30) return; // el vidrio de la mira se queda como es
+  float l = dot(c, vec3(0.3, 0.6, 0.1)), sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); if (sat > 0.30) return;${'' /* el vidrio de la mira se queda como es */}
   vec3 p = vArma; float a = pn(p * 46.0), b = pn(p * 118.0 + 7.0);
-  if (uPiel < 1.5) { // óxido: manchas que se comen el pavón, con el metal pelado en medio
+  if (uPiel < 1.5) {${'' /* óxido: manchas que se comen el pavón, con el metal pelado en medio */}
     float m = a * 0.66 + b * 0.34 + 0.10 * pn(p * 420.0), k = smoothstep(0.44, 0.60, m); vec3 h = mix(vec3(0.16, 0.045, 0.014), vec3(0.56, 0.19, 0.045), smoothstep(0.50, 0.86, m + 0.25 * (pn(p * 300.0) - 0.5)));
     c = mix(c * vec3(1.05, 0.92, 0.80) + 0.01, h * (0.75 + 0.9 * min(l, 0.5)), k * 0.95); pMet = mix(0.75, 0.05, k); pRug = mix(0.42, 0.92, k);
-  } else if (uPiel < 2.5) { // camuflaje: cuatro tonos de monte, en manchas
+  } else if (uPiel < 2.5) {${'' /* camuflaje: cuatro tonos de monte, en manchas */}
     float m = pn(p * vec3(38.0, 44.0, 24.0)) * 0.78 + b * 0.22, n = pn(p * vec3(44.0, 34.0, 30.0) + 19.0) * 0.8 + pn(p * 140.0) * 0.2;
     vec3 t = vec3(0.150, 0.185, 0.070); t = mix(t, vec3(0.330, 0.285, 0.150), smoothstep(0.53, 0.56, m)); t = mix(t, vec3(0.062, 0.088, 0.036), smoothstep(0.55, 0.58, n)); t = mix(t, vec3(0.030, 0.026, 0.020), smoothstep(0.66, 0.69, m * 0.5 + n * 0.5 + 0.06));
     c = t * (0.62 + 2.1 * min(l, 0.55)); pMet = 0.0; pRug = 0.66;
-  } else { // oro: metal pulido con un grabado fino en las caras
+  } else {${'' /* oro: metal pulido con un grabado fino en las caras */}
     vec2 q = vec2(p.z * 150.0, (p.y + p.x) * 150.0); float g = abs(sin(q.x + 1.3 * sin(q.y * 0.5)) * sin(q.y + 1.3 * sin(q.x * 0.5))), zona = smoothstep(0.42, 0.56, a);
     c = vec3(0.98, 0.60, 0.16) * (0.60 + 0.9 * min(l, 0.5)); float s = (1.0 - smoothstep(0.02, 0.10, g)) * zona; c *= 1.0 - 0.72 * s; pMet = 1.0; pRug = 0.24 + 0.16 * b + 0.3 * s;
   }
@@ -207,7 +207,7 @@ export function vestir(T, m, o, comun) {
       if (!o.heridas) v('#include <begin_vertex>', '#include <begin_vertex>\nvQuieto = (bindMatrix * vec4(position, 1.0)).xyz * uMide.w + uMide.xyz;');
       v('#include <skinning_vertex>', `#include <skinning_vertex>
       vDentro = 0.0;
-      if (uRem.w > 0.0) { vDentro = aCentro.w; // cada trozo se va entero, girando, y se queda en el piso
+      if (uRem.w > 0.0) { vDentro = aCentro.w;${'' /* cada trozo se va entero, girando, y se queda en el piso */}
         vec4 c4 = vec4((aCentro.xyz - uMide.xyz) / uMide.w, 1.0); vec3 c = (boneMatX * c4 * skinWeight.x + boneMatY * c4 * skinWeight.y + boneMatZ * c4 * skinWeight.z + boneMatW * c4 * skinWeight.w).xyz, h = rz3(aCentro.xyz * 97.0), g = rz3(aCentro.xyz * 61.0 + 5.0);
         vec3 fu = c - uGolM; float lf = length(fu); fu /= lf + 1e-4; float q = max(0.0, uRem.w - lf * (uFuerza < 1.0 ? 0.32 : 0.05) - 0.08 * h.x);
         vec3 ve = fu * uFuerza * (0.55 + 1.3 * h.y) + uArr * uFuerza * 0.7 * h.z + (g - 0.5) * 0.7; float vy = dot(ve, uArr), alto = max(0.0, dot(c - uPisoM, uArr) - 0.03), tl = (vy + sqrt(vy * vy + 19.6 * alto)) / 9.8, tq = min(q, tl);

@@ -124,6 +124,7 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const r2 = (x) => Math.round(x * 100) / 100;
 
 // ------------------------------------------------------------ ganchos del juego
+const PISO = ['x', 'z'], CUERPO = ['x', 'z', 'a'];
 const modo = {
   id: 'versus', sinFin: true, get todasArmas() { return v.rd.armas; }, maxVivos: 4, sinParedes: true, lateral: true,
   /** Bajar el celular pone una barricada (cubrirse.js). Un zombi no se cubre: se detiene. */
@@ -155,6 +156,13 @@ const modo = {
     if (!yo.vivo && !yo.eliminado && !v.terminado) { yo.respawnT -= dt; if (yo.respawnT <= 0 && !v.sinDano) reaparecer(); }
     Gr.actualizar(dt); // mi granada en el aire explota a tiempo para los demás
   },
+  /** Lo que camina, para pintarlo parejo en cualquier pantalla (suave.js). En el mismo cuarto la posición es la real. */
+  moviles(anotar) {
+    if (v.cuarto) return;
+    anotar(v.yo, PISO);
+    for (const f of coop.jugadores.values()) if (f.conPos && f.vivo && !f.zombi) anotar(f, CUERPO);
+  },
+  alMezclar() { if (!v.cuarto) granadasEnSuSitio(); }, // los barriles y las granadas siguen en su sitio de la arena
   hud: pintarHud,
   fin() { return resumen(); },
   alSalir() { if (T) T.terminar(); taparHud(false); enCuenta(false); if (typeof document !== 'undefined') document.body.classList.remove('en-guerra'); Inf.salir(); Z.intercalar.lista = null; Z.intercalar.hecho = false; controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); },

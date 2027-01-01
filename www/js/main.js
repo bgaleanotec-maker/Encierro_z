@@ -37,6 +37,7 @@ iniciarAtras(); // botón Atrás
 iniciarVersion(); // app de Android: ¿hay que actualizar? No espera ni frena el menú
 iniciarArmas3d(); // armas en 3D si el celular puede; se descarga ya empezada la partida y se prueba sola
 
+{ const c = document.getElementById('cargando'); if (c && c.remove) c.remove(); } // el menú ya responde
 window.__arranco = true; // señal de «el juego cargó» para quien vigile el arranque (no usar __juego: no se publica)
 // Acceso para pruebas automáticas: solo en desarrollo y en Node (entorno.js), nunca en el juego publicado.
 exponerParaPruebas({ G, aim, Z, paso });
