@@ -76,7 +76,7 @@ con madera clara. *Barril*: cada punto sabe cuánto falta para el rasgón y el s
 foto se toma con la mitad de los puntos.
 
 **Explosión.** Por fases: destello pegado a la bola (0-0,06 s), bola que crece en curva de logaritmo (hasta 0,5 s), fuego que se queda en las grietas
-mientras el hollín lo tapa (0,2-0,9 s), columna de humo que se abre en jirones (hasta unos 4 s) y brasas. Son 12 cuadros de `fuego.webp`, hechos con
+mientras el hollín lo tapa (0,2-0,6 s), columna de humo oscuro que sube por encima de la mirada y se abre en jirones (hasta unos 3 s) y brasas. En Guerra, al rival que está detrás se le vuelve a ver a los 0,7 s: la bola mide 3,5 m y se deshace antes de 0,9 s. Son 12 cuadros de `fuego.webp`, hechos con
 `tools/destruccion/fuego.py` (no pide Blender ni scipy): un volumen de ruido cuya temperatura decide color, transparencia y borde. `huellas.js` los
 agranda con la misma curva y funde cada uno con el siguiente; `Hu.preparar()` deja todo dibujado antes de la primera. El anillo de polvo toma el color de
 ese piso, corre y se frena; la pantalla no se deforma y la cámara no se mueve. Máximo dos completas a la vez: la tercera es solo la bola.

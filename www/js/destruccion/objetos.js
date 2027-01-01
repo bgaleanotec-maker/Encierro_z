@@ -47,7 +47,8 @@ const FL = { n: [0, 0, 0], a: 0, l: [1, 1, 1] };
 function lienzo(o) { const s = Arte.sitio(o.tipo); o.lien = o.tipo === 'caja' ? Arte.rellena('caja') : Arte.tenida(o.tipo, 255, 255, 255); o.w = s[3]; o.h = s[4]; o.vista = null; for (const d of o.danos) marcar(o, d); return o.lien; }
 function lamina(o) {
   const im = o.lien || lienzo(o), q = Sitio.aqui(o.x, o.z), si = Lugar.figura(q.x, q.z, FL), k = si ? (o.tipo === 'muro' ? 0.60 : 0.72) : 0.25 + 0.75 * Sitio.luzCasa(), ti = si ? Lugar.tinte() : null, me = (FL.l[0] + FL.l[1] + FL.l[2]) / 3, t = si ? FL.l.map((v, i) => (v * 0.15 + me * 0.85) * (ti ? ti[i] : 0.7)) : Sitio.tono(), a = si ? FL.a : 0, b = k * (t[0] + t[1] + t[2]) / 3;
-  if (o.vista && o.vver === o.ver && Math.abs(b - o.luz) < 0.07 * o.luz + 0.01) return o.vista;
+  const ya = performance.now(); if (o.vista && o.vver === o.ver && (Math.abs(b - o.luz) < 0.07 * o.luz + 0.01 || ya - o.vt < 110)) return o.vista; // mientras cambia la luz de una explosión, unas nueve veces por segundo bastan
+  o.vt = ya;
   const v = o.vista || (o.vista = document.createElement('canvas')); if (v.width !== o.w || v.height !== o.h) { v.width = o.w; v.height = o.h; } o.luz = b; o.vver = o.ver; const x = v.getContext('2d'), c = (i) => Math.min(255, 255 * k * t[i]) | 0;
   x.globalCompositeOperation = 'copy'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#000'; x.fillRect(0, 0, o.w, o.h); x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgb(${c(0)},${c(1)},${c(2)})`; x.fillRect(0, 0, o.w, o.h);
   if (a > 0.01) { x.globalCompositeOperation = 'source-over'; x.fillStyle = `rgba(${FL.n[0] * 255 | 0},${FL.n[1] * 255 | 0},${FL.n[2] * 255 | 0},${a})`; x.fillRect(0, 0, o.w, o.h); }

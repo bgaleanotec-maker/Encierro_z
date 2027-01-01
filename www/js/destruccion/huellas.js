@@ -60,18 +60,19 @@ const MAXN = 26, nubes = [];
 for (let i = 0; i < MAXN; i++) nubes.push({ t: 9, vida: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, cr: 0, a: 0, va: 0, op: 0, spr: null, spr2: null, lento: 22, l: false, prof: 0, pinta: pintaNube, sube: 0, sx: 0, sy: 0, sr: 0 });
 let cn = 0;
 export function nube(x, y, z, vx, vy, vz, r, op, vida, color, l, crece = 0.5, sube = 0.12) {
-  const n = nubes[cn]; cn = (cn + 1) % [9, 16, MAXN][calidad()];
+  const M = [9, 16, MAXN][calidad()]; for (let i = 0; i < M / 2 && nubes[cn % M].spr2 && nubes[cn % M].t < nubes[cn % M].vida * 0.8; i++) cn++; // la columna de una explosión no se corta porque siga la ráfaga
+  const n = nubes[cn % M]; cn = (cn + 1) % M;
   let k = 1; if (!color.visto) { const e = Sitio.marco, a = l ? x : x - e.x, b = l ? z : z - e.z; k = luzEn(l ? a : a * e.c - b * e.s, l ? b : b * e.c + a * e.s); }
   const t = polvoDe(color, k);
   Object.assign(n, { t: 0, vida, x, y, z, vx, vy, vz, r, cr: crece, a: Math.random() * 6.28, va: az(-0.35, 0.35), op, spr: Math.random() < 0.5 ? t.a : t.b, spr2: null, l, sube, lento: 22 });
   return n;
 }
 const humos = []; // humo negro de explosión: apretado y deshaciéndose, en tres claridades
-const HOLLIN = [62, 92, 126]; // qué tan claro se ve el hollín según la luz del sitio
+const HOLLIN = [36, 70, 110]; // qué tan claro se ve el hollín según la luz del sitio
 const humoDe = (q, i) => humos[i * 2 + q] || (humos[i * 2 + q] = Arte.tenida('humo' + q, HOLLIN[i], HOLLIN[i] * 0.97, HOLLIN[i] * 0.94));
 /** espera: segundos que tarda en asomar. k: luz que hay ahí. */
 function humareda(x, y, z, vx, vy, vz, r, op, vida, crece, sube, espera, k) {
-  const c = nubes[cn], i = Math.min(2, (k * 3) | 0); nube(x, y, z, vx, vy, vz, r, op, vida, TONO.humo, false, crece, sube);
+  const i = Math.min(2, (k * 3) | 0), c = nube(x, y, z, vx, vy, vz, r, op, vida, TONO.humo, false, crece, sube);
   c.spr = humoDe(0, i); c.spr2 = humoDe(1, i); c.t = -espera; c.va *= 1.4; c.lento = 3;
 }
 function pintaNube(ctx) {
@@ -79,7 +80,7 @@ function pintaNube(ctx) {
   ctx.globalAlpha = n.op * Math.min(1, n.t * n.lento) * (1 - k) * (1 - k * 0.35);
   ctx.save(); ctx.translate(n.sx, n.sy); ctx.rotate(n.a); const w = n.sr * 2.7;
   if (n.spr2) { // el humo no se apaga parejo: se abre en jirones
-    const q = Math.max(0, Math.min(1, (k - 0.26) / 0.16)), a = ctx.globalAlpha; if (q < 1) { ctx.globalAlpha = a * (1 - q); ctx.drawImage(n.spr, -w / 2, -w / 2, w, w); } if (q > 0) { ctx.globalAlpha = a * q; ctx.drawImage(n.spr2, -w / 2, -w / 2, w, w); }
+    const q = Math.max(0, Math.min(1, (k - 0.42) / 0.2)), a = ctx.globalAlpha; if (q < 1) { ctx.globalAlpha = a * (1 - q); ctx.drawImage(n.spr, -w / 2, -w / 2, w, w); } if (q > 0) { ctx.globalAlpha = a * q; ctx.drawImage(n.spr2, -w / 2, -w / 2, w, w); }
   } else ctx.drawImage(n.spr, -w / 2, -w / 2, w, w);
   ctx.restore(); ctx.globalAlpha = 1;
 }
@@ -267,9 +268,9 @@ function lugar(s) { if (s.l) { L[0] = s.x; L[2] = s.z; } else { const q = Sitio.
 
 // ---------------------------------------------------------------- explosión
 // Fases (segundos): destello 0-0,06 · bola 0,03-0,5, crece de golpe y se frena · el fuego se queda en las grietas y el hollín lo tapa
-// 0,2-0,9 · la bola ya es humo y se deshace 0,8-1,6 · columna 0,4-4. Los cuadros (tools/destruccion/fuego.py) traen color y transparencia
+// 0,2-0,6 · la bola ya es humo, sube y se deshace 0,4-0,9 (a quien esté detrás se le vuelve a ver antes de un segundo) · columna, por encima de la mirada, 0,3-3. Los cuadros (tools/destruccion/fuego.py) traen color y transparencia
 // de la misma cuenta; aquí se agrandan y se funde cada uno con el siguiente. Cómo lo hacen otros y dónde se leyó: docs/v2/destruccion.md.
-const MAXE = 4, bolas = [], TIEMPOS = [0, 0.034, 0.085, 0.135, 0.20, 0.28, 0.38, 0.50, 0.65, 0.84, 1.08, 1.40], DURA = 1.3, LADO = 4.3, ANILLO = 0.95, CAJA = [4 / 224, 12 / 224, 216 / 224, 188 / 224]; // CAJA: qué parte del cuadro se guardó
+const MAXE = 4, bolas = [], TIEMPOS = [0, 0.034, 0.080, 0.125, 0.18, 0.24, 0.31, 0.39, 0.49, 0.60, 0.73, 0.90], DURA = 0.88, LADO = 3.5, ANILLO = 0.95, CAJA = [4 / 224, 12 / 224, 216 / 224, 188 / 224]; // CAJA: qué parte del cuadro se guardó
 for (let i = 0; i < MAXE; i++) {
   const b = { t: 9, x: 0, y: 0, z: 0, l: false, r: 1, e: 1, a: 0, a0: 0, fuerte: true, piso: false, entera: true, pol: null, sp: 0, prof: 0, pinta: pintaBola, sx: 0, sy: 0, ss: 0, atras: null, frente: null };
   b.atras = { b, f: 1, prof: 0, pinta: pintaAnillo }; b.frente = { b, f: -1, prof: 0, pinta: pintaAnillo }; bolas.push(b);
@@ -291,10 +292,10 @@ export function explosion(x, y, z, k, fuerte = true) {
   Object.assign(b, { t: fuerte ? 0 : 0.06, x: X, y: Math.max(y, -OJO + 0.55 * k), z: Z, r: k, e: Math.random() < 0.5 ? -1 : 1, a: az(-0.12, 0.12), a0: Math.random() * 6.28, fuerte, piso, entera, pol });
   if (piso) huella({ x, y: -OJO + 0.005, z, nx: 0, ny: 1, nz: 0, l: false }, 'quemado', 3.0 * k);
   const n = entera ? [2, 3, 4][q] : 0;
-  for (let i = 0; i < n; i++) { const h = i / n; humareda(X + az(-0.35, 0.35), b.y + 0.15 + h * 0.9, Z + az(-0.3, 0.3), az(-0.35, 0.35), az(0.5, 0.9) + h * 1.1, az(-0.3, 0.3), az(0.40, 0.55) * k, 0.74 - 0.14 * h, az(2.5, 3.5), 0.55 * k, 0.30, 0.34 + (1 - h) * 0.35, claro); } // la columna toma el relevo cuando la bola se vuelve humo
+  for (let i = 0; i < n; i++) { const h = i / n; humareda(X + az(-0.35, 0.35), b.y + 1.0 + h * 0.9, Z + az(-0.3, 0.3), az(-0.3, 0.3), az(2.0, 2.4) + h * 1.1, az(-0.3, 0.3), az(0.32, 0.44) * k, 0.88 - 0.12 * h, az(1.9, 2.6), 0.52 * k, 0.85, 0.26 + (1 - h) * 0.22, claro); } // la columna toma el relevo cuando la bola se vuelve humo
   // restos: mucha piedrita, algo mediano y dos o tres grandes que humean; tiznados, al rojo el primer instante
   const antes = soplo, m = casa ? 'yeso' : 'concreto', e = entera ? 1 : 0.4; soplo = { x: X, z: Z }; quema = 1;
-  pedazos(X, y + 0.1, Z, 0, 1, 0, 5.2, [3, 8, 13][q] * e, m, 0.032, false); pedazos(X, y + 0.1, Z, 0, 1, 0, 4, [2, 4, 6][q] * e, m, 0.075, false); pedazos(X, y + 0.1, Z, 0, 1, 0, 4.4, [1, 3, 4][q] * e, 'lata', 0.07, false);
+  pedazos(X, y + 0.1, Z, 0, 1, 0, 5.2, [3, 6, 9][q] * e, m, 0.032, false); pedazos(X, y + 0.1, Z, 0, 1, 0, 4, [2, 4, 5][q] * e, m, 0.075, false); pedazos(X, y + 0.1, Z, 0, 1, 0, 4.4, [1, 2, 3][q] * e, 'lata', 0.07, false);
   if (q > 0 && entera) { quema = 2; pedazos(X, y + 0.2, Z, 0, 1, 0, 5, q + 1, m, 0.13, false); }
   quema = 0; soplo = antes;
   esquirlas(x, y + 0.2, z, Math.round([12, 24, 36][q] * e), entera ? [0, 6, 10][q] : 0);
@@ -304,7 +305,7 @@ function pintaBola(ctx) {
   let i = 0; while (i < 11 && t >= TIEMPOS[i + 1]) i++; const f = i < 11 ? Math.max(0, Math.min(1, ((t - TIEMPOS[i]) / (TIEMPOS[i + 1] - TIEMPOS[i]) - 0.3) / 0.6)) : 0, X = w * (CAJA[0] - 0.5), Y = w * (CAJA[1] - 0.57), A = w * CAJA[2], B = w * CAJA[3]; // se funden solo a mitad de camino: dos imágenes encima, el menor tiempo posible
   ctx.save(); ctx.translate(this.sx, this.sy);
   if (this.piso && luz > 0.1 && !lugarActual()) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (this.fuerte ? 0.55 : 0.15) * luz; const r = this.r * 3.4 * this.ss; ctx.drawImage(brillo(), -r, this.sp - r * 0.3, r * 2, r * 0.6); ctx.globalCompositeOperation = 'source-over'; } // con la cámara, aquí se alumbra el piso; en un lugar 3D lo hace vista.js
-  const va = cerca * Math.min(1, (DURA - t) / 0.5); ctx.save(); ctx.rotate(this.a); ctx.scale(this.e, 1);
+  const va = cerca * Math.min(1, (DURA - t) / 0.45); ctx.save(); ctx.translate(0, -this.ss * this.r * 0.9 * t * t); ctx.rotate(this.a); ctx.scale(this.e, 1);
   const suave = calidad() > 0; if (!suave || f < 1) { ctx.globalAlpha = va * (suave ? Math.min(1, 2 - 2 * f) : 1); Arte.piezaEn(ctx, 'fuego' + i, X, Y, A, B); } if (suave && f > 0) { ctx.globalAlpha = va * f; Arte.piezaEn(ctx, 'fuego' + (i + 1), X, Y, A, B); }
   ctx.restore();
   if (luz > 0.12) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (this.fuerte ? 0.6 : 0.2) * luz; const r = w * (0.5 + 0.14 * luz); ctx.drawImage(brillo(), -r, -r, r * 2, r * 2); } // el resplandor va pegado a la bola y se apaga con ella
