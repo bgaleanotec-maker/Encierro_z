@@ -15,7 +15,7 @@ import * as He from './hechuras.js';
 export const DANOS = 24;              // balazos que se ven a la vez en una cosa
 const LADO = 1024, MARGEN = 60;       // álbum; cuánto más allá de la pantalla llega una foto (px)
 const CORRE = [0.22, -0.16];          // hacia dónde cae la sombra, como en armas3d/figuras.js
-let I = null, T = null, paso = 0, R = null, album = null, actx = null, listas = false;
+let I = null, T = null, paso = 0, espera = 0, R = null, album = null, actx = null, listas = false;
 export const medidas = { fotos: 0, ms: 0, triangulos: 0 };
 
 // ---------------------------------------------------------------- cómo se ven
@@ -108,9 +108,14 @@ export function abrir() {
   const v = Visor.interno(); if (v !== I) { soltar(); I = v; }
   if (!I) return false; if (listas) return true;
   try {
+    if (!I.op.contexto && paso < 7 && ++espera % 5) return false; // de a poco, con cuadros de descanso entre un paso y otro
     T = I.T; R = R || {}; const tipos = ['caja', 'barril', 'muro'];
     do {
-      if (paso < 3) { const t = tipos[paso]; R[t] = { ...He.mallas[t](T, I.ligera), pintura: He.PINTURAS[t](T, I.ligera ? 256 : 512) }; if (!I.op.contexto) I.r.initTexture(R[t].pintura); paso++; } else if (paso === 3) { paso++; materiales(); album = document.createElement('canvas'); album.width = album.height = LADO; actx = album.getContext('2d'); if (I.op.contexto) { listas = true; break; } const mio = I; compilar().then(() => { if (I === mio) listas = true; }, () => { paso = 9; }); } else break;
+      const t = tipos[paso >> 1]; if (paso > 6) break;
+      if (paso === 6) {
+        materiales(); He.soltar(); album = document.createElement('canvas'); album.width = album.height = LADO; actx = album.getContext('2d'); paso++; if (I.op.contexto) { listas = true; break; }
+        const mio = I; compilar().then(() => { if (I === mio) listas = true; }, () => { paso = 9; });
+      } else if (paso & 1) { R[t].pintura = He.PINTURAS[t](T, I.ligera ? 256 : 512); if (!I.op.contexto) I.r.initTexture(R[t].pintura); paso++; } else { R[t] = He.mallas[t](T, I.ligera); paso++; }
     } while (I.op.contexto);
   } catch (e) { paso = 9; if (I.op.contexto) throw e; } // no se pudo: queda la lámina
   return listas;
@@ -118,7 +123,7 @@ export function abrir() {
 async function compilar() { const r = I.r; for (const t of ['caja', 'barril', 'muro']) { R.cuerpo.material = R[t].mat; await r.compileAsync(R.escena, R.cam); } }
 export const activa = () => listas && Visor.interno() === I;
 export function soltar() {
-  if (R) try { for (const t of ['caja', 'barril', 'muro']) if (R[t]) { R[t].pintura.dispose(); for (const g of [R[t].entera, ...R[t].trozos]) g.g.dispose(); if (R[t].mat) R[t].mat.dispose(); } if (R.som) { R.som.dispose(); R.piso.geometry.dispose(); } } catch (e) { /* ya no estaba */ }
+  if (R) try { for (const t of ['caja', 'barril', 'muro']) if (R[t]) { if (R[t].pintura) R[t].pintura.dispose(); for (const g of [R[t].entera, ...R[t].trozos]) g.g.dispose(); if (R[t].mat) R[t].mat.dispose(); } if (R.som) { R.som.dispose(); R.piso.geometry.dispose(); } } catch (e) { /* ya no estaba */ }
   if (album) album.width = album.height = 1; album = actx = R = I = null; listas = false; paso = 0; He.soltar();
 }
 /** Los trozos de una cosa: [{ c: su centro en la cosa, e: medio tamaño }]. null = no hay 3D. */
@@ -137,13 +142,13 @@ function ambiente() {
     let m = 0; for (let i = 0; i < 6; i++) { const e = i >> 1, s = i & 1 ? -1 : 1, o = AM.v[i]; o[0] = o[1] = o[2] = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const u = a * 0.75, w = b * 0.75; Lugar.luzHacia(e ? u : s, e === 1 ? s : e ? w : u, -(e === 2 ? s : w), col); for (let k = 0; k < 3; k++) o[k] += Math.min(3, col[k]) / 9; } m += (o[0] + o[1] + o[2]) / 18; }
     // lo que llega a un sitio es la mezcla de todo: se suaviza, y de arriba siempre llega más que de abajo
     const P = [0, 0, 0]; for (const o of AM.v) for (let k = 0; k < 3; k++) P[k] += o[k] / 6 / m; for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) AM.v[i][k] = (Math.min(2.2, AM.v[i][k] / m) * 0.30 + P[k] * 0.12 + 0.58) * [0.50, 0.60, 1.0, 0.34, 0.56, 0.52][i];
-    AM.e = Math.max(0.15, Math.pow((L.piso || 0.1) / 0.30, 0.8) * 1.15);
+    AM.e = Math.max(0.15, Math.pow((L.piso || 0.1) / 0.30, 0.8) * 1.25);
   }
   R.comun.uAmb.value.forEach((v, i) => v.set(AM.v[i][0], AM.v[i][1], AM.v[i][2]));
 }
 /** Llena L con la luz en (x, z): { l: [r, g, b], n, a, fu: [r, g, b], fp: [x, y, z] }. */
 function luzEn(x, z, L) {
-  const si = Lugar.figura(x, z, FL); if (si) { for (let k = 0; k < 3; k++) { L.l[k] = (FL.l[k] * 0.28 + (FL.l[0] + FL.l[1] + FL.l[2]) * 0.24) * AM.e; /* el color del piso no es todo luz: se toma la mitad */ L.n[k] = FL.n[k]; } L.a = FL.a; } else { const k = Math.pow(0.25 + 0.75 * Sitio.luzCasa(), 2.2) * 1.75; L.l[0] = L.l[1] = L.l[2] = k; L.a = 0; }
+  const si = Lugar.figura(x, z, FL); if (si) { for (let k = 0; k < 3; k++) { L.l[k] = (FL.l[k] * 0.28 + (FL.l[0] + FL.l[1] + FL.l[2]) * 0.24) * AM.e; /* el color del piso no es todo luz: se toma la mitad */ L.n[k] = FL.n[k]; } L.a = FL.a; } else { const k = Math.pow(0.25 + 0.75 * Sitio.luzCasa(), 2.2) * 1.2; L.l[0] = L.l[1] = L.l[2] = k; L.a = 0; }
   let f = luzDisparo() * (si ? 0.5 : 1.1); L.fp[0] = 0; L.fp[1] = -0.15; L.fp[2] = 0; L.c = f;
   if (boom.t < 0.5) { const q = Sitio.aqui(boom.x, boom.z), d = Math.hypot(q.x - x, q.z - z), b = (1 - boom.t / 0.5) ** 2 * 9; if (b / (1 + d * d * 0.35) > f / (1 + (x * x + z * z) * 0.35)) { f = b; L.fp[0] = q.x; L.fp[1] = -OJO + 0.7; L.fp[2] = -q.z; } }
   L.fu[0] = f; L.fu[1] = f * 0.66; L.fu[2] = f * 0.34; const e = Math.hypot(L.fp[0] - x, L.fp[2] + z); L.b = (L.l[0] + L.l[1] + L.l[2]) / 3 + f * 0.6 / (1 + e * e * 0.35) + L.a * 0.5; return L;

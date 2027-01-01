@@ -38,8 +38,8 @@ export function rellena(n) {
 // Sombra de la base de una cosa sobre el piso, en perspectiva: [de caja, redonda], con el centro parejo y el borde suave.
 const sombras = [null, null], A = { x: 0, y: 0, d: 0, s: 0 }, B = { x: 0, y: 0, d: 0, s: 0 }, C = { x: 0, y: 0, d: 0, s: 0 };
 function sombra(redonda) {
-  if (sombras[redonda]) return sombras[redonda]; const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,0.13)';
-  for (let i = 0; i < 12; i++) { const r = 47 - i * 2.2; x.beginPath(); if (redonda) x.arc(48, 48, r, 0, 6.3); else { const k = 18 - i * 1.3; x.moveTo(48 - r + k, 48 - r); x.arcTo(48 + r, 48 - r, 48 + r, 48 + r, k); x.arcTo(48 + r, 48 + r, 48 - r, 48 + r, k); x.arcTo(48 - r, 48 + r, 48 - r, 48 - r, k); x.arcTo(48 - r, 48 - r, 48 + r, 48 - r, k); } x.fill(); }
+  if (sombras[redonda]) return sombras[redonda]; const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,0.056)';
+  for (let i = 0; i < 30; i++) { const r = 47 - i * 0.88; x.beginPath(); if (redonda) x.arc(48, 48, r, 0, 6.3); else { const k = 18 - i * 0.5; x.moveTo(48 - r + k, 48 - r); x.arcTo(48 + r, 48 - r, 48 + r, 48 + r, k); x.arcTo(48 + r, 48 + r, 48 - r, 48 + r, k); x.arcTo(48 - r, 48 + r, 48 - r, 48 - r, k); x.arcTo(48 - r, 48 - r, 48 + r, 48 - r, k); } x.fill(); }
   return sombras[redonda] = c;
 }
 /** (x, z): centro, alrededor del jugador; (ux, uz): hacia dónde va su lado a (medio, en metros); b: el otro medio lado. */

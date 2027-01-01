@@ -93,7 +93,7 @@ function barril(T, seg) {
   const roto = (y, r, t) => { let q = r, h = y; for (const [a, al, s, k] of ondas) { const da = Math.atan2(Math.sin(t - a), Math.cos(t - a)) * 0.29; q -= k * Math.exp(-(da * da + (y - al) * (y - al)) / (s * s)); } const c = Math.max(0, (y - 0.60) / 0.3), f = Math.sin(t * 3.0 + 0.6) * 0.5 + Math.sin(t * 7.0 + 2) * 0.35; q += c * c * (0.07 + 0.09 * f); h -= c * (0.05 + 0.17 * (0.5 + 0.5 * Math.sin(t * 5.0 + 1)) + 0.05 * Math.sin(t * 11)); return [Math.sin(t) * q + 0.05 * c, h, Math.cos(t) * q]; };
   pared(casco, seg, 0, vu, [[0, 0.281], [0.01, 0.290], [0.028, 0.283], [0.12, 0.283], [0.21, 0.283], [0.285, 0.283], [0.300, 0.294], [0.315, 0.283], [0.40, 0.283], [0.49, 0.283], [0.585, 0.283], [0.600, 0.294], [0.615, 0.283], [0.70, 0.283], [0.79, 0.283], [0.872, 0.283]], roto, () => 1); disco(casco, 0.02, 0.28, seg, DENTRO, null, 0.3, 1);
   const tapa = new Malla(), dob = (x, z) => 0.9 * Math.max(0, x - 0.02) ** 2 - 0.10 * Math.max(0, -z - 0.05); disco(tapa, 0, 0.283, seg, TAPA, dob, 1, 1); pared(tapa, seg, 0, vu, [[-0.03, 0.281], [0, 0.290], [0.006, 0.283]], (y, r, t) => { const x = Math.sin(t) * r, z = Math.cos(t) * r; return [x, y + dob(x, z), z]; }, () => 1);
-  const tira = (de, a, y0, y1, k) => { const q = new Malla(), n = 7; pared(q, n, de, a, Array.from({ length: 6 }, (_, i) => [y0 + (y1 - y0) * i / 5, 0.283]), (y, r, t) => { const s = (t - de) / (a - de) * 2 - 1, v = (y - y0) / (y1 - y0) * 2 - 1, R = r * (1 + k * v * v), diente = Math.abs(v) > 0.9 ? 0.03 * Math.sin(t * 23) : 0, t2 = t * (1 + k * 0.5 * s * v) + (Math.abs(s) > 0.9 ? 0.07 * Math.sin(y * 41) : 0); return [Math.sin(t2) * R, y + diente, Math.cos(t2) * R]; }, () => 1); return q; };
+  const tira = (de, a, y0, y1, k) => { const q = new Malla(), n = 7; pared(q, n, de, a, Array.from({ length: 6 }, (_, i) => [y0 + (y1 - y0) * i / 5, 0.283]), (y, r, t) => { const s = (t - de) / (a - de) * 2 - 1, v = (y - y0) / (y1 - y0) * 2 - 1, R = r * (1 + k * v * v), diente = Math.abs(v) > 0.9 ? 0.03 * Math.sin(t * 23) : 0, t2 = t + k * 0.5 * s * v + (Math.abs(s) > 0.9 ? 0.05 * Math.sin(y * 41) : 0); return [Math.sin(t2) * R, y + diente, Math.cos(t2) * R]; }, () => 1); return q; };
   return { entera: m.hacer(T), trozos: [casco, tapa, tira(0.4, 1.35, 0.40, 0.80, 0.18), tira(3.2, 3.95, 0.30, 0.62, -0.12), tira(4.6, 5.7, 0.58, 0.84, 0.22)].map((x) => x.hacer(T, true)) };
 }
 
@@ -123,14 +123,23 @@ export const mallas = { caja, barril: (T, ligera) => barril(T, ligera ? 16 : 20)
 // ---------------------------------------------------------------- pinturas
 let gris = null;
 const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-function ruidoDe(n, s) { const g = new Float32Array(n * n), r = azar(s); for (let i = 0; i < g.length; i++) g[i] = r(); return (x, y) => { const X = Math.floor(x), Y = Math.floor(y); let a = x - X, b = y - Y; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const v = (i, j) => g[(((Y + j) % n + n) % n) * n + ((X + i) % n + n) % n]; return (v(0, 0) * (1 - a) + v(1, 0) * a) * (1 - b) + (v(0, 1) * (1 - a) + v(1, 1) * a) * b; }; }
+// Tres ruidos suaves sumados, en n × n, que se repiten en los bordes. Las manchas de una misma semilla salen del mismo campo.
+const campos = new Map();
+function campo(n, celdas, s) {
+  const k = n + ' ' + celdas + ' ' + s; if (campos.has(k)) return campos.get(k); const o = new Float32Array(n * n), I = new Int32Array(n), J = new Int32Array(n), W = new Float32Array(n);
+  [[1, 0.5, 0], [3, 0.3, 4], [9, 0.2, 8]].forEach(([m, a, t]) => {
+    const c = celdas * m, r = azar(s + t), g = new Float32Array(c * c); for (let i = 0; i < g.length; i++) g[i] = r() * a; for (let i = 0; i < n; i++) { const x = i * c / n, f = x - (x | 0); I[i] = x | 0; J[i] = (I[i] + 1) % c; W[i] = f * f * (3 - 2 * f); }
+    for (let y = 0, q = 0; y < n; y++) { const u = I[y] * c, v = J[y] * c, w = W[y]; for (let x = 0; x < n; x++, q++) { const i = I[x], j = J[x], f = W[x], h = g[u + i] + (g[u + j] - g[u + i]) * f; o[q] += h + (g[v + i] + (g[v + j] - g[v + i]) * f - h) * w; } }
+  });
+  campos.set(k, o); return o;
+}
 /** Ruido gris suelto de 128 × 128: estirado y encimado da veta, mugre y grano sin calcular cada punto. */
 function granos() { if (gris) return gris; gris = lienzo(128, 128); const x = gris.getContext('2d'), d = x.createImageData(128, 128), r = azar(9); for (let i = 0; i < 16384; i++) { const v = (0.5 + (r() + r() - 1) * 0.5) * 255; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } x.putImageData(d, 0, 0); return gris; }
 function grano(x, X0, Y0, w, h, sx, sy, a, modo = 'overlay') { x.save(); x.beginPath(); x.rect(X0, Y0, w, h); x.clip(); x.globalAlpha = a; x.globalCompositeOperation = modo; for (let j = 0; j < h; j += 128 * sy) for (let i = 0; i < w; i += 128 * sx) x.drawImage(granos(), X0 + i, Y0 + j, 128 * sx, 128 * sy); x.restore(); }
 /** Mancha de un color con bordes de ruido (se repite en los bordes). f(u, v) suma o quita según el sitio; umbral 0..1. */
 function mancha(n, celdas, s, umbral, suave, color, f) {
-  const c = lienzo(n, n), x = c.getContext('2d'), d = x.createImageData(n, n), a = ruidoDe(celdas, s), b = ruidoDe(celdas * 3, s + 4), e = ruidoDe(celdas * 9, s + 8);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = i / n, v = j / n, r = a(u * celdas, v * celdas) * 0.5 + b(u * celdas * 3, v * celdas * 3) * 0.3 + e(u * celdas * 9, v * celdas * 9) * 0.2 + (f ? f(u, v) : 0), o = (j * n + i) * 4; d.data[o] = color[0]; d.data[o + 1] = color[1]; d.data[o + 2] = color[2]; d.data[o + 3] = 255 * Math.max(0, Math.min(1, (r - umbral) / suave)); }
+  const c = lienzo(n, n), x = c.getContext('2d'), d = x.createImageData(n, n), D = new Uint32Array(d.data.buffer), r = campo(n, celdas, s), C = color[2] << 16 | color[1] << 8 | color[0];
+  for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) { const a = (r[o] + (f ? f(i / n, j / n) : 0) - umbral) / suave; if (a > 0) D[o] = C | (a >= 1 ? 255 : a * 255) << 24; }
   x.putImageData(d, 0, 0); return c;
 }
 /** Junta el color y el relieve en una textura de n × n. */
@@ -172,7 +181,7 @@ function lata(T, n) {
   // la franja, pintada a mano: más gastada en los bordes
   const fr = lienzo(512, 64), f = fr.getContext('2d'); f.fillStyle = 'rgb(172,128,38)'; f.fillRect(0, 4, 512, 54); grano(f, 0, 0, 512, 64, 4, 1, 0.3, 'source-atop'); grano(f, 0, 4, 512, 54, 4, 4, 0.25); f.globalCompositeOperation = 'destination-out'; f.drawImage(mancha(256, 12, 23, 0.60, 0.05, [0, 0, 0], (u, v) => 0.34 * Math.abs(v - 0.5) ** 1.5), 0, 0, 512, 64); c.drawImage(fr, 0, Yy(0.525));
   // pintura saltada: borde claro, imprimación y metal con óxido. Donde más se golpea: abajo, las costillas y el borde de arriba
-  const donde = (u, v) => { const y = 0.9 * (1 - v * 512 / 384), cerca = (a, s) => Math.exp(-(((y - a) / s) ** 2)); return v > 0.75 ? 0 : 0.17 * cerca(0, 0.13) + 0.10 * cerca(0.3, 0.02) + 0.10 * cerca(0.6, 0.02) + 0.12 * cerca(0.9, 0.05) - 0.07 * cerca(0.47, 0.06); };
+  const filas = new Map(), donde = (u, v) => { let q = filas.get(v); if (q === undefined) filas.set(v, q = gasto(v)); return q; }, gasto = (v) => { const y = 0.9 * (1 - v * 512 / 384), cerca = (a, s) => Math.exp(-(((y - a) / s) ** 2)); return v > 0.75 ? 0 : 0.17 * cerca(0, 0.13) + 0.10 * cerca(0.3, 0.02) + 0.10 * cerca(0.6, 0.02) + 0.12 * cerca(0.9, 0.05) - 0.07 * cerca(0.47, 0.06); };
   c.globalAlpha = 0.55; c.drawImage(mancha(256, 8, 5, 0.545, 0.03, [172, 88, 66], donde), 0, 0, 512, 512); c.globalAlpha = 1;
   c.drawImage(mancha(256, 8, 5, 0.560, 0.03, [70, 40, 27], donde), 0, 0, 512, 512); c.drawImage(mancha(256, 8, 5, 0.60, 0.07, [112, 58, 28], donde), 0, 0, 512, 512); c.drawImage(mancha(256, 8, 5, 0.69, 0.08, [88, 84, 80], donde), 0, 0, 512, 512); h.drawImage(mancha(256, 8, 5, 0.553, 0.03, [66, 66, 66], donde), 0, 0, 512, 512); grano(c, 0, 0, 512, 384, 0.5, 0.5, 0.12);
   // chorreado: óxido que baja de las costillas y del borde, y mugre
@@ -199,4 +208,4 @@ function concreto(T, n) {
   return juntar(T, n, C, A, true);
 }
 export const PINTURAS = { caja: madera, barril: lata, muro: concreto };
-export function soltar() { gris = null; }
+export function soltar() { gris = null; campos.clear(); }

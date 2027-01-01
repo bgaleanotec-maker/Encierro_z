@@ -45,12 +45,14 @@ const FL = { n: [0, 0, 0], a: 0, l: [1, 1, 1] };
 /** Su copia de la imagen (o.lien: con los daños) y la que se ve (o.vista: además, con la luz de donde está). */
 function lienzo(o) { const s = Arte.sitio(o.tipo); o.lien = o.tipo === 'caja' ? Arte.rellena('caja') : Arte.tenida(o.tipo, 255, 255, 255); o.w = s[3]; o.h = s[4]; o.vista = null; for (const d of o.danos) marcar(o, d); return o.lien; }
 function lamina(o) {
-  const im = o.lien || lienzo(o), q = Sitio.aqui(o.x, o.z), si = Lugar.figura(q.x, q.z, FL), k = si ? 0.62 : 0.25 + 0.75 * Sitio.luzCasa(), t = si ? FL.l : Sitio.tono(), a = si ? FL.a : 0, b = k * (t[0] + t[1] + t[2]) / 3;
+  const im = o.lien || lienzo(o), q = Sitio.aqui(o.x, o.z), si = Lugar.figura(q.x, q.z, FL), k = si ? (o.tipo === 'muro' ? 0.60 : 0.72) : 0.25 + 0.75 * Sitio.luzCasa(), ti = si ? Lugar.tinte() : null, me = (FL.l[0] + FL.l[1] + FL.l[2]) / 3, t = si ? FL.l.map((v, i) => (v * 0.3 + me * 0.7) * (ti ? ti[i] : 0.7)) : Sitio.tono(), a = si ? FL.a : 0, b = k * (t[0] + t[1] + t[2]) / 3;
   if (o.vista && o.vver === o.ver && Math.abs(b - o.luz) < 0.07 * o.luz + 0.01) return o.vista;
   const v = o.vista || (o.vista = document.createElement('canvas')); if (v.width !== o.w || v.height !== o.h) { v.width = o.w; v.height = o.h; } o.luz = b; o.vver = o.ver; const x = v.getContext('2d'), c = (i) => Math.min(255, 255 * k * t[i]) | 0;
   x.globalCompositeOperation = 'copy'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgb(${c(0)},${c(1)},${c(2)})`; x.fillRect(0, 0, o.w, o.h);
   if (a > 0.01) { x.globalCompositeOperation = 'source-over'; x.fillStyle = `rgba(${FL.n[0] * 255 | 0},${FL.n[1] * 255 | 0},${FL.n[2] * 255 | 0},${a})`; x.fillRect(0, 0, o.w, o.h); }
-  x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-over'; return v;
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
+  if (o.roto) { x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.beginPath(); x.moveTo(0, 0); for (let i = 0; i <= 11; i++) x.lineTo(i / 11 * o.w, o.h * (0.74 - 0.20 * semilla(i + 1, o.i))); x.lineTo(o.w, 0); x.fill(); } // rota, queda la parte de abajo
+  x.globalCompositeOperation = 'source-over'; return v;
 }
 /** Un daño pintado en la lámina. d: { u, v, tam (m), pieza, hueco } */
 function marcar(o, d) {
@@ -74,7 +76,7 @@ export function suelo(ctx, dt) {
 }
 /** Calcula dónde se ve cada una. */
 export function maquetar(dt, sale) {
-  ver(); for (const o of cosas) { if (o.roto) continue; o.aparece = Math.min(1, o.aparece + dt * 3); if (o.golpe > 0) o.golpe = Math.max(0, o.golpe - dt * 6); if (o.vis && sale) sale.push(o); }
+  ver(); const plana = !C3.activa(); for (const o of cosas) { if (o.roto) { if (plana && sale && o.tipo !== 'barril' && ubicar(o, o.T.ancho)) sale.push(o); continue; } o.aparece = Math.min(1, o.aparece + dt * 3); if (o.golpe > 0) o.golpe = Math.max(0, o.golpe - dt * 6); if (o.vis && sale) sale.push(o); }
   if (sale) for (const t of Tr.lista) if (t.vis) sale.push(t);
 }
 function pintar(ctx) {
@@ -169,7 +171,7 @@ export function onda(x, z, R, avisa, mia) {
  */
 export function deshacer(o, centro) {
   o.roto = true; o.foto = null; if (!Arte.listo()) return; const y = -OJO + o.T.alto * 0.5, c0 = centro ? Sitio.alla(centro.x, centro.z) : null, de = o.tipo === 'barril' ? null : c0 ? { x: c0.x, z: c0.z } : o.de;
-  const t3 = Tr.romper(o, de), k = t3 ? 0.6 : 1; // con pedazos de verdad hacen falta menos astillas sueltas
+  o.ver++; const t3 = Tr.romper(o, de), k = t3 ? 0.6 : 1; // con pedazos de verdad hacen falta menos astillas sueltas
   if (o.tipo === 'barril') { Hu.pedazos(o.x, y, o.z, 0, 1, 0, 4.4, 7 * k, 'lata', 0.15 * (t3 ? 0.6 : 1), false, 1.8); return; }
   const madera = o.tipo === 'caja', c = Hu.TONO[o.T.mat], n = [2, 4, 6][calidad()];
   Hu.pedazos(o.x, y, o.z, 0, 0.8, 0, 3.2, (madera ? 15 : 16) * k, o.T.mat, (madera ? 0.17 : 0.13) * (t3 ? 0.7 : 1), false, 2);
@@ -196,4 +198,4 @@ export function llamas(ctx) { // el chorro que sale del barril prendido
 export function soltarDibujos() { Arte.soltarSombras(); for (const o of cosas) o.lien = o.vista = null; }
 /** Las rotas, en un número (para quien vuelve a entrar a la sala) y al revés. */
 export function rotas() { let n = 0; for (const o of cosas) if (o.roto) n |= 1 << o.i; return n; }
-export function ponerRotas(n) { for (const o of cosas) if (n >> o.i & 1) { o.roto = true; Tr.resto(o); } }
+export function ponerRotas(n) { for (const o of cosas) if (n >> o.i & 1) { o.roto = true; o.ver++; Tr.resto(o); } }

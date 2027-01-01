@@ -81,7 +81,7 @@ export function luz() {
 const medida = { t: -1e9, k: 0.8, c: [1, 1, 1] };
 function medir() {
   const t = performance.now(); if (t - medida.t < 250 && t >= medida.t) return medida; medida.t = t; medida.k = luz(); const m = muestraColor, c = medida.c; c[0] = c[1] = c[2] = 1;
-  if (enCasa() && m.d) { let r = 1, g = 1, b = 1; for (let i = 0; i < m.d.length; i += 16) { r += m.d[i]; g += m.d[i + 1]; b += m.d[i + 2]; } const s = (r + g + b) / 3; c[0] = 1 + (r / s - 1) * 0.6; c[1] = 1 + (g / s - 1) * 0.6; c[2] = 1 + (b / s - 1) * 0.6; }
+  if (enCasa() && m.d) { let r = 1, g = 1, b = 1; for (let i = 0; i < m.d.length; i += 16) { r += m.d[i]; g += m.d[i + 1]; b += m.d[i + 2]; } const s = (r + g + b) / 3; c[0] = 1 + (r / s - 1) * 0.35; c[1] = 1 + (g / s - 1) * 0.35; c[2] = 1 + (b / s - 1) * 0.35; }
   return medida;
 }
 export const luzCasa = () => medir().k, tono = () => medir().c;
