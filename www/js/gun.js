@@ -1272,7 +1272,7 @@ function dibujarArma0(ctx, e, espejo) {
     }
   }
   if (expulsaEsc) expulsar('esc', false);
-  while (est.expCaer > 0) { est.expCaer--; expulsar('m357', true); }
+  while (est.expCaer > 0) expulsar('m357', true, --est.expCaer);
 
   // mirando por el visor (mira.js) el arma no se ve: hasta aquí llegan el sonido, la vibración y el casquillo
   if (e.oculta) { capa3d.activa = false; luzFlash = 0; est.adsPrev = a; luzEscena.k = Math.min(1.4, luzDisparo() * Math.max(1, m.flash)); return; }
@@ -1891,13 +1891,20 @@ function dibujarPuntoRojo(ctx, m) {
 // ================================================================ partículas de pantalla
 // El casquillo sale volando en pantalla (cerca del arma) y a la vez cae al piso del mundo con física,
 // donde rebota y suena al tocar (fisica-juego.js): el tintineo llega cuando de verdad toca el piso.
-function expulsar(tipo, caer) {
+function expulsar(tipo, caer, i = 0) {
   const k = F / 0.42, T = conTiro();
-  if (T) T.expulsar(tipo, caer, puertoP.x, puertoP.y, F);
+  let x = puertoP.x, y = puertoP.y, ex = 0, ey = 1;
+  if (caer) { // cada vaina del revólver sale por su hueco del tambor, hacia atrás
+    const a = (i + 0.5) * Math.PI / 3, rx = Math.cos(a) * 0.0125, ry = -0.026 + Math.sin(a) * 0.0125, g = GR[G_TAMBOR];
+    xf(g, rx, ry, 0.016); proy(pt[0], pt[1], pt[2], bp, 0); x = bp[0]; y = bp[1];
+    xf(g, rx, ry, -0.03); proy(pt[0], pt[1], pt[2], bp, 0); ex = bp[0] - x; ey = bp[1] - y;
+    const n = Math.hypot(ex, ey) || 1; ex /= n; ey /= n;
+  }
+  if (T) T.expulsar(tipo, caer, x, y, F, i, ex, ey);
   else if (caer) {
-    const c = casquillo(tipo, puertoP.x, puertoP.y, k * 0.4, -0.4 + Math.random() * 0.8);
-    c.vy = Math.random() * k * 0.3; c.vx *= 0.3;
-  } else casquillo(tipo, puertoP.x, puertoP.y, k, 1);
+    const c = casquillo(tipo, x, y, k * 0.4, 1);
+    c.vx = (ex * 0.3 + (i - 2.5) * 0.17) * F; c.vy = (ey * 0.3 + Math.random() * 0.2) * F; c.a = Math.atan2(ey, ex); c.va = (i - 2.5) * 2.5; c.t = -0.016 * ((i * 5) % 6);
+  } else casquillo(tipo, x, y, k, 1);
   if (!FJ.casquillo(tipo, caer, T ? -1 : 1)) S.sfxCasquillo(tipo === 'esc' ? 'escopeta' : 'metal', caer ? 0.3 + Math.random() * 0.2 : undefined);
 }
 function dibujarCasquillos(ctx, dt) {
@@ -1905,7 +1912,7 @@ function dibujarCasquillos(ctx, dt) {
   for (let i = 0; i < MAXC; i++) {
     const c = CAS[i];
     if (!c.vivo) continue;
-    c.t += dt;
+    c.t += dt; if (c.t < 0) continue;
     c.vy += grav * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt;
     if (c.t > 1.2 || c.y > cam.H + 200) { c.vivo = false; continue; }
     const s = F / 0.62 * (1 + c.t * 0.5);
