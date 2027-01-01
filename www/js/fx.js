@@ -14,20 +14,33 @@ export const Des = { m: null };
 const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4, FUEGO = 5, HUMO = 6, BRASA = 7;
 const MAXP = 380;
 const P = [];
-for (let i = 0; i < MAXP; i++) P.push({ vivo: false, k: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, vida: 1, tam: 0.03, c: 0 });
+for (let i = 0; i < MAXP; i++) P.push({ vivo: false, k: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, vida: 1, tam: 0.03, c: 0, op: 1 });
 let cursor = 0;
 const tmp = { x: 0, y: 0, d: 0, s: 0 };
 const tmp2 = { x: 0, y: 0, d: 0, s: 0 };
 
 // Con calidad baja (rendimiento.js) se crean menos partículas: las que sobran van a una de descarte.
-const NULA = { vivo: false, k: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, vida: 1, tam: 0, c: 0 };
+const NULA = { vivo: false, k: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, vida: 1, tam: 0, c: 0, op: 1 };
 function nueva(k, x, y, z, vida, tam) {
   const f = factorParticulas();
   if (f < 1 && Math.random() > f) return NULA;
   const p = P[cursor]; cursor = (cursor + 1) % MAXP;
   p.vivo = true; p.k = k; p.x = x; p.y = y; p.z = z; p.t = 0; p.vida = vida; p.tam = tam;
-  p.vx = 0; p.vy = 0; p.vz = 0; p.c = Math.random();
+  p.vx = 0; p.vy = 0; p.vz = 0; p.c = Math.random(); p.op = 1;
   return p;
+}
+
+// ------------------------------------------------------------------ ráfaga sobre el mismo blanco
+// El primer tiro levanta su nube entera. Si siguen cayendo en el mismo sitio, las nubes salen más chicas y por fuera del
+// contorno: cada tiro se ve y a quién se le dispara también. Antes se juntaban una docena y le borraban la cabeza.
+const SEGUIDO = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, c: 0, antes: 0, en: -1, n: 0 })); let ahora = 0;
+/** Cuánto viene de ráfaga este impacto: 0 = suelto, 1 = seguido. n: cuántos van en este mismo instante (perdigones). */
+export const seguido = { k: 0, n: 0 };
+export function contarImpacto(x, z) {
+  let s = SEGUIDO[0]; for (const q of SEGUIDO) { if (q.c > 0.05 && (q.x - x) ** 2 + (q.z - z) ** 2 < 0.5) { s = q; break; } if (q.c < s.c) s = q; }
+  if (s.c <= 0.05 || (s.x - x) ** 2 + (s.z - z) ** 2 >= 0.5) { s.c = 0; s.en = -1; }
+  s.x = x; s.z = z; if (s.en === ahora) s.n++; else { s.en = ahora; s.n = 0; s.antes = s.c; s.c += 1; }
+  seguido.k = Math.max(0, Math.min(1, (s.antes - 0.3) / 1.1)); seguido.n = s.n; return seguido;
 }
 
 // Sangre al impactar (x,y,z en el mundo; nx,nz dirección del disparo). cabeza = estallido mayor.
@@ -40,10 +53,11 @@ export function sangre(x, y, z, n, nx, nz, cabeza) {
     p.vz = nz * sp * 0.7 + (Math.random() - 0.5) * 2.4 * k;
     p.vy = Math.random() * 2.6 * k - 0.3;
   }
-  const nn = cabeza ? 4 : 2;
+  const s = contarImpacto(x, z), q = s.k, nn = s.n > 2 ? 0 : q > 0.5 ? 1 : cabeza ? 4 : 2;
   for (let i = 0; i < nn; i++) {
-    const p = nueva(NIEBLA, x + (Math.random() - 0.5) * 0.1, y + (Math.random() - 0.5) * 0.1, z, 0.22 + Math.random() * 0.2, (0.10 + Math.random() * 0.09) * k);
-    p.vx = nx * 0.6 + (Math.random() - 0.5) * 0.5; p.vz = nz * 0.6 + (Math.random() - 0.5) * 0.5; p.vy = 0.2 + Math.random() * 0.3;
+    const a = Math.random() * 6.2832, lado = Math.cos(a), alto = Math.sin(a), r = 0.05 * Math.random() + q * (0.15 + 0.06 * Math.random()), v = 0.25 * Math.random() + q * 0.5;
+    const p = nueva(NIEBLA, x + nz * lado * r, y + alto * r, z - nx * lado * r, (0.22 + Math.random() * 0.2) * (1 - 0.2 * q), (0.10 + Math.random() * 0.09) * k * (1 - 0.3 * q));
+    p.vx = nx * 0.6 + nz * lado * v; p.vz = nz * 0.6 - nx * lado * v; p.vy = 0.2 + Math.random() * 0.3 + alto * v; p.op = 1 - 0.1 * q;
   }
 }
 
@@ -76,6 +90,7 @@ export function polvoImpacto(x, y, z) {
 }
 
 export function actualizarFx(dt) {
+  ahora++; { const f = Math.exp(-dt * 4.5); for (const s of SEGUIDO) s.c *= f; }
   for (let i = 0; i < MAXP; i++) {
     const p = P[i];
     if (!p.vivo) continue;
@@ -164,7 +179,7 @@ export function dibujarFx(ctx) {
       ctx.drawImage(sprHumo, tmp.x - r, tmp.y - r, r * 2, r * 2);
     } else if (p.k === NIEBLA || p.k === POLVO) {
       const r = Math.max(2, p.tam * tmp.s);
-      ctx.globalAlpha = p.k === NIEBLA ? Math.min(1, k * 1.5) : 0.4 * k;
+      ctx.globalAlpha = (p.k === NIEBLA ? Math.min(1, k * 1.5) : 0.4 * k) * p.op;
       ctx.drawImage(p.k === NIEBLA ? sprNiebla[(p.c * 3) | 0] : sprPolvo, tmp.x - r, tmp.y - r, r * 2, r * 2);
     } else if (p.k === GOTA) {
       const r = Math.max(0.6, p.tam * tmp.s);
@@ -213,6 +228,7 @@ export function dibujarFx(ctx) {
 
 export function limpiarFx() {
   for (let i = 0; i < MAXP; i++) P[i].vivo = false;
+  for (const s of SEGUIDO) s.c = 0;
   for (let i = 0; i < MAXT; i++) T[i].vivo = false;
   for (let i = 0; i < MAXD; i++) DIR[i].t = 9;
   marca.t = 9; pulso = 0; destello = 0; sangrado = 0; escudo = 0;
@@ -248,13 +264,13 @@ export function explosion(x, y, z, k) {
   quemadura(x, z);
 }
 
-// Chispas sueltas (bengala encendida).
-export function chispas(x, y, z, n) {
+// Chispas sueltas. limpias: las de una bala, sin el humo oscuro de la bengala (se junta encima de a quién se le dispara).
+export function chispas(x, y, z, n, limpias) {
   for (let i = 0; i < n; i++) {
     const p = nueva(CHISPA, x, y + 0.05, z, 0.2 + Math.random() * 0.3, 0);
     p.vx = (Math.random() - 0.5) * 2.4; p.vz = (Math.random() - 0.5) * 2.4; p.vy = 1 + Math.random() * 2.5;
   }
-  if (Math.random() < 0.35) {
+  if (!limpias && Math.random() < 0.35) {
     const p = nueva(HUMO, x, y + 0.2, z, 1.4 + Math.random(), 0.12 + Math.random() * 0.1);
     p.vx = (Math.random() - 0.5) * 0.3; p.vz = (Math.random() - 0.5) * 0.3; p.vy = 0.5 + Math.random() * 0.4;
   }
@@ -275,11 +291,13 @@ export function esquirlas(x, y, z, n, brasas) {
 const ENFRIA = ['#fff3d2', '#ffd07a', '#ff9434', '#d8481a'];
 /** Tiro en el chaleco o el casco de una persona mientras llegan las imágenes de destruccion/: polvo gris. Nunca sangre. */
 export function polvoChaleco(x, y, z, nx, nz, cabeza) {
-  for (let i = 0; i < 3; i++) {
-    const p = nueva(POLVO, x, y, z, 0.35 + Math.random() * 0.3, 0.06 + Math.random() * 0.06);
-    p.vx = -nx * 0.5 + (Math.random() - 0.5) * 0.9; p.vz = -nz * 0.5 + (Math.random() - 0.5) * 0.9; p.vy = 0.3 + Math.random() * 0.5;
+  const s = contarImpacto(x, z), q = s.k;
+  for (let i = s.n > 2 ? 9 : q > 0.5 ? 2 : 0; i < 3; i++) {
+    const lado = i & 1 ? 1 : -1, r = q * (0.16 + 0.10 * Math.random()), e = Math.random() < 0.5 ? lado : -lado;
+    const p = nueva(POLVO, x + nz * e * r, y, z - nx * e * r, 0.35 + Math.random() * 0.3, 0.06 + Math.random() * 0.06);
+    p.vx = -nx * 0.5 + nz * e * q * 0.8 + (Math.random() - 0.5) * 0.9 * (1 - q); p.vz = -nz * 0.5 - nx * e * q * 0.8 + (Math.random() - 0.5) * 0.9 * (1 - q); p.vy = 0.3 + Math.random() * 0.5;
   }
-  if (cabeza) chispas(x, y, z, 5);
+  if (cabeza) chispas(x, y, z, 5, true);
 }
 
 // Marcas de quemado en el piso (se dibujan antes que los zombis).

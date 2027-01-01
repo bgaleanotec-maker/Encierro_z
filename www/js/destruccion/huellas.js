@@ -243,7 +243,7 @@ let ultimo = { t: -1, n: 0, x: 0, y: 0 }, reloj = 0;
 export function impacto(s, fuerza, color, sinHuella) {
   const c = tono(s.mat, color, s.x, s.z), lejos = Math.max(1, Math.min(3.2, s.d / 6)), q = calidad();
   const junto = reloj - ultimo.t < 0.03; if (!junto) { ultimo.t = reloj; ultimo.n = 0; } ultimo.n++;
-  if (!sinHuella && lampara(s)) chispas(s.x, s.y, s.z, 9);
+  if (!sinHuella && lampara(s)) chispas(s.x, s.y, s.z, 9, true);
   else if (!sinHuella) {
     const cerca = s.mat === 'yeso' || s.mat === 'concreto' ? cercana(s, 0.15) : null;
     if (cerca && cerca.tipo === 'boquete') { cerca.golpes++; cerca.r = Math.min(0.42, cerca.r + 0.022 * fuerza); }
@@ -260,7 +260,7 @@ export function impacto(s, fuerza, color, sinHuella) {
   const [x, y, z] = lugar(s), f = Math.sqrt(fuerza) * parte;
   nube(x, y, z, s.nx * 3.4, s.ny * 3.4 + 0.3, s.nz * 3.4, 0.05 * lejos, 0.95, 0.42, c, s.l, 1.3 * lejos * f, 0);
   if (q > 0 && !junto) nube(x + s.nx * 0.12, y + s.ny * 0.12, z + s.nz * 0.12, s.nx * 0.7, s.ny * 0.7 + 0.12, s.nz * 0.7, 0.10 * lejos * f, 0.62, az(1.9, 3.0), c, s.l, 0.34 * lejos * f, 0.07);
-  if (s.mat !== 'madera' && s.mat !== 'yeso' && s.l === false || s.mat === 'lata') chispas(x, y, z, 5);
+  if (s.mat !== 'madera' && s.mat !== 'yeso' && s.l === false || s.mat === 'lata') chispas(x, y, z, 5, true);
   return junto ? '' : s.mat;
 }
 const L = [0, 0, 0];

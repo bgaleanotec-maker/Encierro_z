@@ -62,6 +62,9 @@ const tiro = (t) => [t, t + 0.05], E = {
     hechos: [[3.5, () => { Z.limpiar(); arma('escopeta'); G.cambioK = 0; Rz && (Rz.estado.reloj = 1, Rz.estado.ultima = 0); for (const [a, d, q] of [[-0.17, 4.6, 0.13], [0.05, 5.8, 0.42], [0.24, 7.0, 0.71]]) { const e = zombi('walker', a, d, q); e.hp = 30; e.aturdido = 9; } }], [8.2, () => { G.inv[G.cur].cargador = 1; Gm.recargar(); }], [8.2 + 2.0 * 0.49, () => Gm.recargar()], [9.6, () => { const e = zombi('walker', 0.05, 12, 0.5); e.hp = 500; }]] },
   // una oleada de verdad (OLA=3, SEG=24): salen como salen en el juego y alguien de nivel medio apunta y dispara. ENCIMA=modulo.mjs dibuja algo sobre el cuadro.
   oleada: { dura: +env.SEG || 24, arma: 'rifle', piloto: { ry: 0, rp: 0, esp: 0.4, el: null }, antes() { G.modo = null; Gm.iniciarOleada(+env.OLA || 3); }, F: [], mira: [[0, 0, -0.05], [99, 0, -0.05]], hechos: [] },
+  // una ráfaga larga a la cabeza o al pecho: que el polvo y la sangre no tapen a quién se le dispara. APUNTA=1: con la mira
+  rafaga: { dura: 3.6, arma: 'rifle', sigue: [[0, +env.ALTO || 1.5]], antes() { G.modo = null; const e = zombi('walker', 0.02, +env.D || 7, 0.13); e.hp = 1e6; }, F: [[0.7, 2.6]], mira: [[0, 0, -0.05], [9, 0, -0.05]], hechos: [] },
+  rafagaGuerra: { dura: 3.6, arma: 'rifle', antes() { G.modo = modo; gente = [rival(0.02, +env.D || 8, { hp: 1e6 })]; }, F: [[0.7, 2.6]], mira: [[0, 0.02, +env.ALTO || -0.06], [9, 0.02, +env.ALTO || -0.06]], hechos: [] },
   comparar: { dura: 6.6, arma: 'rifle', antes() { G.modo = modo; gente = [rival(-0.12, 9)]; }, F: [[0.6, 1.6], [2.2, 2.7]], mira: [[0, 0.06, 0.02], [0.6, 0.02, 0.04], [1.6, 0.07, 0.05], [2.1, -0.118, -0.02], [2.7, -0.118, -0.015], [3.4, -0.02, -0.02], [6.6, 0, -0.02]], hechos: [[3.3, () => { G.recargaT = 0; G.recargaFase = 0; }]] },
 }[ESCENA];
 const Me = await J('mejoras.js').catch(() => null), vuelta = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -77,6 +80,7 @@ const c = createCanvas(Math.round(W * Q / 2) * 2, Math.round(H * Q / 2) * 2), x 
 for (let f = 0; f < (+env.HASTA || E.dura) * 30; f++) { // HASTA: solo los primeros segundos
   for (let s = 0; s < 2; s++) {
     const t = n / 60, [y, p] = en(E.mira, t), m = 0.0016; if (E.sigue) { const e = Z.enemigos.filter((q) => !q.muerto).pop(), al = E.sigue.filter((q) => t >= q[0]).pop()[1]; if (e) { aim.dragYaw += (e.a - aim.dragYaw) * 0.12; aim.dragPitch += (Math.atan2(al * e.T.alto / 1.8 - 1.6, e.d) - aim.dragPitch) * 0.12; } else { aim.dragYaw *= 0.95; aim.dragPitch += (-0.13 - aim.dragPitch) * 0.05; } } else if (!E.piloto) aim.dragYaw = y + m * Math.sin(t * 2.3) + m * 0.4 * Math.sin(t * 7.1); if (!E.sigue && !E.piloto) aim.dragPitch = p + m * Math.sin(t * 1.7 + 1);
+    if (env.APUNTA) G.apuntando = t > 0.15;
     G.hp = G.max; const g = E.piloto ? pilotar(E.piloto) : E.F.some(([a, b]) => t >= a && t < b); if (E.piloto) { G.inv[G.cur].reserva = 200; } if (!g) G.latch = false; G.gatillo = g; while (h < E.hechos.length && t >= E.hechos[h][0]) E.hechos[h++][1]();
     for (const r of gente) { r.o3.t = t; if (r.o3.muerto) r.o3.tm = Math.min(1, r.o3.tm + 1 / 44); }
     paso(1 / 60); n++; T = n / 60; if (son) son.hasta(T0 + T);
