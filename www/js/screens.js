@@ -87,6 +87,7 @@ const OPCIONES = [
   { k: 'cubrirse', t: 'ajustes.cubrirse' },
   { k: 'temblor', t: 'ajustes.temblor' },
   { k: 'camaraLenta', t: 'ajustes.camaraLenta' },
+  { k: 'mejoras', t: 'ajustes.mejoras' },
   { k: 'desenfoque', t: 'ajustes.desenfoque' },
   { k: 'comodo', t: 'ajustes.comodo' },
   { k: 'numerosDano', t: 'ajustes.numerosDano' },
