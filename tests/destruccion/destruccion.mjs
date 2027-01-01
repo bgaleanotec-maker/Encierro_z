@@ -35,6 +35,19 @@ ok(capa.listo(), 'con las imágenes, se activa');
   ok(cerca > F0 * 0.02, `y caen separadas: la pareja más junta queda a ${cerca.toFixed(0)} px`); ok(vistas.every((v) => v[1] > H * 0.4), 'todas hacia abajo');
   for (let i = 0; i < 90; i++) { vistas.length = 0; T.delante(ctx, 1 / 60, F0); } ok(vistas.length === 0, 'y se van de la pantalla'); T.reiniciar(); }
 
+// ---------------------------------------------------------------- humo del cañón
+{ const T = D.Tiro, F0 = 600; let pos = null, op = 1, v = [];
+  const ctx = { set globalAlpha(k) { op = k; }, save() {}, restore() {}, rotate() {}, scale() {}, translate(x, y) { pos = [x, y]; }, drawImage(...a) { v.push({ x: pos[0], y: pos[1], r: a[7] / 2, op }); } };
+  Rend.ponerModo('alta'); Wd.ponerCamara(0, 0, W, H, 70 * Math.PI / 180); T.reiniciar();
+  // lo que tapa en el centro: cada nube cuenta entera en su medio y nada en su orilla
+  const centro = () => 1 - v.reduce((q, n) => q * (1 - n.op * Math.max(0, 1 - Math.hypot(n.x - W / 2, n.y - H / 2) / n.r)), 1);
+  const tiro = () => T.disparo({ id: 'rifle', F: F0, x: W / 2, y: H / 2 + 20, dx: 0, dy: -1, flash: 1, a: 1, grande: false, sil: false });
+  let nace = 0, peor = 0;
+  for (let i = 0; i < 18; i++) { tiro(); for (let k = 0; k < 6; k++) { v = []; T.detras(ctx, 1 / 60, F0); nace = Math.max(nace, ...v.filter((n) => n.r < F0 * 0.2).map((n) => n.op)); } }
+  for (let k = 0; k < 40; k++) { v = []; T.detras(ctx, 1 / 60, F0); if (k > 8) peor = Math.max(peor, centro()); }
+  ok(nace > 0.15, `el humo se ve salir del cañón (${nace.toFixed(2)})`); ok(peor < 0.14, `tras una ráfaga de 18 tiros, a los 0,15 s tapa ${(peor * 100).toFixed(0)} % de lo que hay en la mira`);
+  ok(v.some((n) => Math.abs(n.x - W / 2) > W * 0.3), 'y queda a los lados'); T.reiniciar(); }
+
 // ---------------------------------------------------------------- huellas
 Rend.ponerModo('alta'); Wd.ponerCamara(0, -0.3, W, H, 70 * Math.PI / 180); Z.limpiar(); G.porGenerar = 0; capa.vaciar();
 for (let i = 0; i < 200; i++) { capa.fallo(W * (0.1 + 0.8 * ((i * 37) % 100) / 100), H * (0.45 + 0.5 * ((i * 61) % 100) / 100), 1); capa.actualizar(1 / 60); }

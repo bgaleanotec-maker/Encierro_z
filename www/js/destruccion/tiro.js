@@ -35,6 +35,10 @@ function nube(x, y, r, vx, vy, op, vida) {
   n.t = 0; n.vida = vida; n.x = x; n.y = y; n.r = r; n.vx = vx; n.vy = vy; n.a = Math.random() * 6.28; n.va = az(-0.7, 0.7); n.n = (Math.random() * 4) | 0; n.op = op;
 }
 
+// El humo no tapa a quien se está apuntando: una nube nace entera en la boca del cañón y, en una décima de segundo, se aclara lo que
+// cubre la mira y se corre hacia su lado. 0 = encima de la mira, 1 = lejos.
+const libre = (x, y, r, F) => { const k = (Math.hypot(x - cam.W / 2, y - cam.H / 2) - r * 0.85) / (F * 0.16); return k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k); };
+
 /** Un tiro. o: { id, F, x, y, dx, dy (hacia dónde apunta el cañón en pantalla), flash, a (0..1 en la mira), grande, sil } */
 export function disparo(o) {
   const l = Math.hypot(o.dx, o.dy) || 1, ux = o.dx / l, uy = o.dy / l, B = o.F * 0.05 * o.flash, fuerte = o.id === 'escopeta' || o.id === 'magnum';
@@ -58,11 +62,12 @@ export function vaho(x, y, F) { nube(x, y, F * 0.014, F * az(-0.03, 0.03), -F * 
 export function detras(ctx, dt, F) {
   const q = calidad();
   bruma *= Math.exp(-dt * 0.55); if (bruma < 0.02) bruma = 0;
-  if (bruma > 0.28 && q > 0) { // aire cargado: dos nubes muy grandes y suaves que suben despacio
-    brumaT += dt; const k = Math.min(1, (bruma - 0.28) / 0.5), R = F * 0.62;
+  if (bruma > 0.28 && q > 0) { // aire cargado: dos nubes muy grandes y suaves, una a cada lado de la mira, que suben despacio
+    brumaT += dt; const k = Math.min(1, (bruma - 0.28) / 0.5), R = F * 0.62, y = Math.max(brumaY, cam.H / 2 + R * 0.10);
     for (let i = 0; i < (q > 1 ? 2 : 1); i++) {
-      ctx.globalAlpha = 0.24 * k; const w = R * (1.5 + 0.25 * i);
-      ctx.save(); ctx.translate(brumaX - R * (0.28 - 0.5 * i) + Math.sin(brumaT * 0.5 + i * 2) * R * 0.08, brumaY - R * (0.12 + 0.14 * i) - Math.sin(brumaT * 0.3 + i) * R * 0.06); ctx.rotate(brumaT * (i ? -0.05 : 0.04) + i * 2);
+      const lado = i === (brumaX < cam.W / 2 ? 1 : 0) ? 1 : -1; // con calidad media hay una sola: la del lado del arma
+      ctx.globalAlpha = 0.30 * k; const w = R * (1.3 + 0.2 * i);
+      ctx.save(); ctx.translate(cam.W / 2 + lado * R * (0.60 + 0.05 * Math.sin(brumaT * 0.5 + i * 2)), y - R * 0.1 * i - Math.sin(brumaT * 0.3 + i) * R * 0.06); ctx.rotate(brumaT * (i ? -0.05 : 0.04) + i * 2);
       Arte.pieza(ctx, i ? 'nube2' : 'nube0', w, w); ctx.restore();
     }
   }
@@ -70,7 +75,9 @@ export function detras(ctx, dt, F) {
     const n = nubes[i]; if (n.t >= n.vida) continue;
     n.t += dt; const k = n.t / n.vida; if (k >= 1) continue;
     const fr = Math.exp(-dt * 5.5); n.vx *= fr; n.vy = n.vy * fr - F * 0.10 * dt; n.x += n.vx * dt; n.y += n.vy * dt - F * 0.035 * dt; n.a += n.va * dt; n.r += F * (0.30 * Math.exp(-n.t * 7) + 0.045) * dt;
-    ctx.globalAlpha = n.op * Math.min(1, n.t * 26) * (1 - k) * (1 - k * 0.4);
+    const tapa = (1 - libre(n.x, n.y, n.r, F)) * Math.min(1, n.t * 8);
+    if (tapa > 0) n.vx += (n.x < cam.W / 2 ? -1 : 1) * F * 3.4 * tapa * dt;
+    ctx.globalAlpha = n.op * Math.min(1, n.t * 26) * (1 - k) * (1 - k * 0.4) * (1 - 0.84 * tapa);
     ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(n.a); Arte.pieza(ctx, 'nube' + n.n, n.r * 2.6, n.r * 2.6); ctx.restore();
   }
   ctx.globalAlpha = 1;
