@@ -1326,7 +1326,8 @@ function dibujarArma0(ctx, e, espejo) {
   // la mano de apoyo suelta el arma mientras la izquierda recarga
   const conPuno = gk >= 0 && golpe.tipo === 'puno';
   // cuánto se ha ido la mano de apoyo: 0 agarra el arma, 1 ya no está. También la suelta para dar el puño
-  datos3d.suelta = rec >= 0 ? joroba(rec, 0.01, 0.1, 0.9, 0.99) : conPuno ? joroba(gk, 0, 0.16, 0.72, 1) : 0;
+  const vuelve = id === 'escopeta' ? 0.67 : 0.9; // en la escopeta vuelve antes: es la que mueve la bomba
+  datos3d.suelta = rec >= 0 ? joroba(rec, 0.01, 0.1, vuelve, vuelve + 0.09) : conPuno ? joroba(gk, 0, 0.16, 0.72, 1) : 0;
   datos3d.rec = rec; // por dónde va la recarga: con eso elige su foto el celular sin 3D
   const sinApoyo = datos3d.suelta >= 0.99;
   const lente = m.mira === 'punto' || m.mira === 'holo';
