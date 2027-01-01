@@ -1,5 +1,6 @@
 """Junta todo en dos imágenes livianas y escribe dónde quedó cada pieza.
-  python modelos.py PIEZAS && python atlas.py PIEZAS ../../www/modelos/destruccion ../../www/js/destruccion/sitios.js"""
+  python modelos.py PIEZAS && python atlas.py PIEZAS ../../www/modelos/destruccion ../../www/js/destruccion/sitios.js
+  python modelos.py PIEZAS cas && python atlas.py PIEZAS ../../www/modelos/destruccion ../../www/js/destruccion/sitios.js cas   cambia solo las vainas"""
 import sys, os, json
 from multiprocessing import Pool
 import numpy as np
@@ -31,14 +32,28 @@ def rebosar(im, n=3): # el color sigue un poco más allá del borde: sin orlas o
     for _ in range(n):
         s = sum(np.roll(np.roll(c, i, 0), j, 1) for i in (-1, 0, 1) for j in (-1, 0, 1)); k = sum(np.roll(np.roll(al, i, 0), j, 1).astype(float) for i in (-1, 0, 1) for j in (-1, 0, 1)); q = ~al & (k > 0); c[q] = (s[q].T / k[q]).T; al = al | q
     a[..., :3] = np.where(a[..., 3:] > 0, a[..., :3], c); return Image.fromarray(a.astype('uint8'), 'RGBA')
-if __name__ == '__main__':
+def escribir(S):
+    with open(JS, 'w') as f:
+        f.write('// Lo escribe tools/destruccion/atlas.py: [x, y, ancho, alto] de cada pieza en modelos/destruccion/*.webp.\nexport const SITIOS = {\n' + ''.join('  %s: %s,\n' % (k, json.dumps(v, separators=(',', ':')).replace('"', '')) for k, v in S.items()) + '};\n')
+def cambiar(pref): # pone las piezas de PIEZAS que empiezan por pref en la hoja 'cosas' que ya existe; las nuevas van en una fila al final
+    import re
+    S = json.loads(re.sub(r'(\w+):', r'"\1":', re.sub(r',\s*}', '}', open(JS).read().split('SITIOS = ')[1].rstrip().rstrip(';')))); s = S['cosas']; f = os.path.join(SAL, 'cosas.webp'); H = Image.open(f).convert('RGBA')
+    P = {n[:-4]: Image.open(os.path.join(PZ, n)).convert('RGBA') for n in sorted(os.listdir(PZ)) if n.startswith(pref) and n[:-4][-1:].isdigit()}
+    N = {n: i for n, i in P.items() if n not in s}
+    if N:
+        y = max(v[1] + v[3] for v in s.values()) + 2; x = 0; G = Image.new('RGBA', (H.width, (y + max(i.height for i in N.values()) + 3) // 4 * 4)); G.paste(H.crop((0, 0, H.width, min(H.height, y)))); H = G
+        for n, i in N.items(): s[n] = [x, y, i.width, i.height]; x += i.width + 2
+        assert x <= H.width + 2
+    for n, i in P.items(): x, y, w, h = s[n]; assert i.size == (w, h), n; H.paste(i, (x, y))
+    H = rebosar(H); H.save(f, quality=86, alpha_quality=90, method=6); escribir(S); print('cosas', H.size, round(os.path.getsize(f) / 1024), 'KB', len(P), 'piezas')
+if __name__ == '__main__' and len(sys.argv) > 4: cambiar(sys.argv[4])
+elif __name__ == '__main__':
     with Pool(4) as p: E = p.map(hacer, LISTA, chunksize=1)
     lee = lambda n: (n, Image.open(os.path.join(PZ, n + '.png')).convert('RGBA'))
-    C = [lee('piedra%d' % i) for i in range(6)] + [lee('astilla%d' % i) for i in range(4)] + [lee('lata%d' % i) for i in range(3)] + [lee('cas%s%d' % (t, k)) for t in 'rpe' for k in range(6)]
+    C = [lee('piedra%d' % i) for i in range(6)] + [lee('astilla%d' % i) for i in range(4)] + [lee('lata%d' % i) for i in range(3)] + [lee('cas%s%d' % (t, k)) for t in 'rpem' for k in range(6)]
     O = []
     for n in ('barril', 'caja', 'muro'): o = lee(n)[1]; O.append((n, o.crop(o.getbbox())))
     S = {}
     for nombre, L, w, q in (('efectos', E, 1024, 74), ('cosas', C + O, 776, 82)):
         H, s = acomodar(L, w); H = rebosar(H); f = os.path.join(SAL, nombre + '.webp'); H.save(f, quality=q, alpha_quality=80, method=6); S[nombre] = s; print(nombre, H.size, round(os.path.getsize(f) / 1024), 'KB')
-    with open(JS, 'w') as f:
-        f.write('// Lo escribe tools/destruccion/atlas.py: [x, y, ancho, alto] de cada pieza en modelos/destruccion/*.webp.\nexport const SITIOS = {\n' + ''.join('  %s: %s,\n' % (k, json.dumps(v, separators=(',', ':')).replace('"', '')) for k, v in S.items()) + '};\n')
+    escribir(S)

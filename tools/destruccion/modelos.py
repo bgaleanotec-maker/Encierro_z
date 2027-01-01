@@ -153,22 +153,28 @@ def lata(i):
         a = math.atan2(v.co.y, v.co.x); q = 0.62 + 0.38 * noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, i * 3.3))) + 0.12 * noise.noise(Vector((math.cos(a) * 6, math.sin(a) * 6, i))); L = max(abs(v.co.x), abs(v.co.y)); v.co *= q * (L / max(1e-6, v.co.length)) if v.co.length > 0 else 1
         v.co.z = 0.20 * math.sin(v.co.x * 3.1 + i) + 0.16 * noise.noise(v.co * 3 + Vector((i, 0, 0)))
     o = objeto('l', bm, m, True); so = o.modifiers.new('s', 'SOLIDIFY'); so.thickness = 0.012; o.rotation_euler = (math.radians(68), 0, math.radians(r.uniform(0, 360))); camara(s, 64, 64, 1.0, 0, 4, 0, True); foto(s, 'lata%d' % i)
-def casquillo(n, largo, r1, r2, color, base=None):
-    s = limpiar(); m = material('laton', color, tuple(c * 0.72 for c in color), 0.24, 1.0 if not base else 0.0, 14, 0.04); mb = material('b', (0.78, 0.55, 0.22), None, 0.25, 1.0, 14, 0.04); L = largo
-    pf = [(r1 * 0.94, 0), (r1, 0.004 * L / 0.045), (r1, 0.0022 * L / 0.02), (r1 * 0.86, 0.09 * L), (r1, 0.12 * L)] + ([(r1, 0.62 * L), (r2, 0.76 * L)] if r2 < r1 else []) + [(r2, L), (r2 * 0.86, L), (r2 * 0.84, 0.86 * L)]
-    o = torno('c', pf, [m, mb], 48)
-    if base:
-        for f in o.data.polygons:
-            if f.center.z < 0.26 * L: f.material_index = 1
-    osc = material('hueco', (0.02, 0.015, 0.01), None, 1, 0, 5, 0); h = torno('h', [(r2 * 0.84, 0.87 * L), (0.0001, 0.87 * L)], osc, 32)
+def casquillo(n, largo, r1, r2, color, base=None, w=64, h=40, ceja=0.0):
+    """Vaina vacía de metal macizo: culote con ceja y fulminante picado, boca abierta y oscura por dentro. ceja: cuánto sobresale (revólver)."""
+    s = limpiar(); L = largo; s.cycles.samples = 96
+    # un cielo claro arriba y piso oscuro abajo: sin eso el metal refleja un gris parejo y parece vidrio
+    nt = s.world.node_tree; N = nt.nodes; co = N.new('ShaderNodeTexCoord'); se = N.new('ShaderNodeSeparateXYZ'); r = N.new('ShaderNodeValToRGB'); nt.links.new(co.outputs['Generated'], se.inputs[0]); nt.links.new(se.outputs[2], r.inputs[0]); nt.links.new(r.outputs[0], N['Background'].inputs[0])
+    e = r.color_ramp.elements; e[0].position = 0.30; e[0].color = (0.13, 0.11, 0.09, 1); e[1].position = 0.86; e[1].color = (1, 0.98, 0.94, 1); N['Background'].inputs[1].default_value = 0.9
+    laton = (0.84, 0.54, 0.19); m = material('laton', color, tuple(c * 0.8 for c in color), 0.3, 1.0 if not base else 0.0, 14, 0.03); mb = material('b', laton, None, 0.3, 1.0, 14, 0.03)
+    osc = material('hueco', (0.012, 0.009, 0.006), None, 1, 0, 5, 0); cob = material('fulminante', (0.72, 0.36, 0.16), None, 0.35, 1.0, 9, 0.03)
+    k = r1 * 0.1; R = r1 + ceja
+    pf = [(R - k, 0), (R, k), (R, 0.0014), (r1 * 0.88, 0.0018), (r1 * 0.88, 0.0026), (r1, 0.0034), (r1, 0.26 * L)] + ([(r1, 0.70 * L), (r2, 0.80 * L)] if r2 < r1 else []) + [(r2, L), (r2 * 0.9, L), (r2 * 0.88, 0.3 * L)]
+    o = torno('c', pf, [m, mb, osc], 64)
+    for f in o.data.polygons:
+        z = f.center.z
+        if base and z < 0.26 * L: f.material_index = 1
+        if math.hypot(f.center.x, f.center.y) < r2 * 0.895 and z > 0.25 * L: f.material_index = 2
+    fu = torno('f', [(r1 * 0.44, 0.0002), (r1 * 0.44, -0.00012), (r1 * 0.13, -0.00012), (r1 * 0.06, 0.0007)], [cob], 32)
     g = bpy.data.objects.new('g', None); s.collection.objects.link(g)
-    for x in (o, h): x.parent = g; x.location = (0, 0, -L / 2)
-    for k in range(6): # seis posturas: de lado, asomando la boca, de punta, asomando la base
-        e = math.radians([0, 32, 62, 90, 122, 152][k]); g.rotation_mode = 'XYZ'; g.rotation_euler = (e, 0, 0) if False else (0, 0, 0)
-        g.matrix_world = Matrix.Rotation(e, 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'Y')
-        c = s.camera
-        if not c: camara(s, 64, 40, L * 1.16, 0, 1, 0, True)
-        foto(s, '%s%d' % (n, k))
+    for x in (o, fu): x.parent = g; x.location = (0, 0, -L / 2); q = x.modifiers.new('filo', 'EDGE_SPLIT'); q.split_angle = math.radians(35)
+    camara(s, w, h, L * 1.16, 0, 1, 0, True)
+    for i, gr in enumerate((-72, -42, -14, 16, 44, 74)): # da media vuelta: primero asoma la boca, al final el culote
+        g.matrix_world = Matrix.Rotation(math.radians(gr), 4, 'Z') @ Matrix.Rotation(math.radians(90), 4, 'Y')
+        foto(s, '%s%d' % (n, i))
 T = {'barril': barril, 'caja': caja_madera, 'muro': muro}
 for n, f in T.items():
     if quiere(n): f()
@@ -179,4 +185,5 @@ for i in range(4):
 for i in range(3):
     if quiere('lata'): lata(i)
 if quiere('cas'):
-    casquillo('casr', 0.045, 0.0048, 0.0032, (0.80, 0.56, 0.22)); casquillo('casp', 0.019, 0.0048, 0.0048, (0.80, 0.56, 0.22)); casquillo('case', 0.066, 0.0102, 0.0102, (0.50, 0.035, 0.025), True)
+    L = (0.84, 0.54, 0.19)
+    casquillo('casr', 0.045, 0.0048, 0.0032, L); casquillo('casp', 0.019, 0.0048, 0.0048, L); casquillo('case', 0.066, 0.0102, 0.0102, (0.50, 0.035, 0.025), True); casquillo('casm', 0.033, 0.0048, 0.0048, L, None, 96, 60, 0.0008)
