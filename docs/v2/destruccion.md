@@ -98,6 +98,11 @@ poco y van ordenados por distancia con zombis y rivales. `desliza` (`fisica.js`)
 porque en Guerra deben caer igual en todos los celulares. `luzEn(x, z)` da la luz del sitio al polvo y a los pedazos.
 `Ob.deshacer(o, centro)`: centro {x, z} en la arena, como o.x y o.z; null si la rompió una bala.
 
+**En ráfaga, el blanco se sigue viendo.** `fx.js: contarImpacto` sabe si los tiros caen seguidos en el mismo sitio (radio de 70 cm). El primero levanta su nube entera;
+los siguientes, una más chica por fuera del contorno (sangre en el zombi, polvo en el rival), y de un escopetazo solo levantan nube los primeros tres perdigones. Las chispas de
+una bala ya no sueltan el humo oscuro de la bengala, que se pintaba encima de todo. Medido en `tests/destruccion/destruccion.mjs`; para verlo: `video.mjs salida rafaga` o
+`rafagaGuerra`, con `APUNTA=1` para la mira.
+
 **Costo.** Unos 195 KB de imágenes, que bajan ya empezada la primera partida: el inicio no pesa más. `tests/destruccion/destruccion.mjs` mide el
 cálculo por cuadro y cuántos píxeles se pintan, con calidad alta y mínima. En la mínima hay menos huellas, nubes y pedazos, y no
 hay desenfoque.

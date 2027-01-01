@@ -331,14 +331,14 @@ function impacto(b, zona, def) {
     return;
   }
   if (b.tipo === 'blindado') {
-    chispas(x, y, z, 5); S.sfxBlanco('acero', pan, b.d);
+    chispas(x, y, z, 5, true); S.sfxBlanco('acero', pan, b.d);
     if (!P.avisoBlindado) { P.avisoBlindado = true; H.hudAviso(t('pol.blindado'), 2600); }
     return;
   }
   tiro.acierto = true;
   if (primera) { S.sfxBlanco(b.tipo === 'acero' ? 'acero' : b.tipo, pan, b.d); xpArma('blanco'); }
   if (b.tipo === 'acero') {
-    chispas(x, y, z, 6);
+    chispas(x, y, z, 6, true);
     b.bis.golpe(-Math.min(9, 3 + def.dano / 12));
     if (b.estado !== 'abajo') derribar(b, 150);
     return;

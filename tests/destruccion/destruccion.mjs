@@ -48,6 +48,20 @@ ok(capa.listo(), 'con las imágenes, se activa');
   ok(nace > 0.15, `el humo se ve salir del cañón (${nace.toFixed(2)})`); ok(peor < 0.14, `tras una ráfaga de 18 tiros, a los 0,15 s tapa ${(peor * 100).toFixed(0)} % de lo que hay en la mira`);
   ok(v.some((n) => Math.abs(n.x - W / 2) > W * 0.3), 'y queda a los lados'); T.reiniciar(); }
 
+// ---------------------------------------------------------------- en ráfaga, lo que salta no tapa a quién se le dispara
+{ const Fx = await traer('fx.js'); Rend.ponerModo('alta'); Wd.ponerCamara(0, 0, W, H, 70 * Math.PI / 180);
+  let pos = [0, 0], op = 1, v = []; const ctx = new Proxy({}, { get: (o, k) => k === 'translate' ? (x, y) => { pos = [x, y]; } : k === 'save' || k === 'restore' ? () => { pos = [0, 0]; } : k === 'drawImage' ? (im, x, y, w, h) => { v.push({ x: pos[0] + x + w / 2, y: pos[1] + y + h / 2, r: w / 2, op }); } : () => {}, set: (o, k, x) => { if (k === 'globalAlpha') op = x; return true; } });
+  // cuánto se tapa, en promedio, de un círculo: cada nube cuenta entera en su medio y nada en su orilla
+  const tapado = (x, y, R) => { let s = 0, n = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { if (i * i + j * j > 5) continue; n++; s += 1 - v.reduce((q, c) => q * (1 - c.op * Math.max(0, 1 - Math.hypot(c.x - x - i * R / 2.3, c.y - y - j * R / 2.3) / c.r)), 1); } return s / n; };
+  const medir = (tiro, y, radio) => { Fx.limpiarFx(); capa.vaciar(); const d = 6.75, q = { x: 0, y: 0, d: 0, s: 0 }, L = []; Wd.proyectar(0, y, d, q, 0.3); let uno = 0, tras = 0;
+    const cuadro = () => { Fx.actualizarFx(1 / 60); capa.actualizar(1 / 60); v = []; Fx.dibujarFx(ctx); L.length = 0; D.Hu.juntar(L); for (const f of L) if (f.prof < d + 0.2 && f.sr) f.pinta(ctx); return tapado(q.x, q.y, radio * q.s); };
+    tiro(y, d); for (let k = 0; k < 6; k++) uno = Math.max(uno, cuadro()); for (let k = 0; k < 120; k++) cuadro();
+    let n = 0, nubes = 0; for (let i = 0; i < 18; i++) { tiro(y, d); for (let k = 0; k < 6; k++) { const t = cuadro(); if (i > 5) { tras += t; n++; nubes += v.length; } } } return { uno, tras: tras / n, nubes: nubes / n }; };
+  const prom = (f, y, r) => { const s = { uno: 0, tras: 0, nubes: 0 }; for (let i = 0; i < 12; i++) { const m = medir(f, y, r); for (const k in s) s[k] += m[k] / 12; } return s; }, pc = (x) => (x * 100).toFixed(0) + ' %';
+  for (const [nombre, f, y, r, tope, ve] of [['balas que siguen de largo y pegan atrás', (y, d) => D.Hu.impacto({ x: 0.1 * Math.random(), y, z: d + 1.2, nx: 0, ny: 0, nz: -1, mat: 'concreto', l: false, d: d + 1.2 }, 1, null), 0, 0.13, 0.05, -1], ['sangre en la cabeza del zombi', (y, d) => Fx.sangre(0, y, d, 16, 0, 1, true), 0, 0.13, 0.25, 0.4], ['sangre en el pecho del zombi', (y, d) => Fx.sangre(0, y, d, 8, 0, 1, false), -0.45, 0.2, 0.25, 0.2], ['polvo en el pecho del rival', (y, d) => capa.chaleco(0, y, d, 0, 1, false), -0.5, 0.2, 0.25, 0.1], ['polvo en el casco del rival', (y, d) => capa.chaleco(0, y, d, 0, 1, true), 0, 0.13, 0.25, 0.1], ['polvo del rival sin las imágenes', (y, d) => Fx.polvoChaleco(0, y, d, 0, 1, false), -0.5, 0.2, 0.2, 0.05]]) {
+    const m = prom(f, y, r); ok(m.tras < tope && m.uno > ve, `${nombre}: un tiro suelto tapa ${pc(m.uno)}; en plena ráfaga, ${pc(m.tras)} (${m.nubes.toFixed(1)} dibujos por cuadro)`); }
+  Fx.limpiarFx(); capa.vaciar(); }
+
 // ---------------------------------------------------------------- huellas
 Rend.ponerModo('alta'); Wd.ponerCamara(0, -0.3, W, H, 70 * Math.PI / 180); Z.limpiar(); G.porGenerar = 0; capa.vaciar();
 for (let i = 0; i < 200; i++) { capa.fallo(W * (0.1 + 0.8 * ((i * 37) % 100) / 100), H * (0.45 + 0.5 * ((i * 61) % 100) / 100), 1); capa.actualizar(1 / 60); }

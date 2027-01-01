@@ -6,7 +6,7 @@
 import { cam, OJO } from '../world.js';
 import { wrap } from '../aim.js';
 import { capaTiro } from '../gun.js';
-import { Des, chispas } from '../fx.js';
+import { Des, chispas, contarImpacto } from '../fx.js';
 import * as Z from '../enemies.js';
 import * as Gr from '../granadas.js';
 import * as S from '../audio.js';
@@ -81,9 +81,11 @@ export const capa = {
   chaleco(x, y, z, nx, nz, cabeza) {
     if (!listo()) return false;
     const q = Sitio.alla(x, z), X = q.x, Q = q.z, c = cabeza ? Hu.TONO.concreto : Hu.TONO.fibra, f = (cabeza ? 0.7 : 1) * Math.max(1, Math.hypot(x, z) / 7);
-    Hu.nube(X, y, Q, az(-1, 1), az(0.3, 1.1), az(-1, 1), 0.05 * f, 0.85, 0.4, c, false, 1.1 * f, 0);
-    if (calidad() > 0) Hu.nube(X, y, Q, az(-0.3, 0.3), 0.2, az(-0.3, 0.3), 0.09 * f, 0.5, 1.3, c, false, 0.3 * f, 0.04);
-    if (cabeza) chispas(x, y, z, 6); else Hu.pedazos(X, y, Q, -nx * 0.5, 0.5, -nz * 0.5, 2, 2, 'fibra', 0.05, false, 1.4);
+    // en ráfaga el polvo sale a los lados del cuerpo y dura menos: si no, se junta encima y el rival queda como borrado (fx.js: contarImpacto)
+    const s = contarImpacto(x, z), k = s.k, e = Math.random() < 0.5 ? -1 : 1, r = e * k * (cabeza ? 0.15 : 0.22), v = e * k * 1.3, m = Sitio.marco, ux = nz * m.c - nx * m.s, uz = -nx * m.c - nz * m.s;
+    if (s.n < 3) Hu.nube(X + ux * r, y, Q + uz * r, az(-1, 1) * (1 - k) + ux * v, az(0.3, 1.1), az(-1, 1) * (1 - k) + uz * v, 0.05 * f, 0.85, 0.4, c, false, 1.1 * f * (1 - 0.3 * k), 0);
+    if (calidad() > 0 && s.n < 2 && k < 0.5) Hu.nube(X, y, Q, az(-0.3, 0.3), 0.2, az(-0.3, 0.3), 0.09 * f, 0.5, 1.3, c, false, 0.3 * f, 0.04);
+    if (cabeza) chispas(x, y, z, 6, true); else Hu.pedazos(X, y, Q, -nx * 0.5, 0.5, -nz * 0.5, 2, 2, 'fibra', 0.05, false, 1.4);
     return cabeza ? 'casco' : true;
   },
   /** El tiro de un rival que falló cerca: pega en lo que hay delante de ti. Lo inventa cada celular; no viaja nada por la red. */
