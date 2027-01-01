@@ -27,7 +27,7 @@ function impulso(seg, caida) {
   return b;
 }
 
-const VOL_GRANDE = 0.34; // con esto el golpe llega al tope sin recortarse
+const VOL_GRANDE = 0.33; // con esto el golpe llega al tope sin recortarse
 const ABIERTO = 20000; // Hz: el filtro deja pasar todo
 const alArrancar = [];
 /** Llama a f cuando haya sonido: ya, o con el primer toque. */
