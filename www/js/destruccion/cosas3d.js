@@ -22,6 +22,21 @@ export const medidas = { fotos: 0, ms: 0, triangulos: 0 };
 const VERT = `attribute vec2 aE; varying vec3 vL, vW, vN, vNl; varying vec2 vU, vE; uniform mat4 uMu;
 void main() { vL = position; vNl = normal; vE = aE; vU = uv; vec4 w = uMu * vec4(position, 1.0); vW = w.xyz; vN = mat3(uMu) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 // uH: daños [x, y, z, radio] en la cosa. En el muro z = 99 es un hueco que lo atraviesa, inclinado como iba la bala (uD).
+// Notas del sombreador, en el orden de su código (van aquí porque el texto del sombreador se publica tal cual):
+// · cuánto falta para tocar concreto: > 0 dentro de un hueco
+// · se entra por el hueco siguiendo la mirada hasta tocar concreto o salir al otro lado
+// · el filo queda descascarado
+// · varilla oxidada
+// · por dentro: cemento áspero con la grava a la vista
+// · piedras de 1 a 3 cm
+// · pintura saltada, hundido y el hueco
+// · la madera se abre a lo largo
+// · el filo del rasgón, mordido con ruido: lámina pelada y tiznada
+// · la pintura brilla; el óxido no
+// · madera recién abierta: clara y con fibras
+// · relieve
+// · el revelado del sitio: su color, su contraste y su brillo
+// · uTe: cuánto tapa de la luz que viene de todo el techo
 const FRAG = `precision highp float; varying vec3 vL, vW, vN, vNl; varying vec2 vU, vE;
 uniform sampler2D uT; uniform vec4 uSit; uniform vec3 uTin, uAmb[6], uL, uSol, uFu, uFuP, uOjo; uniform vec4 uN, uH[${DANOS}]; uniform vec2 uD[${DANOS}]; uniform int uNH; uniform float uQ, uRel, uEsc;
 float az(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.17, 0.13)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -30,7 +45,7 @@ float ru(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
 vec3 amb(vec3 n) { vec3 q = n * n; return q.x * (n.x > 0.0 ? uAmb[0] : uAmb[1]) + q.y * (n.y > 0.0 ? uAmb[2] : uAmb[3]) + q.z * (n.z > 0.0 ? uAmb[4] : uAmb[5]); }
 #ifdef MURO
 vec3 haciaC; 
-float vacio(vec3 p) { // cuánto falta para tocar concreto: > 0 dentro de un hueco
+float vacio(vec3 p) {
   float n = 0.62 + 0.48 * ru(p * 21.0) + 0.24 * ru(p * 57.0), m = -1.0;
   for (int i = 0; i < ${DANOS}; i++) { if (i >= uNH) break; vec3 q = p - uH[i].xyz; if (uH[i].z > 50.0) q = vec3(p.xy - uH[i].xy - uD[i] * p.z, 0.0); float d = uH[i].w * n - length(q); if (d > m) { m = d; haciaC = q; } }
   return m;
@@ -44,16 +59,16 @@ void main() {
 #ifdef MURO
   vec3 p = vL; bool hondo = false;
   if (roto < 0.5) { float g = vacio(p);
-    if (g > 0.0) { // se entra por el hueco siguiendo la mirada hasta tocar concreto o salir al otro lado
+    if (g > 0.0) {
       vec3 d = transpose(mat3(vEje0, vEje1, vEje2)) * -v; vec3 p0 = p; float q = 0.0, w = g;
       for (int i = 0; i < 18; i++) { p = p0 + d * q; if (abs(p.x) > 0.66 || p.y > 0.95 || p.y < 0.0 || abs(p.z) > mix(0.15, 0.105, p.y / 0.95) + 0.001) discard; w = vacio(p); if (w < 0.0025) break; q += max(w * 0.6, 0.004); }
       hondo = true; roto = 1.0; n = normalize(mat3(vEje0, vEje1, vEje2) * -normalize(haciaC + vec3(0.0, 0.0, 1e-4))); float ho = mix(0.15, 0.105, p.y / 0.95) - abs(p.z); oc *= 0.40 + 0.60 * exp(-max(0.0, ho) * 11.0);
-    } else c = mix(c, c * 1.5 + 0.05, smoothstep(-0.022, -0.002, g) * 0.8); // el filo queda descascarado
+    } else c = mix(c, c * 1.5 + 0.05, smoothstep(-0.022, -0.002, g) * 0.8);
   }
-  if (roto > 1.5) { float a = ru(p * 60.0); c = mix(vec3(0.060, 0.034, 0.022), vec3(0.17, 0.080, 0.040), a); n = normalize(n + 0.5 * (a - 0.5)); dh = vec2(0.0); } // varilla oxidada
-  else if (roto > 0.5) { // por dentro: cemento áspero con la grava a la vista
+  if (roto > 1.5) { float a = ru(p * 60.0); c = mix(vec3(0.060, 0.034, 0.022), vec3(0.17, 0.080, 0.040), a); n = normalize(n + 0.5 * (a - 0.5)); dh = vec2(0.0); }
+  else if (roto > 0.5) {
     vec3 g = p * 27.0 + 0.5 * (ru(p * 9.0) - 0.5), b = floor(g - 0.5), q = vec3(0.0), id = q; float m = 9.0, e = ru(p * 15.0 + 3.0), fi = ru(p * 120.0);
-    for (int k = 0; k < 2; k++) for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { vec3 o = b + vec3(i, j, k), h = vec3(az(o), az(o + 19.0), az(o + 41.0)), w = g - o - 0.5 - 0.55 * (h - 0.5); w *= 1.0 + 0.9 * (h.zxy - 0.5); float d = length(w) / (h.y < 0.35 ? 0.06 : 0.20 + 0.40 * h.x * h.x); if (d < m) { m = d; q = w; id = h; } } // piedras de 1 a 3 cm
+    for (int k = 0; k < 2; k++) for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { vec3 o = b + vec3(i, j, k), h = vec3(az(o), az(o + 19.0), az(o + 41.0)), w = g - o - 0.5 - 0.55 * (h - 0.5); w *= 1.0 + 0.9 * (h.zxy - 0.5); float d = length(w) / (h.y < 0.35 ? 0.06 : 0.20 + 0.40 * h.x * h.x); if (d < m) { m = d; q = w; id = h; } }
     float pi = 1.0 - smoothstep(0.86, 1.0, m + 0.45 * (fi - 0.5)), ju = smoothstep(1.35, 1.0, m) * (1.0 - pi);
     c = mix(vec3(0.27, 0.255, 0.235) * (0.62 + 0.45 * e + 0.35 * fi), mix(vec3(0.15, 0.145, 0.14), vec3(0.40, 0.36, 0.30), id.y) * (0.85 + 0.3 * fi), pi) * (1.0 - 0.45 * ju);
     vec3 h = vec3(fi - 0.5, ru(p * 40.0 + 19.0) - 0.5, e - 0.5); n = normalize(n + mat3(vEje0, vEje1, vEje2) * (h * 1.3 * (1.0 - pi) + normalize(q + 1e-4) * pi * 0.42) * fino); dh = vec2(0.0);
@@ -61,41 +76,41 @@ void main() {
 #else
   for (int i = 0; i < ${DANOS}; i++) { if (i >= uNH) break; vec3 q = vL - uH[i].xyz; float r = uH[i].w, d, k;
   #ifdef LATA
-    float an = ru(vec3(normalize(q + 1e-4) * 3.1 + float(i))); d = length(q) / r; k = 1.0 - smoothstep(2.4 + 2.2 * an, 2.9 + 2.2 * an, d); // pintura saltada, hundido y el hueco
+    float an = ru(vec3(normalize(q + 1e-4) * 3.1 + float(i))); d = length(q) / r; k = 1.0 - smoothstep(2.4 + 2.2 * an, 2.9 + 2.2 * an, d);
     c = mix(c, vec3(0.21, 0.20, 0.19), k); c = mix(c, vec3(0.44, 0.43, 0.42), (1.0 - smoothstep(1.15, 1.9, d)) * 0.8); c *= 1.0 - 0.97 * (1.0 - smoothstep(0.85, 1.05, d)); n = normalize(n - mat3(vEje0, vEje1, vEje2) * (q / (length(q) + 1e-4)) * 0.9 * smoothstep(5.5, 1.2, d) * step(1.0, d)); rug = mix(rug, 0.6, k);
   #else
-    float fu = dot(q, vNl); if (abs(fu) > 0.045) continue; q -= vNl * fu; vec3 m = q; if (abs(vNl.x) > 0.7) m.z *= 0.34; else m.x *= 0.34; d = length(m) / r; float an = ru(vL * vec3(60.0, 190.0, 60.0)); k = 1.0 - smoothstep(0.9 + 1.5 * an, 1.3 + 1.7 * an, d); // la madera se abre a lo largo
+    float fu = dot(q, vNl); if (abs(fu) > 0.045) continue; q -= vNl * fu; vec3 m = q; if (abs(vNl.x) > 0.7) m.z *= 0.34; else m.x *= 0.34; d = length(m) / r; float an = ru(vL * vec3(60.0, 190.0, 60.0)); k = 1.0 - smoothstep(0.9 + 1.5 * an, 1.3 + 1.7 * an, d);
     c = mix(c, vec3(0.50, 0.35, 0.20) * (0.55 + 0.6 * an), k * 0.9); c *= 1.0 - 0.96 * (1.0 - smoothstep(0.75, 1.15, length(q) / r)); dh += k * (an - 0.5) * 0.004;
   #endif
   }
   float mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b))) / (mx + 0.01);
   #ifdef LATA
-    if (roto > 0.0) { // el filo del rasgón, mordido con ruido: lámina pelada y tiznada
+    if (roto > 0.0) {
       float ra = roto + (ru(vL * 15.0) - 0.5) * 0.40 + (ru(vL * 48.0) - 0.5) * 0.22; if (ra > 1.0) discard;
       c = mix(c, mix(vec3(0.030, 0.026, 0.024), vec3(0.34, 0.31, 0.28), smoothstep(0.45, 0.8, ru(vL * 70.0))), smoothstep(0.66, 0.95, ra) * 0.9); }
-    gl = smoothstep(0.55, 0.85, sat) * smoothstep(0.06, 0.15, mx) * 0.85 + 0.15; // la pintura brilla; el óxido no
+    gl = smoothstep(0.55, 0.85, sat) * smoothstep(0.06, 0.15, mx) * 0.85 + 0.15;
   #else
-    if (roto > 0.0) { float fi = ru(vL * vec3(38.0, 210.0, 210.0)), k = smoothstep(0.45, 0.95, roto + (fi - 0.5) * 0.7); c = mix(c, vec3(0.46, 0.32, 0.19) * (0.45 + 0.85 * fi), k * 0.85); dh += k * (fi - 0.5) * 0.006; } // madera recién abierta: clara y con fibras
+    if (roto > 0.0) { float fi = ru(vL * vec3(38.0, 210.0, 210.0)), k = smoothstep(0.45, 0.95, roto + (fi - 0.5) * 0.7); c = mix(c, vec3(0.46, 0.32, 0.19) * (0.45 + 0.85 * fi), k * 0.85); dh += k * (fi - 0.5) * 0.006; }
     gl = (1.0 - smoothstep(0.10, 0.22, sat)) * 0.5;
   #endif
   if (dentro) { c = mix(vec3(0.055, 0.043, 0.036), c, 0.15); oc *= 0.45; gl = 0.05; }
   if (uQ > 0.0) { float q = smoothstep(0.30, 0.62, ru(vL * 7.0) * 0.6 + ru(vL * 23.0) * 0.4 + uQ * 0.5 - 0.25); c = mix(c, vec3(0.020, 0.018, 0.017) + 0.05 * ru(vL * 60.0) * vec3(1.0, 0.72, 0.55), q * 0.90); gl *= 1.0 - q * 0.8; }
 #endif
-  { vec3 a = cross(py, n), b = cross(n, px); float de = dot(px, a); n = normalize(abs(de) * n - sign(de) * (dh.x * a + dh.y * b)); } // relieve
+  { vec3 a = cross(py, n), b = cross(n, px); float de = dot(px, a); n = normalize(abs(de) * n - sign(de) * (dh.x * a + dh.y * b)); }
   if (dot(n, v) < 0.0) n = normalize(n - v * dot(n, v) * 1.02);
   float nv = max(dot(n, v), 0.0), s = max(dot(n, uSol), 0.0); vec3 rf = reflect(-v, n), h = normalize(uSol + v);
   vec3 luz = amb(n) * oc + uAmb[2] * 1.45 * s * (0.35 + 0.65 * oc) + (uAmb[0] + uAmb[1] + uAmb[4] + uAmb[5]) * 0.115 * nv * oc; luz *= uL;
   vec3 f = uFuP - vW; float df = length(f); luz += uFu * max(dot(n, f / df), 0.0) / (1.0 + df * df * 0.35);
   float fre = 0.030 + 0.5 * pow(1.0 - nv, 4.5), es = pow(max(dot(n, h), 0.0), 36.0) * 2.4 + pow(max(dot(n.xz, normalize(v.xz + uSol.xz)), 0.0), 60.0) * 0.9 * (1.0 - n.y * n.y);
   c = c * luz * uEsc + gl * rug * uL * (amb(rf) * fre + uAmb[2] * es * 0.085) * (0.4 + 0.6 * oc);
-  c = vec3(curva(c.r), curva(c.g), curva(c.b)); { float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(g * uTin, c, uSit.x); c = (0.24 + (c - 0.24) * uSit.y) * uSit.w; } // el revelado del sitio: su color, su contraste y su brillo
+  c = vec3(curva(c.r), curva(c.g), curva(c.b)); { float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(g * uTin, c, uSit.x); c = (0.24 + (c - 0.24) * uSit.y) * uSit.w; }
   gl_FragColor = vec4(mix(c, uN.rgb, uN.a), 1.0);
 }`;
 // La sombra va en la misma foto, calculada con la huella de la base: línea oscura de contacto, corrimiento y borde que se
 // abre con la altura. uB = [medio ancho, medio fondo, redondez, alto].
 const SOMBRA = `precision highp float; varying vec3 vW; uniform vec4 uB; uniform vec2 uC; uniform float uF, uGiro;
 float caja(vec2 p) { vec2 q = abs(p) - uB.xy + uB.z; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uB.z; }
-uniform vec3 uO; uniform float uTe; // uTe: cuánto tapa de la luz que viene de todo el techo
+uniform vec3 uO; uniform float uTe;
 void main() { vec2 p = vW.xz - uO.xz, c = uC; float a = cos(uGiro), b = sin(uGiro); mat2 m = mat2(a, b, -b, a); p = m * p; c = m * c; float s = 0.0;
   for (int i = 0; i < 7; i++) { float h = uB.w * float(i) / 6.0, bl = 0.020 + h * 0.13; s = max(s, (1.0 - smoothstep(-bl, bl, caja(p - c * h))) * (1.0 - 0.30 * h)); }
   float d = max(0.0, caja(p)), k = 1.0 - (1.0 - 0.58 * s) * (1.0 - 0.80 * exp(-d * 30.0)) * (1.0 - uTe * pow(max(0.0, 1.0 - d * 3.3), 2.0)); gl_FragColor = vec4(0.0, 0.0, 0.0, k * uF); }`;
