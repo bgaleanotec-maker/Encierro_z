@@ -117,7 +117,7 @@ export function acusar(three, z, r, armado) {
   for (const h of ALTOS) mueve(h, w * (h === 'cabeza' || h === 'cuello' ? 1 : 0.85));
   if (!armado) { if (r.zona === 'brazo') for (const h of BR[l]) mueve(h, w * 1.05); else for (const s of ['D', 'I']) for (const h of BR[s]) mueve(h, w * (s === l ? 0.8 : 0.45)); }
   else Q.setFromEuler(E.set(0, (r.lado || 1) * -0.35 * w, 0)), z.h.vientre.quaternion.premultiply(Q);
-  if (r.zona === 'pierna') { z.h.pelvis.position.y -= 0.08 * k; for (const h of ['muslo' + l, 'pierna' + l]) if (z.h[h]) { Q.setFromAxisAngle(A.set(1, 0, 0), (h[0] === 'm' ? 0.52 : -1.02) * k); z.h[h].quaternion.multiply(Q); } }
+  if (r.zona === 'pierna') { Poses.agachar(z, 0.08 * k); for (const h of ['muslo' + l, 'pierna' + l]) if (z.h[h]) { Q.setFromAxisAngle(A.set(1, 0, 0), (h[0] === 'm' ? 0.52 : -1.02) * k); z.h[h].quaternion.multiply(Q); } }
 }
 
 // ---------------------------------------------------------------- el rifle

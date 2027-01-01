@@ -179,9 +179,9 @@ function posarZombi(u, e) {
 }
 function ubicarCaida(u, k) { const S = u.S; V0.set(S.x, S.y, S.z).multiplyScalar(k).applyQuaternion(Q0); P0.add(V0); Q0.multiply(S.q); }
 function ubicarZombi(u, e) {
-  const k = e.T.alto / CUERPO[e.T.id] * (e.lunge > 0 ? 1.04 : 1), fl = e.T.id === 'runner' ? 0.90 : 1;
+  const k = e.T.alto / CUERPO[e.T.id], fl = e.T.id === 'runner' ? 0.90 : 1;
   S0.set(k * fl, k, k * fl); P0.set(e.wx, -OJO, -e.wz);
-  Q0.setFromAxisAngle(V0.set(0, 1, 0), Math.atan2(e.wx, -e.wz) + (e.muerto ? 0 : 0.18 * Math.sin(e.fase * 0.5 + e.seed * 6)));
+  Q0.setFromAxisAngle(V0.set(0, 1, 0), Math.atan2(e.wx, -e.wz) + (e.gira || 0) * (e.muerto ? 1 - Poses.suave(e.tm / 0.5) : 1));
   if (u.cae) { if (e.rem) (u.fr = u.fr || new T.Matrix4()).compose(P0, Q0, S0); ubicarCaida(u, k); return; }
   if (e.muerto) {
     let dx = Math.sin(e.a) * 0.9 + Math.cos(e.a) * 0.4 * e.lado, dz = Math.cos(e.a) * 0.9 - Math.sin(e.a) * 0.4 * e.lado, ang = Poses.suave(e.tm / 0.75) * 1.5;
