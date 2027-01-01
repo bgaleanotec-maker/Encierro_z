@@ -293,7 +293,7 @@ function rotulo(ctx, a, d, y, s, color, puestos) {
 /** La franja de la pantalla que los dos paneles dejan ver (acostado van a los lados y no tapan el alto). */
 function zonaLibre() {
   const q = capa && capa.querySelector ? [capa.querySelector('.cal-arriba'), capa.querySelector('.cal-abajo')] : []; if (!q[0] || !q[1] || !q[0].getBoundingClientRect) return [0, cam.H];
-  const a = q[0].getBoundingClientRect(), b = q[1].getBoundingClientRect(); return a.bottom < b.top && b.top > 0 ? [a.bottom, b.top] : [0, cam.H];
+  const a = q[0].getBoundingClientRect(), b = q[1].getBoundingClientRect(); return a.right > b.left && a.bottom < b.top ? [a.bottom, b.top] : [0, cam.H];
 }
 
 /** La punta del lápiz, en el centro de la pantalla (fuera del giro). */

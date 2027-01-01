@@ -27,10 +27,10 @@ Ya está construido en `www/js/xr/` y se prueba solo en `www/ar.html`.
 | Anchors | Sí | — | — |
 | Depth API (oclusión) | Sí, en celulares con profundidad | — | — |
 | Estimación de luz | Sí | — | — |
-| Detección de planos | En prueba (Developer Trial) | — | — |
+| Detección de planos | Sí, desde Chrome 147 (abril de 2026) | — | — |
 | Modo cámara + giroscopio | Sí | Sí | Sí |
 
-Fuentes: ARCore en WebXR (Chrome) marca *Hit Test, Anchors, Depth API, Lighting Estimation* como «Shipped» y *Plane Detection* como «Developer Trial» (<https://developers.google.com/ar/develop/webxr/arcore-comparison>). En caniuse, la API WebXR (`XRView`) figura como soportada en Chrome para Android y no soportada en «Android Browser», la columna del WebView (<https://caniuse.com/mdn-api_xrview>). Una TWA muestra el contenido con el navegador del usuario, «exactamente como en el navegador, pero a pantalla completa» (<https://developer.android.com/develop/ui/views/layout/webapps/trusted-web-activities>).
+Fuentes: ARCore en WebXR (Chrome) marca *Hit Test, Anchors, Depth API, Lighting Estimation* como «Shipped» y *Plane Detection* como «Developer Trial» (<https://developers.google.com/ar/develop/webxr/arcore-comparison>), pero esa página es de 2024: los datos de MDN la dan por incluida desde Chrome 147 (<https://github.com/mdn/browser-compat-data/blob/main/api/XRPlane.json>). Detalle en cuarto-real.md. En caniuse, la API WebXR (`XRView`) figura como soportada en Chrome para Android y no soportada en «Android Browser», la columna del WebView (<https://caniuse.com/mdn-api_xrview>). Una TWA muestra el contenido con el navegador del usuario, «exactamente como en el navegador, pero a pantalla completa» (<https://developer.android.com/develop/ui/views/layout/webapps/trusted-web-activities>).
 
 **Por confirmar en el celular:** ninguna fuente dice explícitamente «WebXR funciona dentro de una TWA». Se espera que sí, porque la TWA usa Chrome. Hay que probarlo con el primer APK de TWA.
 
