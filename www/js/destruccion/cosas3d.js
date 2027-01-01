@@ -177,15 +177,15 @@ const pend = [];
 export function fotografiar(lista, escala) {
   if (!activa() || !lista.length) return; const t0 = performance.now(), q = calidad();
   if (!M0) { M0 = new T.Matrix4(); M1 = new T.Matrix4(); MV = new T.Matrix4(); P0 = new T.Vector3(); Q0 = new T.Quaternion(); Q1 = new T.Quaternion(); S0 = new T.Vector3(1, 1, 1); V0 = new T.Vector3(); luz0 = nuevaLuz(); }
-  ambiente(); pend.length = 0; let otra = false; const k = Math.min(escala || 1, I.ligera ? 1.4 : 2) * (q ? 1 : 0.8), gira = [0.045, 0.06, 0.09][2 - q], om = giroMarco();
+  ambiente(); pend.length = 0; let otra = false; const k = Math.min(escala || 1, I.ligera ? 1.4 : 2) * (q ? 1 : 0.8), gira0 = [0.035, 0.05, 0.08][2 - q], om = giroMarco();
   for (const c of lista) {
     const g = c.n < 0 ? R[c.tipo].entera : R[c.tipo].trozos[c.n], f = c.foto || (c.foto = { celda: null, ok: false, album: null, x0: 0, y0: 0, w: 0, h: 0, pw: 0, ph: 0, yaw: 0, pitch: 0, dx: 0, dy: 0, dz: 0, b: 0, ver: -1, e: [0, 0, 0, 0, 0, 0, 0, 0, 0], luz: nuevaLuz(), nx: 0, ny: 0, nw: 0, nh: 0, err: 0 });
     if (f.album !== album) { f.celda = null; f.ok = false; f.album = album; }
     f.ve = marcoDe(c, g); if (!f.ve) continue;
     f.nx = E.x0; f.ny = E.y0; f.nw = E.x1 - E.x0; f.nh = E.y1 - E.y0; const w = f.nw * k * grande, h = f.nh * k * grande;
-    // ¿qué tanto cambió desde la foto?
-    const d = Math.hypot(P0.x, P0.y + 0.4, P0.z), m = Sitio.marco, dx = (P0.x * m.c - P0.z * m.s) / d, dz = (-P0.z * m.c - P0.x * m.s) / d; luzEn(P0.x, -P0.z, luz0);
-    const giro = Math.max(Math.abs(Math.atan2(Math.sin(cam.yaw + om - f.yaw), Math.cos(cam.yaw + om - f.yaw))), Math.abs(cam.pitch - f.pitch)) / gira, lado = Math.hypot(dx - f.dx, dz - f.dz) / (gira * 0.45), lejos = Math.abs(d / (f.d || 1) - 1) / 0.035, br = Math.abs(luz0.b - f.b) / (f.b + 0.02) / 0.07;
+    // ¿qué tanto cambió desde la foto? De cerca se nota antes: el límite deja un corrimiento de 1 o 2 px
+    const d = Math.hypot(P0.x, P0.y + 0.4, P0.z), m = Sitio.marco, dx = (P0.x * m.c - P0.z * m.s) / d, dz = (-P0.z * m.c - P0.x * m.s) / d; const cerca = Math.min(1, Math.pow(d / 5, 1.3)), gira = gira0 * cerca; luzEn(P0.x, -P0.z, luz0);
+    const giro = Math.max(Math.abs(Math.atan2(Math.sin(cam.yaw + om - f.yaw), Math.cos(cam.yaw + om - f.yaw))), Math.abs(cam.pitch - f.pitch)) / gira, lado = Math.hypot(dx - f.dx, dz - f.dz) / (gira * 0.45), lejos = Math.abs(d / (f.d || 1) - 1) / (0.03 * cerca), br = Math.abs(luz0.b - f.b) / (f.b + 0.02) / 0.07;
     f.err = !f.ok || c.ver !== f.ver ? 99 : Math.max(giro, lado, lejos, br, c.mueve ? 50 : 0); if (f.err > 1 && f.err < 60 && (giro > 3 || lado > 3)) f.err = 60 + giro;
     f.dxn = dx; f.dzn = dz; f.dn = d; if (!f.celda || w > f.celda.w - 2 || h > f.celda.h - 2) { f.celda = null; const n = celda(Math.ceil(w * 1.12) + 4, Math.ceil(h * 1.12) + 4); if (n) { f.celda = n; f.ok = false; f.err = 99; } else otra = true; } else if (f.celda.w > w * 2.2 + 40 && f.err > 1) otra = true;
     if (f.err > 1) pend.push(c);

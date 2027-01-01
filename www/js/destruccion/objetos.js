@@ -45,10 +45,10 @@ const FL = { n: [0, 0, 0], a: 0, l: [1, 1, 1] };
 /** Su copia de la imagen (o.lien: con los daños) y la que se ve (o.vista: además, con la luz de donde está). */
 function lienzo(o) { const s = Arte.sitio(o.tipo); o.lien = o.tipo === 'caja' ? Arte.rellena('caja') : Arte.tenida(o.tipo, 255, 255, 255); o.w = s[3]; o.h = s[4]; o.vista = null; for (const d of o.danos) marcar(o, d); return o.lien; }
 function lamina(o) {
-  const im = o.lien || lienzo(o), q = Sitio.aqui(o.x, o.z), si = Lugar.figura(q.x, q.z, FL), k = si ? (o.tipo === 'muro' ? 0.60 : 0.72) : 0.25 + 0.75 * Sitio.luzCasa(), ti = si ? Lugar.tinte() : null, me = (FL.l[0] + FL.l[1] + FL.l[2]) / 3, t = si ? FL.l.map((v, i) => (v * 0.3 + me * 0.7) * (ti ? ti[i] : 0.7)) : Sitio.tono(), a = si ? FL.a : 0, b = k * (t[0] + t[1] + t[2]) / 3;
+  const im = o.lien || lienzo(o), q = Sitio.aqui(o.x, o.z), si = Lugar.figura(q.x, q.z, FL), k = si ? (o.tipo === 'muro' ? 0.60 : 0.72) : 0.25 + 0.75 * Sitio.luzCasa(), ti = si ? Lugar.tinte() : null, me = (FL.l[0] + FL.l[1] + FL.l[2]) / 3, t = si ? FL.l.map((v, i) => (v * 0.15 + me * 0.85) * (ti ? ti[i] : 0.7)) : Sitio.tono(), a = si ? FL.a : 0, b = k * (t[0] + t[1] + t[2]) / 3;
   if (o.vista && o.vver === o.ver && Math.abs(b - o.luz) < 0.07 * o.luz + 0.01) return o.vista;
   const v = o.vista || (o.vista = document.createElement('canvas')); if (v.width !== o.w || v.height !== o.h) { v.width = o.w; v.height = o.h; } o.luz = b; o.vver = o.ver; const x = v.getContext('2d'), c = (i) => Math.min(255, 255 * k * t[i]) | 0;
-  x.globalCompositeOperation = 'copy'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgb(${c(0)},${c(1)},${c(2)})`; x.fillRect(0, 0, o.w, o.h);
+  x.globalCompositeOperation = 'copy'; x.drawImage(im, 0, 0); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#000'; x.fillRect(0, 0, o.w, o.h); x.globalCompositeOperation = 'multiply'; x.fillStyle = `rgb(${c(0)},${c(1)},${c(2)})`; x.fillRect(0, 0, o.w, o.h);
   if (a > 0.01) { x.globalCompositeOperation = 'source-over'; x.fillStyle = `rgba(${FL.n[0] * 255 | 0},${FL.n[1] * 255 | 0},${FL.n[2] * 255 | 0},${a})`; x.fillRect(0, 0, o.w, o.h); }
   x.globalCompositeOperation = 'destination-in'; x.drawImage(im, 0, 0);
   if (o.roto) { x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; x.beginPath(); x.moveTo(0, 0); for (let i = 0; i <= 11; i++) x.lineTo(i / 11 * o.w, o.h * (0.74 - 0.20 * semilla(i + 1, o.i))); x.lineTo(o.w, 0); x.fill(); } // rota, queda la parte de abajo
@@ -163,14 +163,15 @@ export function onda(x, z, R, avisa, mia) {
   for (const o of cosas) {
     if (o.roto) continue; const q = Sitio.aqui(o.x, o.z), d = Math.hypot(q.x - x, q.z - z); if (d > R) { if (!o.roto && d < R * 2.2) empujar(o, (q.x - x) / d, (q.z - z) / d, 1.2 - d / R / 2.2); continue; } o.de = { x: cx, z: cz };
     if (o.tipo === 'barril') { o.mecha = az(0.09, 0.28); o.mia = mia; o.vida = 0; } else if (d < R * 0.75) { if (mia) avisa.romper(o, true); }
+    o.de = null;
   }
 }
 /**
- * La rompe a la vista (sin sonido ni daño: eso lo hace index.js). centro: { x, z } de la explosión, alrededor del jugador: los
- * pedazos se alejan de ahí. Sin él, se usa la última onda que la alcanzó; si se rompió a tiros, se abre hacia los lados.
+ * La rompe a la vista (sin sonido ni daño: eso lo hace index.js). centro: { x, z } de la explosión, en la arena (como o.x, o.z):
+ * los pedazos se alejan de ahí. Sin él, se usa la onda que la está rompiendo; si fue a tiros, se abre hacia los lados.
  */
 export function deshacer(o, centro) {
-  o.roto = true; o.foto = null; if (!Arte.listo()) return; const y = -OJO + o.T.alto * 0.5, c0 = centro ? Sitio.alla(centro.x, centro.z) : null, de = o.tipo === 'barril' ? null : c0 ? { x: c0.x, z: c0.z } : o.de;
+  o.roto = true; o.foto = null; if (!Arte.listo()) return; const y = -OJO + o.T.alto * 0.5, de = o.tipo === 'barril' ? null : centro || o.de;
   o.ver++; const t3 = Tr.romper(o, de), k = t3 ? 0.6 : 1; // con pedazos de verdad hacen falta menos astillas sueltas
   if (o.tipo === 'barril') { Hu.pedazos(o.x, y, o.z, 0, 1, 0, 4.4, 7 * k, 'lata', 0.15 * (t3 ? 0.6 : 1), false, 1.8); return; }
   const madera = o.tipo === 'caja', c = Hu.TONO[o.T.mat], n = [2, 4, 6][calidad()];

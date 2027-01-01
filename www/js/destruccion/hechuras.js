@@ -118,7 +118,7 @@ function muro(T) {
   return { entera: malla([C]).hacer(T), trozos: [malla([celda[0], celda[1]]).hacer(T), ...celda.slice(2).map((q) => malla([q]).hacer(T, true))] };
 }
 /** { caja, barril, muro }: cada una { entera, trozos }. trozos[0] de la caja y del muro es lo que se queda en su sitio. */
-export const mallas = { caja, barril: (T, ligera) => barril(T, ligera ? 16 : 20), muro };
+export const mallas = { caja, barril: (T, ligera) => barril(T, ligera ? 14 : 18), muro };
 
 // ---------------------------------------------------------------- pinturas
 let gris = null;
