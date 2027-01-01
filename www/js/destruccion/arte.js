@@ -1,5 +1,6 @@
 // Las dos hojas de imágenes de la destrucción (modelos/destruccion/*.webp, hechas con tools/destruccion/) y cómo
 // copiar una pieza. Mientras llegan, listo() es false y el juego usa sus efectos de siempre.
+import { cam, OJO, proyectar } from '../world.js';
 import { SITIOS } from './sitios.js';
 
 const hojas = { efectos: null, cosas: null };
@@ -28,3 +29,22 @@ export function tenida(n, r, g, b) {
   x.globalCompositeOperation = 'destination-in'; x.drawImage(hojas[s[0]], s[1], s[2], s[3], s[4], 0, 0, s[3], s[4]);
   return c;
 }
+/** Copia de la pieza n con las rendijas tapadas: donde es transparente pero hay imagen arriba y abajo, queda madera casi negra. */
+export function rellena(n) {
+  const s = donde[n], c = tenida(n, 255, 255, 255), a = document.createElement('canvas'); a.width = s[3]; a.height = s[4]; const x = a.getContext('2d');
+  x.drawImage(c, 0, -5); x.globalCompositeOperation = 'source-in'; x.drawImage(c, 0, 5); x.fillStyle = '#120b06'; x.fillRect(0, 0, s[3], s[4]);
+  const y = c.getContext('2d'); y.globalCompositeOperation = 'destination-over'; y.drawImage(a, 0, 0); y.globalCompositeOperation = 'source-over'; return c;
+}
+// Sombra de la base de una cosa sobre el piso, en perspectiva: [de caja, redonda], con el centro parejo y el borde suave.
+const sombras = [null, null], A = { x: 0, y: 0, d: 0, s: 0 }, B = { x: 0, y: 0, d: 0, s: 0 }, C = { x: 0, y: 0, d: 0, s: 0 };
+function sombra(redonda) {
+  if (sombras[redonda]) return sombras[redonda]; const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,0.056)';
+  for (let i = 0; i < 30; i++) { const r = 47 - i * 0.88; x.beginPath(); if (redonda) x.arc(48, 48, r, 0, 6.3); else { const k = 18 - i * 0.5; x.moveTo(48 - r + k, 48 - r); x.arcTo(48 + r, 48 - r, 48 + r, 48 + r, k); x.arcTo(48 + r, 48 + r, 48 - r, 48 + r, k); x.arcTo(48 - r, 48 + r, 48 - r, 48 - r, k); x.arcTo(48 - r, 48 - r, 48 + r, 48 - r, k); } x.fill(); }
+  return sombras[redonda] = c;
+}
+/** (x, z): centro, alrededor del jugador; (ux, uz): hacia dónde va su lado a (medio, en metros); b: el otro medio lado. */
+export function sombraPiso(ctx, x, z, ux, uz, a, b, redonda, k) {
+  const y = -OJO, ax = ux * a * 1.3, az = uz * a * 1.3, bx = -uz * b * 1.3, bz = ux * b * 1.3; if (!proyectar(x, y, z, A, 0.3) || !proyectar(x + ax, y, z + az, B, 0.2) || !proyectar(x + bx, y, z + bz, C, 0.2)) return;
+  ctx.save(); ctx.globalAlpha = k; ctx.transform((B.x - A.x) / 48, (B.y - A.y) / 48, (C.x - A.x) / 48, (C.y - A.y) / 48, A.x, A.y); ctx.drawImage(sombra(redonda ? 1 : 0), -48, -48); ctx.restore();
+}
+export function soltarSombras() { sombras[0] = sombras[1] = null; }

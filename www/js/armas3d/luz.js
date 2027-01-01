@@ -4,6 +4,10 @@
 // Reflejos: un entorno neutro pequeño, fijo, hecho por código (no se descarga). Lo que cambia con la cámara
 // son números (intensidad, color y dirección), así que seguir la luz del cuarto casi no cuesta.
 
+import { estallo } from '../fx.js';
+import { cam } from '../world.js';
+import { lugarActual } from '../mundo3d/vista.js';
+
 export function crearLuz(T, r, escena) {
   // entorno: cielo gris, piso oscuro, una ventana grande a la izquierda y arriba y otra angosta a la derecha
   const W = 64, H = 32, px = new Float32Array(W * H * 4);
@@ -71,7 +75,12 @@ export function crearLuz(T, r, escena) {
     },
     /** Mientras se pintan las figuras: p = boca del rifle del rival, o null: les llega el fogonazo del jugador, si acaba de disparar. */
     disparo(p) {
-      const k = Math.min(1, ultimo); fuego.distance = p || k > 0 ? 9 : 1.2; fuego.decay = p ? 2 : 1.25;
+      const k = Math.min(1, ultimo), q = p || lugarActual() ? 0 : estallo.k * Math.max(0, 1 - (performance.now() - estallo.en) / 480); // en un lugar 3D, la explosión ya viene en la luz del lugar
+      if (q > 0.02) { // con la cámara: la bola de fuego alumbra desde donde está (la cámara mira hacia -z)
+        const e = estallo; fuego.distance = 9; fuego.decay = 1.2; fuego.intensity = 7 * q * q;
+        fuego.position.set(e.x * cam.rx + e.z * cam.rz, e.x * cam.ux + e.y * cam.uy + e.z * cam.uz, -(e.x * cam.fx + e.y * cam.fy + e.z * cam.fz)); return;
+      }
+      fuego.distance = p || k > 0 ? 9 : 1.2; fuego.decay = p ? 2 : 1.25;
       if (p) { fuego.intensity = 1.5; fuego.position.copy(p); } else { fuego.intensity = k * 2.6; fuego.position.set(0.05, -0.12, -0.7); }
     },
     /**

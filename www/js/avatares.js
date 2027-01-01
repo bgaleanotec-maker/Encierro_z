@@ -46,7 +46,7 @@ const PISO = { T: { ancho: 0.55 }, wx: 0, wz: 0, a: 0 };
 // foto(ctx, av): lo que sale sin 3D (guerra/foto-rival.js); devuelve la boca del rifle, o null si no pudo.
 // seVen: en Guerra el lugar no tapa a nadie. Cada celular tiene el lugar girado a su manera: lo que a uno le escondía medio rival, al
 // otro no, y los tiros pasaban igual (a 20 m, entre la mitad y el 80 % de los rumbos quedaban tapados en Cuarentena y Hospital).
-export const capaAvatar = { seVen: false, cuadro: null, pintar: null, boca: null, punto: null, foto: null, n: 0 }; // n: cuántos se ven
+export const capaAvatar = { seVen: false, cuadro: null, pintar: null, boca: null, punto: null, apoyo: null, foto: null, n: 0 }; // n: cuántos se ven
 /** Antes de dibujar los avatares de un cuadro. */
 export function preparar(ctx, lista) {
   capaAvatar.n = lista.length;
@@ -100,7 +100,7 @@ function figura(ctx, av, o) {
   if (o.muerto) alpha = capaAvatar.cuadro ? Math.max(0, 1 - Math.max(0, (o.tm || 0) - 1.7) * 1.6) : Math.max(0, 1 - Math.max(0, (o.tm || 0) - 0.6) * 2.5);
   if (alpha <= 0.01) { ctx.restore(); return; }
   ctx.globalAlpha = alpha;
-  if (capaAvatar.cuadro && !o.muerto && !o.rem) { PISO.wx = av.wx; PISO.wz = av.wz; PISO.a = av.ca; sombraPiso(ctx, PISO, alpha, 0.8); ctx.globalAlpha = alpha; }
+  if (capaAvatar.cuadro && !o.rem) { const A = capaAvatar.apoyo ? capaAvatar.apoyo(av) : null; if (A || !o.muerto) { PISO.wx = av.wx; PISO.wz = av.wz; PISO.a = av.ca; sombraPiso(ctx, PISO, alpha, 0.85, A); ctx.globalAlpha = alpha; } }
   if (capaAvatar.pintar && capaAvatar.pintar(ctx, av)) { // la figura 3D trae su propia sombra
     const b = o.flash && !o.muerto && capaAvatar.boca ? capaAvatar.boca(av) : null; if (b) fogonazo(ctx, b, Math.round((o.t || 0) * 30) + 1);
     ctx.restore();

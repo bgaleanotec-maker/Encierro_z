@@ -16,6 +16,8 @@ Pedido de Brian (26 dic 2026): "El mundo se sigue viendo muy muy mal y los zombi
 
 **Lo que está vivo encima:** linterna que sigue a la mira, luz que parpadea o gira, fogonazo que alumbra más lo cercano, bruma que se mueve y grano de imagen.
 
+**La luz que cambia (31 dic).** La baliza son dos haces opuestos que giran alrededor del carro, rojo y azul, sin mezclarse; figuras y dibujo usan el mismo giro. `Lugar.estallido(x, z, k)` alumbra medio segundo desde donde fue la explosión: la capa de la linterna, por la distancia al cuadrado, dice de qué color es cada cosa. Cuenta en el límite de 3 destellos por segundo (`destelloMayor`) y manda sobre los tiros. El piso lleva grano con relieve: cada luz lo alumbra por su lado y los charcos quedan lisos.
+
 **Cómo se unen los zombis al lugar** (`mundo3d/vista.js`, `armas3d/figuras.js`, `armas3d/materiales.js`):
 - salen por un rumbo despejado y, si el lugar es más chico, más cerca;
 - lo que está adelante los tapa (con la distancia de cada punto de la foto);

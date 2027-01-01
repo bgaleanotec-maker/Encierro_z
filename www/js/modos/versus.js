@@ -13,7 +13,7 @@ import { cam } from '../world.js';
 import * as Z from '../enemies.js';
 import * as H from '../hud.js';
 import * as S from '../audio.js';
-import { danoDesde, textoFlotante, marcaImpacto, sangre, Des } from '../fx.js';
+import { danoDesde, textoFlotante, marcaImpacto, sangre, polvoChaleco, Des } from '../fx.js';
 import { vibrar, settings } from '../settings.js';
 import * as Cb from '../combate.js';
 import * as Gr from '../granadas.js';
@@ -419,13 +419,13 @@ function actualizar(dt) {
     // entre pose y pose sigue con el paso que llevaba (hasta ADELANTO s): sin eso va siempre atrasado y a saltos
     const ade = f.vivo && f.vx !== undefined ? Math.min(ADELANTO, (ahora - f.posT) / 1000) : 0;
     const ox = f.tx + (f.vx || 0) * ade, oz = f.tz + (f.vz || 0) * ade;
-    f.x += (ox - f.x) * k; f.z += (oz - f.z) * k;
+    const x0 = f.x, z0 = f.z; f.x += (ox - f.x) * k; f.z += (oz - f.z) * k;
     if (f.golpeT > 0) f.golpeT -= dt;
     f.cubV = (f.cubV || 0) + ((f.cub && f.vivo ? 1 : 0) - (f.cubV || 0)) * Math.min(1, dt * 12);
     f.a = wrap(f.a + wrap(f.ta - f.a) * k);
     if (f.flash > 0) f.flash -= dt;
     if (!f.vivo) f.tm = Math.min(2.4, (f.tm || 0) + dt); else f.tm = 0;
-    f.paso = ((f.paso || 0) + Math.min(1, Math.hypot(f.tx - f.x, f.tz - f.z) * 3) * dt * 1.6) % 1;
+    f.paso = ((f.paso || 0) + Math.min(2.4 * dt, Math.hypot(f.x - x0, f.z - z0) / (1.24 * Math.max(0.3, Math.min(1, Math.hypot(f.vx || 0, f.vz || 0) / 1.2))))) % 1; // lo que avanzó / lo que mide su ciclo (poses.js: ZANCADA)
   }
   if (v.infeccion) Inf.actualizar(dt, gInf);
 }
@@ -525,7 +525,7 @@ function disparo(px, py, def) {
   const pan = Math.sin(wrap(mejor.ca - cam.yaw));
   // contra una persona no hay sangre: salta el polvo del chaleco, y en la cabeza suena el casco
   const quien = !mejor.zombi && Des.m && Des.m.chaleco(mejor.wx * kk, hy, mejor.wz * kk, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza);
-  if (!quien) sangre(mejor.wx * kk, hy, mejor.wz * kk, cabeza ? 8 : 4, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza);
+  if (!quien) (mejor.zombi ? sangre(mejor.wx * kk, hy, mejor.wz * kk, cabeza ? 8 : 4, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza) : polvoChaleco(mejor.wx * kk, hy, mejor.wz * kk, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza));
   if (quien === 'casco') S.sfxCasco(pan, mejor.d); else { S.sfxImpacto(cabeza, pan); S.sfxDiste(); }
   return true;
 }

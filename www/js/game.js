@@ -844,19 +844,21 @@ function dibujar(dt) {
   if (jugando0 || G.estado === 'fin') FJ.dibujar(ctx); // casquillos y escombros en el piso
   if (G.modo && G.modo.antesDeZombis && (jugando0 || G.estado === 'fin')) G.modo.antesDeZombis(ctx); // rivales intercalados con los zombis
   if (Des.m) Des.m.intercalar(dt);
+  if (jugando0 || G.estado === 'fin') Gr.intercalar(); // las granadas, detrás o delante de cada cosa
   Z.mundo.restos = !G.modo; Z.dibujar(ctx);
+  Gr.despues(ctx);
   if (Des.m) Des.m.despues(ctx);
   if (Rz && jugando0) Rz.dibujarMundo(ctx, Z.temblar);
   if (jugando0) Guia.dibujar(ctx); // blanco de práctica de la primera partida
   const jugando = G.estado === 'juego' || G.estado === 'pausa';
   if (G.modo && G.modo.dibujar && (jugando || G.estado === 'fin')) G.modo.dibujar(ctx, dt);
   dibujarFx(ctx);
-  if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx);
+  if (jugando0 || G.estado === 'fin') Gr.dibujar(ctx); // solo la trayectoria al apuntar
   if (giro) ctx.restore();
   if (!(G.modo && G.modo.sinCapa) && !hayLugar()) Esc.dibujarCapa(ctx, G.t); // color del escenario (linterna, alarma, neblina)
   if (Rz && jugando0) Rz.dibujarEncima(ctx, W, Hh);
   if (jugando0) Comodo.dibujar(ctx, W, Hh); // viñeta al girar rápido (contra el mareo)
-  luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : 0.3; // el fogonazo alumbra más en la oscuridad
+  luzEscena.oscuro = Esc.verCamara() && !(G.modo && G.modo.sinCapa) ? 1 : hayLugar() ? 0 : 0.3; // el fogonazo alumbra más en la oscuridad; en un lugar 360 ya lo alumbra el lugar
 
   if (jugando && !(escena && escena.sola)) {
     Z.indicadores(ctx);

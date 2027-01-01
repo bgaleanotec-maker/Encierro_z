@@ -57,6 +57,15 @@ barril.vida = 1; capa.tapa(...apunta(barril), { dano: 34 }); ok(barril.roto && z
 for (let i = 0; i < 30; i++) capa.actualizar(1 / 60); ok(otro.roto, 'y prende al barril de al lado');
 const vida = G.hp; ok(vida === G.max || vida > 0, 'el jugador sigue en pie');
 
+// ---------------------------------------------------------------- los pedazos vuelan hacia afuera, ruedan y se quedan en el piso
+{ const q = (x, y, z) => Math.hypot(x, z); capa.vaciar(); D.Ob.poner('caja', 1.2, 4); D.Ob.poner('barril', 0, 4); capa.intercalar(1 / 60); const b = D.Ob.lista[1]; b.mecha = 0.001; let alto = 0, paso1 = null;
+  for (let i = 0; i < 150; i++) { capa.actualizar(1 / 60); const C = D.Hu._fis.cuerpos; for (const c of C) alto = Math.max(alto, c.y + Wd.OJO); if (i === 20) paso1 = C.filter((c) => c.datos.mat === 'madera').map((c) => c.x); }
+  const C = D.Hu._fis.cuerpos.filter((c) => c.tipo === 'pedazo'), lejos = C.map((c) => q(c.x, 0, c.z - 4)).sort((x, y) => x - y), med = lejos[lejos.length >> 1];
+  ok(alto < 2.6, `ningún pedazo de la explosión pasa de ${alto.toFixed(1)} m de alto (antes, 9)`);
+  ok(med > 0.7 && med < 5, `y quedan regados alrededor: la mitad a menos de ${med.toFixed(1)} m del centro`);
+  ok(paso1.length > 4 && paso1.filter((x) => x > 1.2).length > paso1.length * 0.6, 'la caja que rompe la onda sale despedida hacia el lado contrario del centro');
+  ok(C.every((c) => c.dormido || Math.hypot(c.vx, c.vz) < 3), 'a los 2,5 s ya están quietos o casi'); capa.vaciar(); }
+
 // ---------------------------------------------------------------- Guerra: igual en todos, y casi nada por la red
 const foto = () => D.Ob.lista.map((o) => `${o.tipo}:${o.x.toFixed(4)}:${o.z.toFixed(4)}`).join('|');
 const manda = []; capa.arena(4321, 0, (i) => manda.push(i)); const f1 = foto(); capa.arena(4321, 0, null); ok(f1 === foto() && D.Ob.lista.length === 8, 'con el mismo número de partida, las mismas 8 cosas en el mismo sitio');

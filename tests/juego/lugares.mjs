@@ -33,6 +33,20 @@ for (const id of ids) {
   const o = { n: [0, 0, 0], a: 0, l: [0, 0, 0] }; ok(V.figura(3, 10, o) && o.a > 0 && o.a < 0.75 && o.l.every((x) => x > 0.2 && x < 5), `${id}: luz y bruma de una figura ${JSON.stringify(o)}`);
   const M = V.muestra(); ok(M && M.w === 32 && M.h === 18 && M.d.some((x) => x > 12), id + ': luz para el arma'); V.esconder(); ok(!V.figura(3, 10, o) && !V.muestra(), id + ': con cámara no manda luz');
 }
+{ // la baliza alterna rojo y azul sin morado y sin pasar de 3 cambios por segundo; la explosión alumbra figuras, lugar y arma, y se apaga
+  const { settings } = await import(W + 'js/settings.js'); settings.avisoLuz = settings.destellos = true; const lugar = async (id) => { V.preparar({ contexto: nada, lienzo: { style: {}, width: 1, height: 1 }, leer }); await V.pedir(id); V.dibujar(id, 1); };
+  const o = { n: [0, 0, 0], a: 0, l: [0, 0, 0] }, fig = (x, z) => { V.figura(x, z, o); return [...o.l]; }; await lugar('cuarentena');
+  const vel = V.ficha().parpadeo.vel; ok(vel / Math.PI < 3, `baliza: ${(vel / Math.PI).toFixed(1)} cambios por segundo en cada punto`);
+  let rojo = 0, azul = 0, morado = 0; for (let t = 0; t < 3; t += 0.02) { V.dibujar('cuarentena', t); const c = [0, 0, 0]; V.luzHacia(-0.33, -0.45, 0.83, c); const s = V.est, d = [0, 1, 2].map((i) => c[i]); if (d[0] > d[2] * 1.5) rojo++; else if (d[2] > d[0] * 1.5) azul++; else if (d[1] < 0.6 * Math.min(d[0], d[2])) morado++; if (!s.gira) morado += 99; }
+  ok(rojo > 10 && azul > 10 && morado === 0, `baliza en el piso: ${rojo} cuadros rojos, ${azul} azules, ${morado} morados`);
+  const real = performance.now; let ms = real.call(performance) + 5000; performance.now = () => ms; (await import(W + 'js/armas/destello.js')).ponerReloj(() => ms);
+  for (const id of ids) {
+    await lugar(id); const antes = fig(0, 6), lejos = fig(-12, -12), c0 = [0, 0, 0], c1 = [0, 0, 0]; V.luzHacia(0, -0.3, 0.95, c0); V.estallido(0.5, 5, 1); ms += 20; V.dibujar(id, 1); const ya = fig(0, 6), ya2 = fig(-12, -12); V.luzHacia(0, -0.3, 0.95, c1);
+    ok(ya[0] > antes[0] + 1.5 && ya[0] - antes[0] > 10 * (ya2[0] - lejos[0]) && ya[0] - antes[0] > ya[2] - antes[2] && c1[0] > c0[0] + 0.1, `${id}: la explosión alumbra cerca, poco lejos y es cálida`);
+    ms += 700; V.dibujar(id, 1); ok(Math.abs(fig(0, 6)[0] - antes[0]) < 1e-6, `${id}: a los 0,7 s ya no queda luz`); const k = V.corre(); ok(k.length === 2 && Math.hypot(...k) > 0.1 && Math.hypot(...k) < 0.8, `${id}: dirección de la sombra`); ms += 1500;
+  }
+  settings.destellos = false; V.dibujar(ids[ids.length - 1], 1); const a = fig(0, 6); V.estallido(0.5, 5, 1); ms += 150; V.dibujar(ids[ids.length - 1], 1); const b = fig(0, 6); ok(b[0] > a[0] && b[0] - a[0] < 0.6, `sin destellos la explosión es un resplandor leve (${(b[0] - a[0]).toFixed(2)})`); settings.destellos = true; performance.now = real; V.esconder(); ok(Math.abs(V.corre()[0] - 0.22) < 1e-9, 'con cámara, la sombra de siempre');
+}
 // quién sale dónde: con un lugar puesto, generar() respeta el arco del frente
 Z.mundo.sala = false; Z.mundo.frente = 0; Z.mundo.arco = 0.5; let fuera = 0; Z.mundo.acomodar = (e, cabe) => { if (cabe(2)) fuera++; }; for (let i = 0; i < 20; i++) { Z.generar('walker', 0, 3, 18, 28); } ok(fuera === 0, 'acomodar conoce el arco del frente'); Z.mundo.acomodar = null; Z.mundo.frente = null; Z.mundo.arco = Math.PI; Z.limpiar();
 
