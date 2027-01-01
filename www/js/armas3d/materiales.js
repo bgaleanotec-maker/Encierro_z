@@ -231,10 +231,11 @@ export function vestir(T, m, o, comun) {
       if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) discard; }
       // la cara de adentro (cuello, ruedo, rotos, pelo): casi a oscuras y sin calcular luces, que sale antes: con todo el cálculo las figuras costaban un tercio más
       if (!gl_FrontFacing${o.remate ? ' && uRem.x + uRem.y + uRem.z + uRem.w <= 0.0' : ''}) { vec4 td = texture2D(map, vMapUv);
+        if (uDentro < 0.0 && vQuieto.y > 1.50) discard;
         #ifdef USE_ALPHATEST
         if (td.a * opacity < alphaTest) discard;
         #endif
-        gl_FragColor = linearToOutputTexel(vec4((td.rgb * diffuse + 0.003) * uBorde * uDentro * uLuzF, 1.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a); return; }`);
+        gl_FragColor = linearToOutputTexel(vec4((td.rgb * diffuse + 0.003) * uBorde * abs(uDentro) * uLuzF, 1.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a); return; }`);
       cambia('#include <opaque_fragment>', `outgoingLight *= uLuzF;
       if (uFilo.g > 0.0 && gl_FrontFacing) { vec3 nl = normalize(vNormal); float fi = 1.0 - saturate(dot(nl, normalize(vViewPosition))); fi *= fi; fi *= fi; outgoingLight += uFilo.rgb * fi * (0.35 + 0.65 * saturate(nl.y * 0.8 + 0.4)) * oc; }
       #include <opaque_fragment>`);

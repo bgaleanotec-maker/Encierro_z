@@ -139,7 +139,8 @@ function lugarFigura(u, x, z, rival) {
 }
 const FILO = 0.40;
 // Por el cuello, el ruedo de la camisa, los rotos y el pelo se ve la tela o el cuero por dentro: se pinta, pero casi a oscuras.
-const DENTRO = { cabeza: 0.34, cabezaB: 0.20, cabezaC: 0.34 };
+// Negativo: esa malla trae pelo, y de la frente para arriba no se pinta por dentro (quedaba tan tupido que tapaba la cara).
+const DENTRO = { cabeza: -0.34, cabezaB: -0.20, cabezaC: -0.34, equipo: 0.05 };
 /** Una figura: huesos propios; malla y texturas, las mismas de todas. */
 function copia(t) {
   const raiz = t.base.clone(true), por = {}, m = {}; raiz.matrixAutoUpdate = false;

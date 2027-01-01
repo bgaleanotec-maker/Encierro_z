@@ -23,7 +23,7 @@ vec2 corto(vec2 v) { return v * min(1.0, 2.6 / (length(v) + 0.001)); }
 void main() {
   vec3 r = normalize(uFr + uDe * p.x + uAr * p.y); vec3 a = textureCube(uA, r).rgb; vec4 az = texture2D(uR, gl_FragCoord.xy / 128.0 + fract(uT0 * vec2(7.13, 3.71)));
   float zc = textureCube(uZ, r).r, z = 0.5 * pow(160.0, zc);
-  if (zc > 0.96) { vec3 j = textureCube(uA, r + (az.gba - 0.5) * 0.020).rgb - a; a += j * step(max(abs(j.r), max(abs(j.g), abs(j.b))), 0.0105); } // el cielo viene comprimido y se le ven bandas: se revuelven los vecinos
+  if (zc > 0.96) { vec3 j = textureCube(uA, r + (az.gba - 0.5) * 0.014).rgb - a; a += j * step(max(abs(j.r), max(abs(j.g), abs(j.b))), 0.0105); } // el cielo viene comprimido y se le ven bandas: se revuelven los vecinos
   a *= a * a * 4.0; vec3 l = textureCube(uL, r).rgb; l *= l * l * 4.0;
   vec3 P = r * z, alb = max(l - uVelo, 0.0) * z * z; float t = 1.6 / max(-r.y, 0.03), pi = smoothstep(0.25, 0.08, abs(t - z) / t), tono = 1.0; vec2 w = r.xz * t, nr = vec2(0.0);
   alb *= mix(1.0, z / 1.6, pi);
@@ -35,7 +35,7 @@ void main() {
   a *= max(0.0, tono * (1.0 - dot(nr, uCorre)));
   if (uHayB > 0.5) {
     vec3 b = textureCube(uB, r).rgb; b *= b * b * 4.0;
-    if (uHayB > 1.5) { vec2 h = P.xz - uGiro.xy; float c = dot(h, uGiro.zw) / (length(h) + 0.05), d = c * c; d *= d * d; b *= c > 0.0 ? uBri.rgb * d + 0.03 : uAz * d + 0.03; b *= max(0.0, tono - dot(nr, corto(h * 0.6))); b /= 1.0 + 0.5 * dot(b, vec3(0.333)); } else b *= uBri.rgb * tono;
+    if (uHayB > 1.5) { vec2 h = P.xz - uGiro.xy; float c = dot(h, uGiro.zw) / (length(h) + 0.05), d = c * c; d *= d * d; b *= c > 0.0 ? uBri.rgb * d + 0.03 : uAz * d + 0.03; b *= max(0.0, mix(1.0, tono, 0.45) - 0.6 * dot(nr, corto(h * 0.6))); b /= 1.0 + 0.5 * dot(b, vec3(0.333)); } else b *= uBri.rgb * tono;
     a += b;
   }
   float m = dot(r, uMira), c = smoothstep(uCono.x, uCono.y, m); c = c * (0.62 + 0.38 * smoothstep(uCono.y, 1.0, m)); m = max(0.0, m);
@@ -50,7 +50,7 @@ void main() {
   float n = texture2D(uR, q * vec2(0.31, 0.22) + vec2(uT0 * 0.006, uT0 * 0.0021)).r + texture2D(uR, q * vec2(0.74, 0.5) - vec2(uT0 * 0.0095, 0.0)).r - 1.0;
   a *= 1.0 + uLuz.a * n * smoothstep(3.0, 26.0, z) * smoothstep(0.55, 0.02, abs(r.y));
   a *= 0.72; a = clamp(a * (2.51 * a + 0.03) / (a * (2.43 * a + 0.59) + 0.14), 0.0, 1.0);
-  a = pow(a, vec3(uCurva)); float g = az.g - 0.5; a += g * (0.030 - 0.018 * a.g) + (az.gba - 0.5) * 0.016 * smoothstep(14.0, 50.0, z) * (1.0 - smoothstep(0.25, 0.6, a.g)); gl_FragColor = vec4(a, 1.0);
+  a = pow(a, vec3(uCurva)); float g = az.g - 0.5; a += g * (0.030 - 0.018 * a.g) + (az.gba - 0.5) * 0.009 * smoothstep(14.0, 50.0, z) * (1.0 - smoothstep(0.25, 0.6, a.g)); gl_FragColor = vec4(a, 1.0);
 }`.replace(/uAz_EX/g, 'uFue').replace('uCorre, uTm;', 'uCorre, uTm; uniform vec3 uFue;');
 
 let gl = null, lienzo = null, pr = null, U = {}, op = {}, roto = false, turno = 0, pidiendo = '', plana = null, planaId = '', visible = false;

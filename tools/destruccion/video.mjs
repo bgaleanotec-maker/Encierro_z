@@ -65,7 +65,7 @@ const tiro = (t) => [t, t + 0.05], E = {
 const en = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const [a, b] = [K[i], K[i + 1]], q = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))), s = q * q * (3 - 2 * q); return [a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s]; };
 mkdirSync(SAL, { recursive: true }); arma(E.arma); aim.dragYaw = E.mira[0][1]; aim.dragPitch = E.mira[0][2]; E.antes(); const T0 = son ? son.currentTime : 0;
 const c = createCanvas(Math.round(W * Q / 2) * 2, Math.round(H * Q / 2) * 2), x = c.getContext('2d'); x.scale(c.width / W, c.height / H); x.imageSmoothingQuality = 'high'; let h = 0, previo = [0, 0];
-for (let f = 0; f < E.dura * 30; f++) {
+for (let f = 0; f < (+env.HASTA || E.dura) * 30; f++) { // HASTA: solo los primeros segundos
   for (let s = 0; s < 2; s++) {
     const t = n / 60, [y, p] = en(E.mira, t), m = 0.0016; if (E.sigue) { const e = Z.enemigos.filter((q) => !q.muerto).pop(), al = E.sigue.filter((q) => t >= q[0]).pop()[1]; if (e) { aim.dragYaw += (e.a - aim.dragYaw) * 0.12; aim.dragPitch += (Math.atan2(al * e.T.alto / 1.8 - 1.6, e.d) - aim.dragPitch) * 0.12; } else { aim.dragYaw *= 0.95; aim.dragPitch += (-0.13 - aim.dragPitch) * 0.05; } } else aim.dragYaw = y + m * Math.sin(t * 2.3) + m * 0.4 * Math.sin(t * 7.1); if (!E.sigue) aim.dragPitch = p + m * Math.sin(t * 1.7 + 1);
     G.hp = 100; const g = E.F.some(([a, b]) => t >= a && t < b); if (!g) G.latch = false; G.gatillo = g; while (h < E.hechos.length && t >= E.hechos[h][0]) E.hechos[h++][1]();
