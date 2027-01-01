@@ -50,6 +50,7 @@ const pintarUno = (ctx, f) => { if (f.pinta) f.pinta(ctx); else capaP.antes(ctx,
 /** Lo que el juego llama. Si falta (o falla), fx.js y enemies.js hacen lo de siempre. */
 export const capa = {
   listo,
+  cosas: Ob.lista, aqui: Sitio.aqui, // para que los zombis les den la vuelta (enemies.js: rodear)
   /** Bala que no dio en nadie: hueco, polvo y pedazos donde pegue. */
   fallo(px, py, fuerza) {
     if (!listo()) return false;
@@ -127,3 +128,5 @@ export const capa = {
   /** Otro jugador rompió la cosa i. */
   rompieron(i) { const o = Ob.lista[i]; if (o && !o.roto) avisa.romper(o, false); },
 };
+// las cosas en 3D toman su foto aquí, antes de que zombis y rivales usen el mismo WebGL (cosas3d.js)
+{ const suelo = capa.dibujarSuelo; capa.dibujarSuelo = (ctx, dt) => { suelo(ctx, dt); if (listo()) Ob.suelo(ctx, dt); }; }

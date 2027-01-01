@@ -81,7 +81,7 @@ export function tick3D(enemigos, camYaw, dt, paso, aliento) {
     if (j < 3) { cerca.splice(j, 0, e); if (cerca.length > 3) cerca.pop(); }
   }
   for (const e of cerca) {
-    const s = Math.sin(e.fase) >= 0;
+    const s = Math.sin(e.anda === undefined ? e.fase : e.anda) >= 0; // suena cuando el pie toca el piso
     // cada medio ciclo de la caminata es un paso. El bruto ya tiene su pisada en enemies.js.
     if (e.oido !== undefined && s !== e.oido && e.d > 1.2 && !(e.entra > 0) && e.T.id !== 'brute') paso(e, Math.pow(1 - e.d / OIR, 1.4));
     e.oido = s;
