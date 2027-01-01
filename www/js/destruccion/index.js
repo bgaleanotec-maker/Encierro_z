@@ -118,3 +118,5 @@ export const capa = {
   /** Otro jugador rompió la cosa i. */
   rompieron(i) { const o = Ob.lista[i]; if (o && !o.roto) avisa.romper(o, false); },
 };
+// las cosas en 3D toman su foto aquí, antes de que zombis y rivales usen el mismo WebGL (cosas3d.js)
+{ const suelo = capa.dibujarSuelo; capa.dibujarSuelo = (ctx, dt) => { suelo(ctx, dt); if (listo()) Ob.suelo(ctx, dt); }; }

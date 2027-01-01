@@ -76,3 +76,12 @@ export function luz() {
   let s = 0; for (let i = 0; i < m.d.length; i += 16) s += m.d[i] + m.d[i + 1] + m.d[i + 2];
   return Math.max(0.35, Math.min(1, 0.3 + s / (m.d.length / 16) / 3 / 150));
 }
+
+// Lo mismo, medido unas cuatro veces por segundo (lo piden varias cosas en cada cuadro), y el color del cuarto: 1 = neutro.
+const medida = { t: -1e9, k: 0.8, c: [1, 1, 1] };
+function medir() {
+  const t = performance.now(); if (t - medida.t < 250 && t >= medida.t) return medida; medida.t = t; medida.k = luz(); const m = muestraColor, c = medida.c; c[0] = c[1] = c[2] = 1;
+  if (enCasa() && m.d) { let r = 1, g = 1, b = 1; for (let i = 0; i < m.d.length; i += 16) { r += m.d[i]; g += m.d[i + 1]; b += m.d[i + 2]; } const s = (r + g + b) / 3; c[0] = 1 + (r / s - 1) * 0.6; c[1] = 1 + (g / s - 1) * 0.6; c[2] = 1 + (b / s - 1) * 0.6; }
+  return medida;
+}
+export const luzCasa = () => medir().k, tono = () => medir().c;
