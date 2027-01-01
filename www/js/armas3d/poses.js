@@ -84,11 +84,21 @@ const PISA = {
   runner: { L: 2.0, ap: 0.36, baja: 0.112, bota: 0.030, centro: 0.10, ancho: 0.085, alza: 0.20, talon: 0.05, punta: 0.75, k: 0.858 },
   brute: { L: 1.55, ap: 0.62, baja: 0.058, bota: 0.022, centro: 0.03, ancho: 0.195, alza: 0.075, talon: 0.22, punta: 0.42, k: 1.257 },
 };
-/** Un zarpazo: cuánto lleva el brazo alzado (aviso) y cuánto lleva lanzado. e.amaga sube en el último cuarto de segundo antes de pegar. */
+/** Un zarpazo: cuánto lleva el brazo alzado (aviso) y cuánto lleva lanzado. e.amaga sube en los 0,42 s antes de pegar (enemies.js: AVISO): alza, aguanta y suelta. */
 const ZAR = { alza: 0, pega: 0 };
 function zarpazo(e) {
-  const t = e.lunge > 0 ? 0.35 - e.lunge : e.amaga > 0 ? -0.25 * (1 - e.amaga) : -1, f = e.lunge > 0 ? Math.max(e.amaga || 0, suave(t / 0.08)) : 1; // segundos desde el golpe; sin aviso (llegó por la red), entra suave
-  ZAR.alza = f * (t < -0.25 ? 0 : t < -0.06 ? suave((t + 0.25) / 0.17) : 1 - suave((t + 0.06) / 0.10)); ZAR.pega = f * (t < -0.06 ? 0 : t < 0.04 ? suave((t + 0.06) / 0.10) : 1 - suave((t - 0.07) / 0.28));
+  const t = e.lunge > 0 ? 0.35 - e.lunge : e.amaga > 0 ? -0.42 * (1 - e.amaga) : -1, f = e.lunge > 0 ? Math.max(e.amaga || 0, suave(t / 0.08)) : 1; // segundos desde el golpe; sin aviso (llegó por la red), entra suave
+  ZAR.alza = f * (t < -0.42 ? 0 : t < -0.06 ? suave((t + 0.42) / 0.20) : 1 - suave((t + 0.06) / 0.10)); ZAR.pega = f * (t < -0.06 ? 0 : t < 0.04 ? suave((t + 0.06) / 0.10) : 1 - suave((t - 0.07) / 0.28));
+}
+const az = (s, k) => { const x = Math.sin(s * 91.7 + k * 47.3) * 9631.17; return x - Math.floor(x); };
+/** Tic de cuello: un tirón seco cada tanto, que se suelta temblando. s: segundos del zombi. */
+function tic(s, seed, k) { const v = s / 1.9 + seed * 7, n = Math.floor(v), r = az(seed, n % 997), t = (v - n) * 1.9 - 0.2 - r; return r > k || t <= 0 ? 0 : (r * 97 % 1 > 0.5 ? 1 : -1) * Math.min(1, t / 0.035) * Math.exp(-t * 7.5) * Math.cos(t * 13); }
+const RQ = [null, null, null];
+/** Sobre esa rodilla: el muslo baja hasta que la rodilla toca el piso y la pierna queda atrás. w: cuánto (0 a 1). */
+function arrodilla(z, l, s, w) {
+  for (let i = 0; i < 3; i++) (RQ[i] || (RQ[i] = new T.Quaternion())).copy(z.h[['muslo', 'pierna', 'pie'][i] + l].quaternion);
+  const c = Math.max(0.2, Math.min(1, (sitio(z, 'muslo' + l).y - 0.075) / z.pierna[0])); apuntar(z, 'muslo' + l, s * 0.05, -c, -Math.sqrt(1 - c * c), -s * 0.1); apuntar(z, 'pierna' + l, 0, -0.03, 1, -s * 0.1); girar(z, 'pie' + l, -1.15, 0, 0);
+  for (let i = 0; i < 3; i++) z.h[['muslo', 'pierna', 'pie'][i] + l].quaternion.slerp(RQ[i], 1 - w);
 }
 /**
  * o: datos de enemies.js. Tres maneras de moverse: caminante, corredor y bruto. e.anda (radianes) avanza con lo que de
@@ -99,19 +109,25 @@ export function posarZombi(z, e) {
   const ph = e.anda === undefined ? e.fase : e.anda, tt = e.fase, qu = e.quieto || 0, an = 1 - qu, sm = e.seed * 6.28, sn = Math.sin(ph) * an, cs = Math.cos(ph) * an, h = z.h;
   const mz = Math.sin(tt * 0.45 + sm) * qu, rs = Math.sin(tt * 0.9 + sm) * qu; // quieto: pasa el peso de un pie al otro y respira
   const cae = e.muerto ? suave(e.tm / 0.5) : 0, vivo = 1 - cae;
-  const go = e.golpe > 0 && !e.muerto ? Math.sin((1 - e.golpe / 0.22) * Math.PI) * (e.golpe / 0.22) : 0;
+  const go = e.golpe > 0 && !e.muerto && !e.re ? Math.sin((1 - e.golpe / 0.22) * Math.PI) * (e.golpe / 0.22) : 0;
   zarpazo(e); const at = ZAR.pega * vivo, al = ZAR.alza * vivo, ae = al * (corre ? 0.35 : 1); // ae: cuánto se echa atrás; el corredor poco, para que su cabeza no se salga de donde se cuenta el tiro
-  const cerca = suave((3.2 - e.d) / 2), cojo = e.pierna ? 1.5 : 1;
+  const cerca = suave((3.2 - e.d) / 2), cojo = 1;
+  // ninguno camina parejo: una pierna le queda corta (malo), la cadera se cae de ese lado cuando la carga y pasa poco tiempo sobre ella; herida, mucho más
+  const sd = e.seed, malo = (e.pierna && e.cojea) || e.malo || 1, cm = (e.pierna ? (bruto ? 1.2 : corre ? 0.7 : 1.8) : corre || bruto ? 0 : 0.35 + 0.65 * az(sd, 1)) * (e.muerto ? 0 : 1), apM = PI.ap - 0.085 * cm, apB = Math.min(0.68, PI.ap + 0.04 * cm);
+  const um = ph / 6.2832 + (malo > 0 ? 0 : 0.5), uc = um - Math.floor(um), carga = uc < apM ? Math.sin(Math.PI * uc / apM) * an * cm : 0, hu = suave(e.hunde || 0) * (e.muerto ? 0 : 1);
+  const tp = e.trop > 0 && !e.muerto ? 1 - e.trop / 0.8 : 0, tz = tp > 0 ? suave(tp / 0.28) * (1 - suave((tp - 0.35) / 0.65)) : 0; // tropiezo: se va de frente, manotea y se recupera
+  const seg = tt / (corre ? 9 : bruto ? 3.2 : 4.2), ti = tic(seg, sd, 0.30 + 0.45 * qu) * (0.45 + 0.55 * qu) * (1 - Math.max(0, e.amaga || 0)) * (e.lunge > 0 || e.muerto ? 0 : 1);
+  const mp = (e.miraP || 0) * 0.36 * vivo, mc = (e.mira || 0) * vivo - mp; // el pecho te sigue un poco y tarde; la cabeza, el resto
   const A = corre || bruto ? ANDAR[0] : ANDAR[Math.floor(((e.seed * 17.31 + 0.13) % 1) * ANDAR.length)], es = e.seed > 0.5 ? -1 : 1, q = vivo * (1 - 0.7 * cerca); // de cerca se endereza y ataca
-  const dob = (corre ? 0.62 - 0.12 * qu : bruto ? -0.02 : A.dob * (1 - 0.5 * cae)), lad = A.lad * es * q; // cuánto va encorvado
+  const dob = (corre ? 0.47 - 0.05 * qu : bruto ? -0.02 : A.dob * (1 - 0.5 * cae)), lad = A.lad * es * q; // cuánto va encorvado
   const rebota = PI.bota * Math.cos((ph - (PI.ap - 0.5) * 3.1416) * 2) * an; // más bajo con los dos pies en el piso; el corredor, al apoyar
-  h.pelvis.position.set((0.022 * sn + 0.030 * mz) * (bruto ? 2 : 1), 0.960 - PI.baja - (corre ? -rebota - 0.020 * qu : rebota) - (e.pierna ? 0.03 : 0) - at * 0.02 + 0.006 * rs - cae * 0.10, (corre ? 0.10 * an : 0) + 0.04 * ae - 0.07 * at);
-  girar(z, 'pelvis', (-0.05 - dob * 0.45 + 0.06 * ae - 0.02 * at) * vivo, (corre ? 0.22 : 0.10) * cs + 0.18 * Math.sin(tt * 0.5 + e.seed * 6) * vivo, (0.045 * sn + 0.03 * mz) * cojo * (bruto ? 1.8 : A.mece) - lad * 0.5);
-  girar(z, 'vientre', -0.17 - dob * 0.35 - 0.05 * at + 0.10 * ae + 0.18 * go, -(corre ? 0.18 : 0.08) * cs + A.gira * es * q * 0.5, -0.05 * (sn + mz) * A.mece + 0.05 * e.tilt + lad * 1.4);
-  girar(z, 'pecho', -0.27 - dob * 0.45 - 0.03 * Math.sin(ph * 2 + 0.6) * an - 0.03 * rs - 0.13 * at + 0.24 * ae + (e.golpeCab ? 0.1 : 0.3) * go, -(corre ? 0.26 : 0.14) * cs + go * 0.3 * e.golpeLado + A.gira * es * q * 0.7 - (bruto ? 0 : 0.34 * (al - at) * es), 0.05 * sn + 0.25 * e.tilt + lad);
-  girar(z, 'cuello', -0.06 + dob * 0.55 + (bruto ? -0.12 : 0) - 0.14 * ae + (corre ? 0.05 : 0.10) * Math.sin(tt * 0.5 + sm), 0.06 * Math.sin(tt * 0.31 + sm) - A.gira * es * q * 0.7, 0.5 * e.tilt - lad * 1.2 + A.cab * es * q * 0.35 + (e.golpeCab ? go * 0.4 * e.golpeLado : 0));
-  girar(z, 'cabeza', 0.46 + dob * 0.75 + 0.05 * Math.sin(ph + 1) * an - 0.10 * ae + 0.16 * at + (e.golpeCab ? go * 0.7 : -go * 0.2) + cae * (e.muerteCab ? 0.7 : 0.35) - cae * 0.3, 0.10 * Math.sin(tt * 0.43 + sm) - A.gira * es * q * 0.4 + (bruto ? 0 : 0.25 * (al - at) * es), 0.8 * e.tilt + A.cab * es * q * 0.65 + 0.07 * Math.sin(tt * 0.7) + cae * 0.3 * e.lado);
-  if (!corre && !bruto) { const c = sitio(z, 'cabeza').x; h.pelvis.position.x -= c * 0.8 * vivo; } // equilibra el peso; así la cabeza queda donde el juego cuenta el tiro
+  h.pelvis.position.set((0.022 * sn + 0.030 * mz) * (bruto ? 2 : 1), 0.960 - PI.baja - (corre ? -rebota - 0.020 * qu : rebota) - 0.024 * carga - 0.04 * tz - (corre ? 0.305 : 0.382) * hu - at * 0.02 + 0.006 * rs - cae * 0.10, (corre ? 0.10 * an : 0) + 0.04 * ae - 0.07 * at);
+  girar(z, 'pelvis', (-0.05 - dob * 0.45 + 0.06 * ae - 0.02 * at) * vivo, (corre ? 0.22 : 0.10) * cs + 0.18 * Math.sin(tt * 0.5 + e.seed * 6) * vivo, (0.045 * sn + 0.03 * mz) * cojo * (bruto ? 1.8 : A.mece) - lad * 0.5 - malo * (0.055 * carga + 0.030 * cm * an));
+  girar(z, 'vientre', -0.17 - dob * 0.35 - 0.05 * at + 0.10 * ae + 0.18 * go - 0.20 * tz - 0.16 * hu, -(corre ? 0.18 : 0.08) * cs + A.gira * es * q * 0.5 + mp * 0.4, -0.05 * (sn + mz) * A.mece + 0.05 * e.tilt + lad * 1.4 - malo * (0.045 * carga + 0.10 * hu));
+  girar(z, 'pecho', -0.27 - dob * 0.45 - 0.03 * Math.sin(ph * 2 + 0.6) * an - 0.03 * rs - 0.13 * at + 0.24 * ae + (e.golpeCab ? 0.1 : 0.3) * go - 0.13 * tz - 0.10 * hu, mp * 0.6 - (corre ? 0.26 : 0.14) * cs + go * 0.3 * e.golpeLado + A.gira * es * q * 0.7 - (bruto ? 0 : 0.34 * (al - at) * es), 0.05 * sn + 0.25 * e.tilt + lad - malo * 0.04 * carga);
+  girar(z, 'cuello', 0.05 * cerca + 0.10 * hu + 0.12 * tz - 0.06 + dob * 0.55 + (bruto ? -0.12 : 0) - 0.14 * ae + (corre ? 0.05 : 0.10) * Math.sin(tt * 0.5 + sm), 0.06 * Math.sin(tt * 0.31 + sm) - A.gira * es * q * 0.7 + mc * 0.45 + 0.22 * ti, 0.5 * e.tilt - lad * 1.2 + A.cab * es * q * 0.35 + (e.golpeCab ? go * 0.4 * e.golpeLado : 0) + malo * 0.06 * carga + 0.16 * ti);
+  girar(z, 'cabeza', 0.06 * cerca + 0.14 * hu + 0.10 * Math.abs(ti) + 0.46 + dob * 0.75 + 0.05 * Math.sin(ph + 1) * an - 0.10 * ae + 0.16 * at + (e.golpeCab ? go * 0.7 : -go * 0.2) + cae * (e.muerteCab ? 0.7 : 0.35) - cae * 0.3, 0.10 * Math.sin(tt * 0.43 + sm) + mc * 0.55 + 0.20 * ti - A.gira * es * q * 0.4 + (bruto ? 0 : 0.25 * (al - at) * es), 0.8 * e.tilt + 0.26 * ti + malo * 0.05 * carga + A.cab * es * q * 0.65 + 0.07 * Math.sin(tt * 0.7) + cae * 0.3 * e.lado);
+  if (!bruto) { const c = sitio(z, 'cabeza').x; h.pelvis.position.x -= c * (corre ? 0.75 : 0.95) * vivo; } // equilibra el peso; así la cabeza queda donde el juego cuenta el tiro
   // ninguna cara es igual a la otra: ancho, alto y fondo del cráneo, y largo de la mandíbula
   const r1 = (e.seed * 7.13) % 1, r2 = (e.seed * 13.37 + 0.31) % 1, r3 = (e.seed * 29.7 + 0.67) % 1;
   h.cabeza.scale.set(0.91 + 0.17 * r1 + (bruto ? 0.05 : 0), 1.07 - 0.13 * r2, 0.95 + 0.10 * r3); h.quijada.scale.set(0.92 + 0.2 * r3, 0.86 + 0.32 * r2, 0.94 + 0.16 * r1);
@@ -129,9 +145,9 @@ export function posarZombi(z, e) {
       apuntar(z, 'antebrazo' + l, s * (0.06 - 0.12 * a), -0.35 + 0.35 * a + 0.35 * Math.max(0, b) + 1.25 * g, -0.9 - 0.2 * b + 0.45 * g, -s * 0.9);
       apuntar(z, 'mano' + l, s * 0.02, -0.55 - 0.3 * at + 1.2 * g, -0.8, -s * 1.0);
     } else {
-      const b = Math.sin(tt * 0.6 + (s > 0 ? 0 : 1.5) + sm) * 0.10, k = e.seed > 0.5 ? -s : s, sube = k > 0 ? A.s + (0.92 - A.s) * cerca : A.m + (0.85 - A.m) * cerca, cd = A.codo * q;
-      const g = k > 0 ? al : al * 0.3, u = (roto ? 0.15 : sube) * vivo + at * 0.35 * (k > 0 ? 1 : 0.4) + 0.05 * s * sn; // el brazo bueno se alza, se va atrás y baja; el otro acompaña
-      apuntar(z, 'brazo' + l, s * (0.30 + A.ab * q + 0.12 * go + 0.4 * cae + 0.45 * g), -1 + u * 0.85 * (1 - 0.6 * cd) + b * 0.5 * A.mece + 0.95 * g, -(0.25 + u * 0.75) * (1 - 0.5 * cd) * (1 - 0.95 * g) + go * 0.4, -s * 0.5 * u);
+      const b = Math.sin(tt * 0.6 + (s > 0 ? 0 : 1.5) + sm) * 0.10, k = e.seed > 0.5 ? -s : s, va = (az(sd, k > 0 ? 2 : 3) - 0.5) * 0.30, as = A.s + va, am = Math.max(0, A.m + va), sube = k > 0 ? as + (0.92 - as) * cerca : am + (0.85 - am) * cerca, cd = A.codo * q;
+      const g = k > 0 ? al : al * 0.3, u = (roto ? 0.15 : sube) * vivo + at * 0.35 * (k > 0 ? 1 : 0.4) + 0.05 * s * sn + tz * 0.45 - hu * (s === malo ? 0.25 : -0.10); // el brazo bueno se alza, se va atrás y baja; el otro acompaña
+      apuntar(z, 'brazo' + l, s * (0.30 + A.ab * q + 0.30 * tz + 0.12 * hu + 0.12 * go + 0.4 * cae + 0.45 * g), -1 + u * 0.85 * (1 - 0.6 * cd) + b * 0.5 * A.mece + 0.95 * g, -(0.25 + u * 0.75) * (1 - 0.5 * cd) * (1 - 0.95 * g) + go * 0.4, -s * 0.5 * u);
       apuntar(z, 'antebrazo' + l, s * (0.02 - 0.10 * at + 0.2 * cae - 0.42 * cd - (k > 0 ? 0.35 * at : 0)), -0.55 + u * 0.72 + b + 0.75 * cd + 0.95 * g - (k > 0 ? -0.12 * at : 0), -(0.45 + u * 0.65) * (1 - 0.65 * g), -s * (0.4 + 0.9 * u));
       apuntar(z, 'mano' + l, s * (0.05 + 0.15 * b - 0.3 * cd), -0.62 + u * 0.35 - b - at * 0.4 - 0.3 * cd + 1.1 * g, -0.7, -s * (0.4 + 0.9 * u));
     }
@@ -141,12 +157,13 @@ export function posarZombi(z, e) {
     return;
   }
   // piernas: el caminante arrastra una, el corredor da zancadas y el bruto pisa ancho
-  const la = Math.min(0.43, (e.ciclo || PI.L) / PI.k * PI.ap / 2), px = h.pelvis.position.x, baja = qu * an * 4;
+  const la = ((e.ciclo || PI.L) / PI.k / (e.est || 1) / 2), px = h.pelvis.position.x, baja = qu * an * 4;
   for (let s = 1; s >= -1; s -= 2) {
-    const l = s > 0 ? 'D' : 'I', arr = !corre && !bruto && s > 0; zancada(ph / 6.2832 + (s > 0 ? 0 : 0.5), PI.ap, arr ? 0.03 : PI.talon, arr ? PI.punta * 0.8 : PI.punta);
-    const alza = PI.alza * (arr ? 0.18 : 1) * (corre ? PA.lev * (1.25 - 0.5 * PA.k) : PA.lev) * an + (s === es ? 0.045 * baja : 0);
-    const zc = (-PA.k * la + PI.centro) * an + (s * 0.11 * es + 0.03) * qu, xc = s * (PI.ancho * an + (PI.ancho + 0.045) * qu);
+    const l = s > 0 ? 'D' : 'I', mal = s === malo && cm > 0, arr = mal && (!corre && !bruto || e.pierna), ap = mal ? apM : apB; zancada(ph / 6.2832 + (s > 0 ? 0 : 0.5), ap, arr ? 0.03 : PI.talon, arr ? PI.punta * 0.8 : PI.punta);
+    const alza = PI.alza * (arr ? (e.pierna ? (corre ? 0.6 : 0.5) : 0.18) : 1 + 0.5 * cm) * (corre ? PA.lev * (1.25 - 0.5 * PA.k) : PA.lev) * an + (s === es ? 0.045 * baja : 0);
+    const zc = (-PA.k * Math.min(0.43, la * ap) + PI.centro) * an + (s * 0.11 * es + 0.03) * qu - (s === malo ? 0 : 0.24 * hu), xc = s * (PI.ancho * an + (PI.ancho + 0.045) * qu);
     plantar(z, l, xc + px * 0.3 * an, zc, alza, PA.pit * an, -s * (arr || bruto ? 0.30 : 0.10), s * (arr || bruto ? 0.30 : 0.12), -s * (arr || bruto ? 0.22 : 0.05));
+    if (hu > 0.01 && s === malo) arrodilla(z, l, s, hu);
   }
 }
 

@@ -30,6 +30,25 @@ Con cámara nada de esto se usa: se ve el cuarto real.
 
 Cuerpo humano de licencia libre (CC0), ropa que cayó con física de tela, siete combinaciones de ropa y dos cabezas; el bruto usa la misma malla engordada. Los balazos quedan marcados en el cuerpo. Cómo rehacerlos: `tools/figuras/LEEME.md`.
 
+### Más creíbles (1 ene 2027)
+
+Solo técnicas públicas; nada de arte, modelos ni código ajeno. Las duraciones y los grados son nuestros.
+
+| Qué hace | De dónde sale la idea |
+|---|---|
+| El tiro entra con la pose completa en el mismo cuadro y sale como un resorte con freno, sumado al paso (`coreografia.js: acusarZombi`): latigazo de cuello, giro de hombro, se dobla por el vientre, cae sobre la rodilla y queda cojo | [Peyman Massoudi: animaciones en los golpes](https://gamedeveloper.com/programming/the-role-of-animations-in-hit-effects); [The Last of Us Part II, GDC 2024](https://media.gdcvault.com/gdc2024/Slides/GDC+slide+presentations/Mattson_Derek_ASecondShot_Notes.pdf) |
+| Paso disparejo por semilla: pierna corta, cadera caída, cadencia que cambia, tropiezos, brazos a distinta altura | [Resident Evil 2, Kadoi: caminar sin patrón repetido](https://www.siliconera.com/resident-evil-2-remake-devs-talk-about-their-focus-on-making-zombies-scary-again/) |
+| La cabeza te busca con retraso y tope; tics de cuello al esperar | [The Last of Us, Naughty Dog: tic en reposo](https://naughtydog.com/blog/the_last_of_us_part_i_hbo_tv_show_clickers) |
+| Turnos: nadie pega junto con otro, y el brazo se alza 0,42 s antes | [Bart Vossen: IA de cuerpo a cuerpo](https://gamedeveloper.com/design/enemy-design-and-enemy-ai-for-melee-combat-systems); [TLOU Part II: avisos largos](https://gamedeveloper.com/design/how-naughty-dog-defined-melee-attacks-and-behaviors-in-i-the-last-of-us-part-ii-i-) |
+| Piel húmeda a parches, ropa seca, herida casi negra al centro y granate al borde | [Resident Evil 2: «humedad» y «oscuridad»](https://wccftech.com/resident-evil-2-graphics-movie-like/amp/); [Left 4 Dead 2, heridas](https://www.slideshare.net/slideshow/gdc-2010-left4dead2-wounds/3431259) |
+| Nadie repite pinta con otro que esté en pie; estatura ±5 % | [Left 4 Dead 2, tabla de ropa y piel](https://developer.valvesoftware.com/wiki/Infected_(shader)) |
+
+**La dificultad es la misma.** El que espera su turno descuenta la espera de su siguiente golpe; el tropiezo y los tirones promedian la velocidad de siempre, y el que cae sobre la rodilla recupera después lo que no anduvo. `tests/armas/zombis.mjs` lo mide contra la versión anterior (tope ±5 %). Para rehacer la referencia: `MEDIR=1`.
+
+**La zona de tiro sigue a la cabeza que se ve** (con el 3D prendido): baja de rodillas y se corre si camina en diagonal. La herida se pinta donde el rayo de la mira cruza el cuerpo tal como está puesto (`figuras.js: toca`).
+
+**En el piso:** mancha oscura que crece unos 5 s (`enemies.js: charco`), los pies caen cada uno por su lado, y en los remates que mandan el cuerpo por el aire se va en diagonal: derecho hacia atrás se veía sin torso ni cabeza.
+
 ## Si el celular no puede con el 3D
 
 1. Sin WebGL: franja de la misma foto en 2D.

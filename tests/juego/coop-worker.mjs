@@ -19,7 +19,7 @@ function botStep() {
   for (const e of Z.enemigos) if (!e.muerto && !e.pacifico && (!t || e.d < t.d)) t = e;
   if (!t) { G.gatillo = false; return; }
   aim.dragYaw = t.a;
-  aim.dragPitch = Math.atan2(-1.6 + t.T.alto * 0.88, t.d);
+  aim.dragPitch = Math.atan2(-1.6 + t.T.alto * (t.T.id === 'runner' ? 0.74 : 0.88), t.d); // a la cabeza: el corredor va encorvado. Con 0.88 le pasaba por encima y solo lo tumbaba, de suerte, cuando ya lo tenía pegado
   G.gatillo = !G.gatillo || G.inv[G.cur].def.automatica;
 }
 setInterval(() => { for (let i = 0; i < 4; i++) { if (bot && G.estado === 'juego' && !G.caido) botStep(); J.paso(1 / 60); } }, 16);
