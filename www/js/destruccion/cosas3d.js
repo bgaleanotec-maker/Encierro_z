@@ -22,6 +22,15 @@ export const medidas = { fotos: 0, ms: 0, triangulos: 0 };
 const VERT = `attribute vec2 aE; varying vec3 vL, vW, vN, vNl; varying vec2 vU, vE; uniform mat4 uMu;
 void main() { vL = position; vNl = normal; vE = aE; vU = uv; vec4 w = uMu * vec4(position, 1.0); vW = w.xyz; vN = mat3(uMu) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 // uH: daños [x, y, z, radio] en la cosa. En el muro z = 99 es un hueco que lo atraviesa, inclinado como iba la bala (uD).
+// Notas del sombreador, en el orden de su código (van aquí porque el texto del sombreador se publica tal cual):
+// · cuánto falta para tocar concreto: > 0 dentro de un hueco
+// · se entra por el hueco siguiendo la mirada hasta tocar concreto o salir al otro lado
+// · el filo queda descascarado
+// · por dentro: más claro, con piedras
+// · pintura saltada, hundido y el hueco
+// · la madera se abre a lo largo
+// · la pintura brilla; el óxido no
+// · relieve
 const FRAG = `precision highp float; varying vec3 vL, vW, vN, vNl; varying vec2 vU, vE;
 uniform sampler2D uT; uniform vec3 uAmb[6], uL, uSol, uFu, uFuP, uOjo; uniform vec4 uN, uH[${DANOS}]; uniform vec2 uD[${DANOS}]; uniform int uNH; uniform float uQ, uRel, uEsc;
 float az(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.17, 0.13)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -30,7 +39,7 @@ float ru(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
 vec3 amb(vec3 n) { vec3 q = n * n; return q.x * (n.x > 0.0 ? uAmb[0] : uAmb[1]) + q.y * (n.y > 0.0 ? uAmb[2] : uAmb[3]) + q.z * (n.z > 0.0 ? uAmb[4] : uAmb[5]); }
 #ifdef MURO
 vec3 haciaC; 
-float vacio(vec3 p) { // cuánto falta para tocar concreto: > 0 dentro de un hueco
+float vacio(vec3 p) {
   float n = 0.62 + 0.48 * ru(p * 21.0) + 0.24 * ru(p * 57.0), m = -1.0;
   for (int i = 0; i < ${DANOS}; i++) { if (i >= uNH) break; vec3 q = p - uH[i].xyz; if (uH[i].z > 50.0) q = vec3(p.xy - uH[i].xy - uD[i] * p.z, 0.0); float d = uH[i].w * n - length(q); if (d > m) { m = d; haciaC = q; } }
   return m;
@@ -44,36 +53,36 @@ void main() {
 #ifdef MURO
   vec3 p = vL; bool hondo = false;
   if (roto < 0.5) { float g = vacio(p);
-    if (g > 0.0) { // se entra por el hueco siguiendo la mirada hasta tocar concreto o salir al otro lado
+    if (g > 0.0) {
       vec3 d = transpose(mat3(vEje0, vEje1, vEje2)) * -v; vec3 p0 = p; float q = 0.0, w = g;
       for (int i = 0; i < 18; i++) { p = p0 + d * q; if (abs(p.x) > 0.66 || p.y > 0.95 || p.y < 0.0 || abs(p.z) > mix(0.15, 0.105, p.y / 0.95) + 0.001) discard; w = vacio(p); if (w < 0.0025) break; q += max(w * 0.6, 0.004); }
       hondo = true; roto = 1.0; n = normalize(mat3(vEje0, vEje1, vEje2) * -normalize(haciaC + vec3(0.0, 0.0, 1e-4))); float ho = mix(0.15, 0.105, p.y / 0.95) - abs(p.z); oc *= 0.40 + 0.60 * exp(-max(0.0, ho) * 11.0);
-    } else c = mix(c, c * 1.5 + 0.05, smoothstep(-0.022, -0.002, g) * 0.8); // el filo queda descascarado
+    } else c = mix(c, c * 1.5 + 0.05, smoothstep(-0.022, -0.002, g) * 0.8);
   }
-  if (roto > 0.5) { // por dentro: más claro, con piedras
+  if (roto > 0.5) {
     float a = ru(p * 34.0), b = ru(p * 90.0 + 7.0), e = ru(p * 15.0 + 3.0); vec3 k = mix(vec3(0.235, 0.222, 0.200), vec3(0.34, 0.325, 0.30), b); k = mix(k, mix(vec3(0.16, 0.15, 0.145), vec3(0.42, 0.37, 0.30), ru(p * 11.0)), smoothstep(0.56, 0.64, a) * 0.75); c = k * (0.72 + 0.5 * e);
     vec3 h = vec3(ru(p * 26.0) - 0.5, ru(p * 26.0 + 19.0) - 0.5, ru(p * 26.0 + 41.0) - 0.5) + 0.6 * vec3(ru(p * 70.0) - 0.5, ru(p * 70.0 + 9.0) - 0.5, ru(p * 70.0 + 21.0) - 0.5); n = normalize(n + h * 1.25 * fino); dh = vec2(0.0);
   }
 #else
   for (int i = 0; i < ${DANOS}; i++) { if (i >= uNH) break; vec3 q = vL - uH[i].xyz; float r = uH[i].w, d, k;
   #ifdef LATA
-    float an = ru(vec3(normalize(q + 1e-4) * 3.1 + float(i))); d = length(q) / r; k = 1.0 - smoothstep(2.4 + 2.2 * an, 2.9 + 2.2 * an, d); // pintura saltada, hundido y el hueco
+    float an = ru(vec3(normalize(q + 1e-4) * 3.1 + float(i))); d = length(q) / r; k = 1.0 - smoothstep(2.4 + 2.2 * an, 2.9 + 2.2 * an, d);
     c = mix(c, vec3(0.21, 0.20, 0.19), k); c = mix(c, vec3(0.44, 0.43, 0.42), (1.0 - smoothstep(1.15, 1.9, d)) * 0.8); c *= 1.0 - 0.97 * (1.0 - smoothstep(0.85, 1.05, d)); n = normalize(n - mat3(vEje0, vEje1, vEje2) * (q / (length(q) + 1e-4)) * 0.9 * smoothstep(5.5, 1.2, d) * step(1.0, d)); rug = mix(rug, 0.6, k);
   #else
-    float fu = dot(q, vNl); if (abs(fu) > 0.045) continue; q -= vNl * fu; vec3 m = q; if (abs(vNl.x) > 0.7) m.z *= 0.34; else m.x *= 0.34; d = length(m) / r; float an = ru(vL * vec3(60.0, 190.0, 60.0)); k = 1.0 - smoothstep(0.9 + 1.5 * an, 1.3 + 1.7 * an, d); // la madera se abre a lo largo
+    float fu = dot(q, vNl); if (abs(fu) > 0.045) continue; q -= vNl * fu; vec3 m = q; if (abs(vNl.x) > 0.7) m.z *= 0.34; else m.x *= 0.34; d = length(m) / r; float an = ru(vL * vec3(60.0, 190.0, 60.0)); k = 1.0 - smoothstep(0.9 + 1.5 * an, 1.3 + 1.7 * an, d);
     c = mix(c, vec3(0.50, 0.35, 0.20) * (0.55 + 0.6 * an), k * 0.9); c *= 1.0 - 0.96 * (1.0 - smoothstep(0.75, 1.15, length(q) / r)); dh += k * (an - 0.5) * 0.004;
   #endif
   }
   float mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b))) / (mx + 0.01);
   #ifdef LATA
-    gl = smoothstep(0.55, 0.85, sat) * smoothstep(0.06, 0.15, mx) * 0.85 + 0.15; // la pintura brilla; el óxido no
+    gl = smoothstep(0.55, 0.85, sat) * smoothstep(0.06, 0.15, mx) * 0.85 + 0.15;
   #else
     gl = (1.0 - smoothstep(0.10, 0.22, sat)) * 0.5;
   #endif
   if (dentro) { c = mix(vec3(0.055, 0.043, 0.036), c, 0.15); oc *= 0.45; gl = 0.05; }
   if (uQ > 0.0) { float q = smoothstep(0.30, 0.62, ru(vL * 7.0) * 0.6 + ru(vL * 23.0) * 0.4 + uQ * 0.5 - 0.25); c = mix(c, vec3(0.020, 0.018, 0.017) + 0.05 * ru(vL * 60.0) * vec3(1.0, 0.72, 0.55), q * 0.90); gl *= 1.0 - q * 0.8; }
 #endif
-  { vec3 a = cross(py, n), b = cross(n, px); float de = dot(px, a); n = normalize(abs(de) * n - sign(de) * (dh.x * a + dh.y * b)); } // relieve
+  { vec3 a = cross(py, n), b = cross(n, px); float de = dot(px, a); n = normalize(abs(de) * n - sign(de) * (dh.x * a + dh.y * b)); }
   if (dot(n, v) < 0.0) n = normalize(n - v * dot(n, v) * 1.02);
   float nv = max(dot(n, v), 0.0), s = max(dot(n, uSol), 0.0); vec3 rf = reflect(-v, n), h = normalize(uSol + v);
   vec3 luz = amb(n) * oc + uAmb[2] * 1.45 * s * (0.35 + 0.65 * oc) + (uAmb[0] + uAmb[1] + uAmb[4] + uAmb[5]) * 0.115 * nv * oc; luz *= uL;

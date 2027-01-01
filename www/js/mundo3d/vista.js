@@ -20,6 +20,13 @@ void main() { vec2 p = a * uT + uC; v = uFr + uDe * p.x + uAr * p.y; k = vec2(p.
 // uZ trae horneado al cargar lo que no cambia (horno()): r = distancia, g = cuánta bruma se mueve ahí, b = es piso y a = cuánto grano.
 // La bruma son dos capas que van despacio. La capa de la linterna (l), sin su velo y por la distancia al cuadrado, dice de qué color es cada cosa (alb):
 // con eso la explosión alumbra de verdad. nr = para dónde mira cada piedrita: cada luz la alumbra por su lado (1 + nr · hacia la luz / alto de la luz).
+// Notas del sombreador, en el orden de su código (van aquí porque el texto del sombreador se publica tal cual):
+// · el cielo viene comprimido y se le ven bandas: se revuelven los vecinos
+// · z² / (z² + cerca)
+// · f a la 14: el resplandor en la bruma
+// · de lejos la linterna ya no dice el color: sale del brillo de la foto
+// · el rumbo de r, sin atan
+// · la curva de película y la de la pantalla, juntas: a 0,2 de 255 de las exactas
 const FS = `precision highp float; varying vec3 v; varying vec2 gr, k;
 uniform samplerCube uA, uB, uL, uZ; uniform sampler2D uR, uP; uniform vec3 uMira, uAz, uLin, uTiro, uFue; uniform vec4 uBri, uGiro, uPiso, uEx, uCono, uNu; uniform float uRumbo, uVelo, uBruma; uniform vec2 uCorre, uTm;
 void main() {
@@ -28,7 +35,7 @@ void main() {
   float z = exp2(Z.r * 7.321928 - 1.0), zz = z * z;
 #endif
   vec3 a = textureCube(uA, r).rgb;
-  if (Z.r > 0.96) { mediump vec3 j = textureCube(uA, r + az.gba * 0.014).rgb - a; a += j * step(max(abs(j.r), max(abs(j.g), abs(j.b))), 0.0105); } // el cielo viene comprimido y se le ven bandas: se revuelven los vecinos
+  if (Z.r > 0.96) { mediump vec3 j = textureCube(uA, r + az.gba * 0.014).rgb - a; a += j * step(max(abs(j.r), max(abs(j.g), abs(j.b))), 0.0105); }
   a *= a * a * 4.0;
   vec3 l = textureCube(uL, r).rgb; l *= l * l * 4.0;
   float tono = 1.0, aqui = 1.0; vec2 nr = vec2(0.0);
@@ -50,23 +57,23 @@ void main() {
   a += b / (1.0 + dot(b, vec3(0.1667)));
 #endif
   mediump vec2 c = clamp(m * uCono.xz + uCono.yw, 0.0, 1.0); c *= c * (3.0 - 2.0 * c); vec3 luz = uLin * (c.x * (0.62 + 0.38 * c.y) + 0.03);
-  if (uTiro.x > 0.0) { m = max(0.0, m); luz += uTiro * ((uTm.x + (1.0 - uTm.x) * m * m) / (1.0 + uTm.y * 4.0 * exp2(Z.r * -14.643856))); } // z² / (z² + cerca)
+  if (uTiro.x > 0.0) { m = max(0.0, m); luz += uTiro * ((uTm.x + (1.0 - uTm.x) * m * m) / (1.0 + uTm.y * 4.0 * exp2(Z.r * -14.643856))); }
   a += l * (luz * aqui);
 #ifdef EX
-  float i = inversesqrt(dot(uEx.xyz, uEx.xyz)), f = max(0.0, dot(r, uEx.xyz) * i), D = f * f; D *= D * D; D *= D * f * f; D *= min(1.0, z * i) * uBruma; vec3 halo = uFue * D; // f a la 14: el resplandor en la bruma
+  float i = inversesqrt(dot(uEx.xyz, uEx.xyz)), f = max(0.0, dot(r, uEx.xyz) * i), D = f * f; D *= D * D; D *= D * f * f; D *= min(1.0, z * i) * uBruma; vec3 halo = uFue * D;
   if (Z.r < 0.96) {
     float pi = Z.b, lejos = min(6.0 - 6.25 * Z.r, 1.0); vec3 L = uEx.xyz - r * z, alb = max(l - uVelo, 0.0) * (zz + zz * (z * 0.625 - 1.0) * pi); D = dot(L, L); i = inversesqrt(D); vec2 s = clamp(z * vec2(0.2857, 0.25) - vec2(0.7143, 1.25), 0.0, 1.0); s *= s * (3.0 - 2.0 * s);
     f = mix(0.5 - 0.5 * dot(r, L) * i, max(0.0, L.y * i + dot(nr, L.xz) * min(0.5, 1.3 * i)), pi);
-    alb = min(mix(vec3(dot(alb, vec3(0.333))), alb, 0.75 - 0.6 * s.x), uPiso.w * 3.0); alb = mix(alb, uPiso.w * (0.15 + min(a * 5.0, 1.2)), s.y); // de lejos la linterna ya no dice el color: sale del brillo de la foto
+    alb = min(mix(vec3(dot(alb, vec3(0.333))), alb, 0.75 - 0.6 * s.x), uPiso.w * 3.0); alb = mix(alb, uPiso.w * (0.15 + min(a * 5.0, 1.2)), s.y);
     a += uFue * alb * (f * lejos * lejos * (3.0 - 2.0 * lejos) / (D + 1.6));
   }
   a += halo;
 #endif
   if (Z.g > 0.03) {
-    float g = uRumbo + k.x * k.y / (k.y * k.y + 0.28125 * k.x * k.x + 0.0001); g -= 6.283185 * floor(g * 0.1591549 + 0.5); // el rumbo de r, sin atan
+    float g = uRumbo + k.x * k.y / (k.y * k.y + 0.28125 * k.x * k.x + 0.0001); g -= 6.283185 * floor(g * 0.1591549 + 0.5);
     vec4 n = vec4(g, r.y, g, r.y) * vec4(0.496, 1.1, 1.184, 2.5) + uNu; a *= 1.0 + (texture2D(uR, n.xy).r + texture2D(uR, n.zw).r - 1.0) * Z.g;
   }
-  a = sqrt(a); a = min(a * (0.578027 + a * (0.808987 + 10.306726 * a)) / (1.0 + a * (1.502504 + a * (0.873484 + 10.16424 * a))), 1.0); // la curva de película y la de la pantalla, juntas: a 0,2 de 255 de las exactas
+  a = sqrt(a); a = min(a * (0.578027 + a * (0.808987 + 10.306726 * a)) / (1.0 + a * (1.502504 + a * (0.873484 + 10.16424 * a))), 1.0);
   a += az.g * (0.030 - 0.018 * a.g) + az.gba * (0.009 * clamp(Z.r * 4.0 - 2.63, 0.0, 1.0) * clamp(1.714 - 2.857 * a.g, 0.0, 1.0)); gl_FragColor = vec4(a, 1.0);
 }`;
 const UNI = ['uFr', 'uDe', 'uAr', 'uT', 'uC', 'uRu', 'uMira', 'uAz', 'uLin', 'uTiro', 'uFue', 'uBri', 'uGiro', 'uPiso', 'uEx', 'uCono', 'uNu', 'uRumbo', 'uVelo', 'uBruma', 'uCorre', 'uTm'];
