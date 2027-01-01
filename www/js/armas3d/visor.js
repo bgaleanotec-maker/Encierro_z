@@ -164,7 +164,12 @@ function pasar(m, R, px, py, pz, tx, ty, tz) {
 
 // Lo que se ve depende del nivel (mejoras de armas-niveles.js) y de la recarga: la mano de apoyo suelta el arma
 // y aparece la que trae la munición.
+// Mientras la mano trae la munición no se ve la del arma, y cuando ya entró la mano se va vacía: si no, habría dos cargadores.
+// d.rec: por dónde va la recarga, con los tiempos de poseRecarga.
+const metida = (d) => d.rec >= 0 && (d.id === 'escopeta' ? d.rec >= 0.15 && ((d.rec - 0.15) % 0.18) / 0.17 > 0.56 : d.rec > 0.565);
 function visible(n, d) {
+  if (n.grupo === GRUPO.manoi && !n.tela && metida(d)) return false;
+  if (n.grupo === GRUPO.cargador && d.rec >= 0.36 && !metida(d) && !d.sinMano) return false;
   const mj = d.mejoras;
   if (n.mejora && !(mj && mj[n.mejora])) return false;
   if (n.sin && mj && mj[n.sin]) return false;
