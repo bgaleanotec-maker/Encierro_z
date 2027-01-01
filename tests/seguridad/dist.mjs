@@ -33,7 +33,8 @@ try {
   nada(codigo, /\b(TODO|FIXME|XXX|HACK)\b/, 'sin notas pendientes de desarrollo');
   // three.js trae comentarios suyos dentro del texto de sus sombreadores: no es código nuestro.
   nada(codigo.filter((f) => !/D_BlinnPhong/.test(leer(f))), /(^|[\s;{}])\/\/\s|\/\*(?!\*?\/)[^*]|<!--/, 'sin comentarios');
-  nada(texto, /\/home\/|\/Users\/|\/mnt\/|[A-Z]:\\\\?Users/, 'sin rutas del computador');
+  // /home/web_user no es de nadie: es la carpeta inventada que arma dentro de la memoria el motor de MediaPipe (Emscripten).
+  nada(texto, /\/home\/(?!web_user\b)|\/Users\/|\/mnt\/|[A-Z]:\\\\?Users/, 'sin rutas del computador');
   nada(texto, /AIza[\w-]{35}|gh[pousr]_\w{36}|github_pat_|AKIA[0-9A-Z]{16}|PRIVATE KEY|"private_key"|goog_\w{20}/, 'sin claves');
   nada(codigo, /__juego|premium=1|simulado:!0|__PUBLICADO__|__PRUEBAS__|_reiniciarParaPruebas/, 'sin atajos de desarrollo ni tienda de mentira');
   nada(codigo, /porConfirmar|PRECIOS_PLAY|FICHAS_PLAY/, 'sin la lista de precios sugeridos por país');
