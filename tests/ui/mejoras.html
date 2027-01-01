@@ -13,6 +13,8 @@ for (const [w, h] of TAM) {
   for (let i = 0; i < 300; i++) { await espera(100); const d = f.contentDocument; if (d && d.querySelector('.ms-modo') && !d.getElementById('cargando')) break; }
   const d = f.contentDocument, $ = (x) => d.getElementById(x);
   const s = d.createElement('style'); s.textContent = '.aviso-luces,.girar{display:none!important}'; d.head.appendChild(s);
+  const bi = [...d.querySelectorAll('#pTitulo button')].find((x) => x.textContent.trim().toLowerCase() === (P.get('idioma') || 'es'));
+  if (bi && bi.getAttribute('aria-pressed') !== 'true') { bi.click(); await espera(200); }
   d.body.classList.remove('en-titulo'); d.body.classList.add('jugando'); $('pTitulo').hidden = true; $('hud').hidden = false;
   const sc = d.createElement('script'); sc.type = 'module';
   sc.textContent = "import * as M from './js/mejoras.js'; M.ofrecer(() => {}, false); window.__mejLista = 1;";
