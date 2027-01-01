@@ -42,6 +42,14 @@ ok(prendidas().length > 15 && ventana(prendidas()) <= 3, `el flash prende ${vent
 await avanzar(500);
 ok(estadoLedReal === false, 'al terminar la ráfaga queda apagado');
 
+{ // la explosión no espera la separación entre tiros, pero tampoco pasa del tope
+  nuevo(); await avanzar(2000); const g = []; let vistas = 0, total = 0;
+  for (let i = 0; i < 300; i++) { if (i % 11 === 5) { total++; const e = D.destelloMayor(); if (e >= 0) { vistas++; if (!g.length || Math.abs(g[g.length - 1] - t) > 60) g.push(t + e); ok2(D.destelloMayor() === e); } } if (D.destelloDisparo(0.6)) g.push(t); await avanzar(61); }
+  function ok2(c) { if (!c) ok(false, 'dos avisos de la misma explosión son uno'); }
+  ok(ventana(g) <= D.MAX_POR_SEGUNDO && vistas / total > 0.9, `tiros y explosiones seguidas: ${ventana(g)} destellos como máximo por segundo; se ven ${vistas} de ${total} explosiones`);
+  nuevo(); await avanzar(2000); D.destelloDisparo(1); await avanzar(120); ok(D.destelloMayor() === 0 && !D.pedirDestello(), 'una explosión justo después de un tiro sí alumbra, y el tiro que sigue espera'); await avanzar(400); ok(D.destelloDisparo(1), 'y luego los tiros vuelven a alumbrar'); await avanzar(3000);
+}
+
 nuevo(); D.destelloDisparo(1); await avanzar(1000);
 ok(ev.length === 2 && ev[1][0] - ev[0][0] >= 70 && ev[1][0] - ev[0][0] < 200, `un tiro = un destello de ${ev[1][0] - ev[0][0]} ms`);
 ok(D.retrasoLed() === 40, `mide el retraso del celular (${D.retrasoLed()} ms)`);

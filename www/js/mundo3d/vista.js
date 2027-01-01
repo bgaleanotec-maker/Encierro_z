@@ -9,32 +9,55 @@
 import { cam } from '../world.js';
 import { rend } from '../rendimiento.js';
 import { aim } from '../aim.js';
-import { luzDisparo, parpadeo } from '../armas/destello.js';
+import { luzDisparo, parpadeo, destelloMayor, destellosFuertes } from '../armas/destello.js';
 
 const CARAS = ['e', 'o', 'u', 'd', 'n', 's']; // el orden de WebGL: +x, -x, +y, -y, +z, -z
 const VS = 'attribute vec2 a; varying vec2 p; uniform vec2 uT, uC; void main() { p = a * uT + uC; gl_Position = vec4(a, 0.0, 1.0); }';
 // q y n, dentro: la bruma son dos capas que van despacio, más donde hay más aire de por medio.
+// P = dónde queda ese punto en el mundo, en metros desde el ojo. La capa de la linterna (l), sin su velo y por la distancia al cuadrado, dice
+// de qué color es cada cosa (alb): con eso la explosión alumbra de verdad y se sabe qué piso es charco (liso) y cuál está seco (con grano).
+// pi = es piso; nr = para dónde mira cada piedrita: cada luz la alumbra por su lado (1 + nr · hacia la luz / alto de la luz).
 const FS = `precision highp float; varying vec2 p;
-uniform samplerCube uA, uB, uL, uZ; uniform sampler2D uR; uniform vec3 uFr, uDe, uAr, uMira; uniform vec4 uLuz, uBri; uniform float uT0, uTiro, uHayB, uCurva; uniform vec2 uCono;
+uniform samplerCube uA, uB, uL, uZ; uniform sampler2D uR, uP; uniform vec3 uFr, uDe, uAr, uMira, uAz; uniform vec4 uLuz, uBri, uGiro, uPiso, uSeco, uEx; uniform float uT0, uTiro, uHayB, uCurva, uVelo; uniform vec2 uCono, uCorre, uTm;
+vec2 corto(vec2 v) { return v * min(1.0, 2.6 / (length(v) + 0.001)); }
 void main() {
-  vec3 r = normalize(uFr + uDe * p.x + uAr * p.y); vec3 a = textureCube(uA, r).rgb; a *= a * a * 4.0;
-  float z = 0.5 * pow(160.0, textureCube(uZ, r).r); vec3 l = textureCube(uL, r).rgb; l *= l * l * 4.0;
-  if (uHayB > 0.5) { vec3 b = textureCube(uB, r).rgb; a += b * b * b * 4.0 * uBri.rgb * (0.35 + 1.3 * pow(0.5 + 0.5 * cos(atan(r.x, r.z) - uBri.a), 2.0)); }
-  float m = dot(r, uMira), c = smoothstep(uCono.x, uCono.y, m); c = c * (0.62 + 0.38 * smoothstep(uCono.y, 1.0, m));
-  a += l * (uLuz.rgb * (c + 0.03) + uTiro * vec3(1.0, 0.72, 0.42) * (0.25 + 0.75 * max(0.0, m)));
+  vec3 r = normalize(uFr + uDe * p.x + uAr * p.y); vec3 a = textureCube(uA, r).rgb; vec4 az = texture2D(uR, gl_FragCoord.xy / 128.0 + fract(uT0 * vec2(7.13, 3.71)));
+  float zc = textureCube(uZ, r).r, z = 0.5 * pow(160.0, zc);
+  if (zc > 0.96) { vec3 j = textureCube(uA, r + (az.gba - 0.5) * 0.020).rgb - a; a += j * step(max(abs(j.r), max(abs(j.g), abs(j.b))), 0.0105); } // el cielo viene comprimido y se le ven bandas: se revuelven los vecinos
+  a *= a * a * 4.0; vec3 l = textureCube(uL, r).rgb; l *= l * l * 4.0;
+  vec3 P = r * z, alb = max(l - uVelo, 0.0) * z * z; float t = 1.6 / max(-r.y, 0.03), pi = smoothstep(0.25, 0.08, abs(t - z) / t), tono = 1.0; vec2 w = r.xz * t, nr = vec2(0.0);
+  alb *= mix(1.0, z / 1.6, pi);
+  if (uPiso.x > 0.0 && r.y < -0.05) {
+    vec3 u = texture2D(uP, w * uPiso.y).rgb - 0.5, v = texture2D(uP, w.yx * uPiso.y * 0.34 + 0.31).rgb - 0.5; float s = dot(alb, vec3(0.333));
+    s = pi * smoothstep(0.05, 0.09, -r.y) * smoothstep(uSeco.x, uSeco.y, s) * (1.0 - smoothstep(uSeco.z, uSeco.w, s)); nr = (u.rg + v.gr * 0.5) * uPiso.x * s; tono = 1.0 + (u.b + v.b * 0.7) * uPiso.z * s;
+  }
+  float aqui = 1.0 - dot(nr, corto(w) / 1.6) * 1.3;
+  a *= max(0.0, tono * (1.0 - dot(nr, uCorre)));
+  if (uHayB > 0.5) {
+    vec3 b = textureCube(uB, r).rgb; b *= b * b * 4.0;
+    if (uHayB > 1.5) { vec2 h = P.xz - uGiro.xy; float c = dot(h, uGiro.zw) / (length(h) + 0.05), d = c * c; d *= d * d; b *= c > 0.0 ? uBri.rgb * d + 0.03 : uAz * d + 0.03; b *= max(0.0, tono - dot(nr, corto(h * 0.6))); b /= 1.0 + 0.5 * dot(b, vec3(0.333)); } else b *= uBri.rgb * tono;
+    a += b;
+  }
+  float m = dot(r, uMira), c = smoothstep(uCono.x, uCono.y, m); c = c * (0.62 + 0.38 * smoothstep(uCono.y, 1.0, m)); m = max(0.0, m);
+  a += l * max(0.0, tono * aqui) * (uLuz.rgb * (c + 0.03) + uTiro * vec3(1.0, 0.80, 0.55) * (uTm.x + (1.0 - uTm.x) * m * m) * z * z / (z * z + uTm.y));
+  if (uEx.w > 0.0) {
+    vec3 L = uEx.xyz - P; float D = dot(L, L), d = sqrt(D), f = mix(0.5 - 0.5 * dot(r, L) / d, max(0.0, L.y / d + dot(nr, corto(L.xz)) * 0.5), pi);
+    alb = min(mix(vec3(dot(alb, vec3(0.333))), alb, 0.75 - 0.6 * smoothstep(2.5, 6.0, z)), uPiso.w * 3.0); alb = mix(alb, uPiso.w * (0.15 + min(a * 5.0, 1.2)), smoothstep(5.0, 9.0, z)); // de lejos la linterna ya no dice el color: sale del brillo de la foto
+    a += alb * uAz_EX * (uEx.w * f * smoothstep(0.96, 0.80, zc) / (D + 1.6));
+    d = length(uEx.xyz); a += uAz_EX * uEx.w * uLuz.a * 0.02 * pow(max(0.0, dot(r, uEx.xyz) / d), 14.0) * min(1.0, z / d);
+  }
   vec2 q = vec2(atan(r.x, r.z) * 1.6, r.y * 5.0);
   float n = texture2D(uR, q * vec2(0.31, 0.22) + vec2(uT0 * 0.006, uT0 * 0.0021)).r + texture2D(uR, q * vec2(0.74, 0.5) - vec2(uT0 * 0.0095, 0.0)).r - 1.0;
   a *= 1.0 + uLuz.a * n * smoothstep(3.0, 26.0, z) * smoothstep(0.55, 0.02, abs(r.y));
   a *= 0.72; a = clamp(a * (2.51 * a + 0.03) / (a * (2.43 * a + 0.59) + 0.14), 0.0, 1.0);
-  float g = texture2D(uR, gl_FragCoord.xy / 64.0 + fract(uT0 * vec2(7.13, 3.71))).g - 0.5;
-  a = pow(a, vec3(uCurva)); a += g * (0.030 - 0.018 * a.g); gl_FragColor = vec4(a, 1.0);
-}`;
+  a = pow(a, vec3(uCurva)); float g = az.g - 0.5; a += g * (0.030 - 0.018 * a.g) + (az.gba - 0.5) * 0.016 * smoothstep(14.0, 50.0, z) * (1.0 - smoothstep(0.25, 0.6, a.g)); gl_FragColor = vec4(a, 1.0);
+}`.replace(/uAz_EX/g, 'uFue').replace('uCorre, uTm;', 'uCorre, uTm; uniform vec3 uFue;');
 
 let gl = null, lienzo = null, pr = null, U = {}, op = {}, roto = false, turno = 0, pidiendo = '', plana = null, planaId = '', visible = false;
 let lugar = null;                      // { id, f (ficha), A, B, L, Z, mini }
 export const medidas = { px: 0, ms: 0, kb: 0 };
 /** Para las pruebas sin navegador: { contexto, lienzo, leer }. */
-export function preparar(o) { op = o || {}; roto = false; gl = null; lugar = null; }
+export function preparar(o) { op = o || {}; roto = false; gl = null; lugar = null; grano = null; }
 
 function abrir() {
   if (gl || roto) return !!gl;
@@ -46,24 +69,45 @@ function abrir() {
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(x)); return x; };
     pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(pr, 0, 'a'); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('enlace');
-    U = {}; for (const n of ['uA', 'uB', 'uL', 'uZ', 'uR', 'uFr', 'uDe', 'uAr', 'uMira', 'uLuz', 'uBri', 'uT', 'uC', 'uT0', 'uTiro', 'uHayB', 'uCurva', 'uCono']) U[n] = gl.getUniformLocation(pr, n);
+    U = {}; for (const n of ['uA', 'uB', 'uL', 'uZ', 'uR', 'uFr', 'uDe', 'uAr', 'uMira', 'uLuz', 'uBri', 'uT', 'uC', 'uT0', 'uTiro', 'uHayB', 'uCurva', 'uCono', 'uP', 'uAz', 'uGiro', 'uPiso', 'uSeco', 'uEx', 'uVelo', 'uCorre', 'uTm', 'uFue']) U[n] = gl.getUniformLocation(pr, n);
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     ruido();
-    if (lienzo.addEventListener) lienzo.addEventListener('webglcontextlost', (e) => { if (e.preventDefault) e.preventDefault(); gl = null; lugar = null; pidiendo = ''; mostrar(false); if (lienzo.remove) lienzo.remove(); });
+    if (lienzo.addEventListener) lienzo.addEventListener('webglcontextlost', (e) => { if (e.preventDefault) e.preventDefault(); gl = null; grano = null; lugar = null; pidiendo = ''; mostrar(false); if (lienzo.remove) lienzo.remove(); });
     const v = !op.contexto && document.getElementById('view'); if (v && v.before) v.before(lienzo);
     return true;
   } catch (e) { try { console.warn('[mundo 3D] sin WebGL:', e && e.message); } catch (x) { /* nada */ } gl = null; roto = true; return false; }
 }
-// una textura chica hecha aquí: R = nubes que se repiten; G = grano de la imagen
+// una textura chica hecha aquí: R = nubes que se repiten; G, B y A = grano de la imagen
 function ruido() {
   const n = 128, d = new Uint8Array(n * n * 4); let s = 9; const az = () => (s = (s * 16807) % 2147483647) / 2147483647, g = [8, 16, 32, 64].map((k) => ({ k, v: Array.from({ length: k * k }, az) }));
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     let r = 0, a = 0.5;
     for (const { k, v } of g) { const X = x / n * k, Y = y / n * k, i = X | 0, j = Y | 0; let u = X - i, w = Y - j; u = u * u * (3 - 2 * u); w = w * w * (3 - 2 * w); const q = (p, o) => v[((j + o) % k) * k + (i + p) % k]; r += a * ((q(0, 0) * (1 - u) + q(1, 0) * u) * (1 - w) + (q(0, 1) * (1 - u) + q(1, 1) * u) * w); a *= 0.5; }
-    const o = (y * n + x) * 4; d[o] = 255 * Math.min(1, Math.max(0, (r / 0.9375 - 0.5) * 1.7 + 0.5)); d[o + 1] = az() * 255; d[o + 3] = 255;
+    const o = (y * n + x) * 4; d[o] = 255 * Math.min(1, Math.max(0, (r / 0.9375 - 0.5) * 1.7 + 0.5)); for (let k = 1; k < 4; k++) d[o + k] = az() * 255;
   }
   const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D);
+}
+
+/**
+ * El grano del piso, hecho aquí: piedritas apretadas que se repiten. R y G = para dónde mira cada punto; B = qué tan clara es cada una.
+ * Con mipmaps: de lejos se promedian y queda el piso liso de la foto, sin titilar al girar.
+ */
+let grano = null;
+async function piedras() {
+  if (grano || rend.escalon > 1) return; const n = 256, H = new Float32Array(n * n), T = new Float32Array(n * n); let s = 77; const az = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (const [c, al, to, hay] of [[30, 1, 1, 0.62], [64, 0.45, 0.6, 1]]) { // las grandes, salteadas, y entre ellas las chicas
+    const e = n / c, g = []; for (let i = 0; i < c * c; i++) g.push([az(), az(), az() < hay ? 0.4 + 0.6 * az() : 0, az() ** 3 - 0.3, 0.8 + 0.9 * az(), az() * 0.9 - 0.45]);
+    for (let y = 0; y < n; y++) { if (y % 16 === 15) { await cuadro(); if (!gl) return; } for (let x = 0; x < n; x++) {
+      const X = x / e, Y = y / e, i = X | 0, j = Y | 0, k = y * n + x; let m = 9, q = null; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const w = g[((j + v + c) % c) * c + (i + u + c) % c], a = i + u + w[0] - X, b = j + v + w[1] - Y, d = (a * a + b * b + 2 * w[5] * a * b) * w[4]; if (w[2] && d < m) { m = d; q = w; } }
+      const f = q ? Math.max(0, 1 - m * 1.9) : 0, h = al * (q ? q[2] : 0) * Math.sqrt(f); if (h > H[k]) { H[k] = h; T[k] = to * q[3] * Math.min(1, f * 3); }
+    } }
+  }
+  for (let k = 0; k < n * n; k++) { H[k] += 0.14 * az(); T[k] += (az() - 0.5) * 0.5; }
+  const d = new Uint8Array(n * n * 4), r = (x, y) => H[((y + n) % n) * n + (x + n) % n], b = (v) => Math.max(0, Math.min(255, 127.5 + 127.5 * v));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const o = (y * n + x) * 4; d[o] = b((r(x - 1, y) - r(x + 1, y)) * 0.9); d[o + 1] = b((r(x, y - 1) - r(x, y + 1)) * 0.9); d[o + 2] = b(T[y * n + x]); d[o + 3] = 255; }
+  grano = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, grano); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  const x = gl.getExtension && gl.getExtension('EXT_texture_filter_anisotropic'); if (x && !chica()) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 2); // el piso se mira de lado: el grano llega un poco más lejos. Con 4 se ve casi igual y cuesta el doble
 }
 
 const leer = async (u) => { if (op.leer) return new Blob([await op.leer(u)]); const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.blob(); };
@@ -94,6 +138,8 @@ function subir(t, i, s) {
 function filtro(k) { gl.texParameteri(k, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(k, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(k, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(k, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
 /** 16 × 16 colores de una cara: de ahí sale la luz del arma y de los zombis. */
 function resumen(q) { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(q, 0, 0, 16, 16); return x.getImageData(0, 0, 16, 16).data; }
+/** La distancia de cada uno de esos 16 × 16 cuadros, en metros. */
+function cerca(k, n) { const r = new Float32Array(256), e = n / 16; for (let j = 0; j < 256; j++) { let s = 0; for (let v = 0; v < 4; v++) for (let u = 0; u < 4; u++) s += k[(((j >> 4) + (v + 0.5) / 4) * e | 0) * n + (((j & 15) + (u + 0.5) / 4) * e | 0)]; r[j] = 0.5 * Math.pow(160, s / 4080); } return r; }
 async function distancia(id) {
   const q = await imagen(`mundo/${id}/z.avif`), n = q.height, t = gl.createTexture(), c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true });
   const orden = 'nesoud', px = []; for (let i = 0; i < 6; i++) { x.drawImage(q, orden.indexOf(CARAS[i]) * n, 0, n, n, 0, 0, n, n); subir(t, i, c); const d = x.getImageData(0, 0, n, n).data, k = new Uint8Array(n * n); for (let j = 0; j < k.length; j++) k[j] = d[j * 4]; px.push(k); }
@@ -113,9 +159,9 @@ export async function pedir(id) {
     const f = JSON.parse(await (await leer(`mundo/${id}/ficha.json`)).text()); if (mio !== turno) return;
     if (!abrir()) { lugar = { id, f }; pidiendo = ''; return; }
     soltarLugar(); const mini = [], l = chica() ? f.lado / 2 : f.lado, nuevo = { id, f, mini };
-    const z = await distancia(id); nuevo.Z = z.t; nuevo.z = z; nuevo.L = await cubo(id, 'c', f.ladoC); if (f.parpadeo) nuevo.B = await cubo(id, 'b', f.ladoC, nuevo.miniB = []); nuevo.A = await cubo(id, 'a', l, mini);
+    const z = await distancia(id); nuevo.Z = z.t; nuevo.z = z; nuevo.zm = z.px.map((k) => cerca(k, z.n)); const gr = piedras().catch(() => { /* sin grano */ }); nuevo.L = await cubo(id, 'c', f.ladoC); if (f.parpadeo) nuevo.B = await cubo(id, 'b', f.ladoC, nuevo.miniB = []); nuevo.A = await cubo(id, 'a', l, mini); await gr;
     if (mio !== turno || !gl) { if (gl) for (const k of 'ZLBA') if (nuevo[k]) gl.deleteTexture(nuevo[k]); return; }
-    lugar = nuevo; pidiendo = ''; const c = [0, 0, 0]; let p = 0; for (let i = 0; i < 24; i++) { const a = i * 0.2618; luzHacia(Math.sin(a), i & 1 ? -0.25 : -0.5, Math.cos(a), c); p += (c[0] + c[1] + c[2]) / 72; } nuevo.piso = p;
+    lugar = nuevo; pidiendo = ''; const c = [0, 0, 0]; let p = 0; for (let i = 0; i < 24; i++) { const a = i * 0.2618; mira(lugar.mini, Math.sin(a), i & 1 ? -0.25 : -0.5, Math.cos(a), c); p += (c[0] + c[1] + c[2]) / 72; } nuevo.piso = p;
   } catch (e) { if (mio === turno) { pidiendo = ''; roto = roto || !!lugar; fallas++; otraVez = performance.now() + Math.min(60000, 1000 * 2 ** fallas); try { console.warn('[mundo 3D]', id, e && e.message); } catch (x) { /* nada */ } } }
 }
 let fallas = 0, otraVez = 0; // un corte de internet de unos segundos dejaba el lugar plano toda la sesión: ahora vuelve a pedirlo, cada vez más espaciado
@@ -135,7 +181,7 @@ export function dibujar(id, t) {
   medidas.px = w * h;
   gl.viewport(0, 0, w, h); gl.useProgram(pr);
   [['uA', lugar.A], ['uB', lugar.B || lugar.L], ['uL', lugar.L], ['uZ', lugar.Z]].forEach(([n, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_CUBE_MAP, x); gl.uniform1i(U[n], i); });
-  gl.uniform1i(U.uR, 4);
+  gl.uniform1i(U.uR, 4); gl.uniform1i(U.uP, 6);
   gl.uniform2f(U.uT, W / 2 / cam.focal, H / 2 / cam.focal); gl.uniform2f(U.uC, (W / 2 - cam.cx) / cam.focal, (cam.cy - H / 2) / cam.focal);
   gl.uniform3f(U.uFr, cam.fx, cam.fy, cam.fz); gl.uniform3f(U.uDe, cam.rx, 0, cam.rz); gl.uniform3f(U.uAr, cam.ux, cam.uy, cam.uz);
   // la linterna va con la mano: llega un instante después que la vista
@@ -143,44 +189,71 @@ export function dibujar(id, t) {
   const a = mx + 0.012 * Math.sin(t * 0.9), b = my - 0.035 + 0.008 * Math.sin(t * 1.3), n = Math.hypot(1, a, b);
   gl.uniform3f(U.uMira, (cam.fx + cam.rx * a + cam.ux * b) / n, (cam.fy + cam.uy * b) / n, (cam.fz + cam.rz * a + cam.uz * b) / n);
   luces(f, t); const c = f.linterna; gl.uniform4f(U.uLuz, c.color[0] * est.lint, c.color[1] * est.lint, c.color[2] * est.lint, f.bruma); gl.uniform2f(U.uCono, Math.cos(c.ancho), Math.cos(c.ancho * 0.45));
-  gl.uniform4f(U.uBri, est.b[0], est.b[1], est.b[2], est.giro); gl.uniform1f(U.uHayB, lugar.B ? 1 : 0); gl.uniform1f(U.uTiro, est.tiro * f.tiro); gl.uniform1f(U.uT0, t % 1000); gl.uniform1f(U.uCurva, 1 / 2.2);
+  gl.uniform4f(U.uBri, est.b[0], est.b[1], est.b[2], 0); gl.uniform3f(U.uAz, est.b2[0], est.b2[1], est.b2[2]); gl.uniform4f(U.uGiro, est.en[0], est.en[1], est.en[2], est.en[3]); gl.uniform1f(U.uHayB, lugar.B ? (est.gira ? 2 : 1) : 0);
+  const g = f.piso || NADA, x = est.ex, o = corre(); gl.uniform4f(U.uPiso, grano && e < 2 ? g.fuerza || 0 : 0, g.escala || 2, g.tono || 0, f.claro || 1); gl.uniform4f(U.uSeco, ...(g.seco || SECO)); gl.uniform1f(U.uVelo, f.velo || 0); gl.uniform2f(U.uCorre, o[0] * 1.8, o[1] * 1.8);
+  gl.uniform4f(U.uEx, x.x, x.y, x.z, x.k * 8 / (0.6 + (f.claro || 1))); gl.uniform3f(U.uFue, x.c[0], x.c[1], x.c[2]); gl.uniform2f(U.uTm, f.lados ?? 0.1, f.cerca ?? 6); gl.uniform1f(U.uTiro, est.tiro * f.tiro); gl.uniform1f(U.uT0, t % 1000); gl.uniform1f(U.uCurva, 1 / 2.2);
   gl.drawArrays(gl.TRIANGLES, 0, 3); mostrar(true); if (op.alDibujar) op.alDibujar();
   medidas.ms += (performance.now() - t0 - medidas.ms) * 0.05; return true;
 }
 let mx = 0, my = 0;
-/** Cómo está la luz en este instante. b: la luz que parpadea; giro: hacia dónde apunta la baliza; lint: linterna; tiro: fogonazo. */
-export const est = { b: [0, 0, 0], giro: 0, lint: 1, tiro: 0 };
-const az = (x) => { const s = Math.sin(x * 127.1) * 43758.5453; return s - Math.floor(s); };
+const NADA = {}, SECO = [-2, -1, 900, 999], SIN_CORRE = [0.22, -0.16];
+/** Hacia dónde cae la sombra de una figura en este lugar: [x, z], metros por metro de alto. Sin lugar, la de siempre. */
+export function corre() { return (visible && lugar && lugar.f.corre) || SIN_CORRE; }
+/**
+ * Cómo está la luz en este instante. b: la luz que parpadea; gira: es una baliza, y entonces b = su lado rojo, b2 = el azul y
+ * en = dónde está (x, z) y hacia dónde apunta; lint: linterna; tiro: fogonazo; ex: la explosión (sitio, fuerza y color).
+ */
+export const est = { b: [0, 0, 0], b2: [0, 0, 0], en: [0, 0, 0, 1], gira: false, lint: 1, tiro: 0, ex: { x: 0, y: -0.7, z: 1, k: 0, c: [1, 0.72, 0.42] }, fijo: null };
+const DURA = 550; let boomT = -1e9, boomK = 0; // si tiene que esperar turno (destelloMayor), mientras tanto alumbra poco
+/**
+ * Una explosión en (x, z), en metros: alumbra el lugar, las figuras y el arma durante medio segundo. Entra en el límite de 3 destellos por
+ * segundo (armas/destello.js) y manda sobre los tiros: el fogonazo que sigue se queda sin destello. Sin destellos, un resplandor leve y lento.
+ */
+export function estallido(x, z, k) {
+  const t = performance.now(), e = destelloMayor(), v = Math.max(0, Math.min(1.5, k === undefined ? 1 : k)) * (e < 0 || !destellosFuertes() ? 0.15 : 1);
+  if (!(v > 0) || (boomK * caida(t) / (est.ex.x * est.ex.x + est.ex.z * est.ex.z + 9) > v / (x * x + z * z + 9))) return; // sigue viéndose la más fuerte de las dos
+  boomT = t + Math.max(0, e); boomK = v; est.ex.x = x; est.ex.z = z;
+}
+function caida(t) { const u = (t - boomT) / DURA; return u < 0 && boomK > 0 && u > -1 ? 0.12 : u < 0 || u >= 1 ? 0 : (boomK <= 0.3 ? Math.min(1, u * 5) : 1) * (1 - u) * (1 - u); }
 function luces(f, t) {
-  est.tiro = Math.min(1.2, luzDisparo());
+  const x = est.ex, q = caida(performance.now()); if (est.fijo) Object.assign(x, est.fijo); else { x.k = boomK * q; x.c[1] = 0.46 + 0.20 * q; x.c[2] = 0.17 + 0.23 * q; } // de blanco cálido a naranja
+  est.tiro = Math.min(1.2, luzDisparo()) * (1 - 0.7 * Math.min(1, x.k));
   const fa = f.linterna.falla ? parpadeo(t + 7.3, 0.35) : 1; est.lint = f.linterna.fuerza * fa;
-  const p = f.parpadeo; if (!p) return;
-  if (p.tipo === 'baliza') { est.giro = t * p.vel; const k = 0.5 + 0.5 * Math.sin(t * p.vel * 0.5); for (let i = 0; i < 3; i++) est.b[i] = p.color[i] * (1 - k) + p.color2[i] * k; } // roja y azul, girando
-  else { const k = parpadeo(t); est.giro = 0; for (let i = 0; i < 3; i++) est.b[i] = p.color[i] * k / 0.97; } // tubo que falla
+  const p = f.parpadeo; est.gira = !!p && p.tipo === 'baliza'; if (!p) return;
+  if (est.gira) { const a = t * p.vel * (destellosFuertes() ? 1 : 0.5); est.en[0] = p.en[0]; est.en[1] = p.en[1]; est.en[2] = Math.sin(a); est.en[3] = Math.cos(a); for (let i = 0; i < 3; i++) { est.b[i] = p.color[i]; est.b2[i] = p.color2[i]; } } // roja por un lado y azul por el otro, sin mezclarse; cada punto ve 1,3 cambios por segundo
+  else { const k = parpadeo(t); for (let i = 0; i < 3; i++) est.b[i] = p.color[i] * k / 0.97; } // tubo que falla
 }
 
 // ---------------------------------------------------------------- luz del lugar para el arma y los zombis
-const M = { d: new Uint8ClampedArray(32 * 18 * 4), w: 32, h: 18, n: 0 }; let ultM = 0;
-/** Color (luz lineal) hacia una dirección del mundo. */
+const M = { d: new Uint8ClampedArray(32 * 18 * 4), w: 32, h: 18, n: 0 }; let ultM = 0, vivo = true; // vivo = false: a quien pide la luz una vez por segundo se le da el promedio de la baliza y sin explosión; si no, se le quedaba pegado un color
+/** Color (luz lineal) hacia una dirección del mundo (de largo 1), con lo que parpadea y la explosión. */
 export function luzHacia(x, y, z, o) {
-  mira(lugar.mini, x, y, z, o); if (lugar.miniB && lugar.miniB[0]) { mira(lugar.miniB, x, y, z, colB); for (let k = 0; k < 3; k++) o[k] += colB[k] * est.b[k]; } return o;
+  const k = mira(lugar.mini, x, y, z, o), x1 = est.ex, hay = lugar.miniB && lugar.miniB[0], d = lugar.zm ? lugar.zm[k >> 8][k & 255] : 8;
+  if (hay) { mira(lugar.miniB, x, y, z, colB); if (est.gira) { if (vivo) baliza(x * d, z * d, cB); else for (let i = 0; i < 3; i++) cB[i] = (est.b[i] + est.b2[i]) * 0.16; for (let i = 0; i < 3; i++) o[i] += colB[i] * cB[i]; } else for (let i = 0; i < 3; i++) o[i] += colB[i] * est.b[i]; }
+  if (vivo && x1.k > 0.01) { // lo que alumbra alrededor y, mirando hacia ella, la bola misma
+    const a = x1.x - x * d, b = x1.y - y * d, c = x1.z - z * d, D = a * a + b * b + c * c, h = x1.x * x1.x + x1.y * x1.y + x1.z * x1.z, m = Math.max(0, (x * x1.x + y * x1.y + z * x1.z) / Math.sqrt(h)), v = x1.k * (d < 60 ? 5 * (0.5 - 0.5 * (x * a + y * b + z * c) / Math.sqrt(D)) / (D + 1.6) : 0) + x1.k * 9 * m * m * m * m / (h + 4);
+    for (let i = 0; i < 3; i++) o[i] += v * x1.c[i];
+  }
+  return o;
 }
+/** Qué le llega de la baliza a un punto del piso: el mismo giro del dibujo. */
+function baliza(x, z, o) { x -= est.en[0]; z -= est.en[1]; const c = (x * est.en[2] + z * est.en[3]) / (Math.hypot(x, z) + 0.05), d = c * c * c * c * c * c, b = c > 0 ? est.b : est.b2; for (let i = 0; i < 3; i++) o[i] = b[i] * d + 0.03; return o; }
 function mira(mini, x, y, z, o) {
   const X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(z); let c, s, t;
   if (Z >= X && Z >= Y) { c = z > 0 ? 4 : 5; s = (z > 0 ? x : -x) / Z; t = -y / Z; } else if (X >= Y) { c = x > 0 ? 0 : 1; s = (x > 0 ? -z : z) / X; t = -y / X; } else { c = y > 0 ? 2 : 3; s = x / Y; t = (y > 0 ? z : -z) / Y; }
-  const d = mini[c], i = (Math.min(15, ((t + 1) * 8) | 0) * 16 + Math.min(15, ((s + 1) * 8) | 0)) * 4; for (let k = 0; k < 3; k++) { const v = d[i + k] / 255; o[k] = v * v * v * 4; } return o;
+  const d = mini[c], i = (Math.min(15, ((t + 1) * 8) | 0) * 16 + Math.min(15, ((s + 1) * 8) | 0)) * 4; for (let k = 0; k < 3; k++) { const v = d[i + k] / 255; o[k] = v * v * v * 4; } return c * 256 + i / 4; // qué cara y qué cuadrito
 }
-const col = [0, 0, 0], colB = [0, 0, 0];
+const col = [0, 0, 0], colB = [0, 0, 0], cB = [0, 0, 0];
 /** Lo mismo que camera.js > muestraColor, pero del lugar: así el arma toma la luz de donde está. null si no hay lugar. */
 export function muestra() {
   if (!visible || !lugar || !lugar.mini) return null;
-  const ah = performance.now(); if (ah - ultM < 200 && M.n) return M; ultM = ah;
+  const ah = performance.now(), va = ah - ultM; if (va < (est.ex.k > 0.02 ? 50 : est.gira ? 110 : 200) && M.n) return M; ultM = ah; vivo = va < 350;
   const tx = cam.W / 2 / cam.focal, ty = cam.H / 2 / cam.focal, g = lugar.f.brazo || 1.6;
   for (let j = 0; j < 18; j++) for (let i = 0; i < 32; i++) {
     const a = ((i + 0.5) / 16 - 1) * tx * 1.3, b = (1 - (j + 0.5) / 9) * ty * 1.3; luzHacia(cam.fx + cam.rx * a + cam.ux * b, cam.fy + cam.uy * b, cam.fz + cam.rz * a + cam.uz * b, col);
     const o = (j * 32 + i) * 4; for (let k = 0; k < 3; k++) M.d[o + k] = 255 * Math.pow(Math.min(1, col[k] * g), 1 / 2.2); M.d[o + 3] = 255;
   }
-  M.n++; return M;
+  vivo = true; M.n++; return M;
 }
 const aces = (a) => { a *= 0.72; return Math.pow(Math.max(0, Math.min(1, a * (2.51 * a + 0.03) / (a * (2.43 * a + 0.59) + 0.14))), 1 / 2.2); };
 /**
@@ -191,9 +264,13 @@ export function figura(x, z, o) {
   if (!visible || !lugar || !lugar.mini) return false;
   const d = Math.max(0.5, Math.hypot(x, z)); x /= d; z /= d; luzHacia(x, 0.03, z, col); for (let k = 0; k < 3; k++) o.n[k] = aces(col[k]);
   o.a = 1 - Math.exp(-lugar.f.niebla.dens * Math.max(0, d - 1.5));
-  luzHacia(x, -1.6 / d, z, col); const l = (col[0] + col[1] + col[2]) / 3 + 1e-5, m = Math.max(0.55, Math.min(1.9, Math.pow(l / (lugar.piso + 1e-5), 0.55)));
-  const q = Math.max(0, Math.min(1, (x * cam.fx + z * cam.fz - 0.90) / 0.08)), t = est.lint * q * 1.5 / (1 + d * d / 60), c = lugar.f.linterna.color;
-  for (let k = 0; k < 3; k++) o.l[k] = m * (0.45 + 0.55 * Math.min(2.2, col[k] / l)) + t * c[k];
+  vivo = false; luzHacia(x, -1.6 / d, z, col); vivo = true; const l = (col[0] + col[1] + col[2]) / 3 + 1e-5, m = Math.max(0.55, Math.min(1.9, Math.pow(l / (lugar.piso + 1e-5), 0.55)));
+  const q = Math.max(0, Math.min(1, (x * cam.fx + z * cam.fz - 0.90) / 0.08)), t = est.lint * q * 1.5 / (1 + d * d / 60) / (1 + 0.16 * Math.max(0, d - 4)), c = lugar.f.linterna.color; // desde 4 m la linterna alumbra menos: de lejos manda el color del sitio
+  for (let k = 0; k < 3; k++) o.l[k] = m * (0.2 + 0.8 * Math.min(2.2, col[k] / l)) + t * c[k];
+  const X = x * d, Z = z * d, e = est.ex;
+  if (est.gira) { baliza(X, Z, cB); const g = 1.1 / (1 + ((X - est.en[0]) ** 2 + (Z - est.en[1]) ** 2) / 45); for (let k = 0; k < 3; k++) o.l[k] += g * (cB[k] - 0.03); }
+  if (e.k > 0) { const g = e.k * 9 / ((X - e.x) ** 2 + (Z - e.z) ** 2 + 2.5); for (let k = 0; k < 3; k++) o.l[k] += g * e.c[k]; }
+  if (est.tiro > 0) { const g = est.tiro * 0.15 / (1 + d * d / 16); o.l[0] += g; o.l[1] += g * 0.8; o.l[2] += g * 0.55; } // el resto del fogonazo ya se lo pone armas3d/luz.js
   return true;
 }
 /** Distancias del lugar para el WebGL de los zombis, abiertas como un mapamundi de 1024 × 512: { d, w, h }. */

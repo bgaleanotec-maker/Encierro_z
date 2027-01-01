@@ -8,4 +8,4 @@ def cielo_(D, ruido3, suave):
     try: return _c(D, ruido3, suave)
     finally: N.LUNA = a
 EXPO = dict(A=3.3, C=1.1); CALIDAD = (80, 70, 74)
-JUEGO = dict(tinte=(0.58, 0.64, 0.78), linterna=dict(color=(1.0, .95, .86), fuerza=.6, ancho=.38), bruma=.55, tiro=.9, brazo=2.2, niebla=dict(dens=.022), vel=1, libre=None)
+JUEGO = dict(tinte=(0.58, 0.64, 0.78), linterna=dict(color=(1.0, 0.95, 0.86), fuerza=0.6, ancho=0.38), bruma=0.55, tiro=0.75, brazo=2.2, niebla=dict(dens=0.022), vel=1, libre=None, velo=0.01, claro=1.3, corre=(0.42, 0.44), piso=dict(fuerza=0.55, escala=1.5, tono=0.6, seco=(0.1, 0.3, 90, 99)), cerca=2)
