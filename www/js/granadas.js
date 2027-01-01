@@ -15,6 +15,7 @@ import { G, impactoZombi, danarJugador } from './game.js';
 import { Mundo } from './fisica.js';
 import * as FJ from './fisica-juego.js';
 import * as Lugar from './mundo3d/vista.js';
+import * as Luz from './armas/destello.js';
 
 export const MECHA = 2.2;       // s
 export const RADIO = 3;         // m
@@ -281,8 +282,9 @@ function explotar(o) {
   soltarCuerpo(o);
   const dist = Math.hypot(o.x, o.y + OJO * 0.5, o.z);
   // un solo permiso para todo lo que alumbra: pantalla, bola de fuego, lugar y figuras (máximo 3 grandes por segundo)
-  const fuerte = destelloPantalla(0.12 + 0.6 * Math.max(0, 1 - dist / 12));
-  Lugar.estallido?.(o.x, o.z, fuerte ? 1 : 0.3); estallo.x = o.x; estallo.y = o.y + 0.5; estallo.z = o.z; estallo.k = fuerte ? 1 : 0.3; estallo.en = performance.now();
+  // destelloMayor (si está) deja que la explosión le gane el turno a los tiros, y cuenta una sola vez aunque el lugar también pregunte
+  const fuerte = destelloPantalla(0.12 + 0.6 * Math.max(0, 1 - dist / 12), Luz.destelloMayor ? Luz.destelloMayor() === 0 : undefined);
+  Lugar.estallido?.(o.x, o.z, 1); estallo.x = o.x; estallo.y = o.y + 0.5; estallo.z = o.z; estallo.k = fuerte ? 1 : 0.3; estallo.en = performance.now();
   if (Des.m) { Des.m.ajena = !!o.remota; Des.m.fuerte = fuerte; }
   explosion(o.x, o.y, o.z, 1);
   if (!(Des.m && Des.m.listo())) FJ.escombros(o.x, o.y, o.z, 10); // con las imágenes ya cargadas, los pedazos los pone huellas.js

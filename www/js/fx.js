@@ -307,9 +307,9 @@ export function dibujarSuelo(ctx, dt) {
 export const estallo = { x: 0, y: 0, z: 0, k: 0, en: -1e9 };
 let destello = 0, sangrado = 0, escudo = 0;
 /** Destello de explosión en pantalla (0..1). Devuelve si fue uno grande: lo demás que alumbre la explosión sigue el mismo límite. */
-export function destelloPantalla(v) {
+export function destelloPantalla(v, cabe) { // cabe: el permiso, si quien llama ya lo pidió
   // entra en el límite de 3 destellos por segundo; sin destellos fuertes, solo un velo leve
-  const fuerte = pedirDestello() && destellosFuertes();
+  const fuerte = (cabe === undefined ? pedirDestello() : cabe) && destellosFuertes();
   destello = Math.min(1, Math.max(destello, fuerte ? v : v * 0.12)); return fuerte;
 }
 /** Intensidad del goteo de sangrado en los bordes (0 = nada). Llamar cada cuadro. */
