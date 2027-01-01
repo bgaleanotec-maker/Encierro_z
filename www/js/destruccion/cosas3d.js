@@ -50,9 +50,13 @@ void main() {
       hondo = true; roto = 1.0; n = normalize(mat3(vEje0, vEje1, vEje2) * -normalize(haciaC + vec3(0.0, 0.0, 1e-4))); float ho = mix(0.15, 0.105, p.y / 0.95) - abs(p.z); oc *= 0.40 + 0.60 * exp(-max(0.0, ho) * 11.0);
     } else c = mix(c, c * 1.5 + 0.05, smoothstep(-0.022, -0.002, g) * 0.8); // el filo queda descascarado
   }
-  if (roto > 0.5) { // por dentro: más claro, con piedras
-    float a = ru(p * 34.0), b = ru(p * 90.0 + 7.0), e = ru(p * 15.0 + 3.0); vec3 k = mix(vec3(0.235, 0.222, 0.200), vec3(0.34, 0.325, 0.30), b); k = mix(k, mix(vec3(0.16, 0.15, 0.145), vec3(0.42, 0.37, 0.30), ru(p * 11.0)), smoothstep(0.56, 0.64, a) * 0.75); c = k * (0.72 + 0.5 * e);
-    vec3 h = vec3(ru(p * 26.0) - 0.5, ru(p * 26.0 + 19.0) - 0.5, ru(p * 26.0 + 41.0) - 0.5) + 0.6 * vec3(ru(p * 70.0) - 0.5, ru(p * 70.0 + 9.0) - 0.5, ru(p * 70.0 + 21.0) - 0.5); n = normalize(n + h * 1.25 * fino); dh = vec2(0.0);
+  if (roto > 1.5) { float a = ru(p * 60.0); c = mix(vec3(0.060, 0.034, 0.022), vec3(0.17, 0.080, 0.040), a); n = normalize(n + 0.5 * (a - 0.5)); dh = vec2(0.0); } // varilla oxidada
+  else if (roto > 0.5) { // por dentro: cemento áspero con la grava a la vista
+    vec3 g = p * 27.0 + 0.5 * (ru(p * 9.0) - 0.5), b = floor(g - 0.5), q = vec3(0.0), id = q; float m = 9.0, e = ru(p * 15.0 + 3.0), fi = ru(p * 120.0);
+    for (int k = 0; k < 2; k++) for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { vec3 o = b + vec3(i, j, k), h = vec3(az(o), az(o + 19.0), az(o + 41.0)), w = g - o - 0.5 - 0.55 * (h - 0.5); w *= 1.0 + 0.9 * (h.zxy - 0.5); float d = length(w) / (h.y < 0.35 ? 0.06 : 0.20 + 0.40 * h.x * h.x); if (d < m) { m = d; q = w; id = h; } } // piedras de 1 a 3 cm
+    float pi = 1.0 - smoothstep(0.86, 1.0, m + 0.45 * (fi - 0.5)), ju = smoothstep(1.35, 1.0, m) * (1.0 - pi);
+    c = mix(vec3(0.27, 0.255, 0.235) * (0.62 + 0.45 * e + 0.35 * fi), mix(vec3(0.15, 0.145, 0.14), vec3(0.40, 0.36, 0.30), id.y) * (0.85 + 0.3 * fi), pi) * (1.0 - 0.45 * ju);
+    vec3 h = vec3(ru(p * 40.0) - 0.5, ru(p * 40.0 + 19.0) - 0.5, ru(p * 40.0 + 41.0) - 0.5); n = normalize(n + mat3(vEje0, vEje1, vEje2) * (h * 1.3 * (1.0 - pi) + normalize(q + 1e-4) * pi * 0.42) * fino); dh = vec2(0.0);
   }
 #else
   for (int i = 0; i < ${DANOS}; i++) { if (i >= uNH) break; vec3 q = vL - uH[i].xyz; float r = uH[i].w, d, k;
@@ -66,8 +70,12 @@ void main() {
   }
   float mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b))) / (mx + 0.01);
   #ifdef LATA
+    if (roto > 0.0) { // el filo del rasgón, mordido con ruido: lámina pelada y tiznada
+      float ra = roto + (ru(vL * 15.0) - 0.5) * 0.40 + (ru(vL * 48.0) - 0.5) * 0.22; if (ra > 1.0) discard;
+      c = mix(c, mix(vec3(0.030, 0.026, 0.024), vec3(0.34, 0.31, 0.28), smoothstep(0.45, 0.8, ru(vL * 70.0))), smoothstep(0.66, 0.95, ra) * 0.9); }
     gl = smoothstep(0.55, 0.85, sat) * smoothstep(0.06, 0.15, mx) * 0.85 + 0.15; // la pintura brilla; el óxido no
   #else
+    if (roto > 0.0) { float fi = ru(vL * vec3(38.0, 210.0, 210.0)), k = smoothstep(0.45, 0.95, roto + (fi - 0.5) * 0.7); c = mix(c, vec3(0.46, 0.32, 0.19) * (0.45 + 0.85 * fi), k * 0.85); dh += k * (fi - 0.5) * 0.006; } // madera recién abierta: clara y con fibras
     gl = (1.0 - smoothstep(0.10, 0.22, sat)) * 0.5;
   #endif
   if (dentro) { c = mix(vec3(0.055, 0.043, 0.036), c, 0.15); oc *= 0.45; gl = 0.05; }
@@ -109,10 +117,11 @@ export function abrir() {
   const v = Visor.interno(); if (v !== I) { soltar(); I = v; }
   if (!I) return false; if (listas) return true;
   try {
-    if (!I.op.contexto && paso < 7 && ++espera % 5) return false; // de a poco, con cuadros de descanso entre un paso y otro
+    if (!I.op.contexto && paso < 7 && ++espera % 3) return false; // de a poco, con cuadros de descanso entre un paso y otro
     T = I.T; R = R || {}; const tipos = ['caja', 'barril', 'muro'];
     do {
       const t = tipos[paso >> 1]; if (paso > 6) break;
+      const A = paso & 1 && R[t].trozos, k = A ? A.findIndex((x) => typeof x === 'function') : -1; if (k >= 0) { A[k] = A[k](); continue; }
       if (paso === 6) {
         materiales(); He.soltar(); album = document.createElement('canvas'); album.width = album.height = LADO; actx = album.getContext('2d'); paso++; if (I.op.contexto) { listas = true; break; }
         const mio = I; compilar().then(() => { if (I === mio) listas = true; }, () => { paso = 9; });
@@ -124,7 +133,7 @@ export function abrir() {
 async function compilar() { const r = I.r; for (const t of ['caja', 'barril', 'muro']) { R.cuerpo.material = R[t].mat; await r.compileAsync(R.escena, R.cam); } }
 export const activa = () => listas && Visor.interno() === I;
 export function soltar() {
-  if (R) try { for (const t of ['caja', 'barril', 'muro']) if (R[t]) { if (R[t].pintura) R[t].pintura.dispose(); for (const g of [R[t].entera, ...R[t].trozos]) g.g.dispose(); if (R[t].mat) R[t].mat.dispose(); } if (R.som) { R.som.dispose(); R.piso.geometry.dispose(); } } catch (e) { /* ya no estaba */ }
+  if (R) try { for (const t of ['caja', 'barril', 'muro']) if (R[t]) { if (R[t].pintura) R[t].pintura.dispose(); for (const g of [R[t].entera, ...R[t].trozos]) if (g.g) g.g.dispose(); if (R[t].mat) R[t].mat.dispose(); } if (R.som) { R.som.dispose(); R.piso.geometry.dispose(); } } catch (e) { /* ya no estaba */ }
   if (album) album.width = album.height = 1; album = actx = R = I = null; listas = false; paso = 0; He.soltar();
 }
 /** Los trozos de una cosa: [{ c: su centro en la cosa, e: medio tamaño }]. null = no hay 3D. */
@@ -171,7 +180,7 @@ const giroMarco = () => Math.atan2(Sitio.marco.s, Sitio.marco.c);
 function matriz(c) { const q = Sitio.aqui(c.x, c.z); P0.set(q.x, -OJO + c.y, -q.z); Q1.setFromAxisAngle(V0.set(0, 1, 0), giroMarco()); Q0.set(c.q[0], c.q[1], c.q[2], c.q[3]).premultiply(Q1); return M0.compose(P0, Q0, S0); }
 function marcoDe(c, g) { // recuadro en la pantalla
   E.x0 = E.y0 = 1e9; E.x1 = E.y1 = -1e9; matriz(c);
-  if (c.n >= 0 && !c.som) { const r = Math.hypot(...g.e) * 1.02; for (let i = 0; i < 8; i++) cabe(P0.x + (i & 1 ? r : -r) * 0.8, P0.y + (i & 2 ? r : -r) * 0.8, -P0.z + (i & 4 ? r : -r) * 0.8); } else for (let i = 0; i < 8; i++) { V0.set(g.c[0] + (i & 1 ? 1 : -1) * g.e[0], g.c[1] + (i & 2 ? 1 : -1) * g.e[1], g.c[2] + (i & 4 ? 1 : -1) * g.e[2]).applyMatrix4(M0); cabe(V0.x, V0.y, -V0.z); if (c.som) { const h = V0.y + OJO, x = V0.x + CORRE[0] * h, z = -V0.z - CORRE[1] * h; if (h > 0.3) cabe(x, -OJO, z); else for (let j = 0; j < 4; j++) cabe(x + (j & 1 ? 0.28 : -0.28), -OJO, z + (j & 2 ? 0.28 : -0.28)); } }
+  const a = g.ver[0], b = g.ver[1]; for (let i = 0; i < 8; i++) { V0.set((i & 1 ? b : a)[0], (i & 2 ? b : a)[1], (i & 4 ? b : a)[2]).applyMatrix4(M0); cabe(V0.x, V0.y, -V0.z); if (c.som) { const h = V0.y + OJO, x = V0.x + CORRE[0] * h, z = -V0.z - CORRE[1] * h; if (h > 0.3) cabe(x, -OJO, z); else for (let j = 0; j < 4; j++) cabe(x + (j & 1 ? 0.28 : -0.28), -OJO, z + (j & 2 ? 0.28 : -0.28)); } }
   E.x0 = Math.max(-MARGEN, E.x0 - 2); E.y0 = Math.max(-MARGEN, E.y0 - 2); E.x1 = Math.min(cam.W + MARGEN, E.x1 + 2); E.y1 = Math.min(cam.H + MARGEN, E.y1 + 2); return E.x1 - E.x0 > 2 && E.y1 - E.y0 > 2;
 }
 let fila = { x: 0, y: 0, h: 0 }, grande = 1;
