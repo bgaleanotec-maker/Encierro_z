@@ -60,10 +60,11 @@ function plantar(z, l, x, zz, alto, pit, giro, px, tuerce) {
   alcanzar(z, 'muslo' + l, 'pierna' + l, z.pierna, x, y + alto, zz + (pit < 0 ? -0.15 + 0.05 * s + 0.15 * c : 0.06 + 0.03 * s - 0.06 * c), px, 0, -1, tuerce, tuerce);
   fijar(z, 'pie' + l, pit, giro, 0);
 }
+const TOB = [0, 0, 0, 0, 0, 0], LAD = ['D', 'I'];
 /** Baja la cadera sin mover los pies de donde están. */
 export function agachar(z, cuanto) {
-  const de = ['D', 'I'].map((l) => { const p = sitio(z, 'pie' + l); return [p.x, p.y, p.z]; }); z.h.pelvis.position.y -= cuanto;
-  ['D', 'I'].forEach((l, i) => { const g = z.pie && z.pie[l]; if (!g) return; alcanzar(z, 'muslo' + l, 'pierna' + l, z.pierna, de[i][0], de[i][1], de[i][2], g[0], 0, -1, g[1], g[1]); poner(z, 'pie' + l); });
+  for (let i = 0; i < 2; i++) { const p = sitio(z, 'pie' + LAD[i]); TOB[i * 3] = p.x; TOB[i * 3 + 1] = p.y; TOB[i * 3 + 2] = p.z; } z.h.pelvis.position.y -= cuanto;
+  for (let i = 0; i < 2; i++) { const l = LAD[i], g = z.pie && z.pie[l]; if (!g) continue; alcanzar(z, 'muslo' + l, 'pierna' + l, z.pierna, TOB[i * 3], TOB[i * 3 + 1], TOB[i * 3 + 2], g[0], 0, -1, g[1], g[1]); poner(z, 'pie' + l); }
 }
 
 // ================================================================ zombis
@@ -143,7 +144,7 @@ export function posarZombi(z, e) {
   const la = Math.min(0.43, (e.ciclo || PI.L) / PI.k * PI.ap / 2), px = h.pelvis.position.x, baja = qu * an * 4;
   for (let s = 1; s >= -1; s -= 2) {
     const l = s > 0 ? 'D' : 'I', arr = !corre && !bruto && s > 0; zancada(ph / 6.2832 + (s > 0 ? 0 : 0.5), PI.ap, arr ? 0.03 : PI.talon, arr ? PI.punta * 0.8 : PI.punta);
-    const alza = PI.alza * (arr ? 0.18 : 1) * (corre ? PA.lev * (1.25 - 0.5 * PA.k) : PA.lev) * an + 0.045 * baja * (s === es ? 1 : 0.5);
+    const alza = PI.alza * (arr ? 0.18 : 1) * (corre ? PA.lev * (1.25 - 0.5 * PA.k) : PA.lev) * an + (s === es ? 0.045 * baja : 0);
     const zc = (-PA.k * la + PI.centro) * an + (s * 0.11 * es + 0.03) * qu, xc = s * (PI.ancho * an + (PI.ancho + 0.045) * qu);
     plantar(z, l, xc + px * 0.3 * an, zc, alza, PA.pit * an, -s * (arr || bruto ? 0.30 : 0.10), s * (arr || bruto ? 0.30 : 0.12), -s * (arr || bruto ? 0.22 : 0.05));
   }
@@ -196,7 +197,7 @@ export function posarSoldado(z, o) {
   alcanzar(z, 'brazoI', 'antebrazoI', z.brazo, ix - 0.052 - su * 0.3, iy - 0.040 - su * 0.4, iz + 0.050 + su * 0.2, -0.32, -1.0, 0.05, 0.2, 0.9);
   mano(z, 'I', 0.62, 0.16, -0.75, 0.30, 0.95, 0.25);
   // piernas: la izquierda adelante; al moverse, cada pie se planta, se queda quieto en el piso y luego se adelanta hacia donde va
-  const fx = vx / v, fz = vz / v, cx = 0.115 + 0.03 * m * fz, rueda = m * (0.25 + 0.75 * Math.max(0, fz)), abre = 0.125 + S.ab * (1 - m); // ZANCADA: media zancada, en metros
+  const fx = vx / v, fz = vz / v, cx = 0.115 + 0.03 * m * fz, rueda = m * (0.25 + 0.75 * Math.max(0, fz)), abre = 0.125 + S.ab * (1 - m);
   for (let s = 1; s >= -1; s -= 2) {
     const l = s > 0 ? 'D' : 'I'; zancada(o.paso + (s > 0 ? 0.5 : 0), 0.55, 0.16, 0.55);
     const parado = (s > 0 ? 0.24 + S.ade : -0.13 - S.ade), junto = 1 - m * (0.35 + 0.60 * Math.abs(fz)); // de frente los pies van uno tras otro; de lado, uno delante del otro
