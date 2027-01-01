@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><title>Mejoras entre oleadas</title>
+<style>body{margin:12px;background:#333;color:#eee;font:14px system-ui}iframe{border:0;background:#000;margin:0 8px 8px 0;vertical-align:top}</style>
+<h1>Mejoras entre oleadas</h1><p id="sale" role="log">Abriendo…</p><div id="marcos"></div>
+<script type="module">
+// Deja a la vista, en un navegador de verdad, las tres tarjetas de mejoras (mejoras.js) sin tener que pasar la oleada 1.
+// Uso: servir la carpeta del proyecto y abrir tests/ui/mejoras.html?t=360x780,915x412
+const P = new URLSearchParams(location.search), TAM = (P.get('t') || '360x780,1280x720').split(',').map((x) => x.split('x').map(Number));
+const espera = (ms) => new Promise((r) => setTimeout(r, ms)), sale = document.getElementById('sale'), marcos = document.getElementById('marcos');
+const L = [];
+for (const [w, h] of TAM) {
+  const f = document.createElement('iframe'); f.width = w; f.height = h; f.src = '../../www/index.html?origen=app'; marcos.appendChild(f);
+  for (let i = 0; i < 300; i++) { await espera(100); const d = f.contentDocument; if (d && d.querySelector('.ms-modo') && !d.getElementById('cargando')) break; }
+  const d = f.contentDocument, $ = (x) => d.getElementById(x);
+  const s = d.createElement('style'); s.textContent = '.aviso-luces,.girar{display:none!important}'; d.head.appendChild(s);
+  d.body.classList.remove('en-titulo'); d.body.classList.add('jugando'); $('pTitulo').hidden = true; $('hud').hidden = false;
+  const M = await f.contentWindow.eval("import('./js/mejoras.js')");
+  M.ofrecer(() => {}, false);
+  await espera(300);
+  const c = $('mejoras'), r = c.getBoundingClientRect(), fuera = [...c.querySelectorAll('b,small')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > w || e.getBoundingClientRect().left < 0).length;
+  L.push(`${w}×${h}: tarjetas de ${Math.round(r.left)} a ${Math.round(r.right)} px, alto ${Math.round(r.height)}, textos cortados ${fuera}`);
+}
+sale.textContent = L.join(' · ');
+</script>
