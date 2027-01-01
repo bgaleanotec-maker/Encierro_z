@@ -37,7 +37,7 @@ const visible = (e) => { const c = e.ownerDocument.defaultView.getComputedStyle(
 function textos(raiz) { // cada texto visible con su caja real
   const d = raiz.ownerDocument, w = d.createTreeWalker(raiz, 4), L = [];
   for (let n; (n = w.nextNode());) {
-    if (!n.data.trim() || n.parentElement.closest('select,script,style') || !visible(n.parentElement)) continue;
+    if (!n.data.trim() || n.parentElement.closest('select,script,style,details:not([open]) > :not(summary)') || !visible(n.parentElement)) continue;
     const r = d.createRange(); r.selectNodeContents(n); const c = r.getBoundingClientRect(); if (c.width > 1) L.push({ t: n.data.trim().slice(0, 28), e: n.parentElement, c });
   }
   return L;
@@ -76,16 +76,16 @@ if (VER) {
   for (const [w, h] of (P.get('lado') ? DE_LADO : DE_PIE).slice(0, 3)) { const f = await abrir(w, h); await poner(f, VER, P.get('idioma') || 'es'); if (VER === 'pausa') f.contentDocument.querySelector('#pPausa .tarjeta').scrollTop = +(P.get('baja') || 0); }
   sale.textContent = 'Listo';
 } else {
-  const L = []; let malas = 0;
+  const L = []; let malas = 0, total = 0;
   for (const [w, h] of [...DE_PIE, ...DE_LADO]) {
     const f = await abrir(w, h);
     for (const idioma of ['es', 'en']) for (const e of ESTADOS) {
       await poner(f, e, idioma); const m = medir(f, e); malas += m.length ? 1 : 0;
-      L.push(`${m.length ? '✗' : '✓'} ${w}×${h} ${idioma} ${e}${m.length ? ': ' + m.join(' · ') : ''}`);
+      if (m.length) L.push(`✗ ${w}×${h} ${idioma} ${e}: ${m.join(' · ')}`); total++;
     }
     f.remove(); sale.textContent = L.join('\n') + '\nMidiendo…';
   }
-  sale.textContent = L.join('\n') + `\nFIN: ${malas} de ${L.length} con problemas`;
+  sale.textContent = L.join('\n') + `\nFIN: ${malas} de ${total} con problemas`;
 }
 </script>
 </html>
