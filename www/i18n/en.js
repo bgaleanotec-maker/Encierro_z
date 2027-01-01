@@ -870,6 +870,7 @@ export default {
   'info3d.armas': "3D weapons: {e}",
   'info3d.figuras': "3D zombies: {e}",
   'info3d.espera': "tested while you play",
+  'info3d.fluidez': "Last match: {f} frames per second, {p} at its worst, {l}% slow frames",
   'info3d.cargando': "loading",
   'info3d.prueba': "testing",
   'info3d.lista': "on",

@@ -100,6 +100,22 @@ function cambiar(e, espera) {
   return true;
 }
 
+// ---------------------------------------------------------------- qué tan fluida fue la última partida
+// El promedio engaña: 60 cuadros por segundo con un tirón cada tanto se siente mal. Google mira además el peor 1 % y llama
+// «sesión lenta» a la que tiene más de 1 de cada 4 cuadros de 50 ms o más (Android vitals). Se ve en Ajustes; no se envía.
+const duran = new Uint32Array(251); let cuadros = 0, sumaMs = 0;
+export function reiniciarMedida() { duran.fill(0); cuadros = 0; sumaMs = 0; }
+/** Un cuadro jugado, en ms. Los de más de 250 son de otra app encima: no cuentan. */
+export function anotarCuadro(ms) { if (!(ms > 0) || ms > 250) return; duran[Math.round(ms)]++; cuadros++; sumaMs += ms; }
+/** { fps, peor1 (cuadros por segundo en el peor 1 %), lentos (% de cuadros de 50 ms o más) }, o null si aún no hay 10 s. */
+export function medida() {
+  if (cuadros < 300 || sumaMs < 10000) return null;
+  let n = 0, p = 250, lentos = 0;
+  for (let i = 250; i >= 0; i--) { n += duran[i]; if (n >= cuadros * 0.01) { p = i; break; } }
+  for (let i = 50; i <= 250; i++) lentos += duran[i];
+  return { fps: Math.round(cuadros * 1000 / sumaMs), peor1: Math.round(1000 / p), lentos: Math.round(lentos / cuadros * 100) };
+}
+
 /** Densidad de píxeles a usar (la del equipo, con el tope del escalón). */
 export function dpr(equipo) {
   const tope = rend.modo === 'ahorro' ? actual().dpr : Math.max(DPR_AUTO_MIN, actual().dpr);

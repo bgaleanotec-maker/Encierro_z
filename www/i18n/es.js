@@ -872,6 +872,7 @@ export default {
   'info3d.armas': "Armas en 3D: {e}",
   'info3d.figuras': "Zombis en 3D: {e}",
   'info3d.espera': "se prueba al jugar",
+  'info3d.fluidez': "Última partida: {f} cuadros por segundo, {p} en los peores momentos, {l} % de cuadros lentos",
   'info3d.cargando': "cargando",
   'info3d.prueba': "probando",
   'info3d.lista': "encendido",

@@ -49,7 +49,8 @@ body.guerra-cuenta .hud-tc, body.guerra-cuenta .hud-tr, body.guerra-cuenta .muni
 body.en-guerra .puntos { display: none; }
 body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
 .hud-tl { position: absolute; top: calc(10px + var(--sa-t)); left: calc(12px + var(--sa-l)); display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
-.btn-icono { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: var(--panel); display: grid; place-items: center; }
+.btn-icono { position: relative; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--borde); background: var(--panel); display: grid; place-items: center; }
+.btn-icono::after { content: ""; position: absolute; inset: -5px; } /* se ve de 44 y se toca desde 52: lo que pide Android es 48 o más */
 .pausa-ico { width: 14px; height: 16px; border-left: 5px solid var(--texto); border-right: 5px solid var(--texto); }
 .vida { display: flex; align-items: center; gap: 8px; }
 .vida-barra { width: clamp(120px, 20vw, 220px); height: 12px; border-radius: 6px; background: rgba(0,0,0,0.55); border: 1px solid var(--borde); overflow: hidden; }
@@ -62,7 +63,7 @@ body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
 .hud-tc { position: absolute; top: calc(8px + var(--sa-t)); left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
 .arma { position: relative; width: clamp(64px, 9vw, 92px); height: 54px; border-radius: 12px; border: 1px solid var(--borde); background: var(--panel); padding: 4px 6px 3px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
 .arma svg { width: 100%; height: 22px; fill: var(--suave); }
-.arma small { font-size: 11px; font-weight: 700; color: var(--suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arma small { font-size: 12px; font-weight: 700; color: var(--suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .arma.activa { border-color: var(--primario); background: rgba(20, 8, 8, 0.75); box-shadow: 0 0 0 1px var(--primario) inset; }
 .arma.activa svg { fill: var(--texto); }
 .arma.activa small { color: var(--texto); }
@@ -103,7 +104,7 @@ body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
 .caido span { color: var(--suave); }
 
 .btn-control { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,0.28); background: rgba(10,12,14,0.45); display: grid; place-content: center; justify-items: center; gap: 2px; }
-.btn-control small { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: var(--suave); }
+.btn-control small { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--suave); }
 .btn-control.activo { background: rgba(226, 59, 46, 0.45); border-color: var(--primario); }
 .apuntar { left: calc(22px + var(--sa-l)); bottom: calc(22px + var(--sa-b)); width: calc(var(--u) * 21); height: calc(var(--u) * 21); min-width: 84px; min-height: 84px; }
 .mira-ico { width: 26px; height: 26px; border: 2px solid var(--texto); border-radius: 50%; position: relative; }
@@ -237,12 +238,12 @@ body.zurdo .municion { right: auto; left: calc(100% + 14px); text-align: left; }
   .hud-tc { top: calc(106px + var(--sa-t)); left: calc(10px + var(--sa-l)); transform: none; gap: 4px; }
   .arma { width: min(64px, calc(14.5vw - 3px)); height: 46px; padding: 3px 3px 2px; border-radius: 10px; }
   .arma svg { height: 18px; }
-  .arma small { font-size: 10px; }
+  .arma small { font-size: 11px; }
 
   .hud-tr { top: calc(8px + var(--sa-t)); right: calc(10px + var(--sa-r)); width: 34vw; max-width: 190px; gap: 6px; align-items: stretch; }
   .oleada { padding: 5px 10px; }
   .oleada span { font-size: 15px; }
-  .oleada small { font-size: 11px; }
+  .oleada small { font-size: 12px; }
   .companero { min-width: 0; padding: 5px 8px; }
   .comp-fila { font-size: 12px; }
   .vida-barra.peque { width: 100%; height: 6px; }
@@ -430,3 +431,13 @@ body.perm-abierta #pTutorial { visibility: hidden; }
 
 /* Versión y estado del 3D al final de Ajustes (para leerlo o fotografiarlo si algo se ve raro) */
 .ajustes-info { margin: 8px 0 4px; font-size: 12px; line-height: 1.4; color: var(--suave); text-align: left; user-select: text; -webkit-user-select: text; }
+
+@media (orientation: portrait) and (max-width: 340px) { .arma small { font-size: 10px; } } /* «Oleada 4» no cabe más grande */
+
+/* ------------------------------------------------- mientras baja el juego
+   Con señal lenta el menú se veía armado a medias y los botones no respondían. Tapa todo hasta que el juego arranca
+   (main.js la quita). Con buena señal no alcanza a verse: aparece a los 0,4 s. */
+#cargando { position: fixed; inset: 0; z-index: 120; display: grid; place-content: center; background: #0a0c0e; }
+#cargando i { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(255,255,255,.16); border-top-color: #ffb52e; opacity: 0; animation: cargando-sale .2s .4s forwards, cargando-gira 1s linear infinite; }
+@keyframes cargando-sale { to { opacity: 1; } }
+@keyframes cargando-gira { to { transform: rotate(360deg); } }
