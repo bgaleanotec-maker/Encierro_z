@@ -173,19 +173,19 @@ function vestirZombi(t, u, e, lod) {
 /** Cada uno con su tono: ropa más o menos lavada, tirando a tierra o a gris, piel más o menos pálida, y su propia mugre. */
 function tonos(u, e) {
   if (u.tonoDe === e.seed) return; u.tonoDe = e.seed; const a = numero(e.seed + 21), b = numero(e.seed + 22), d = numero(e.seed + 23), l = 0.72 + 0.66 * a, p = 0.80 + 0.28 * b, v = numero(e.seed + 26); // v: piel de verdosa a amoratada
-  for (const n in u.m) { const m = u.m[n], q = m.cap; m.material.color.setRGB(p * (1.02 - 0.05 * d), p, p * (0.95 + 0.07 * d)); q.uPielZ.value.set(0.69 + 0.17 * v, 0.88 - 0.12 * v, 0.63 + 0.17 * v, 1); q.uTono.value.set(l * (1.13 - 0.25 * d), l, l * (0.84 + 0.30 * d)); q.uMugre.value.x = numero(e.seed + 24) * 40; } u.sucio = 0.55 + 0.45 * numero(e.seed + 25);
+  for (const n in u.m) { const m = u.m[n], q = m.cap; m.material.color.setRGB(p * (1.02 - 0.05 * d), p, p * (0.95 + 0.07 * d)); q.uPielZ.value.set(0.73 + 0.13 * v, 0.87 - 0.11 * v, 0.67 + 0.13 * v, 1); q.uTono.value.set(l * (1.13 - 0.25 * d), l, l * (0.84 + 0.30 * d)); q.uMugre.value.x = numero(e.seed + 24) * 40; } u.sucio = 0.55 + 0.45 * numero(e.seed + 25);
 }
 const CUERPO = { walker: 1.78, runner: 1.70, brute: 1.83 }; // alto del modelo que corresponde al alto del juego
 // Al caer, el cuerpo sale de la postura que tenía en ese momento y sigue una de las caídas de coreografia.js.
 // En estos remates el cuerpo va por el aire: se va en diagonal. Derecho hacia atrás se veía de pies, sin torso ni cabeza, como una araña.
-const VUELA = { volantin: 1, portazo: 1, cielo: 1 };
+const VUELA = { volantin: 0.95, portazo: 0.5, cielo: 0.95 }; // radianes
 const OP = { esp: false, hacia: 0, cae: null, sem: undefined };
 function posarZombi(u, e) {
   if (!e.muerto || e.rag) { u.cae = null; Poses.posarZombi(u.z, e); if (e.re && !e.muerto) Coreo.acusarZombi(T, u.z, e.re, e); return; }
   if (!u.cae || u.cae.e !== e || e.tm < u.cae.tm) { // un cuadro vivo antes de caer: de ahí sale
     e.muerto = false; Poses.posarZombi(u.z, e); e.muerto = true; const c = e.como || {}, hac = c.ux === undefined ? 0 : Math.atan2(c.ux, c.uz) - Math.atan2(e.wx, e.wz);
     let hacia = -Math.atan2(Math.sin(hac), Math.cos(hac)); const n = Coreo.cualCaida({ hacia, zona: c.zona || (e.muerteCab ? 'cabeza' : 'torso'), fuerza: c.fuerza, tipo: e.T.id, semilla: numero(e.seed + 11) });
-    u.cae = { e, tm: 0, de: Coreo.copiar(u.z), C: e.rem || Coreo.variante(n, e.seed), sem: e.rem ? undefined : e.seed, peso: e.rem ? null : {}, esp: numero(e.seed + 17) < 0.5, hacia: e.rem ? (VUELA[e.rem.tipo && e.rem.tipo.id] ? (numero(e.seed + 19) < 0.5 ? -1 : 1) * (0.95 + 0.3 * numero(e.seed + 18)) : Math.abs(hacia) < 1.6 ? hacia : 0) : Coreo.rumbo(n, hacia) };
+    u.cae = { e, tm: 0, de: Coreo.copiar(u.z), C: e.rem || Coreo.variante(n, e.seed), sem: e.rem ? undefined : e.seed, peso: e.rem ? null : {}, esp: numero(e.seed + 17) < 0.5, hacia: e.rem ? (VUELA[e.rem.tipo && e.rem.tipo.id] ? (numero(e.seed + 19) < 0.5 ? -1 : 1) * VUELA[e.rem.tipo.id] * (0.9 + 0.2 * numero(e.seed + 18)) : Math.abs(hacia) < 1.6 ? hacia : 0) : Coreo.rumbo(n, hacia) };
   }
   u.cae.tm = e.tm; OP.esp = u.cae.esp; OP.hacia = u.cae.hacia; OP.cae = u.cae.peso; OP.sem = u.cae.sem; u.S = Coreo.posar(T, u.z, u.cae.C.K, e.tm, u.cae.de, OP);
 }

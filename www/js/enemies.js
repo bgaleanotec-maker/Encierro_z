@@ -142,7 +142,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   e.rag = null;          // muñeco de 3 puntos mientras cae (fisica-juego.js); false = sin cupo
   // solo para verse bien: anda (radianes) avanza con lo que de verdad camina, no con el reloj (armas3d/poses.js)
   e.anda = e.fase; e.ciclo = CICLO[T.id] * (0.92 + 0.16 * ((e.seed * 5.3) % 1)); e.zan = e.ciclo; e.quieto = 0; e.gira = 0; e.amaga = 0; e.va = 0; e.rodea = 0; e.traba = 0;
-  e.mira = e.miraP = 0; e.sep = 0; e.trop = 0; e.tropT = 3 + 9 * numero(e.seed + 43); e.cojea = 0; e.malo = numero(e.seed + 47) < 0.5 ? -1 : 1; e.rod = -1; e.hunde = 0; e.atras = 0; e.turno = false; e.cede = 0;
+  e.mira = e.miraP = 0; e.sep = 0; e.vm = T.vel * 0.8; e.trop = 0; e.tropT = 3 + 9 * numero(e.seed + 43); e.cojea = 0; e.malo = numero(e.seed + 47) < 0.5 ? -1 : 1; e.rod = -1; e.hunde = 0; e.atras = 0; e.turno = false; e.cede = 0;
   enemigos.push(e);
   return e;
 }
@@ -158,7 +158,7 @@ export function titere() {
 // cuando tropieza. Todo promedia lo mismo que antes: no llegan ni antes ni después (tests/armas/zombis.mjs).
 const TROPIEZO = 0.8, RODILLA = 1.35;
 function ritmo(e, dt) {
-  const w = e.T.id === 'walker', b = e.pierna ? 0.55 : w ? 0.38 : 0; let k = w ? 0.8365 : 1;
+  const w = e.T.id === 'walker', b = e.pierna ? (w ? 0.55 : 0.35) : w ? 0.38 : 0; let k = w ? 0.8365 : 1;
   if (b) k *= (1 - b * Math.cos(e.anda - 1.9 + (ladoMalo(e) < 0 ? Math.PI : 0))) / Math.sqrt(1 - b * b);
   if (w) { const s = e.seed * 50; k *= 1 + 0.13 * Math.sin(e.fase * 0.21 + s) + 0.07 * Math.sin(e.fase * 0.094 + s * 2.3); }
   if (e.trop > 0) { e.trop = Math.max(0, e.trop - dt); k *= 1 + 0.5 * Math.sin((1 - e.trop / TROPIEZO) * 6.2832); }
@@ -179,10 +179,10 @@ const sigue = (e, dt) => { // la cabeza te busca con retraso y hasta donde da el
 /** Lo que se ve al caminar. v: m/s hacia el jugador; lat: m/s de lado. No cambia dónde está. */
 function andar(e, v, lat, dt) {
   const k = Math.max(0.76, Math.min(1.1, 0.7 + 0.3 * v / e.T.vel)); // más despacio, pasos más cortos
-  e.ciclo += (e.zan * k - e.ciclo) * Math.min(1, dt * 3);
-  const r = Math.hypot(v, lat); e.anda += r * dt * 6.2832 / e.ciclo;
+  e.ciclo += (e.zan * k - e.ciclo) * Math.min(1, dt * 0.8); // a tirones: el largo del paso sigue a la velocidad media, que si no el pie patina
+  e.vm += (v - e.vm) * Math.min(1, dt * (v < 0.05 ? 8 : 1)); const r = Math.hypot(v, lat); e.anda += r * dt * 6.2832 / e.ciclo;
   e.quieto += ((r < 0.12 ? 1 : 0) - e.quieto) * (1 - Math.exp(-dt * 8));
-  e.gira += ((r < 0.12 ? 0 : Math.max(-1.1, Math.min(1.1, Math.atan2(lat, Math.max(0.5, v))))) - e.gira) * (1 - Math.exp(-dt * 7)); // mira hacia donde va
+  e.gira += ((r < 0.12 ? 0 : Math.max(-1.1, Math.min(1.1, Math.atan2(lat, Math.max(0.5, e.vm))))) - e.gira) * (1 - Math.exp(-dt * 7)); // mira hacia donde va
 }
 
 // Lo que hay en pie delante (barriles, cajas, muros): le da la vuelta por el lado más corto en vez de atravesarlo.
@@ -635,7 +635,7 @@ function piesDesvanecidos(ctx, e) {
 // correctos). En 3D van bajo cada pie de verdad, más claras si el pie sube, y bajo la pelvis, el pecho y la cabeza cuando el
 // cuerpo está en el suelo (A: los puntos de figuras.js, x, z y alto de cada uno). Sin 3D, una ancha y dos donde irían los pies.
 const qc = { x: 0, y: 0, d: 0, s: 0 }, ql = { x: 0, y: 0, d: 0, s: 0 }, qr = { x: 0, y: 0, d: 0, s: 0 };
-let gradSombra = null, gradMancha = null;
+let gradSombra = null, gradMancha = null, gradCharco = null;
 // de cada punto: [radio, hasta qué alto hace sombra, fuerza]
 const CONTACTO = [[0.27, 0.42, 1], [0.27, 0.42, 1], [0.54, 0.80, 1.2], [0.52, 0.80, 1.2], [0.28, 0.60, 0.9], [0.28, 0.50, 0.7], [0.28, 0.50, 0.7]];
 function mancha(ctx, x, z, r, sa, ca, al) {
@@ -644,12 +644,13 @@ function mancha(ctx, x, z, r, sa, ca, al) {
 }
 /** La sangre del que cayó: oscura, de borde disparejo, crece despacio debajo de donde le pegaron. Solo zombis. */
 function charco(ctx, e, tm, al, A) {
-  const t = tm - 0.75; if (!A || t <= 0 || (e.rem && (e.rem.quema || e.rem.tipo.piedra))) return; const c = e.como && e.como.zona, i = c === 'cabeza' ? 16 : c === 'pierna' ? 8 : 12, x = A[i], z = A[i + 1], a = e.seed * 40, sa = Math.sin(a), ca = Math.cos(a);
+  const t = tm - (e.rem ? 1.7 : 1.15); if (!A || t <= 0 || (e.rem && (e.rem.quema || e.rem.tipo.piedra))) return; const c = e.como && e.como.zona, i = c === 'cabeza' ? 16 : c === 'pierna' ? 8 : 12, D = Math.hypot(A[i], A[i + 1]) || 1, x = A[i] * (1 + 0.26 / D), z = A[i + 1] * (1 + 0.26 / D), a = e.seed * 40, /* un poco detrás: que salga de debajo del cuerpo */ sa = Math.sin(a), ca = Math.cos(a);
   const r = (0.10 + (0.30 + 0.16 * numero(e.seed + 61)) * (1 - Math.exp(-t / 2.6))) * (e.T.id === 'brute' ? 1.45 : 1); if (A[i + 2] > 0.5 || !proyectar(x, -OJO, z, qc, 0.1) || !proyectar(x + ca * r, -OJO, z - sa * r, ql, 0.1) || !proyectar(x + sa * r, -OJO, z + ca * r, qr, 0.1)) return;
+  if (!gradCharco) { gradCharco = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [k, c] of [[0, 'rgba(14,2,2,1)'], [0.62, 'rgba(17,3,3,0.97)'], [1, 'rgba(25,6,5,0.45)']]) gradCharco.addColorStop(k, c); }
   ctx.save(); ctx.transform(ql.x - qc.x, ql.y - qc.y, qr.x - qc.x, qr.y - qc.y, qc.x, qc.y);
   for (let k = 0; k < 2; k++) { // un cerco tenue, lo que ya chupó el piso, y encima lo mojado
-    const N = 11, p = (j, o) => (k ? 1 : 1.13) * (0.66 + 0.38 * numero(e.seed * 9 + (j % N)) + o), X = (j, o) => Math.cos(j / N * 6.2832) * p(j, o), Y = (j, o) => Math.sin(j / N * 6.2832) * p(j, o);
-    ctx.globalAlpha = al * (k ? 0.86 : 0.34); ctx.fillStyle = k ? 'rgb(20,3,4)' : 'rgb(34,7,7)'; ctx.beginPath(); ctx.moveTo((X(0, 0) + X(N - 1, 0)) / 2, (Y(0, 0) + Y(N - 1, 0)) / 2); for (let j = 0; j < N; j++) ctx.quadraticCurveTo(X(j, 0), Y(j, 0), (X(j, 0) + X(j + 1, 0)) / 2, (Y(j, 0) + Y(j + 1, 0)) / 2); ctx.fill();
+    const N = 11, p = (j) => (k ? 1 : 1.10) * (0.76 + 0.24 * numero(e.seed * 9 + (j % N))), X = (j) => Math.cos(j / N * 6.2832) * p(j), Y = (j) => Math.sin(j / N * 6.2832) * p(j);
+    ctx.globalAlpha = al * (k ? 0.92 : 0.30); ctx.fillStyle = k ? gradCharco : 'rgb(22,7,6)'; ctx.beginPath(); ctx.moveTo((X(0) + X(N - 1)) / 2, (Y(0) + Y(N - 1)) / 2); for (let j = 0; j < N; j++) ctx.quadraticCurveTo(X(j), Y(j), (X(j) + X(j + 1)) / 2, (Y(j) + Y(j + 1)) / 2); ctx.fill();
   }
   ctx.restore(); ctx.globalAlpha = 1;
 }

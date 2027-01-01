@@ -113,7 +113,7 @@ export function posarZombi(z, e) {
   zarpazo(e); const at = ZAR.pega * vivo, al = ZAR.alza * vivo, ae = al * (corre ? 0.35 : 1); // ae: cuánto se echa atrás; el corredor poco, para que su cabeza no se salga de donde se cuenta el tiro
   const cerca = suave((3.2 - e.d) / 2), cojo = 1;
   // ninguno camina parejo: una pierna le queda corta (malo), la cadera se cae de ese lado cuando la carga y pasa poco tiempo sobre ella; herida, mucho más
-  const sd = e.seed, malo = (e.pierna && e.cojea) || e.malo || 1, cm = (e.pierna ? (bruto ? 1 : 1.5) : corre || bruto ? 0 : 0.35 + 0.65 * az(sd, 1)) * (e.muerto ? 0 : 1), apM = PI.ap - 0.085 * cm, apB = Math.min(0.68, PI.ap + 0.04 * cm);
+  const sd = e.seed, malo = (e.pierna && e.cojea) || e.malo || 1, cm = (e.pierna ? (bruto ? 1.2 : corre ? 0.7 : 1.8) : corre || bruto ? 0 : 0.35 + 0.65 * az(sd, 1)) * (e.muerto ? 0 : 1), apM = PI.ap - 0.085 * cm, apB = Math.min(0.68, PI.ap + 0.04 * cm);
   const um = ph / 6.2832 + (malo > 0 ? 0 : 0.5), uc = um - Math.floor(um), carga = uc < apM ? Math.sin(Math.PI * uc / apM) * an * cm : 0, hu = suave(e.hunde || 0) * (e.muerto ? 0 : 1);
   const tp = e.trop > 0 && !e.muerto ? 1 - e.trop / 0.8 : 0, tz = tp > 0 ? suave(tp / 0.28) * (1 - suave((tp - 0.35) / 0.65)) : 0; // tropiezo: se va de frente, manotea y se recupera
   const seg = tt / (corre ? 9 : bruto ? 3.2 : 4.2), ti = tic(seg, sd, 0.30 + 0.45 * qu) * (0.45 + 0.55 * qu) * (1 - Math.max(0, e.amaga || 0)) * (e.lunge > 0 || e.muerto ? 0 : 1);
@@ -160,7 +160,7 @@ export function posarZombi(z, e) {
   const la = ((e.ciclo || PI.L) / PI.k / (e.est || 1) / 2), px = h.pelvis.position.x, baja = qu * an * 4;
   for (let s = 1; s >= -1; s -= 2) {
     const l = s > 0 ? 'D' : 'I', mal = s === malo && cm > 0, arr = mal && (!corre && !bruto || e.pierna), ap = mal ? apM : apB; zancada(ph / 6.2832 + (s > 0 ? 0 : 0.5), ap, arr ? 0.03 : PI.talon, arr ? PI.punta * 0.8 : PI.punta);
-    const alza = PI.alza * (arr ? 0.18 : 1 + 0.5 * cm) * (corre ? PA.lev * (1.25 - 0.5 * PA.k) : PA.lev) * an + (s === es ? 0.045 * baja : 0);
+    const alza = PI.alza * (arr ? (e.pierna ? (corre ? 0.6 : 0.5) : 0.18) : 1 + 0.5 * cm) * (corre ? PA.lev * (1.25 - 0.5 * PA.k) : PA.lev) * an + (s === es ? 0.045 * baja : 0);
     const zc = (-PA.k * Math.min(0.43, la * ap) + PI.centro) * an + (s * 0.11 * es + 0.03) * qu - (s === malo ? 0 : 0.24 * hu), xc = s * (PI.ancho * an + (PI.ancho + 0.045) * qu);
     plantar(z, l, xc + px * 0.3 * an, zc, alza, PA.pit * an, -s * (arr || bruto ? 0.30 : 0.10), s * (arr || bruto ? 0.30 : 0.12), -s * (arr || bruto ? 0.22 : 0.05));
     if (hu > 0.01 && s === malo) arrodilla(z, l, s, hu);
