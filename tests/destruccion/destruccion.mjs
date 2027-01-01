@@ -56,6 +56,10 @@ const vida = G.hp; ok(vida === G.max || vida > 0, 'el jugador sigue en pie');
   ok(paso1.length > 4 && paso1.filter((x) => x > 1.2).length > paso1.length * 0.6, 'la caja que rompe la onda sale despedida hacia el lado contrario del centro');
   ok(C.every((c) => c.dormido || Math.hypot(c.vx, c.vz) < 3), 'a los 2,5 s ya están quietos o casi'); capa.vaciar(); }
 
+// ---------------------------------------------------------------- la explosión: tope, destellos y onda
+{ capa.vaciar(); Z.limpiar(); const Fis = D.Hu._fis, cuantos = () => { const n = Fis.cuerpos.length; capa.explosion(0, -1.3, 5, 1); return Fis.cuerpos.length - n; }; const a = cuantos(), b = cuantos(), c = cuantos(); ok(a > 6 && b > 6 && c < a * 0.7, `dos explosiones completas a la vez; la tercera es más chica (${a}, ${b} y ${c} pedazos)`); capa.vaciar();
+  const e = Z.generar('walker', 0, 0, 5, 5); Object.assign(e, { a: 0, d: 9, entra: 0 }); Z.maquetar(); const hp = e.hp; Gr.estallar(0, -1.3, 3.5, false); const ya = !!e.re; for (let i = 0; i < 20 && !e.re; i++) Gr.actualizar(1 / 60); ok(!ya && !!e.re && e.hp === hp && !e.aturdido && !e.kvx && !e.kvz, 'el zombi que está lejos acusa la onda cuando le llega, sin perder vida ni frenarse'); Z.limpiar(); capa.vaciar(); }
+
 // ---------------------------------------------------------------- Guerra: igual en todos, y casi nada por la red
 const foto = () => D.Ob.lista.map((o) => `${o.tipo}:${o.x.toFixed(4)}:${o.z.toFixed(4)}`).join('|');
 const manda = []; capa.arena(4321, 0, (i) => manda.push(i)); const f1 = foto(); capa.arena(4321, 0, null); ok(f1 === foto() && D.Ob.lista.length === 8, 'con el mismo número de partida, las mismas 8 cosas en el mismo sitio');

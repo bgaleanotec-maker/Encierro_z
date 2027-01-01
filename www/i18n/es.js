@@ -812,6 +812,7 @@ export default {
   'ajustes.comoJugar': 'Cómo jugar',
   'ajustes.temblor': 'Temblor de pantalla',
   'ajustes.camaraLenta': 'Cámara lenta en el tiro que decide',
+  'ajustes.ensordece': 'Oído tapado al explotar algo cerca',
   'ajustes.desenfoque': 'Fondo borroso al recargar',
   'ajustes.giro': 'Zombis desde',
   'ajustes.giro90': 'Solo al frente (90°)',

@@ -286,7 +286,7 @@ function brillo() {
 export function explosion(x, y, z, k, fuerte = true) {
   const q = calidad(), casa = Sitio.enCasa(), P = Sitio.alla(x, z), X = P.x, Z = P.z, piso = y < -OJO + 0.7;
   let arden = 0; for (const b of bolas) if (b.t < 0.8) arden++; const entera = arden < 2; // dos completas a la vez; la tercera, solo la bola y pocos pedazos
-  const claro = luzEn(x, z), pol = entera && piso ? polvoDe(tono('concreto', proyectar(x, -OJO, z, p, 0.3) ? Sitio.colorEn(p.x, p.y) : null, x, z), 1.35) : null; // antes de prender la bola: el polvo es del color de ese piso
+  const claro = luzEn(x, z), cp = tono('concreto', proyectar(x, -OJO, z, p, 0.3) ? Sitio.colorEn(p.x, p.y) : null, x, z), pol = entera && piso ? polvoDe(cp, Math.max(1.35, Math.min(5, 172 / Math.max(cp[0], cp[1], cp[2])))) : null; // antes de prender la bola: el polvo es del color de ese piso, pero con la luz del fuego encima (si no, de noche no se ve)
   const b = bolas[ce]; ce = (ce + 1) % MAXE;
   Object.assign(b, { t: fuerte ? 0 : 0.06, x: X, y: Math.max(y, -OJO + 0.55 * k), z: Z, r: k, e: Math.random() < 0.5 ? -1 : 1, a: az(-0.12, 0.12), a0: Math.random() * 6.28, fuerte, piso, entera, pol });
   if (piso) huella({ x, y: -OJO + 0.005, z, nx: 0, ny: 1, nz: 0, l: false }, 'quemado', 3.0 * k);
@@ -313,14 +313,14 @@ function pintaBola(ctx) {
 // El anillo visto desde arriba: nubes del color del piso puestas en rueda, más espesas en el borde que avanza. Se arma una vez por color.
 function rueda(t) {
   if (t.r) return t.r; const c = t.r = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  for (let i = 0; i < 54; i++) { const f = i < 20 ? az(0.44, 0.66) : az(0.62, 0.80), a = i * 2.39996 + az(-0.1, 0.1), l = (i < 20 ? az(40, 74) : az(22, 66)); x.globalAlpha = i < 20 ? 0.3 : 0.62; x.save(); x.translate(128 + Math.cos(a) * f * 128, 128 + Math.sin(a) * f * 128); x.rotate(a * 3); x.drawImage(i & 1 ? t.a : t.b, -l / 2, -l / 2, l, l); x.restore(); }
+  for (let i = 0; i < 92; i++) { const f = i < 20 ? az(0.44, 0.66) : az(0.62, 0.80), a = i * 2.39996 + az(-0.1, 0.1), l = (i < 20 ? az(40, 74) : az(26, 74)); x.globalAlpha = i < 20 ? 0.5 : 1; x.save(); x.translate(128 + Math.cos(a) * f * 128, 128 + Math.sin(a) * f * 128); x.rotate(a * 3); x.drawImage(i & 1 ? t.a : t.b, -l / 2, -l / 2, l, l); x.restore(); }
   return c;
 }
 /** La onda: un anillo de polvo que corre a ras de piso y se frena. Un círculo en el piso se ve como una elipse: la mitad del fondo va detrás de la bola y la otra, delante. */
 function pintaAnillo(ctx) {
   const b = this.b, t = b.t, q = Sitio.donde(b), d = Math.hypot(q.x, q.z) || 1, R = Math.min(b.r * alcance(t), d - 1.1), k = 1 - t / ANILLO; if (R < 0.3) return;
   const ux = q.x / d * R, uz = q.z / d * R; if (!proyectar(q.x + ux, -OJO, q.z + uz, p, 0.3) || !proyectar(q.x - ux, -OJO, q.z - uz, p1, 0.3)) return;
-  const im = rueda(b.pol), x = (p.x + p1.x) / 2, y = (p.y + p1.y) / 2, h = (p1.y - p.y) / 2 * 1.3, w = b.ss * d * R / Math.sqrt(d * d - R * R) * 1.3, alto = (0.10 + 0.22 * Math.min(1, t * 2)) * b.ss, f = this.f > 0 ? 0 : 1, a = Math.min(1, t * 16) * k * (0.35 + 0.65 * k);
+  const im = rueda(b.pol), x = (p.x + p1.x) / 2, y = (p.y + p1.y) / 2, h = (p1.y - p.y) / 2 * 1.3, w = b.ss * d * R / Math.sqrt(d * d - R * R) * 1.3, alto = (0.10 + 0.22 * Math.min(1, t * 2)) * b.ss, f = this.f > 0 ? 0 : 1, a = Math.min(1, t * 16, k * 1.4);
   for (let i = 0; i < (calidad() && t < 0.6 ? 2 : 1); i++) { ctx.globalAlpha = a * (i ? Math.min(0.5, (0.6 - t) * 2) : 0.85); ctx.drawImage(im, 0, f * 128, 256, 128, x - w, y - h + f * h - i * alto * 0.7, w * 2, h); } // la segunda, más arriba: el polvo tiene cuerpo
   ctx.globalAlpha = 1;
 }
