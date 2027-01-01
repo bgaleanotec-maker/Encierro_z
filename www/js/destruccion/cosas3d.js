@@ -23,7 +23,7 @@ const VERT = `attribute vec2 aE; varying vec3 vL, vW, vN, vNl; varying vec2 vU, 
 void main() { vL = position; vNl = normal; vE = aE; vU = uv; vec4 w = uMu * vec4(position, 1.0); vW = w.xyz; vN = mat3(uMu) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 // uH: daños [x, y, z, radio] en la cosa. En el muro z = 99 es un hueco que lo atraviesa, inclinado como iba la bala (uD).
 const FRAG = `precision highp float; varying vec3 vL, vW, vN, vNl; varying vec2 vU, vE;
-uniform sampler2D uT; uniform vec3 uAmb[6], uL, uSol, uFu, uFuP, uOjo; uniform vec4 uN, uH[${DANOS}]; uniform vec2 uD[${DANOS}]; uniform int uNH; uniform float uQ, uRel, uEsc;
+uniform sampler2D uT; uniform vec4 uSit; uniform vec3 uTin, uAmb[6], uL, uSol, uFu, uFuP, uOjo; uniform vec4 uN, uH[${DANOS}]; uniform vec2 uD[${DANOS}]; uniform int uNH; uniform float uQ, uRel, uEsc;
 float az(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.17, 0.13)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float ru(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(az(i), az(i + vec3(1, 0, 0)), f.x), mix(az(i + vec3(0, 1, 0)), az(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(az(i + vec3(0, 0, 1)), az(i + vec3(1, 0, 1)), f.x), mix(az(i + vec3(0, 1, 1)), az(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -38,9 +38,9 @@ float vacio(vec3 p) { // cuánto falta para tocar concreto: > 0 dentro de un hue
 #endif
 float curva(float a) { a *= 0.72; return pow(clamp(a * (2.51 * a + 0.03) / (a * (2.43 * a + 0.59) + 0.14), 0.0, 1.0), 0.4545); }
 void main() {
-  vec4 t = texture2D(uT, vU); vec3 c = t.rgb * t.rgb, n = normalize(vN), v = normalize(uOjo - vW); float oc = vE.x, gl = 0.0, rug = 1.0, roto = vE.y; bool dentro = !gl_FrontFacing; if (dentro) n = -n;
+  vec4 t = texture2D(uT, vU, uSit.z); vec3 c = t.rgb * t.rgb, n = normalize(vN), v = normalize(uOjo - vW); float oc = vE.x, gl = 0.0, rug = 1.0, roto = vE.y; bool dentro = !gl_FrontFacing; if (dentro) n = -n;
   vec3 px = dFdx(vW), py = dFdy(vW); vec2 ux = dFdx(vU), uy = dFdy(vU); float dist = length(uOjo - vW), fino = clamp(2.6 / dist, 0.25, 1.0);
-  vec2 dh = vec2(texture2D(uT, vU + ux).a - t.a, texture2D(uT, vU + uy).a - t.a) * uRel * fino;
+  vec2 dh = vec2(texture2D(uT, vU + ux, uSit.z).a - t.a, texture2D(uT, vU + uy, uSit.z).a - t.a) * uRel * fino;
 #ifdef MURO
   vec3 p = vL; bool hondo = false;
   if (roto < 0.5) { float g = vacio(p);
@@ -80,25 +80,26 @@ void main() {
   vec3 f = uFuP - vW; float df = length(f); luz += uFu * max(dot(n, f / df), 0.0) / (1.0 + df * df * 0.35);
   float fre = 0.030 + 0.5 * pow(1.0 - nv, 4.5), es = pow(max(dot(n, h), 0.0), 36.0) * 2.4 + pow(max(dot(n.xz, normalize(v.xz + uSol.xz)), 0.0), 60.0) * 0.9 * (1.0 - n.y * n.y);
   c = c * luz * uEsc + gl * rug * uL * (amb(rf) * fre + uAmb[2] * es * 0.085) * (0.4 + 0.6 * oc);
-  c = vec3(curva(c.r), curva(c.g), curva(c.b)); gl_FragColor = vec4(mix(c, uN.rgb, uN.a), 1.0);
+  c = vec3(curva(c.r), curva(c.g), curva(c.b)); { float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(g * uTin, c, uSit.x); c = (0.24 + (c - 0.24) * uSit.y) * uSit.w; } // el revelado del sitio: su color, su contraste y su brillo
+  gl_FragColor = vec4(mix(c, uN.rgb, uN.a), 1.0);
 }`;
 // La sombra va en la misma foto, calculada con la huella de la base: línea oscura de contacto, corrimiento y borde que se
 // abre con la altura. uB = [medio ancho, medio fondo, redondez, alto].
 const SOMBRA = `precision highp float; varying vec3 vW; uniform vec4 uB; uniform vec2 uC; uniform float uF, uGiro;
 float caja(vec2 p) { vec2 q = abs(p) - uB.xy + uB.z; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uB.z; }
-uniform vec3 uO;
+uniform vec3 uO; uniform float uTe; // uTe: cuánto tapa de la luz que viene de todo el techo
 void main() { vec2 p = vW.xz - uO.xz, c = uC; float a = cos(uGiro), b = sin(uGiro); mat2 m = mat2(a, b, -b, a); p = m * p; c = m * c; float s = 0.0;
   for (int i = 0; i < 7; i++) { float h = uB.w * float(i) / 6.0, bl = 0.020 + h * 0.13; s = max(s, (1.0 - smoothstep(-bl, bl, caja(p - c * h))) * (1.0 - 0.30 * h)); }
-  float d = max(0.0, caja(p)), k = 1.0 - (1.0 - 0.58 * s) * (1.0 - 0.72 * exp(-d * 42.0)) * (1.0 - 0.36 * pow(max(0.0, 1.0 - d * 4.5), 2.0)); gl_FragColor = vec4(0.0, 0.0, 0.0, k * uF); }`;
+  float d = max(0.0, caja(p)), k = 1.0 - (1.0 - 0.58 * s) * (1.0 - 0.80 * exp(-d * 30.0)) * (1.0 - uTe * pow(max(0.0, 1.0 - d * 3.3), 2.0)); gl_FragColor = vec4(0.0, 0.0, 0.0, k * uF); }`;
 
 function materiales() {
-  const V = (x, y, z) => ({ value: new T.Vector3(x || 0, y || 0, z || 0) }), comun = { uAmb: { value: Array.from({ length: 6 }, () => new T.Vector3(1, 1, 1)) }, uSol: V(-0.52, 0.74, 0.38), uOjo: V() }; comun.uSol.value.normalize();
+  const V = (x, y, z) => ({ value: new T.Vector3(x || 0, y || 0, z || 0) }), comun = { uTin: V(1, 1, 1), uAmb: { value: Array.from({ length: 6 }, () => new T.Vector3(1, 1, 1)) }, uSol: V(-0.52, 0.74, 0.38), uOjo: V() }; comun.uSol.value.normalize();
   const ejes = (s) => s.replace('uniform mat4 uMu;', 'uniform mat4 uMu; varying vec3 vEje0, vEje1, vEje2;').replace('vL = position;', 'vL = position; vEje0 = uMu[0].xyz; vEje1 = uMu[1].xyz; vEje2 = uMu[2].xyz;');
   const de = (tipo, def, rel, lado) => new T.ShaderMaterial({ defines: def, side: lado, vertexShader: ejes(VERT), fragmentShader: FRAG.replace('varying vec2 vU, vE;', 'varying vec2 vU, vE; varying vec3 vEje0, vEje1, vEje2;'),
-    uniforms: { ...comun, uMu: { value: new T.Matrix4() }, uT: { value: R[tipo].pintura }, uL: V(1, 1, 1), uFu: V(), uFuP: V(), uN: { value: new T.Vector4() }, uH: { value: Array.from({ length: DANOS }, () => new T.Vector4()) }, uD: { value: Array.from({ length: DANOS }, () => new T.Vector2()) }, uNH: { value: 0 }, uQ: { value: 0 }, uRel: { value: rel }, uEsc: { value: 1 } } });
+    uniforms: { ...comun, uMu: { value: new T.Matrix4() }, uT: { value: R[tipo].pintura }, uL: V(1, 1, 1), uFu: V(), uFuP: V(), uN: { value: new T.Vector4() }, uH: { value: Array.from({ length: DANOS }, () => new T.Vector4()) }, uD: { value: Array.from({ length: DANOS }, () => new T.Vector2()) }, uNH: { value: 0 }, uQ: { value: 0 }, uSit: { value: new T.Vector4(1, 1, 0, 1) }, uRel: { value: rel }, uEsc: { value: 1 } } });
   R.caja.mat = de('caja', {}, 0.006, T.FrontSide); R.barril.mat = de('barril', { LATA: '' }, 0.0035, T.DoubleSide); R.muro.mat = de('muro', { MURO: '' }, 0.010, T.FrontSide);
   R.som = new T.ShaderMaterial({ depthTest: false, depthWrite: false, blending: T.NoBlending, side: T.DoubleSide, vertexShader: 'varying vec3 vW; uniform mat4 uMu; void main() { vW = (uMu * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SOMBRA,
-    uniforms: { uMu: { value: new T.Matrix4() }, uB: { value: new T.Vector4() }, uC: { value: new T.Vector2(CORRE[0], CORRE[1]) }, uO: V(), uF: { value: 1 }, uGiro: { value: 0 } } });
+    uniforms: { uMu: { value: new T.Matrix4() }, uB: { value: new T.Vector4() }, uC: { value: new T.Vector2(CORRE[0], CORRE[1]) }, uO: V(), uF: { value: 1 }, uGiro: { value: 0 }, uTe: { value: 0.4 } } });
   R.comun = comun; R.escena = new T.Scene(); R.cam = new T.PerspectiveCamera(50, 1, 0.05, 60); R.cam.matrixAutoUpdate = false;
   R.piso = new T.Mesh(new T.PlaneGeometry(1, 1), R.som); R.piso.renderOrder = -1; R.cuerpo = new T.Mesh(R.caja.entera.g, R.caja.mat);
   for (const m of [R.piso, R.cuerpo]) { m.matrixAutoUpdate = false; m.frustumCulled = false; R.escena.add(m); }
@@ -130,7 +131,7 @@ export function soltar() {
 export const trozos = (tipo) => (activa() ? R[tipo].trozos : null);
 
 // ---------------------------------------------------------------- luz del sitio
-const FL = { n: [0, 0, 0], a: 0, l: [1, 1, 1] }, col = [0, 0, 0], AM = { t: -9, id: '', v: Array.from({ length: 6 }, () => [1, 1, 1]), e: 1 }, boom = { t: 9, x: 0, z: 0 };
+const FL = { n: [0, 0, 0], a: 0, l: [1, 1, 1] }, col = [0, 0, 0], AM = { t: -9, id: '', v: Array.from({ length: 6 }, () => [1, 1, 1]), e: 1, p: [1, 1, 1], s: [1, 1, 0, 1] }, boom = { t: 9, x: 0, z: 0 };
 let reloj = 0;
 /** Una explosión en (x, z), alrededor del jugador: alumbra lo que tiene cerca medio segundo. */
 export function estallido(x, z) { const q = Sitio.alla(x, z); boom.t = 0; boom.x = q.x; boom.z = q.z; }
@@ -138,12 +139,15 @@ export function pasar(dt) { reloj += dt; boom.t += dt; }
 /** Color y fuerza de la luz por cada lado, de la foto del lugar (o pareja, con la cámara). */
 function ambiente() {
   const L = Lugar.lugarActual(), id = L ? L.id : Sitio.enCasa() ? 'camara' : 'nada'; if (AM.id === id && reloj - AM.t < 0.5) return; AM.t = reloj; AM.id = id;
-  if (!L) { const c = Sitio.tono(); [0.66, 0.60, 1.0, 0.34, 0.60, 0.68].forEach((k, i) => { for (let j = 0; j < 3; j++) AM.v[i][j] = k * c[j]; }); AM.e = 1; } else {
+  if (!L) { const c = Sitio.tono(); [0.66, 0.60, 1.0, 0.34, 0.60, 0.68].forEach((k, i) => { for (let j = 0; j < 3; j++) AM.v[i][j] = k * c[j]; }); AM.e = 1; AM.p = c; AM.s = [0.92, 1, 0.2, 1]; } else {
     let m = 0; for (let i = 0; i < 6; i++) { const e = i >> 1, s = i & 1 ? -1 : 1, o = AM.v[i]; o[0] = o[1] = o[2] = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const u = a * 0.75, w = b * 0.75; Lugar.luzHacia(e ? u : s, e === 1 ? s : e ? w : u, -(e === 2 ? s : w), col); for (let k = 0; k < 3; k++) o[k] += Math.min(3, col[k]) / 9; } m += (o[0] + o[1] + o[2]) / 18; }
     // lo que llega a un sitio es la mezcla de todo: se suaviza, y de arriba siempre llega más que de abajo
     const P = [0, 0, 0]; for (const o of AM.v) for (let k = 0; k < 3; k++) P[k] += o[k] / 6 / m; for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) AM.v[i][k] = (Math.min(2.2, AM.v[i][k] / m) * 0.30 + P[k] * 0.12 + 0.58) * [0.50, 0.60, 1.0, 0.34, 0.56, 0.52][i];
     AM.e = Math.max(0.15, Math.pow((L.piso || 0.1) / 0.30, 0.8) * 1.25);
+    // como un solo revelado para toda la foto: color del sitio, negros levantados y el mismo detalle que su imagen (14 px por grado: bajo techo, más suave)
+    const Q = P.map((v) => Math.pow(v, 0.45)), g = Q[0] * 0.3 + Q[1] * 0.59 + Q[2] * 0.11; AM.p = Q.map((v) => v / g); AM.s = [0.64, 0.84, L.f.claro > 2 ? 1.3 : 0.9, Math.min(1, 0.70 + 0.10 * (L.f.claro || 1))]; // bajo techo hay más luz de relleno que en la noche
   }
+  R.som.uniforms.uTe.value = L && L.f.claro > 2 ? 0.66 : 0.42; R.comun.uTin.value.set(AM.p[0], AM.p[1], AM.p[2]); for (const t of ['caja', 'barril', 'muro']) R[t].mat.uniforms.uSit.value.set(t === 'barril' ? (1 + AM.s[0]) / 2 : AM.s[0], AM.s[1], AM.s[2], AM.s[3]); // el barril guarda más rojo: hay que reconocerlo de lejos
   R.comun.uAmb.value.forEach((v, i) => v.set(AM.v[i][0], AM.v[i][1], AM.v[i][2]));
 }
 /** Llena L con la luz en (x, z): { l: [r, g, b], n, a, fu: [r, g, b], fp: [x, y, z] }. */
@@ -167,7 +171,7 @@ const giroMarco = () => Math.atan2(Sitio.marco.s, Sitio.marco.c);
 function matriz(c) { const q = Sitio.aqui(c.x, c.z); P0.set(q.x, -OJO + c.y, -q.z); Q1.setFromAxisAngle(V0.set(0, 1, 0), giroMarco()); Q0.set(c.q[0], c.q[1], c.q[2], c.q[3]).premultiply(Q1); return M0.compose(P0, Q0, S0); }
 function marcoDe(c, g) { // recuadro en la pantalla
   E.x0 = E.y0 = 1e9; E.x1 = E.y1 = -1e9; matriz(c);
-  if (c.n >= 0 && !c.som) { const r = Math.hypot(...g.e) * 1.02; for (let i = 0; i < 8; i++) cabe(P0.x + (i & 1 ? r : -r) * 0.8, P0.y + (i & 2 ? r : -r) * 0.8, -P0.z + (i & 4 ? r : -r) * 0.8); } else for (let i = 0; i < 8; i++) { V0.set(g.c[0] + (i & 1 ? 1 : -1) * g.e[0], g.c[1] + (i & 2 ? 1 : -1) * g.e[1], g.c[2] + (i & 4 ? 1 : -1) * g.e[2]).applyMatrix4(M0); cabe(V0.x, V0.y, -V0.z); if (c.som) { const h = V0.y + OJO, x = V0.x + CORRE[0] * h, z = -V0.z - CORRE[1] * h; if (h > 0.3) cabe(x, -OJO, z); else for (let j = 0; j < 4; j++) cabe(x + (j & 1 ? 0.2 : -0.2), -OJO, z + (j & 2 ? 0.2 : -0.2)); } }
+  if (c.n >= 0 && !c.som) { const r = Math.hypot(...g.e) * 1.02; for (let i = 0; i < 8; i++) cabe(P0.x + (i & 1 ? r : -r) * 0.8, P0.y + (i & 2 ? r : -r) * 0.8, -P0.z + (i & 4 ? r : -r) * 0.8); } else for (let i = 0; i < 8; i++) { V0.set(g.c[0] + (i & 1 ? 1 : -1) * g.e[0], g.c[1] + (i & 2 ? 1 : -1) * g.e[1], g.c[2] + (i & 4 ? 1 : -1) * g.e[2]).applyMatrix4(M0); cabe(V0.x, V0.y, -V0.z); if (c.som) { const h = V0.y + OJO, x = V0.x + CORRE[0] * h, z = -V0.z - CORRE[1] * h; if (h > 0.3) cabe(x, -OJO, z); else for (let j = 0; j < 4; j++) cabe(x + (j & 1 ? 0.28 : -0.28), -OJO, z + (j & 2 ? 0.28 : -0.28)); } }
   E.x0 = Math.max(-MARGEN, E.x0 - 2); E.y0 = Math.max(-MARGEN, E.y0 - 2); E.x1 = Math.min(cam.W + MARGEN, E.x1 + 2); E.y1 = Math.min(cam.H + MARGEN, E.y1 + 2); return E.x1 - E.x0 > 2 && E.y1 - E.y0 > 2;
 }
 let fila = { x: 0, y: 0, h: 0 }, grande = 1;
@@ -178,7 +182,7 @@ export function fotografiar(lista, escala) {
   if (!activa() || !lista.length) return; const t0 = performance.now(), q = calidad();
   if (!M0) { M0 = new T.Matrix4(); M1 = new T.Matrix4(); MV = new T.Matrix4(); P0 = new T.Vector3(); Q0 = new T.Quaternion(); Q1 = new T.Quaternion(); S0 = new T.Vector3(1, 1, 1); V0 = new T.Vector3(); luz0 = nuevaLuz(); }
   if (R.som && CORRE !== Lugar.corre()) { CORRE = Lugar.corre(); R.som.uniforms.uC.value.set(CORRE[0], CORRE[1]); for (const c of lista) if (c.foto) c.foto.ok = false; }
-  ambiente(); pend.length = 0; let otra = false; const k = Math.min(escala || 1, I.ligera ? 1.4 : 2) * (q ? 1 : 0.8), gira0 = [0.035, 0.05, 0.08][2 - q], om = giroMarco();
+  ambiente(); pend.length = 0; let otra = false; const k = Math.min(escala || 1, Lugar.lugarActual() ? 1.35 : I.ligera ? 1.4 : 2) * (q ? 1 : 0.8), gira0 = [0.035, 0.05, 0.08][2 - q], om = giroMarco();
   for (const c of lista) {
     const g = c.n < 0 ? R[c.tipo].entera : R[c.tipo].trozos[c.n], f = c.foto || (c.foto = { celda: null, ok: false, album: null, x0: 0, y0: 0, w: 0, h: 0, pw: 0, ph: 0, yaw: 0, pitch: 0, dx: 0, dy: 0, dz: 0, b: 0, ver: -1, e: [0, 0, 0, 0, 0, 0, 0, 0, 0], luz: nuevaLuz(), nx: 0, ny: 0, nw: 0, nh: 0, err: 0 });
     if (f.album !== album) { f.celda = null; f.ok = false; f.album = album; }
