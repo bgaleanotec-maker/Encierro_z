@@ -220,11 +220,11 @@ export function vestir(T, m, o, comun) {
       cambia('float metalnessFactor', 'roughnessFactor = mix(roughnessFactor, 0.93, rPi); orm.b *= 1.0 - rPi; float metalnessFactor');
       cambia('#include <opaque_fragment>', 'outgoingLight += vec3(1.0, 0.34, 0.07) * rEm;\n#include <opaque_fragment>');
     }
-    if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa, y la bruma y la luz de ese punto le caen encima
+    if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa (en Guerra no: se ve a través, un poco más clara), y la bruma y la luz de ese punto le caen encima
       cambia('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) discard; }`);
+      float tras = 0.0; if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) { if (uTapa < 1.5) discard; tras = 1.0; } }`);
       cambia('#include <opaque_fragment>', 'outgoingLight *= uLuzF;\n#include <opaque_fragment>');
-      cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a);');
+      cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a * (1.0 - 0.6 * tras)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.60, 0.57, 0.50), 0.22 * tras);');
     }
   };
   const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : '') + (o.piel ? 'P' : '') + (o.remate ? 'R' : '') + (o.filo || ''); m.customProgramCacheKey = () => clave;

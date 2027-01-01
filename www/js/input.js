@@ -1,6 +1,6 @@
 // Controles: botones táctiles multitoque, arrastre para girar, gestos, teclado y sacudida.
 import * as Guia from './guia.js';
-import { G, recargar, cambiarArma, ciclarArma, acercado, cambiarAumento, sinArma, sinGranadas } from './game.js';
+import { G, recargar, cambiarArma, ciclarArma, acercado, cambiarAumento, sinArma, sinGranadas, teclaMejora } from './game.js';
 import { arrastrar } from './aim.js';
 import { settings } from './settings.js';
 import { initAudio, sfxCura } from './audio.js';
@@ -189,7 +189,7 @@ export function iniciarControles(opts) {
       case 'ArrowUp': arrastrar(0, 0.04); break;
       case 'ArrowDown': arrastrar(0, -0.04); break;
       default:
-        if (/^Digit[1-9]$/.test(e.code)) cambiarArma(+e.code.slice(5) - 1);
+        if (/^Digit[1-9]$/.test(e.code) && !teclaMejora(+e.code.slice(5) - 1)) cambiarArma(+e.code.slice(5) - 1);
     }
   }, true); // en captura: antes de que el cuadro abierto se cierre con la misma tecla
   window.addEventListener('keyup', (e) => {

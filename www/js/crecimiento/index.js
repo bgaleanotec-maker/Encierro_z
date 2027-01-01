@@ -125,7 +125,7 @@ const enPoligono = () => !!(G.modo && G.modo.id === 'poligono');
 function empezarPartida() {
   partida.practica = enPoligono();
   partida.activa = true; partida.inicio = Date.now(); partida.bajasPorArma = {}; partida.ultBajas = G.bajas | 0;
-  partida.esc = Esc.idActual(); partida.sala = Co.activo(); partida.jugadores = Co.total(); partida.peers = new Set();
+  partida.esc = Esc.idActual(); partida.sala = Co.activo() && !Co.esLocal(); partida.maquina = Co.esLocal(); partida.jugadores = Co.total(); partida.peers = new Set();
   partida.nombres = new Map(); partida.avisado = false; partida.oleada = 0;
   Met.sumar('partidas');
   if (Carr && zombisSolo() && Carr.Ayuda.toca()) { ponerAyuda(); avisoGlobal(t('ayuda.empieza'), 4200); }
@@ -187,6 +187,7 @@ export function tic() {
 
 // ---------------------------------------------------------------- fin de partida
 function textoModo(st) {
+  if (partida.maquina) return t('crec.modo.maquina');
   if (!partida.sala) return t('crec.modo.solo');
   const m = Co.coop.modoPartida || Co.coop.modo || 'zonas';
   return t('crec.modo.' + (['zonas', 'todos', 'equipos', 'infeccion'].includes(m) ? m : 'zonas'));

@@ -26,6 +26,12 @@ function estilos() {
 .fin-guerra .fg-medallas li{padding:8px 4px 7px;background:rgba(255,255,255,.06);border-bottom:2px solid var(--fg,#ffb52e);display:grid;gap:1px}
 .fin-guerra .fg-medallas b{font:900 22px/1 "sans-serif-condensed","Roboto Condensed",system-ui,sans-serif;color:#fff}
 .fin-guerra .fg-medallas small{font-size:12px;line-height:1.2;color:#cfd3d1}
+.fin-guerra .fg-escala{order:-6;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:0;padding:0;list-style:none}
+.fin-guerra .fg-escala li{display:grid;gap:1px;padding:5px 1px 4px;background:rgba(255,255,255,.05);border-bottom:2px solid rgba(255,255,255,.18);min-width:0;opacity:.62}
+.fin-guerra .fg-escala li.ok{opacity:1;border-color:#ffb52e}.fin-guerra .fg-escala li.este{opacity:1;background:rgba(255,255,255,.13)}
+.fin-guerra .fg-escala b{font-size:11px;font-weight:800;color:#f1ebdd;overflow:hidden;text-overflow:clip;white-space:nowrap}
+.fin-guerra .fg-escala span{font-size:11px;line-height:1.1;color:#ffb52e;letter-spacing:0}.fin-guerra .fg-escala i{font-style:normal;color:rgba(255,255,255,.22)}
+.fin-guerra .fg-dice{order:-6;font-size:15px;font-weight:700;color:#f1ebdd;margin:0}
 .fin-guerra .fg-rango{order:-5;display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:center;text-align:left}
 .fin-guerra .fg-rango canvas{width:44px;height:44px}
 .fin-guerra .fg-rango p{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#f1ebdd}
@@ -59,6 +65,15 @@ export function medallas(h, yo) {
   return l.slice(0, 3);
 }
 
+// Contra la máquina: los seis rivales, las estrellas de cada uno y qué sigue.
+function escala(m) {
+  if (!m) return '';
+  const est = (n) => '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>';
+  const dice = m.gano ? t(m.vuelta ? 'maq.otraVuelta' : m.todo ? 'maq.todos' : 'maq.sigue', { rival: m.sigue ? t('maq.' + m.sigue.id) : '', n: m.v + 2 }) : t('maq.' + m.rival.id + '.c');
+  return `<ol class="fg-escala">${m.estrellas.map((e, i) => `<li class="${i === m.n ? 'este' : ''}${e ? ' ok' : ''}"><b>${esc(t('maq.' + IDS[i]))}</b><span aria-label="${e} / 3">${est(e)}</span></li>`).join('')}</ol><p class="fg-dice">${esc(dice)}</p>`;
+}
+const IDS = ['tiza', 'cobre', 'grillo', 'muralla', 'aguja', 'norte'];
+
 function pintarRango(r) {
   if (!r) return '';
   const a = r.ahora, sube = a.n > r.antes.n;
@@ -85,6 +100,7 @@ export function pintar(st, o = {}) {
   let h = `<div class="fg-cab"><b>${esc(t(gano ? 'fg.victoria' : empate ? 'vs.empate' : 'fg.derrota'))}</b></div>`;
   if (otro && yo) h += `<div class="fg-marcador" role="img" aria-label="${esc(`${yo.nombre} ${yo.frags}, ${otro.nombre} ${otro.frags}`)}"><span>${esc(yo.nombre)}</span><i>${yo.frags} – ${otro.frags}</i><span>${esc(otro.nombre)}</span></div>`;
   if (st.hechos) h += `<ul class="fg-medallas">${medallas(st.hechos, yo).map((m) => `<li><b>${esc(m.n)}</b><small>${esc(m.txt)}</small></li>`).join('')}</ul>`;
+  h += escala(st.maquina);
   h += pintarRango(st.rango);
   caja.innerHTML = h;
   const cv = caja.querySelector('.fg-rango canvas'), c = cv && cv.getContext ? cv.getContext('2d') : null;
