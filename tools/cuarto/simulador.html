@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- El juego de verdad en un marco del tamaño de un celular, con una cámara simulada: la sala de muestra (sala.mjs), que
+     gira con la mira. Para ver el reconocimiento del cuarto sin un teléfono.
+     ?paso=inicio|medio|arriba|revisar|mueble|juego  (dónde se detiene)   &mira=grados  &baja=grados  &ancho=412&alto=892  &pulso=0.7 -->
+<html lang="es"><meta charset="utf-8"><title>Simulador del cuarto</title>
+<style>body{margin:0;background:#222;color:#fff;font:13px system-ui;display:flex;gap:12px}iframe{border:0;background:#000;flex:none}pre{white-space:pre-wrap;margin:0;max-width:300px}</style>
+<iframe id="a"></iframe><pre id="r">…</pre>
+<script type="module">
+const q = new URLSearchParams(location.search), paso = q.get('paso') || 'revisar', r = document.getElementById('r'), f = document.getElementById('a');
+f.style.width = (q.get('ancho') || 412) + 'px'; f.style.height = (q.get('alto') || 892) + 'px';
+const espera = (ms) => new Promise((s) => setTimeout(s, ms)), R = Math.PI / 180;
+const im = new Image(); im.crossOrigin = 'anonymous'; im.src = 'sala.jpg'; await im.decode();
+const pc = document.createElement('canvas'); pc.width = im.width; pc.height = im.height; const px = pc.getContext('2d', { willReadFrequently: true }); px.drawImage(im, 0, 0); const P = new Uint32Array(px.getImageData(0, 0, im.width, im.height).data.buffer), PW = im.width, PH = im.height;
+// dónde se acaba el piso de la sala (las mismas medidas de sala.mjs)
+function orilla(a) {
+  const dx = Math.sin(a), dz = Math.cos(a), lim = [[dz, 3.7], [-dz, 2.6], [dx, 2.6], [-dx, 2.5]]; let t = Infinity; for (const [v, l] of lim) if (v > 1e-6) t = Math.min(t, l / v);
+  if (dz > 0 && Math.abs(t * dz - 3.7) < 1e-6 && t * dx > 0.95 && t * dx < 1.75) t = 5.6 / dz;
+  for (const [x0, z0, x1, z1] of [[-1.55, 2, 0.2, 2.82], [2.12, 0.55, 2.6, 1.95], [-2.36, 3, -2.02, 3.34]]) { let p = 0, k = Infinity; for (const [m, n, v] of [[x0, x1, dx], [z0, z1, dz]]) { if (Math.abs(v) < 1e-9) { if (m > 0 || n < 0) k = -1; continue; } p = Math.max(p, Math.min(m / v, n / v)); k = Math.min(k, Math.max(m / v, n / v)); } if (k > p && p > 0) t = Math.min(t, p); }
+  return t;
+}
+try {
+  localStorage.clear(); sessionStorage.clear(); localStorage.setItem('sv.ajustes.v1', JSON.stringify({ tutorialVisto: true, avisoLuz: true, guiaPendiente: false, calidad: q.get('calidad') || undefined })); localStorage.setItem('sv.idioma.v1', q.get('idioma') || 'es');
+  f.src = '../../www/index.html?origen=app'; await new Promise((s) => { f.onload = s; });
+  const w = f.contentWindow, d = w.document, imp = (m) => w.eval(`import('${new URL('../../www/js/' + m, location.href).href}')`);
+  const [A, C, Cam, Es, Cal, K, Perm, Z, J, W] = await Promise.all(['aim.js', 'escenarios.js', 'camera.js', 'cuarto/escaneo.js', 'calibracion.js', 'cuarto/contorno.js', 'crecimiento/permisos.js', 'enemies.js', 'game.js', 'world.js'].map(imp)), aim = A.aim;
+  const ap = +(q.get('alto') || 892) >= +(q.get('ancho') || 412), lw = ap ? 405 : 720, lh = ap ? 720 : 405, L = d.createElement('canvas'); L.width = lw; L.height = lh; const lx = L.getContext('2d'), I = lx.createImageData(lw, lh), O = new Uint32Array(I.data.buffer), fo = 360 / Math.tan(+(q.get('lente') || 70) / 2 * R);
+  function pintar() { // la cámara ve la sala hacia donde apunta la mira
+    const sp = Math.sin(aim.pitch), cp = Math.cos(aim.pitch), sy = Math.sin(aim.yaw), cy = Math.cos(aim.yaw);
+    for (let y = 0, k = 0; y < lh; y++) { const u = (lh / 2 - y) / fo, dy = sp + u * cp, dz = cp - u * sp; for (let x = 0; x < lw; x++, k++) { const a = (x - lw / 2) / fo, X = a * cy + dz * sy, Zz = dz * cy - a * sy; let c = Math.atan2(X, Zz) / 6.28318531; if (c < 0) c++; const e = 0.5 - Math.atan(dy / Math.hypot(X, Zz)) / Math.PI; O[k] = P[Math.min(PH - 1, e * PH | 0) * PW + Math.min(PW - 1, c * PW | 0)]; } }
+    lx.putImageData(I, 0, 0);
+  }
+  aim.giro = true; aim.dragPitch = -0.2; pintar(); w.setInterval(pintar, 50);
+  w.navigator.mediaDevices.getUserMedia = async () => L.captureStream(20);
+  Perm.activar(d.getElementById('cam')); await espera(1200); C.elegir('casa');
+  const ir = async (g, b, pasos = 1, ms = 30) => { const y0 = aim.dragYaw, p0 = aim.dragPitch; for (let i = 1; i <= pasos; i++) { aim.dragYaw = y0 + (g * R - y0) * i / pasos; aim.dragPitch = p0 + (b * R - p0) * i / pasos; await espera(ms); } };
+  const pantallas = () => d.querySelectorAll('.pantalla').forEach((e) => { e.hidden = true; });
+  d.getElementById('btnSolo').click(); for (let i = 0; i < 40 && !Cal.cal.activa; i++) await espera(100); // el camino de verdad: jugar solo ofrece reconocer el cuarto
+  if (!Cal.cal.activa) Cal.abrir(() => {}, pantallas);
+  const pulso = +(q.get('pulso') || 0.7); let er = 0;
+  const seguir = async (a, b) => { for (let g = a; g <= b; g += 0.9) { er += ((Math.random() - 0.5) * 6 * pulso - er) * 0.2; aim.dragYaw = g * R; aim.dragPitch = -Math.atan(1.35 / orilla(g * R)) + er * R; await espera(18); } };
+  await ir(-70, -24, 6);
+  if (paso === 'arriba') { Es.empezar(); await ir(-60, 8, 8); await espera(400); }
+  else if (paso !== 'inicio') {
+    Es.empezar(); await seguir(-78, paso === 'medio' ? 8 : 82); if (paso !== 'medio') { await espera(200); Es.soltar(); await ir(-8, -18, 12); await espera(300); }
+    if (paso === 'mueble') { await ir(-15, -14, 6); }
+    if (paso === 'juego') { // uno asoma detrás del sofá y otro entra por la puerta, quietos para mirarlos
+      d.getElementById('calListo').click(); await espera(2500); Z.limpiar(); Z.mundo.frente = null; J.G.porGenerar = 0; const so = Cal.contorno.c.muebles.find((m) => Math.abs(m.centro) < 0.6);
+      const pon = (t, a, dd) => { const e = Z.generar(t, 0, 0, 3, 3); e.a = a; e.d = dd; e.entra = 0; return e; }, fijos = [[pon('walker', so.centro + 0.05, so.d + 0.8), so.centro + 0.05, so.d + 0.8], [pon('walker', 0.345, 3.9), 0.345, 3.9], [pon('runner', 0.28, 1.9), 0.28, 1.9]];
+      if (q.get('quieto') !== 'no') w.setInterval(() => { for (const [e, a, dd] of fijos) { e.a = a; e.d = dd; e.lunge = 0; } J.G.hp = 100; }, 8);
+    }
+  }
+  if (q.has('mira')) await ir(+q.get('mira'), +(q.get('baja') || -20), 10); await espera(600);
+  const c = Cal.contorno.c; window.listo = true; window.juego = { aim, Cal, K, J, Z, Es, ir, W, d, w };
+  r.textContent = JSON.stringify({ listo: true, fase: Cal.cal.fase, camara: Cam.camara.activa, ve: C.verCamara(), repasado: Math.round(K.repasado(c) / R), lados: c.lados.map((l) => [Math.round(l.normal / R), +l.d.toFixed(2)]), muebles: c.muebles.map((m) => [Math.round(m.centro / R), +m.d.toFixed(2), +m.ancho.toFixed(2)]), pasos: c.pasos.map((p) => [Math.round(p.centro / R), +p.ancho.toFixed(2)]), estado: J.G.estado }, null, 1);
+} catch (e) { r.textContent = 'ERROR ' + (e && e.stack || e); }
+</script></html>

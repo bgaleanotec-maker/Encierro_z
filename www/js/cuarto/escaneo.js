@@ -8,6 +8,7 @@ import { aim, wrap, centrarArrastre } from '../aim.js';
 import { OJO, distanciaPiso, cam, proyectar } from '../world.js';
 import { t, onLang } from '../i18n.js';
 import * as K from './contorno.js';
+import * as Lente from './lente.js';
 import { contorno, cuarto, marcar, calibrado, usarContorno, limpiarContorno, fmt, RADIO_MAX } from '../calibracion.js';
 
 const D2R = Math.PI / 180;
@@ -86,18 +87,19 @@ function crearCapa() {
   pintar();
 }
 function vibrar(n) { try { if (navigator.vibrate) navigator.vibrate(n); } catch (e) { /* nada */ } }
+const video = () => (typeof document !== 'undefined' ? document.getElementById('cam') : null);
 const hora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function ponerFase(f) { cal.fase = f; cal.traza = false; cal.aviso = ''; cal.visto = 0; ultimos = ''; pintar(); }
 /** Empieza a repasar (también para las pruebas). */
 export function empezar() {
   if (!cal.activa || cal.fase !== 'repasar' || cal.traza || !aim.giro) return;
-  cal.traza = true; abajo = hora(); K.empezarTrazo(contorno.c); previa = { yaw: aim.yaw, t: abajo }; vel = 0; vibrar(12); pintar();
+  cal.traza = true; abajo = hora(); K.empezarTrazo(contorno.c); Lente.empezar(); previa = { yaw: aim.yaw, t: abajo }; vel = 0; vibrar(12); pintar();
 }
 /** Suelta el botón. Un toque corto no alcanza: se explica que hay que mantenerlo. */
 export function soltar() {
   if (!cal.traza) return;
-  cal.traza = false; K.soltarTrazo(contorno.c);
+  cal.traza = false; K.soltarTrazo(contorno.c); Lente.terminar(video(), cam.W, cam.H);
   const r = K.repasado(contorno.c);
   if (hora() - abajo < CORTO && r < 12 * D2R) { limpiarContorno(); cal.aviso = 'cal.manten'; pintar(); return; }
   if (r >= META && usarContorno()) { vibrar([20, 40, 20]); ponerFase('revisar'); return; }
@@ -182,6 +184,7 @@ export function actualizarCal() {
     const ok = d >= PISO_MIN && d <= RADIO_MAX;
     if (ok && !cal.fuera) K.anotar(contorno.c, aim.yaw, d); else K.soltarTrazo(contorno.c);
     cal.fuera = !ok;
+    Lente.mirar(video(), aim.yaw, aim.pitch, h);
     const av = !ok && d > RADIO_MAX ? 'cal.masAbajo' : vel > 100 * D2R ? 'cal.despacio' : '';
     if (h - reloj > 140) {
       reloj = h; K.analizar(contorno.c); contorno.n++;

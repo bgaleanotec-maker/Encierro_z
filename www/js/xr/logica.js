@@ -2,6 +2,7 @@
 // oleadas de zombis que caminan por el piso real hacia el jugador, disparo por rayo y límite de área.
 // Todo en metros, en el espacio 'local-floor' de la sesión.
 import { normalizar, distPiso, rayoEsfera } from './mat.js';
+import * as Pl from './planos.js';
 
 export const FASES = ['escanear', 'colocar', 'jugar', 'fin'];
 export const TIPOS_MISION = ['botiquin', 'municion', 'generador'];
@@ -53,6 +54,8 @@ export class LogicaAR {
     this.reticula = null;            // { pos, normal, valida }
     this.puerta = null;              // { id, pos }
     this.misiones = [];              // { id, tipo, pos, hecha, progreso }
+    this.planos = [];                // piso, paredes y muebles que va reconociendo el celular (planos.js)
+    this.cuenta = { piso: 0, pared: 0, mueble: 0 };
     this.zombis = [];
     this.jugador = { pos: null, dir: [0, 0, -1], vida: this.o.vida, fuera: false };
     this.inicio = null;
@@ -76,6 +79,15 @@ export class LogicaAR {
   }
 
   // ------------------------------------------------------------ escaneo y colocación
+  /** Planos que entrega el celular (leerPlano). Solo llegan en Chrome 147 o más nuevo; sin ellos todo sigue igual. */
+  ponerPlanos(planos, camY) {
+    const antes = this.cuenta, r = Pl.clasificar(planos, camY);
+    this.planos = r.lista; this.cuenta = Pl.contar(r.lista);
+    for (const k of ['piso', 'pared', 'mueble']) if (this.cuenta[k] > antes[k]) this.emitir('plano', { tipo: k, n: this.cuenta[k] });
+  }
+  /** Un punto del piso que queda debajo o dentro de un mueble no sirve para poner la Puerta ni una misión. */
+  ocupado(pos) { return this.planos.some((p) => p.tipo === Pl.MUEBLE && Pl.dentro({ normal: [0, 1, 0], puntos: p.puntos }, pos)); }
+
   /** hit: { pos, normal } del hit-test desde el centro de la pantalla, o null. */
   actualizarReticula(hit, posCamara) {
     let valida = false;
@@ -99,6 +111,7 @@ export class LogicaAR {
   tocar() {
     if (this.fase !== 'colocar' || !this.reticula || !this.reticula.valida) return null;
     const pos = this.reticula.pos.slice();
+    if (this.ocupado(pos)) { this.emitir('ocupado', { pos }); return null; }
     if (!this.puerta) {
       this.puerta = { id: this.sigId++, pos };
       this.emitir('colocado', { clase: 'puerta', id: this.puerta.id, pos });
@@ -214,8 +227,8 @@ export class LogicaAR {
       if (d > this.o.distanciaAtaque) {
         if (z.estado !== 'caminar') { z.estado = 'caminar'; z.tEstado = 0; }
         const paso = Math.min(d - this.o.distanciaAtaque * 0.9, z.vel * dt);
-        z.pos[0] += (dx / d) * paso;
-        z.pos[2] += (dz / d) * paso;
+        const r = Pl.rodear(this.planos, z.pos[0], z.pos[2], z.pos[0] + (dx / d) * paso, z.pos[2] + (dz / d) * paso, 0.25, z.lado || 0);
+        z.pos[0] = r[0]; z.pos[2] = r[1]; z.lado = r[2]; // rodea los muebles que el celular reconoció
         z.fase += dt * z.vel * 5.5;
       } else {
         if (z.estado !== 'atacar') { z.estado = 'atacar'; z.tEstado = 0; }
@@ -290,6 +303,7 @@ export class LogicaAR {
   disparar(origen, dir, { dano = 1, profundidadReal = 0 } = {}) {
     if (this.fase !== 'jugar' || this.jugador.fuera) return null;
     const d = normalizar(dir);
+    if (!(profundidadReal > 0)) { const c = Pl.choque(this.planos, origen, d); if (c) profundidadReal = c.distancia; } // sin profundidad, los planos dicen dónde está la pared
     let mejor = null;
     for (const z of this.zombis) {
       if (z.estado === 'morir' || z.muerto) continue;
