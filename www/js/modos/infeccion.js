@@ -10,7 +10,7 @@ import { wrap } from '../aim.js';
 import * as Z from '../enemies.js';
 import * as H from '../hud.js';
 import * as S from '../audio.js';
-import { sangre, marcaImpacto } from '../fx.js';
+import { polvoChaleco, marcaImpacto, Des } from '../fx.js';
 import { vibrar } from '../settings.js';
 import { cub } from '../cubrirse.js';
 
@@ -55,7 +55,7 @@ export function atacar(g) {
   if (!f) return;
   g.golpear(f, DANO);
   const [a, d] = g.relativo(f);
-  sangre(Math.sin(a) * d * 0.85, -0.4, Math.cos(a) * d * 0.85, 10, Math.sin(a), Math.cos(a), false);
+  if (!(Des.m && Des.m.chaleco(Math.sin(a) * d * 0.85, -0.4, Math.cos(a) * d * 0.85, Math.sin(a), Math.cos(a), false))) polvoChaleco(Math.sin(a) * d * 0.85, -0.4, Math.cos(a) * d * 0.85, Math.sin(a), Math.cos(a), false); // la presa es un soldado: sin sangre
   marcaImpacto(false, false); S.sfxGolpe('puno', 1); vibrar(35); G.shake = Math.min(12, G.shake + 5);
 }
 /** Mi zombi camina hacia donde miro. Con el celular abajo se queda quieto; herido va más lento. */
