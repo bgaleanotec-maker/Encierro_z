@@ -1,15 +1,16 @@
-// Calibrar piso (modo cámara + giroscopio, sin AR): el jugador apunta la mira a donde el
-// piso toca una pared y toca; con la inclinación del celular y su altura se calcula la
-// distancia a esa pared: d = h / tan(-pitch). Con hasta 3 paredes (y la puerta) se arma un
-// radio del cuarto por dirección. Los zombis aparecen en esa pared (como si entraran por
-// ella o por la puerta) y nunca se dibujan más lejos que la pared.
+// El cuarto de verdad (modo cámara + giroscopio, sin AR): dónde están las paredes, la puerta y los muebles.
+// El jugador repasa con la mira la orilla del piso (cuarto/escaneo.js); con la inclinación del celular y su
+// altura cada punto da una distancia: d = h / tan(-pitch). cuarto/contorno.js halla ahí paredes, muebles y pasos.
+// Los zombis aparecen en la pared (como si entraran por ella o por la puerta) y nunca se dibujan más lejos.
 //
-// Se guarda solo en el teléfono. Los ángulos del giroscopio cambian de origen al reiniciar la
-// app, así que las direcciones valen para esta sesión; en otra sesión se conserva el tamaño
-// del cuarto (la mediana de las distancias) sin direcciones ni puerta.
-import { wrap, aim, centrarArrastre } from './aim.js';
-import { OJO, distanciaPiso, cam, proyectar } from './world.js';
-import { t, onLang, getLang } from './i18n.js';
+// El contorno y los muebles viven solo en memoria. En el teléfono se guarda lo de siempre: la distancia a unas
+// paredes y el lado de la puerta. Los ángulos del giroscopio cambian de origen al reiniciar la app, así que las
+// direcciones valen para esta sesión; en otra se conserva el tamaño del cuarto (la mediana de las distancias).
+import { wrap } from './aim.js';
+import { distanciaPiso } from './world.js';
+import { t, getLang } from './i18n.js';
+import * as K from './cuarto/contorno.js';
+export { cal, abrir, cerrar, actualizarCal, tocarMarcar, dibujarCalibracion, dibujarMiraCal } from './cuarto/escaneo.js';
 
 const CLAVE = 'sv.cuarto.v1';
 const CLAVE_SESION = 'sv.sesion.v1';
@@ -22,6 +23,8 @@ const HUECO_MAX = 2.62;              // rad (150°): más allá no se interpola 
 
 // medidas: [{ yaw, d, puerta }] ; anclado: false si vienen de otra sesión (sin direcciones)
 export const cuarto = { medidas: [], puerta: null, anclado: true, t: 0 };
+// Lo repasado en esta sesión (paredes, muebles y pasos por rumbo). Se vacía al cerrar el juego.
+export const contorno = { c: K.nuevo(), usa: false, n: 0 }; // n: cambia cada vez que se recalcula
 
 let sesion = '';
 function idSesion() {
@@ -51,7 +54,7 @@ function leer() {
 
 function guardar() {
   try {
-    localStorage.setItem(CLAVE, JSON.stringify({ medidas: cuarto.medidas, puerta: cuarto.puerta, t: cuarto.t, sesion: idSesion() }));
+    localStorage.setItem(CLAVE, JSON.stringify({ medidas: cuarto.medidas.map(({ yaw, d, puerta: p }) => ({ yaw, d, puerta: p })), puerta: cuarto.puerta, t: cuarto.t, sesion: idSesion() }));
   } catch (e) { /* nada */ }
 }
 
@@ -73,6 +76,7 @@ function mediana() {
  */
 export function radio(yaw) {
   const M = cuarto.medidas;
+  if (contorno.usa) { const p = K.pared(contorno.c, yaw); if (p !== null) return clamp(p, RADIO_MIN, RADIO_MAX); }
   if (!M.length) return null;
   if (!cuarto.anclado) return clamp(mediana(), RADIO_MIN, RADIO_MAX);
   // pared anterior (m1, en sentido negativo) y siguiente (m2) alrededor de yaw
@@ -125,7 +129,7 @@ export function marcar(yaw, pitch, h, esPuerta) {
   if (!cuarto.anclado) { cuarto.medidas = []; cuarto.anclado = true; }
   // reemplaza una medida en casi la misma dirección (±20°)
   const cerca = cuarto.medidas.findIndex((m) => Math.abs(wrap(m.yaw - yaw)) < 0.35);
-  const nueva = { yaw: wrap(yaw), d: dd, puerta: !!esPuerta };
+  const nueva = { yaw: wrap(yaw), d: dd, puerta: !!esPuerta, manual: true };
   if (cerca >= 0) cuarto.medidas[cerca] = nueva;
   else {
     const paredes = cuarto.medidas.filter((m) => !m.puerta);
@@ -144,7 +148,27 @@ export function marcar(yaw, pitch, h, esPuerta) {
   return dd;
 }
 
+/**
+ * Lo repasado pasa a ser el cuarto: los lados hallados son las paredes y el paso más ancho, la puerta (si el jugador no
+ * marcó otra). Devuelve false si se repasó muy poco.
+ */
+export function usarContorno() {
+  const c = K.analizar(contorno.c); contorno.n++;
+  if (K.repasado(c) < 0.5) return false;
+  const marcada = cuarto.anclado && cuarto.medidas.find((m) => m.puerta && m.manual);
+  const M = c.lados.slice().sort((a, b) => b.largo - a.largo).slice(0, MAX_PAREDES).map((l) => ({ yaw: l.normal, d: clamp(l.d, RADIO_MIN, RADIO_MAX), puerta: false }));
+  if (!M.length) { let n = 0, s = 0, x = 0, z = 0; for (let i = 0; i < K.SECTORES; i++) if (c.d[i]) { n++; s += c.d[i]; x += Math.sin(K.rumboDe(i)); z += Math.cos(K.rumboDe(i)); } M.push({ yaw: Math.atan2(x, z), d: clamp(s / n, RADIO_MIN, RADIO_MAX), puerta: false }); }
+  const paso = c.pasos.filter((p) => p.ancho >= 0.45).sort((a, b) => b.ancho - a.ancho)[0];
+  const pu = marcada || (paso ? { yaw: paso.centro, d: clamp(paso.d, RADIO_MIN, RADIO_MAX), puerta: true } : null);
+  cuarto.puerta = pu ? pu.yaw : null; if (pu) M.push(pu);
+  cuarto.medidas = M; cuarto.anclado = true; cuarto.t = Date.now(); contorno.usa = true; guardar();
+  return true;
+}
+/** Empezar de cero a repasar. */
+export function limpiarContorno() { contorno.c = K.nuevo(); contorno.usa = false; contorno.n++; }
+
 export function borrar() {
+  limpiarContorno();
   cuarto.medidas = []; cuarto.puerta = null; cuarto.anclado = true; cuarto.t = 0;
   try { localStorage.removeItem(CLAVE); } catch (e) { /* nada */ }
 }
@@ -155,210 +179,10 @@ export function paredesMedidas() { return cuarto.medidas.filter((m) => !m.puerta
 export function resumen() {
   if (!calibrado()) return t('cal.estado.no');
   if (!cuarto.anclado) return t('cal.estado.otra', { d: fmt(mediana()) });
+  if (contorno.usa && contorno.c.muebles.length) return t('cal.estado.muebles', { n: paredesMedidas(), m: contorno.c.muebles.length });
   return t(puerta() !== null ? 'cal.estado.siPuerta' : 'cal.estado.si', { n: paredesMedidas() });
 }
 
 export function fmt(d) { const s = (Math.round(d * 10) / 10).toFixed(1); return getLang() === 'es' ? s.replace('.', ',') : s; }
 
 leer();
-
-// ------------------------------------------------------------------ interfaz
-// Capa sobre la cámara con la mira y el piso dibujado; botones abajo.
-export const cal = { activa: false, ultimaD: null, mensaje: '', marca: 0 };
-let capa = null, alTerminar = null, txt = {};
-const $c = (sel) => capa && capa.querySelector(sel);
-
-function estilos() {
-  if (typeof document === 'undefined' || document.getElementById('calEstilos')) return;
-  const s = document.createElement('style');
-  s.id = 'calEstilos';
-  s.textContent = `
-.cal-capa{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(14px + var(--sa-t,0px)) 14px calc(16px + var(--sa-b,0px));pointer-events:auto;touch-action:none;color:#fff;text-align:center}
-.cal-capa[hidden]{display:none}
-.cal-arriba,.cal-abajo{background:rgba(8,10,12,.78);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px 16px;width:min(440px,94vw);display:flex;flex-direction:column;gap:8px}
-.cal-paso{margin:0;font-size:13px;opacity:.75;letter-spacing:.04em;text-transform:uppercase}
-.cal-texto{margin:0;font-size:16px;line-height:1.35}
-.cal-dist{margin:0;font-size:24px;font-weight:800;color:#ffcf4a;min-height:1.2em}
-.cal-dist.mal{font-size:15px;font-weight:600;color:#ff8a7a}
-.cal-dist.avisa{animation:cal-avisa .45s ease-out 2}
-@keyframes cal-avisa{50%{transform:scale(1.08);color:#fff}}
-@media (prefers-reduced-motion:reduce){.cal-dist.avisa{animation:none}}
-.cal-fila{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-.cal-fila .btn{flex:1 1 40%;min-height:46px}`;
-  document.head.appendChild(s);
-}
-
-function crearCapa() {
-  if (capa || typeof document === 'undefined') return;
-  estilos();
-  capa = document.createElement('div');
-  capa.className = 'cal-capa';
-  capa.id = 'calCapa';
-  capa.hidden = true;
-  capa.innerHTML = `<div class="cal-arriba" role="status" aria-live="polite"><p class="cal-paso" id="calPaso"></p><p class="cal-texto" id="calTexto"></p><p class="cal-dist" id="calDist"></p></div>
-<div class="cal-abajo"><div class="cal-fila"><button type="button" class="btn primario grande" id="calMarcar"></button><button type="button" class="btn secundario" id="calPuerta"></button></div>
-<div class="cal-fila"><button type="button" class="btn texto" id="calSaltar"></button><button type="button" class="btn primario" id="calListo"></button></div></div>`;
-  document.body.appendChild(capa);
-  const el = (id) => (capa.querySelector ? capa.querySelector('#' + id) : null) || document.getElementById(id);
-  txt = { paso: el('calPaso'), texto: el('calTexto'), dist: el('calDist'), marcar: el('calMarcar'), puerta: el('calPuerta'), saltar: el('calSaltar'), listo: el('calListo') };
-  const clic = (b, f) => { if (b && b.addEventListener) b.addEventListener('click', (e) => { if (e && e.stopPropagation) e.stopPropagation(); f(); }); };
-  clic(txt.marcar, () => tocarMarcar(false));
-  clic(txt.puerta, () => tocarMarcar(true));
-  clic(txt.saltar, () => cerrar(false));
-  clic(txt.listo, () => cerrar(true));
-  // tocar en cualquier parte del centro también marca una pared
-  capa.addEventListener('click', (e) => { if (e && e.target === capa) tocarMarcar(false); });
-  pintar();
-}
-
-function avisarDistancia() {
-  const el = txt && txt.dist;
-  if (!el || !el.classList) return;
-  el.classList.remove('avisa');
-  void el.offsetWidth; // reinicia la animación si se toca dos veces seguidas
-  el.classList.add('avisa');
-}
-
-function vibrarCorto() { try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) { /* nada */ } }
-
-/** Marca con la puntería actual (desde los botones o las pruebas). */
-export function tocarMarcar(esPuerta) {
-  if (!cal.activa) return null;
-  const d = marcar(aim.yaw, aim.pitch, OJO, esPuerta);
-  if (d === null) { cal.mensaje = 'cal.masAbajo'; pintar(); avisarDistancia(); return null; }
-  cal.mensaje = esPuerta ? 'cal.puertaLista' : 'cal.paredLista';
-  cal.marca = d;
-  vibrarCorto();
-  pintar();
-  return d;
-}
-
-function pintar() {
-  if (!capa) return;
-  const n = paredesMedidas();
-  txt.paso.textContent = t('cal.paso', { n: Math.min(MAX_PAREDES, n + 1), max: MAX_PAREDES });
-  let base = !aim.giro ? t('cal.sinGiro') : t(n === 0 ? 'cal.instruccion' : 'cal.otraPared');
-  // «Apunta más abajo» ya sale en la línea roja de la distancia: arriba no se repite (salía dos veces).
-  // Al tocar Marcar con la mira alta, la línea roja parpadea para que se note.
-  if (aim.giro && cal.mensaje && cal.mensaje !== 'cal.masAbajo') base = t(cal.mensaje, { d: fmt(cal.marca) }) + ' ' + base;
-  txt.texto.textContent = base;
-  txt.marcar.textContent = t('cal.marcar');
-  txt.puerta.textContent = t('cal.puerta');
-  txt.saltar.textContent = t(calibrado() ? 'cal.cancelar' : 'cal.saltar');
-  txt.listo.textContent = t('cal.listo');
-  txt.listo.hidden = !calibrado();
-  txt.marcar.disabled = !aim.giro;
-  txt.puerta.disabled = !aim.giro;
-  pintarDistancia(true);
-}
-
-function pintarDistancia(forzar) {
-  if (!capa || !txt.dist) return;
-  const d = distanciaPiso(aim.pitch, OJO);
-  const ok = d >= 0.6 && d <= RADIO_MAX * 1.5;
-  const v = ok ? Math.round(d * 10) / 10 : -1;
-  if (!forzar && v === cal.ultimaD) return;
-  cal.ultimaD = v;
-  if (!aim.giro) { txt.dist.textContent = ''; return; }
-  txt.dist.className = 'cal-dist' + (ok ? '' : ' mal');
-  txt.dist.textContent = ok ? t('cal.distancia', { d: fmt(d) }) : t('cal.masAbajo');
-}
-
-/**
- * Abre la calibración. fin(listo) se llama al cerrar (listo = true si quedó calibrado y el
- * jugador tocó Listo). alAbrir() oculta lo que haya debajo (pantallas).
- */
-export function abrir(fin, alAbrir) {
-  crearCapa();
-  centrarArrastre(); // lo arrastrado con el dedo daría una distancia equivocada a la pared
-  cal.activa = true;
-  cal.mensaje = '';
-  alTerminar = fin || null;
-  if (alAbrir) alAbrir();
-  if (capa) { capa.hidden = false; pintar(); }
-}
-
-export function cerrar(listo) {
-  if (!cal.activa) return;
-  cal.activa = false;
-  if (capa) capa.hidden = true;
-  const f = alTerminar; alTerminar = null;
-  if (f) f(!!listo && calibrado());
-}
-
-/** Llamar en cada cuadro (actualiza la distancia en vivo). */
-export function actualizarCal() {
-  if (cal.activa) pintarDistancia(false);
-}
-
-onLang(() => { if (cal.activa) pintar(); });
-
-// ------------------------------------------------------------------ dibujo en el mundo
-const p0 = { x: 0, y: 0, d: 0, s: 0 }, p1 = { x: 0, y: 0, d: 0, s: 0 };
-
-/** Malla del piso, línea donde apunta la mira y paredes ya marcadas (dentro del giro). */
-export function dibujarCalibracion(ctx) {
-  if (!cal.activa) return;
-  const y = -OJO;
-  ctx.save();
-  ctx.lineWidth = 1.2;
-  // anillos cada metro hasta 8 m, en un abanico hacia donde se mira
-  ctx.strokeStyle = 'rgba(120,230,255,0.35)';
-  ctx.beginPath();
-  for (let R = 1; R <= 8; R++) arco(ctx, R, y, cam.yaw, 1.1);
-  // radios
-  for (let k = -6; k <= 6; k++) {
-    const a = Math.round(cam.yaw / 0.17) * 0.17 + k * 0.17;
-    if (proyectar(Math.sin(a) * 0.8, y, Math.cos(a) * 0.8, p0, 0.2) && proyectar(Math.sin(a) * 8, y, Math.cos(a) * 8, p1, 0.2)) {
-      ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
-    }
-  }
-  ctx.stroke();
-  // paredes medidas: línea en el piso y poste vertical
-  for (const m of cuarto.medidas) {
-    if (!cuarto.anclado) break;
-    ctx.strokeStyle = m.puerta ? 'rgba(255,207,74,0.95)' : 'rgba(80,255,160,0.9)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    arco(ctx, m.d, y, m.yaw, 0.32);
-    const X = Math.sin(m.yaw) * m.d, Z = Math.cos(m.yaw) * m.d;
-    if (proyectar(X, y, Z, p0, 0.2) && proyectar(X, y + (m.puerta ? 2.0 : 1.0), Z, p1, 0.2)) {
-      ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y);
-    }
-    ctx.stroke();
-  }
-  // donde toca la mira: arco resaltado
-  const d = distanciaPiso(cam.pitch, OJO);
-  if (d >= 0.6 && d <= RADIO_MAX * 1.5) {
-    ctx.strokeStyle = 'rgba(255,207,74,0.95)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    arco(ctx, d, y, cam.yaw, 0.5);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function arco(ctx, R, y, centro, abre) {
-  let pen = false;
-  const n = 24;
-  for (let k = 0; k <= n; k++) {
-    const a = centro - abre + (2 * abre * k) / n;
-    if (proyectar(Math.sin(a) * R, y, Math.cos(a) * R, p0, 0.2)) {
-      if (pen) ctx.lineTo(p0.x, p0.y); else { ctx.moveTo(p0.x, p0.y); pen = true; }
-    } else pen = false;
-  }
-}
-
-/** Mira de calibración (fuera del giro, centro de la pantalla). */
-export function dibujarMiraCal(ctx) {
-  if (!cal.activa) return;
-  const cx = cam.W / 2, cy = cam.H / 2;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(cx - 22, cy); ctx.lineTo(cx + 22, cy); ctx.moveTo(cx, cy - 22); ctx.lineTo(cx, cy + 22); ctx.stroke();
-  ctx.strokeStyle = '#ffcf4a'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(cx - 22, cy); ctx.lineTo(cx + 22, cy); ctx.moveTo(cx, cy - 22); ctx.lineTo(cx, cy + 22); ctx.stroke();
-  ctx.beginPath(); ctx.arc(cx, cy, 9, 0, 6.2832); ctx.stroke();
-  ctx.restore();
-}

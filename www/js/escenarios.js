@@ -10,6 +10,7 @@ import { aim } from './aim.js';
 import { cam, ponerOjo, OJO_ESCENA, horizonteY } from './world.js';
 import * as Z from './enemies.js';
 import * as Cal from './calibracion.js';
+import * as Mu from './cuarto/muebles.js';
 import { salidaAmbiente } from './audio.js';
 import { luzDisparo, parpadeo } from './armas/destello.js';
 
@@ -125,6 +126,7 @@ export function sincronizar(estado) {
   M.limite = sala ? Cal.limite : null;
   M.aparicion = sala ? Cal.distanciaAparicion : null;
   M.puerta = sala ? Cal.puerta : null;
+  const mu = sala && Mu.hay(); M.salida = mu ? Mu.acomodar : null; M.rodear = mu ? Mu.rodear : null;
   M.velMult = (sala ? VEL_CUARTO : 1) * E.vel;
   M.rangoMin = E.rangoMin;
   M.bata = E.bata;

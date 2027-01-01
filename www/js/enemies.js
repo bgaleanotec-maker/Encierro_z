@@ -25,6 +25,8 @@ export const TIPOS = {
 // aparicion(yaw, rnd): distancia al aparecer; puerta(): dirección preferida o null.
 export const mundo = {
   sala: false, limite: null, aparicion: null, puerta: null,
+  // muebles reales del cuarto (cuarto/muebles.js): ponen al que sale en un lugar libre y lo hacen rodear. null = no hay
+  salida: null, rodear: null,
   velMult: 1, calma: 1, rangoMin: 0, bata: 0, ocultar: false, desvanecerPies: false,
   // Arco de aparición contra el mareo (comodo.js): frente = yaw fijo de la partida (null = sin fijar),
   // arco = medio ángulo máximo (Math.PI = todo alrededor). Lo pone game.js al empezar la partida.
@@ -93,6 +95,7 @@ export function generar(tipo, yawCentro, rango, dMin, dMax) {
   else e.a = wrap(c + (Math.random() * 2 - 1) * r);
   e.d = mundo.sala && mundo.aparicion ? mundo.aparicion(e.a, Math.random()) : dMin + Math.random() * (dMax - dMin);
   if (!mundo.sala && mundo.acomodar && e.d > 6) mundo.acomodar(e, dentroDelArco);
+  if (mundo.sala && mundo.salida) mundo.salida(e);
   e.entra = mundo.sala ? 0.6 : 0; // aparece desde la pared (se desvanece hacia adentro)
   e.bata = Math.random() < mundo.bata;
   e.hp = T.hp;
@@ -177,6 +180,7 @@ export function actualizar(dt, t, cb, pacificos) {
       if (e.d < 1.15) e.d = 1.15;
       const lat = (T.id === 'runner' ? 1.2 : 0.45) * Math.sin(t * (T.id === 'runner' ? 1.7 : 0.8) + e.sw);
       e.a = wrap(e.a + (lat / Math.max(2, e.d)) * dt);
+      if (mundo.rodear && v > 0) mundo.rodear(e, dt, v * cojera);
     } else if (!pacificos) {
       e.atk -= dt;
       if (e.atk <= 0) {

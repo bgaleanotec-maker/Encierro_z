@@ -9,6 +9,7 @@ import { limite, calibrado } from '../calibracion.js';
 import { muestraColor } from '../camera.js';
 import { superficie3d, color3d } from './lugar3d.js';
 import { lugarActual } from '../mundo3d/vista.js';
+import { golpe } from '../cuarto/muebles.js';
 
 export const marco = { x: 0, z: 0, s: 0, c: 1 };
 export function ponerMarco(x, z, off) { marco.x = x; marco.z = z; marco.s = Math.sin(off || 0); marco.c = Math.cos(off || 0); }
@@ -52,6 +53,7 @@ export function superficie(dx, dy, dz) {
     }
     if (dy > 0.05) { const c = (TECHO - OJO) / dy; if (c < t) { t = c; g.nx = 0; g.ny = -1; g.nz = 0; g.mat = 'yeso'; } }
   }
+  if (casa) { const m = golpe(dx, dy, dz, t); if (m) return Object.assign(g, m); } // un mueble real, antes que la pared
   if (t > 30) return null;
   g.d = t; g.x = dx * t; g.y = dy * t; g.z = dz * t;
   return g;

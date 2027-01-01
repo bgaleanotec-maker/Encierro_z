@@ -13,6 +13,7 @@ import * as S from '../audio.js';
 import { G } from '../game.js';
 import { limite, calibrado } from '../calibracion.js';
 import { calidad } from '../armas/calidad.js';
+import * as Mu from '../cuarto/muebles.js';
 import * as Arte from './arte.js';
 import * as Tiro from './tiro.js';
 import * as Sitio from './sitio.js';
@@ -57,7 +58,9 @@ export const capa = {
   },
   /** ¿Un barril, una caja o un muro para la bala? Entonces la recibe y devuelve true. */
   tapa(px, py, def) {
-    if (!listo() || !Ob.lista.length) return false;
+    if (!listo()) return false;
+    if (Mu.hay()) { const u = Sitio.direccion(px, py), m = Mu.tapa(u.x, u.y, u.z); if (m && !Ob.zombiAntes(px, py, m.prof)) { const k = Ob.tocar(px, py); if (!k || k.o.prof > m.prof) { capa.fallo(px, py, def.dano / 34); return true; } } }
+    if (!Ob.lista.length) return false;
     const k = Ob.tocar(px, py); if (!k || Ob.zombiAntes(px, py, k.o.prof)) return false;
     if (G.modo && G.modo.blancos) { let antes = false; G.modo.blancos((hx, hy, hr, x0, y0, x1, y1, d) => { if (d < k.o.d && px >= x0 && px <= x1 && py >= y0 && py <= y1) antes = true; }); if (antes) return false; }
     Ob.golpear(k, def.dano, avisa); return true;
@@ -86,7 +89,7 @@ export const capa = {
   intercalar(dt) {
     if (!listo()) return;
     lista.length = 0; const L = Z.intercalar.lista; if (L) for (const f of L) lista.push(f);
-    capaP.antes = Z.intercalar.pintar; Ob.maquetar(dt, lista); Hu.juntar(lista); if (!lista.length) return;
+    capaP.antes = Z.intercalar.pintar; Ob.maquetar(dt, lista); Hu.juntar(lista); Mu.juntar(lista); if (!lista.length) return;
     lista.sort((a, b) => b.prof - a.prof); capa.eran = L; Z.intercalar.lista = lista; Z.intercalar.pintar = pintarUno;
   },
   despues(ctx) {
@@ -102,7 +105,7 @@ export const capa = {
     const frente = Z.mundo.frente === null || Z.mundo.frente === undefined ? cam.yaw : Z.mundo.frente, arco = Math.min(1.25, Z.mundo.arco * 0.85), cupo = Math.min([2, 3, 4][calidad()], 1 + n), T = ['barril', 'caja', 'barril', 'muro', 'caja', 'barril'];
     for (let i = 0, k = 0; Ob.sanas() < cupo && k < 24; k++) {
       const lado = (Ob.sanas() + n) % 2 ? 1 : -1, a = wrap(frente + lado * az(0.24, arco)), max = Sitio.enCasa() ? (calibrado() ? limite(a) - 0.45 : 3.8) : 7, d = Math.min(max, az(3.3, 6)); if (d < 2) continue;
-      const x = Math.sin(a) * d, z = Math.cos(a) * d; if (Ob.lista.some((o) => Math.hypot(Sitio.aqui(o.x, o.z).x - x, Sitio.aqui(o.x, o.z).z - z) < 1.25)) continue;
+      const x = Math.sin(a) * d, z = Math.cos(a) * d; if (!Mu.libre(x, z)) continue; if (Ob.lista.some((o) => Math.hypot(Sitio.aqui(o.x, o.z).x - x, Sitio.aqui(o.x, o.z).z - z) < 1.25)) continue;
       Ob.poner(d < 3.2 && T[(n + i) % 6] === 'barril' ? 'caja' : T[(n + i++) % 6], x, z); // un barril siempre queda fuera del alcance de su propia explosión
     }
   },
