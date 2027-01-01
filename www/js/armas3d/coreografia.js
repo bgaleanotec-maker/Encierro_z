@@ -86,6 +86,7 @@ function desarma(z, s, w, lado) {
   g('brazoD', (azar(s, 1) - 0.5) * 0.9 * k); g('antebrazoD', (azar(s, 2) - 0.5) * 1.1 * k); g('brazoI', (azar(s, 3) - 0.5) * 0.9 * k); g('antebrazoI', (azar(s, 4) - 0.5) * 1.1 * k);
   if (lado) { for (const l of ['D', 'I']) z.b['muslo' + l].premultiply(Q.setFromAxisAngle(A.set(1, 0, 0), (azar(s, l === 'D' ? 5 : 6) - 0.5) * 0.5 * w)); return; }
   const d = azar(s, 5) * 0.34, i = azar(s, 6) * 0.34; g('musloD', d); g('piernaD', -d * (0.4 + 1.6 * azar(s, 7))); g('musloI', -i); g('piernaI', i * (0.4 + 1.6 * azar(s, 8)));
+  for (let i = 0; i < 2; i++) { const p = z.b[i ? 'pieI' : 'pieD'], a = azar(s, 11 + i), b = azar(s, 13 + i), q = i ? 1 : -1; if (p) p.premultiply(Q.setFromEuler(E.set((b - 0.35) * 0.8 * w, q * (0.10 + 0.95 * a * a) * w, q * (a - 0.4) * 0.5 * w, 'YXZ'))); } // los pies caen cada uno por su lado
   if (z.b.cabeza) z.b.cabeza.multiply(Q.setFromAxisAngle(A.set(0, 1, 0), (azar(s, 9) - 0.5) * 0.7 * w));
 }
 const SAL = { x: 0, y: 0, z: 0, q: null, p: null, bajo: 0 };
@@ -146,6 +147,19 @@ export function acusar(three, z, r, armado) {
   if (!armado) { if (r.zona === 'brazo') for (const h of BR[l]) mueve(h, w * 1.05); else for (const s of ['D', 'I']) for (const h of BR[s]) mueve(h, w * (s === l ? 0.8 : 0.45)); }
   else Q.setFromEuler(E.set(0, (r.lado || 1) * -0.35 * w, 0)), z.h.vientre.quaternion.premultiply(Q);
   if (r.zona === 'pierna') { Poses.agachar(z, 0.08 * k); for (const h of ['muslo' + l, 'pierna' + l]) if (z.h[h]) { Q.setFromAxisAngle(A.set(1, 0, 0), (h[0] === 'm' ? 0.52 : -1.02) * k); z.h[h].quaternion.multiply(Q); } }
+}
+
+// El zombi: el golpe entra seco (la pose entera en el cuadro del disparo) y sale despacio, como un resorte con freno. Se
+// suma a lo que venía haciendo: sigue caminando mientras lo acusa. r.y: a qué alto del cuerpo pegó (0 pies, 1 hombros).
+const resorte = (s, w, z) => { if (s <= 0) return 1; const d = w * Math.sqrt(1 - z * z); return Math.exp(-z * w * s) * (Math.cos(d * s) + z * w / d * Math.sin(d * s)); };
+export function acusarZombi(three, z, r, e) {
+  const f = r.f, bruto = e.T.id === 'brute', m = (0.55 + 0.45 * f) * (bruto ? 0.55 : 1), k = resorte(r.s, 7.6 - 2.2 * f, 0.62) * m, v = Math.exp(-r.s * 7) * Math.sin(r.s * 17) * m; if (Math.abs(k) + Math.abs(v) < 0.008) return; // v: lo que va suelto llega tarde y se pasa
+  iniciar(three); const l = r.lado > 0 ? 1 : -1, L = l > 0 ? 'D' : 'I', g = (h, x, y, w) => { if (z.h[h]) z.h[h].quaternion.premultiply(Q.setFromEuler(E.set(x, y, w, 'YXZ'))); };
+  if (r.zona === 'cabeza') { g('cuello', 0.40 * k - 0.20 * v, -l * 0.26 * k, l * 0.20 * k); g('cabeza', 0.34 * k - 0.34 * v, -l * 0.20 * k, l * 0.18 * k); g('pecho', 0.17 * k, -l * 0.10 * k, 0); g('vientre', 0.08 * k, 0, 0); for (const s of ['D', 'I']) { g('brazo' + s, 0.26 * v + 0.10 * k, 0, 0); g('antebrazo' + s, 0.20 * v, 0, 0); } }
+  else if (r.zona === 'brazo') { g('pelvis', 0, -l * 0.08 * k, 0); g('vientre', 0.03 * k, -l * 0.22 * k, 0); g('pecho', 0.08 * k, -l * 0.44 * k, l * 0.07 * k); g('cuello', 0, l * (0.28 * k - 0.15 * v), 0); g('cabeza', 0, l * (0.30 * k - 0.25 * v), -l * 0.10 * k); g('brazo' + L, -0.65 * k, 0, l * (0.30 * k + 0.25 * v)); g('antebrazo' + L, -0.25 * k + 0.5 * v, 0, 0); g('brazo' + (l > 0 ? 'I' : 'D'), 0.22 * k, 0, 0); }
+  else if (r.zona === 'pierna') { const w = e.hunde > 0 ? 0.5 : 1; if (w === 1) Poses.agachar(z, 0.075 * Math.max(0, k)); g('vientre', -0.16 * k, 0, -l * 0.12 * k * w); g('pecho', -0.10 * k, -l * 0.12 * k, -l * 0.06 * k); g('cabeza', -0.10 * k + 0.25 * v, 0, l * 0.12 * k); for (const s of ['D', 'I']) g('brazo' + s, 0.12 * k, 0, (s === 'D' ? 1 : -1) * (0.24 * k + 0.2 * v)); }
+  else if (r.y > 0.74) { g('pecho', 0.20 * k, -l * 0.20 * k, 0); g('vientre', 0.10 * k, -l * 0.08 * k, 0); g('cuello', -0.16 * k + 0.25 * v, 0, 0); g('cabeza', -0.16 * k + 0.42 * v, l * 0.10 * k, 0); for (const s of ['D', 'I']) { g('brazo' + s, 0.32 * k, 0, 0); g('antebrazo' + s, 0.22 * v, 0, 0); } } // al pecho: lo empuja y la cabeza se queda atrás
+  else { Poses.agachar(z, 0.05 * Math.max(0, k)); g('vientre', -0.32 * k, -l * 0.10 * k, 0); g('pecho', -0.24 * k, -l * 0.08 * k, 0); g('cuello', 0.10 * k + 0.1 * v, 0, 0); g('cabeza', -0.06 * k + 0.35 * v, 0, 0); for (const s of ['D', 'I']) { const q = s === 'D' ? 1 : -1; g('brazo' + s, 0.10 * k, 0, -q * 0.16 * k); g('antebrazo' + s, 0.30 * k, 0, -q * 0.30 * k); } } // al vientre: se dobla y se agarra
 }
 
 // ---------------------------------------------------------------- el rifle

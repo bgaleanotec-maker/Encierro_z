@@ -6,7 +6,7 @@
 // Si algo falla o no cabe, esa figura sale con el dibujo de siempre. Cuándo se prende lo decide encender.js.
 import { cam, OJO } from '../world.js';
 import * as Lugar from '../mundo3d/vista.js';
-import { capaZombi, intercalar } from '../enemies.js';
+import { capaZombi, intercalar, aspecto } from '../enemies.js';
 import { capaAvatar } from '../avatares.js';
 import * as FJ from '../fisica-juego.js';
 import * as Visor from './visor.js';
@@ -18,9 +18,6 @@ export const TOPE = 8, TOPE_LIGERA = 5;   // figuras 3D a la vez; las más lejan
 const LADO_ESCENA = 1536;                 // en un remate hay un solo soldado y llena la pantalla
 const LADO0 = 1024;                       // lienzo compartido, en píxeles
 const LEJOS = [230, 95];                  // px de alto: por debajo, menos triángulos
-// Qué cabeza y qué ropa le toca a cada zombi: [cabeza, pintura]. Comparten la misma malla del cuerpo.
-export const VARIOS = 7; const CAMINANTES = [['cabeza', ''], ['cabezaB', 'oficina'], ['cabezaD', 'militar'], ['cabezaC', 'obrero'], ['cabezaB', ''], ['cabeza', 'oficina'], ['cabezaC', 'militar'], ['cabezaB', 'corredor'], ['cabezaD', 'obrero'], ['cabezaC', 'corredor']];
-const CORREDORES = ['cabeza', 'cabezaC', 'cabezaB', 'cabezaC'];
 // Bruto: la misma malla, engordada por zonas al cargar (metros). Con dos números, del comienzo al final del hueso: el brazo
 // es grueso en el hombro y se afina hacia la muñeca; antes era un globo parejo. El peso va en la barriga, que cuelga (BARRIGA).
 const GORDO = { pecho: [0.072, 0.050], vientre: [0.096, 0.072], pelvis: [0.064, 0.086], brazoD: [0.044, 0.018], brazoI: [0.044, 0.018], antebrazoD: [0.020, 0.005], antebrazoI: [0.020, 0.005], manoD: 0.013, manoI: 0.013, musloD: [0.052, 0.026], musloI: [0.052, 0.026], piernaD: [0.026, 0.010], piernaI: [0.026, 0.010], cuello: 0.044, cabeza: 0.004, quijada: 0.014 }, BARRIGA = 0.115;
@@ -61,10 +58,10 @@ export async function pedir(tipo) {
 export function lista(tipo) { return !!tipos[tipo]; }
 export function prender() {
   Visor.reservar(LADO0);
-  Object.assign(capaZombi, { cuadro: (l, k) => cuadro('zombi', l, k), pintar: (c, e) => pintar('zombi', c, e), apoyo: (e) => apoyo('zombi', e), recorte, prepara: (e) => setTimeout(() => { const t = tipos.zombi, u = t && I && t.uso.get(e); if (u) for (const n in u.m) if (u.m[n].visible) trozos(t, n); }, 90) });
+  Object.assign(capaZombi, { cuadro: (l, k) => cuadro('zombi', l, k), pintar: (c, e) => pintar('zombi', c, e), apoyo: (e) => apoyo('zombi', e), recorte, toca, prepara: (e) => setTimeout(() => { const t = tipos.zombi, u = t && I && t.uso.get(e); if (u) for (const n in u.m) if (u.m[n].visible) trozos(t, n); }, 90) });
   Object.assign(capaAvatar, { cuadro: (l, k) => cuadro('soldado', l, k), pintar: (c, e) => pintar('soldado', c, e), apoyo: (e) => apoyo('soldado', e), boca, punto: (e, hueso, x, y, z) => punto(e.T ? 'zombi' : 'soldado', e, hueso, x, y, z), escena });
 }
-export function apagar() { capaZombi.cuadro = capaZombi.pintar = capaZombi.recorte = capaZombi.apoyo = capaAvatar.apoyo = capaAvatar.cuadro = capaAvatar.pintar = capaAvatar.punto = capaAvatar.escena = null; Visor.reservar(0); }
+export function apagar() { capaZombi.cuadro = capaZombi.pintar = capaZombi.recorte = capaZombi.toca = capaZombi.apoyo = capaAvatar.apoyo = capaAvatar.cuadro = capaAvatar.pintar = capaAvatar.punto = capaAvatar.escena = null; Visor.reservar(0); }
 /** Menos figuras a la vez cuando el celular va justo (0 = todas las de siempre). */
 export function limitar(n) { tope = n; }
 export function maximo() { return I && I.ligera ? TOPE_LIGERA : TOPE; }
@@ -157,45 +154,48 @@ function copia(t) {
 
 // ---------------------------------------------------------------- cada tipo
 const numero = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-let Q0 = null, Q1, V0 = null, S0, P0, MV, MM, M3, V1, SO = null;
+let MH = null, QF = null, Q0 = null, Q1, V0 = null, S0, P0, MV, MM, M3, V1, SO = null;
 // hacia dónde cae la sombra, en el mundo: metros por metro de alto. No gira con el celular.
 let CORRE = [0.22, -0.16]; // cada lugar dice la suya (Lugar.corre)
 function vestirZombi(t, u, e, lod) {
-  const id = e.T.id, par = id === 'runner' ? [CORREDORES[(numero(e.seed) * 4) | 0], numero(e.seed + 5) < 0.3 ? 'militar' : 'corredor'] : id === 'brute' ? ['cabezaD', 'bruto'] : e.bata ? ['cabeza', 'hospital'] : CAMINANTES[(numero(e.seed + 3) * CAMINANTES.length) | 0];
+  const id = e.T.id, [cab, pin] = aspecto(id, e.seed, e.bata);
   const R = e.muerto && e.rem && capaZombi.piel ? e.rem : null; if (R) capaZombi.piel(e);
-  tonos(u, e); const gordo = id === 'brute', [cab, pin] = par, f = e.flash > 0 ? 0.006 : 0;
+  tonos(u, e); const gordo = id === 'brute'; for (const n in u.m) u.m[n].cap.uLiso.value = gordo && n === 'cuerpo' ? 5 : 0; const f = e.flash > 0 ? 0.006 : 0;
   for (const n in u.m) {
     const o = u.m[n], q = t.mallas[n]; o.visible = n === 'cuerpo' || n === cab; if (!o.visible) continue;
     const mapa = (pin && t.pinturas.get((n.length > 6 && n !== 'cuerpo' ? n + '-' : 'pintura-') + pin)) || q.o.material.map;
     if (o.material.map !== mapa) o.material.map = mapa;
-    if (o.cap && o.cap.uHer) for (let i = 0; i < 4; i++) { const h = e.her && e.her[i], v = o.cap.uHer.value[i]; if (h) v.set(h[0] * (gordo ? 1.25 : 1), h[1], h[2] * (gordo ? 1.5 : 1), h[3]); else v.w = 0; }
+    if (o.cap && o.cap.uHer) for (let i = 0; i < 4; i++) { const h = e.her && e.her[i], v = o.cap.uHer.value[i]; if (h) v.set(h[0] * (gordo && !h[4] ? 1.25 : 1), h[1], h[2] * (gordo ? 1.5 : 1), h[3]); else v.w = 0; }
     o.geometry = (gordo && q.gordo ? q.gordo : q.geo)[Math.min(lod, q.geo.length - 1)]; o.material.emissive.setRGB(f, f * 0.5, f * 0.4);
     if (R && R.roto && !gordo) o.geometry = trozos(t, n); vestirRemate(o, R);
   }
 }
 /** Cada uno con su tono: ropa más o menos lavada, tirando a tierra o a gris, piel más o menos pálida, y su propia mugre. */
 function tonos(u, e) {
-  if (u.tonoDe === e.seed) return; u.tonoDe = e.seed; const a = numero(e.seed + 21), b = numero(e.seed + 22), d = numero(e.seed + 23), l = 0.78 + 0.56 * a, p = 0.86 + 0.20 * b;
-  for (const n in u.m) { const m = u.m[n], q = m.cap; m.material.color.setRGB(p * (1.02 - 0.05 * d), p, p * (0.95 + 0.07 * d)); q.uTono.value.set(l * (1.13 - 0.25 * d), l, l * (0.84 + 0.30 * d)); q.uMugre.value.x = numero(e.seed + 24) * 40; } u.sucio = 0.55 + 0.45 * numero(e.seed + 25);
+  if (u.tonoDe === e.seed) return; u.tonoDe = e.seed; const a = numero(e.seed + 21), b = numero(e.seed + 22), d = numero(e.seed + 23), l = 0.72 + 0.66 * a, p = 0.80 + 0.28 * b, v = numero(e.seed + 26); // v: piel de verdosa a amoratada
+  for (const n in u.m) { const m = u.m[n], q = m.cap; m.material.color.setRGB(p * (1.02 - 0.05 * d), p, p * (0.95 + 0.07 * d)); q.uPielZ.value.set(0.69 + 0.17 * v, 0.88 - 0.12 * v, 0.63 + 0.17 * v, 1); q.uTono.value.set(l * (1.13 - 0.25 * d), l, l * (0.84 + 0.30 * d)); q.uMugre.value.x = numero(e.seed + 24) * 40; } u.sucio = 0.55 + 0.45 * numero(e.seed + 25);
 }
 const CUERPO = { walker: 1.78, runner: 1.70, brute: 1.83 }; // alto del modelo que corresponde al alto del juego
 // Al caer, el cuerpo sale de la postura que tenía en ese momento y sigue una de las caídas de coreografia.js.
+// En estos remates el cuerpo va por el aire: se va en diagonal. Derecho hacia atrás se veía de pies, sin torso ni cabeza, como una araña.
+const VUELA = { volantin: 1, portazo: 1, cielo: 1 };
 const OP = { esp: false, hacia: 0, cae: null, sem: undefined };
 function posarZombi(u, e) {
-  if (!e.muerto || e.rag) { u.cae = null; Poses.posarZombi(u.z, e); if (e.re && !e.muerto) Coreo.acusar(T, u.z, e.re, false); return; }
+  if (!e.muerto || e.rag) { u.cae = null; Poses.posarZombi(u.z, e); if (e.re && !e.muerto) Coreo.acusarZombi(T, u.z, e.re, e); return; }
   if (!u.cae || u.cae.e !== e || e.tm < u.cae.tm) { // un cuadro vivo antes de caer: de ahí sale
     e.muerto = false; Poses.posarZombi(u.z, e); e.muerto = true; const c = e.como || {}, hac = c.ux === undefined ? 0 : Math.atan2(c.ux, c.uz) - Math.atan2(e.wx, e.wz);
     let hacia = -Math.atan2(Math.sin(hac), Math.cos(hac)); const n = Coreo.cualCaida({ hacia, zona: c.zona || (e.muerteCab ? 'cabeza' : 'torso'), fuerza: c.fuerza, tipo: e.T.id, semilla: numero(e.seed + 11) });
-    u.cae = { e, tm: 0, de: Coreo.copiar(u.z), C: e.rem || Coreo.variante(n, e.seed), sem: e.rem ? undefined : e.seed, peso: e.rem ? null : {}, esp: numero(e.seed + 17) < 0.5, hacia: e.rem ? (Math.abs(hacia) < 1.6 ? hacia : 0) : Coreo.rumbo(n, hacia) };
+    u.cae = { e, tm: 0, de: Coreo.copiar(u.z), C: e.rem || Coreo.variante(n, e.seed), sem: e.rem ? undefined : e.seed, peso: e.rem ? null : {}, esp: numero(e.seed + 17) < 0.5, hacia: e.rem ? (VUELA[e.rem.tipo && e.rem.tipo.id] ? (numero(e.seed + 19) < 0.5 ? -1 : 1) * (0.95 + 0.3 * numero(e.seed + 18)) : Math.abs(hacia) < 1.6 ? hacia : 0) : Coreo.rumbo(n, hacia) };
   }
   u.cae.tm = e.tm; OP.esp = u.cae.esp; OP.hacia = u.cae.hacia; OP.cae = u.cae.peso; OP.sem = u.cae.sem; u.S = Coreo.posar(T, u.z, u.cae.C.K, e.tm, u.cae.de, OP);
 }
 function ubicarCaida(u, k) { const S = u.S; V0.set(S.x, S.y, S.z).multiplyScalar(k).applyQuaternion(Q0); P0.add(V0); Q0.multiply(S.q); }
 function ubicarZombi(u, e) {
-  const k = e.T.alto / CUERPO[e.T.id], fl = e.T.id === 'runner' ? 0.90 : 1;
+  const k = e.T.alto * (e.est || 1) / CUERPO[e.T.id], fl = (e.T.id === 'runner' ? 0.90 : 1) * (0.96 + 0.08 * numero(e.seed + 51));
   S0.set(k * fl, k, k * fl); P0.set(e.wx, -OJO, -e.wz);
   Q0.setFromAxisAngle(V0.set(0, 1, 0), Math.atan2(e.wx, -e.wz) + (e.gira || 0) * (e.muerto ? 1 - Poses.suave(e.tm / 0.5) : 1));
-  if (u.cae) { if (e.rem) (u.fr = u.fr || new T.Matrix4()).compose(P0, Q0, S0); ubicarCaida(u, k); return; }
+  if (u.cae) { // el polvo cae donde cae él
+    if (e.rem) (u.fr = u.fr || new T.Matrix4()).compose(P0, Q1.copy(Q0).multiply(QF.setFromAxisAngle(V0, u.cae.hacia)), S0); ubicarCaida(u, k); return; }
   if (e.muerto) {
     let dx = Math.sin(e.a) * 0.9 + Math.cos(e.a) * 0.4 * e.lado, dz = Math.cos(e.a) * 0.9 - Math.sin(e.a) * 0.4 * e.lado, ang = Poses.suave(e.tm / 0.75) * 1.5;
     if (e.rag) { const c = FJ.leerCaida(e.rag); dx = c.dx; dz = c.dz; ang = c.ang; }
@@ -322,6 +322,23 @@ function capsula(u, i, a, b, r, k) {
   for (const n in u.m) { const c = u.m[n].cap; if (!c || !c.uCapA) continue; c.uCapA.value[i].set(A.x, A.y, A.z, r); c.uCapB.value[i].copy(B).sub(A); }
 }
 const comunes = (u) => { capsula(u, 0, 'cabeza', '', 0.085, [0, 0.13, 0]); capsula(u, 1, 'antebrazoD', 'manoD', 0.040); capsula(u, 2, 'antebrazoI', 'manoI', 0.040); };
+/**
+ * Dónde pegó la bala de verdad: el rayo de ese punto de la pantalla contra los huesos tal como están puestos, y de vuelta al
+ * cuerpo de pie, que es donde se pinta la herida. Así queda bajo la mira aunque venga agachado o con el brazo alzado.
+ */
+const CARNE = { cabeza: [['cabeza', 0, 0.06, -0.01, 0, 0.13, -0.01, 0.098]], brazo: [], pierna: [], torso: [['pelvis', 0, 0, 0, 0, 0.14, 0, 0.165], ['vientre', 0, 0, 0, 0, 0.16, 0, 0.165], ['pecho', 0, 0, 0, 0, 0.20, 0, 0.175]] };
+for (const l of ['D', 'I']) { CARNE.brazo.push(['brazo' + l, 'antebrazo' + l, 0.060], ['antebrazo' + l, 'mano' + l, 0.040]); CARNE.pierna.push(['muslo' + l, 'pierna' + l, 0.095], ['pierna' + l, 'pie' + l, 0.070]); }
+const HE = { A: null, B: null, D: null, W: null, P: null };
+function toca(e, px, py, zona) {
+  const t = tipos.zombi, u = t && t.uso.get(e); if (!u || !u.sirve || !u.raiz || Visor.interno() !== I) return null; if (!HE.A) for (const k in HE) HE[k] = new T.Vector3();
+  const { A, B, D, W, P } = HE, z = u.z; D.set((px - cam.cx) / cam.focal, -(py - cam.cy) / cam.focal, -1).normalize(); u.raiz.updateMatrixWorld(true);
+  let mejor = 9, hu = '', rr = 0; for (const c of [...CARNE[zona], ...(zona === 'brazo' ? CARNE.torso : [])]) {
+    const M0 = z.h[c[0]].matrixWorld; if (c.length > 3) { A.set(c[1], c[2], c[3]).applyMatrix4(M0); B.set(c[4], c[5], c[6]).applyMatrix4(M0); } else { A.setFromMatrixPosition(M0); B.setFromMatrixPosition(z.h[c[1]].matrixWorld); }
+    B.sub(A); const r = c[c.length - 1], bb = B.dot(B), bd = B.dot(D), ab = A.dot(B), ad = A.dot(D), s = Math.max(0, Math.min(1, (bd * ad - ab) / (bb - bd * bd + 1e-6))); W.copy(A).addScaledVector(B, s); const q = W.dot(D); P.copy(D).multiplyScalar(q); const d = P.distanceTo(W) / r;
+    if (d < mejor) { mejor = d; hu = c[0]; rr = r; HE.B2 = (HE.B2 || new T.Vector3()).copy(W).addScaledVector(P.sub(W), d > 0.85 ? 0.85 / d : 1).addScaledVector(D, -r * Math.sqrt(Math.max(0.1, 1 - Math.min(0.85, d) ** 2))); }
+  }
+  if (mejor > 2.6) return null; A.copy(HE.B2).applyMatrix4(MH.copy(z.h[hu].matrixWorld).invert()); const s = sitioQuieto(z, hu); return [A.x + s.x, A.y + s.y, A.z + s.z];
+}
 const HACER = {
   zombi: { sirve: (e) => !!CUERPO[e.T.id], alto: (e) => e.T.alto, ancho: (e) => (e.T.id === 'brute' ? 0.62 : 0.60), vestir: vestirZombi, posar: posarZombi, ubicar: ubicarZombi, piso: (e) => e.muerto, capsulas: comunes, fuego: () => null, vive: (e) => (e.muerto ? Math.max(0, 1 - e.tm * 0.25) : 1) },
   soldado: { sirve: (f) => !!f.o3, alto: () => 1.8, ancho: () => 0.5, vestir: vestirSoldado, posar: posarSoldado, ubicar: ubicarSoldado, piso: (f) => f.o3.muerto,
@@ -395,7 +412,7 @@ function cuadro(tipo, lista, escala) {
   const t = tipos[tipo]; if (!t || !I || Visor.interno() !== I) return;
   t.de = null; // de dónde se copian: del lienzo compartido, salvo que otro tipo lo vaya a borrar
   const H = HACER[tipo], t0 = performance.now(), { r, escena, cam3 } = I;
-  if (!Q0) { Q0 = new T.Quaternion(); Q1 = new T.Quaternion(); V0 = new T.Vector3(); S0 = new T.Vector3(); P0 = new T.Vector3(); MV = new T.Matrix4(); MM = new T.Matrix4(); M3 = new T.Matrix3(); V1 = new T.Vector3(); }
+  if (!Q0) { MH = new T.Matrix4(); QF = new T.Quaternion(); Q0 = new T.Quaternion(); Q1 = new T.Quaternion(); V0 = new T.Vector3(); S0 = new T.Vector3(); P0 = new T.Vector3(); MV = new T.Matrix4(); MM = new T.Matrix4(); M3 = new T.Matrix3(); V1 = new T.Vector3(); }
   if (!SO || SO.T !== T) SO = Object.assign(Mat.sombra(T), { T });
   const v = [];
   for (const e of lista) {

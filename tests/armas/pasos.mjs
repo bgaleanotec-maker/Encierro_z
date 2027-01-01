@@ -18,7 +18,7 @@ const nada = { atacar() {}, gemido() {} };
   for (const [id, alto, seed] of [['walker', 1.78, 0.055], ['walker', 1.78, 0.6], ['runner', 1.70, 0.3], ['brute', 1.83, 0.3]]) {
     Z.limpiar(); const e = Z.generar(id, 0, 0, 9, 9); Object.assign(e, { a: 0, seed, entra: 0, gem: 99, tilt: 0.05 }); const k = e.T.alto / alto, fl = id === 'runner' ? 0.9 : 1; let a = null, sl = 0, av = 0, lo = 9, hi = -9, quieto = 0, t = 0, x0 = 0, z0 = 0;
     for (let i = 0; i < 900 && quieto < 2; i++) {
-      t += 1 / 60; Z.actualizar(1 / 60, t, nada, false); const x = Math.sin(e.a) * e.d, w = Math.cos(e.a) * e.d; P.posarZombi(z, e); M.compose(S.set(x, 0, -w), Q.setFromAxisAngle(Y, Math.atan2(x, -w) + e.gira), E.set(k * fl, k, k * fl));
+      t += 1 / 60; Z.actualizar(1 / 60, t, nada, false); const x = Math.sin(e.a) * e.d, w = Math.cos(e.a) * e.d; P.posarZombi(z, e); M.compose(S.set(x, 0, -w), Q.setFromAxisAngle(Y, Math.atan2(x, -w) + e.gira), E.set(k * fl, k, k * fl).multiplyScalar(e.est)); // cada uno con su estatura
       const b = suelas(z, raiz); if (a) { const [y, s] = patina(a, b); lo = Math.min(lo, y); hi = Math.max(hi, y); if (e.d > 1.16) { if (y < 0.012) { sl += s; av += Math.hypot(x - x0, w - z0); } } else { quieto += 1 / 60; if (quieto > 0.6) ok.q = Math.max(ok.q || 0, s * 60); } } a = b; x0 = x; z0 = w;
     }
     ok(sl / av < 0.2 && lo > -0.01 && hi < (id === 'runner' ? 0.09 : 0.02) && (ok.q || 0) < 0.05, `${id} ${seed}: el pie que apoya patina ${(sl / av * 100).toFixed(0)} %, piso de ${(lo * 100).toFixed(1)} a ${(hi * 100).toFixed(1)} cm, y pegado a ti no camina`);
