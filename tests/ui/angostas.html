@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><title>Pantallas angostas</title>
+<style>body{margin:12px;background:#333;color:#eee;font:14px system-ui}iframe{border:0;background:#000;margin:0 8px 8px 0;vertical-align:top}pre{white-space:pre-wrap}</style>
+<h1>Pantallas angostas</h1><pre id="sale" role="log">Midiendo…</pre><div id="marcos"></div>
+<script type="module">
+// Mide en un navegador de verdad lo que tests/ui/hud-cajas.mjs solo puede calcular: textos que se salen de su botón, de
+// su tarjeta o de la pantalla, y textos encimados. Abre el menú, Ajustes, la pausa y los controles sin jugar: los deja a
+// la vista para medirlos y esconde los avisos que van encima, sin contestarlos.
+// Uso: servir la carpeta del proyecto y abrir tests/ui/angostas.html            mide todo
+//      angostas.html?ver=menu|pie|ajustes|pausa|controles&idioma=en&lado=1      deja las pantallas a la vista
+const P = new URLSearchParams(location.search), VER = P.get('ver');
+const DE_PIE = [[320, 568], [340, 605], [360, 640], [412, 915]], DE_LADO = [[568, 320], [605, 340], [640, 360], [915, 412]];
+const ESTADOS = ['menu', 'pie', 'ajustes', 'pausa', 'controles'], espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const sale = document.getElementById('sale'), marcos = document.getElementById('marcos');
+
+async function abrir(w, h) {
+  const f = document.createElement('iframe'); f.width = w; f.height = h; f.src = '../../www/index.html?origen=app'; marcos.appendChild(f);
+  for (let i = 0; i < 300; i++) { await espera(100); const d = f.contentDocument; if (d && d.querySelector('.ms-modo') && !d.getElementById('cargando')) break; }
+  const s = f.contentDocument.createElement('style');
+  s.textContent = '.aviso-luces,.girar{display:none!important}*{scrollbar-width:none}*::-webkit-scrollbar{display:none}'; // en el celular la barra no quita ancho
+  f.contentDocument.head.appendChild(s);
+  return f;
+}
+async function poner(f, estado, idioma) {
+  const d = f.contentDocument, $ = (x) => d.getElementById(x);
+  const b = [...d.querySelectorAll('#pTitulo button')].find((x) => x.textContent.trim().toLowerCase() === idioma);
+  if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+  const titulo = /menu|pie|ajustes/.test(estado);
+  d.body.classList.toggle('en-titulo', titulo); d.body.classList.toggle('jugando', !titulo);
+  $('pTitulo').hidden = !titulo; $('pPausa').hidden = estado !== 'pausa'; $('hud').hidden = estado !== 'controles'; $('btnGolpe') && ($('btnGolpe').hidden = false);
+  $('ajustesTitulo').open = estado === 'ajustes';
+  await espera(150);
+  $('pTitulo').scrollTop = estado === 'pie' ? 1e5 : 0;
+  await espera(60);
+}
+const visible = (e) => { const c = e.ownerDocument.defaultView.getComputedStyle(e), r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && c.opacity !== '0'; };
+function textos(raiz) { // cada texto visible con su caja real
+  const d = raiz.ownerDocument, w = d.createTreeWalker(raiz, 4), L = [];
+  for (let n; (n = w.nextNode());) {
+    if (!n.data.trim() || n.parentElement.closest('select,script,style,details:not([open]) > :not(summary)') || !visible(n.parentElement)) continue;
+    const r = d.createRange(); r.selectNodeContents(n); const c = r.getBoundingClientRect(); if (c.width > 1) L.push({ t: n.data.trim().slice(0, 28), e: n.parentElement, c });
+  }
+  return L;
+}
+function medir(f, estado) {
+  const d = f.contentDocument, v = f.contentWindow, W = v.innerWidth, H = v.innerHeight, mal = [];
+  const raiz = d.getElementById({ pausa: 'pPausa', controles: 'hud' }[estado] || 'pTitulo'), T = textos(raiz);
+  for (const e of [raiz, ...raiz.querySelectorAll('*')]) {
+    if (!visible(e)) continue;
+    const c = v.getComputedStyle(e);
+    if (/auto|scroll/.test(c.overflowX) && e.scrollWidth > e.clientWidth + 1) mal.push(`«${e.id || e.className}» se desliza de lado ${e.scrollWidth - e.clientWidth} px`);
+    if (e.tagName === 'SELECT' && !e.closest('details:not([open])')) {
+      const g = d.createElement('canvas').getContext('2d'); g.font = c.font;
+      const falta = g.measureText(e.selectedOptions[0].text).width + parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + 16 - e.clientWidth; // 16: la flecha
+      if (falta > 1) mal.push(`no cabe «${e.selectedOptions[0].text}»: faltan ${falta.toFixed(0)} px`);
+    }
+  }
+  for (const { t, e, c } of T) {
+    if (c.left < -0.5 || c.right > W + 0.5) mal.push(`«${t}» se sale de la pantalla`);
+    const b = e.closest('.btn-control,.btn-golpe');
+    if (b) {
+      const k = b.getBoundingClientRect(), R = k.width / 2 - 2, x = k.left + k.width / 2, y = k.top + k.height / 2, alto = c.height * 0.2; // las mayúsculas no llenan el renglón
+      const lejos = Math.max(...[[c.left, c.top + alto], [c.right, c.top + alto], [c.left, c.bottom - alto], [c.right, c.bottom - alto]].map(([a, z]) => Math.hypot(a - x, z - y)));
+      if (lejos > R) mal.push(`«${t}» se sale ${(lejos - R).toFixed(1)} px de su círculo`);
+    }
+  }
+  if (estado !== 'ajustes') for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { // el panel de Ajustes va encima del menú a propósito
+    const a = T[i], b = T[j]; if (a.e === b.e || a.c.top > H || b.c.top > H) continue;
+    const x = Math.min(a.c.right, b.c.right) - Math.max(a.c.left, b.c.left), y = Math.min(a.c.bottom, b.c.bottom) - Math.max(a.c.top, b.c.top);
+    if (x > 2 && y > 3) mal.push(`«${a.t}» y «${b.t}» se enciman`);
+  }
+  return mal;
+}
+if (VER) {
+  sale.textContent = '';
+  for (const [w, h] of (P.get('lado') ? DE_LADO : DE_PIE).slice(0, 3)) { const f = await abrir(w, h); await poner(f, VER, P.get('idioma') || 'es'); if (VER === 'pausa') f.contentDocument.querySelector('#pPausa .tarjeta').scrollTop = +(P.get('baja') || 0); }
+  sale.textContent = 'Listo';
+} else {
+  const L = []; let malas = 0, total = 0;
+  for (const [w, h] of [...DE_PIE, ...DE_LADO]) {
+    const f = await abrir(w, h);
+    for (const idioma of ['es', 'en']) for (const e of ESTADOS) {
+      await poner(f, e, idioma); const m = medir(f, e); malas += m.length ? 1 : 0;
+      if (m.length) L.push(`✗ ${w}×${h} ${idioma} ${e}: ${m.join(' · ')}`); total++;
+    }
+    f.remove(); sale.textContent = L.join('\n') + '\nMidiendo…';
+  }
+  sale.textContent = L.join('\n') + `\nFIN: ${malas} de ${total} con problemas`;
+}
+</script>
+</html>

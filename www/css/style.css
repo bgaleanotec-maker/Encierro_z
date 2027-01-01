@@ -166,6 +166,12 @@ body.guerra-escena #hud, body.guerra-escena #mdLado { visibility: hidden; }
 .opcion input[type=range] { width: 120px; accent-color: var(--primario); touch-action: pan-x; }
 .opcion select { flex: none; min-width: 120px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--borde); background: rgba(255,255,255,0.08); color: inherit; font: inherit; font-size: 14px; }
 .opcion select option { color: #111; }
+/* La lista que no cabe junto a su nombre baja a otro renglón («Zombis desde» se salía de la tarjeta en celulares angostos). */
+.opcion.con-lista { flex-wrap: wrap; gap: 6px 12px; }
+.opcion.con-lista > span { flex: 1 1 5.5em; }
+.opcion.con-lista > select { max-width: 100%; margin-left: auto; }
+@media (max-width: 340px) { .opcion.con-lista > select { font-size: 13px; padding: 6px 4px; } }
+.ajustes[open] { width: min(340px, calc(100vw - 32px)); } /* de lado, con 40vw cortaba esas listas */
 
 .tutorial { background: rgba(4,5,6,.65); }
 .tutorial canvas { width: 100%; height: auto; border-radius: 12px; background: #0d1012; }
@@ -404,6 +410,10 @@ body:has(#inNombre:focus) .girar { display: none; }
   .titulo h1 { white-space: nowrap; font-size: min(11vw, 96px); letter-spacing: .02em; }
   .titulo-marca { margin-top: max(7vh, 60px); }
   .titulo-acciones { margin-top: 14px; }
+  /* La versión va debajo del menú: fija abajo, quedaba encima de «Ver» o «Cambiar» cuando el menú no cabe y se desliza. */
+  .titulo-marca { margin-bottom: auto; }
+  .titulo .pie { position: static; align-self: flex-end; }
+  .titulo .titulo-acciones { margin-bottom: 8px; }
 }
 /* «Juegas sin cámara»: con left:50% se encogía a media pantalla y salía una palabra por línea encima de la guía. */
 .crec-cam-aviso { width: max-content; }

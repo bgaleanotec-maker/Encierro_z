@@ -132,7 +132,7 @@ function pintarAjustes() {
     // Orientación y mano dominante (se aplican al instante)
     const selector = (clave, valor, opciones, alCambiar) => {
       const l = document.createElement('label');
-      l.className = 'opcion';
+      l.className = 'opcion con-lista';
       const tt = esc(t(clave));
       const ops = opciones.map(([v, k]) => `<option value="${v}"${v === valor ? ' selected' : ''}>${esc(t(k))}</option>`).join('');
       l.innerHTML = `<span>${tt}</span><select aria-label="${tt}">${ops}</select>`;
@@ -146,7 +146,7 @@ function pintarAjustes() {
     selector('ajustes.giro', settings.giro, [['90', 'ajustes.giro90'], ['120', 'ajustes.giro120'], ['180', 'ajustes.giro180'], ['360', 'ajustes.giro360']], (v) => { settings.giro = v; });
     // Idioma
     const li = document.createElement('label');
-    li.className = 'opcion';
+    li.className = 'opcion con-lista';
     const idT = esc(t('ajustes.idioma'));
     const ops = availableLangs.map((l) => `<option value="${esc(l.code)}"${l.code === getLang() ? ' selected' : ''}>${esc(l.nombre)}</option>`).join('');
     li.innerHTML = `<span>${idT}</span><select aria-label="${idT}">${ops}</select>`;

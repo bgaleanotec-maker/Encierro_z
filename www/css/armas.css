@@ -32,6 +32,8 @@ body.zurdo .btn-golpe{right:auto;left:calc(22px + var(--sa-l,0px) + max(104px,va
 #hud .btn-control.activo,#hud .btn-equipo.activo,#hud .btn-equipo.cura.activo{background:var(--cerrado) center/100% 100% no-repeat,radial-gradient(closest-side,rgba(255,150,30,.34),rgba(255,150,30,.16) 96%,transparent)}
 .btn-golpe{background:var(--rojo-cerco) center/100% 100% no-repeat,radial-gradient(closest-side,rgba(150,30,18,.72) 94%,transparent)}
 #hud .btn-control small{font-weight:700;letter-spacing:.10em;color:rgba(246,241,228,.82)}
+#hud .apuntar small{letter-spacing:.01em}
+@media (orientation:portrait) and (max-width:420px){#hud .apuntar small{font-size:11px}} /* «APUNTAR» se salía del círculo */
 #hud .btn-equipo>span{filter:drop-shadow(0 1px 1px rgba(0,0,0,.8))}
 #hud .btn-equipo>b{right:-1px;top:-1px;border:0;background:rgba(8,10,12,.82);color:#fff3da}
 /* APUNTAR: las cuatro esquinas de la retícula */
