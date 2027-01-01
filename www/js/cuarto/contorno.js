@@ -15,6 +15,9 @@ export const sectorDe = (yaw) => ((Math.round(yaw / PASO) % SECTORES) + SECTORES
 export const rumboDe = (i) => vuelta(i * PASO);
 const mediana = (v) => { const s = v.slice().sort((a, b) => a - b), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 
+/** El ángulo de la cámara de este celular: 70° mientras no se mida (cuarto/lente.js). Vive aquí porque el juego lo lee siempre y lo de medir se carga después. */
+export const DEFECTO = 70 * Math.PI / 180, lente = { fov: DEFECTO, medido: false, retraso: 0, calidad: 0 };
+
 export function nuevo() {
   return { s: Array.from({ length: SECTORES }, () => ({ v: [], trazo: 0 })), d: new Float32Array(SECTORES), que: new Uint8Array(SECTORES),
     fondo: new Float32Array(SECTORES), fijo: new Uint8Array(SECTORES), altos: new Map(), lados: [], muebles: [], pasos: [], trazo: 0, previo: null, giro: 0, hecho: false };

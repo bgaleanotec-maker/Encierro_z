@@ -5,10 +5,11 @@
 // Se mira solo una franja de 192 puntos del centro del video, se compara con la anterior y se bota. Lo único que queda
 // es un número (el ángulo), en memoria. El video llega con retraso respecto al giroscopio: se busca a la vez.
 // Las cuentas (estimar) se prueban en Node: tests/cuarto/lente.mjs.
-export const DEFECTO = 70 * Math.PI / 180, MENOR = 52 * Math.PI / 180, MAYOR = 86 * Math.PI / 180;
+import { DEFECTO, lente } from './contorno.js';
+export { DEFECTO, lente };
+export const MENOR = 52 * Math.PI / 180, MAYOR = 86 * Math.PI / 180;
 export const ANCHO = 192, CORRE = 44;
 const ALTO = 12, CADA = 62; // ms entre muestras
-export const lente = { fov: DEFECTO, medido: false, retraso: 0, calidad: 0 };
 
 /** Perfil de la franja: una fila de brillos, sin las manchas grandes (para que mande el detalle y no la luz). */
 export function perfil(data, w = ANCHO, h = ALTO) {

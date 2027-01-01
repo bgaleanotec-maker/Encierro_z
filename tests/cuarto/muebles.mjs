@@ -23,6 +23,7 @@ const mirar = (a, p) => { aim.dragYaw = a; aim.dragPitch = p; aim.giro = true; }
 
 console.log('La pantalla');
 camara.activa = true; camara.error = ''; Esc.elegir('casa'); aim.giro = true; paso(1 / 60);
+await Cal.cargar();
 let fin = null; Cal.abrir((si) => { fin = si; });
 ok(Cal.cal.activa && Cal.cal.fase === 'repasar', 'abre en «repasar»');
 mirar(0, 0.1); paso(1 / 60); Es.empezar(); paso(1 / 60);

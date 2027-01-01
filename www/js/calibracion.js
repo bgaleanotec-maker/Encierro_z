@@ -6,11 +6,10 @@
 // El contorno y los muebles viven solo en memoria. En el teléfono se guarda lo de siempre: la distancia a unas
 // paredes y el lado de la puerta. Los ángulos del giroscopio cambian de origen al reiniciar la app, así que las
 // direcciones valen para esta sesión; en otra se conserva el tamaño del cuarto (la mediana de las distancias).
-import { wrap } from './aim.js';
-import { distanciaPiso } from './world.js';
+import { aim, wrap } from './aim.js';
+import { distanciaPiso, OJO } from './world.js';
 import { t, getLang } from './i18n.js';
 import * as K from './cuarto/contorno.js';
-export { cal, abrir, cerrar, actualizarCal, tocarMarcar, dibujarCalibracion, dibujarMiraCal } from './cuarto/escaneo.js';
 
 const CLAVE = 'sv.cuarto.v1';
 const CLAVE_SESION = 'sv.sesion.v1';
@@ -25,6 +24,33 @@ const HUECO_MAX = 2.62;              // rad (150°): más allá no se interpola 
 export const cuarto = { medidas: [], puerta: null, anclado: true, t: 0 };
 // Lo repasado en esta sesión (paredes, muebles y pasos por rumbo). Se vacía al cerrar el juego.
 export const contorno = { c: K.nuevo(), usa: false, n: 0 }; // n: cambia cada vez que se recalcula
+
+// La pantalla de repasar (cuarto/escaneo.js) se carga la primera vez que se abre: no alarga el arranque del juego.
+// fase: 'repasar' | 'revisar'. traza: el botón está apretado. aviso: clave del consejo que se ve. alto: mueble que se corrige.
+export const cal = { activa: false, fase: 'repasar', traza: false, marca: 0, aviso: '', alto: null };
+let E = null, cargando = null, espera = null;
+export function cargar() { return cargando || (cargando = import('./cuarto/escaneo.js').then((m) => (E = m), (e) => { cargando = null; throw e; })); }
+/** Abre la pantalla. fin(listo) se llama al cerrar. alAbrir() oculta lo que haya debajo. */
+export function abrir(fin, alAbrir) {
+  if (E) { E.abrir(fin, alAbrir); return; }
+  cal.activa = true; const yo = espera = { fin }; if (alAbrir) alAbrir();
+  cargar().then(() => { if (espera === yo) { espera = null; E.abrir(fin); } }, () => { if (espera === yo) cerrar(false); }); // sin red: se juega sin esto
+}
+export function cerrar(listo) {
+  if (!espera) { if (E) E.cerrar(listo); return; }
+  const f = espera.fin; espera = null; cal.activa = false; if (f) f(!!listo && calibrado());
+}
+export function actualizarCal() { if (E && cal.activa && !espera) E.actualizarCal(); }
+export function dibujarCalibracion(ctx) { if (E && cal.activa) E.dibujarCalibracion(ctx); }
+export function dibujarMiraCal(ctx) { if (E && cal.activa) E.dibujarMiraCal(ctx); }
+/** Marca con la puntería actual la puerta (o una pared suelta). Devuelve la distancia o null. */
+export function tocarMarcar(esPuerta) {
+  if (!cal.activa) return null;
+  const d = marcar(aim.yaw, aim.pitch, OJO, esPuerta);
+  cal.aviso = d === null ? 'cal.masAbajo' : esPuerta ? 'cal.puertaLista' : ''; if (d !== null) cal.marca = d;
+  if (E) E.marcado(d !== null);
+  return d;
+}
 
 let sesion = '';
 function idSesion() {

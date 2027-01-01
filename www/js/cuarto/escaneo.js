@@ -9,7 +9,7 @@ import { OJO, distanciaPiso, cam, proyectar } from '../world.js';
 import { t, onLang } from '../i18n.js';
 import * as K from './contorno.js';
 import * as Lente from './lente.js';
-import { contorno, cuarto, marcar, calibrado, usarContorno, limpiarContorno, fmt, RADIO_MAX } from '../calibracion.js';
+import { cal, contorno, cuarto, tocarMarcar, calibrado, usarContorno, limpiarContorno, fmt, RADIO_MAX } from '../calibracion.js';
 
 const D2R = Math.PI / 180;
 export const META = 150 * D2R;     // con esto repasado ya está: los zombis salen de un frente de 120°
@@ -17,8 +17,6 @@ const MINIMO = 40 * D2R;           // menos que esto no alcanza para saber nada
 const PISO_MIN = 0.6, CORTO = 220; // m; ms que separan un toque de mantener
 const COLOR = { piso: '#4be38a', pared: '#58b7ff', mueble: '#ff9d3c', puerta: '#ffe14d' };
 
-// fase: 'repasar' | 'revisar'. traza: el botón está apretado. aviso: clave del consejo que se ve.
-export const cal = { activa: false, fase: 'repasar', traza: false, marca: 0, aviso: '', alto: null };
 let capa = null, alTerminar = null, txt = {}, reloj = 0, abajo = 0, previa = { yaw: 0, t: 0 }, vel = 0, mapaT = 0, libre = null;
 const rastro = [];
 
@@ -102,15 +100,8 @@ export function soltar() {
 export function corregirAltura() { cal.alto = K.muebleEn(contorno.c, aim.yaw); cal.aviso = ''; pintar(); }
 export function dejarAltura() { cal.alto = null; usarContorno(); vibrar(18); pintar(); }
 
-/** Marca con la puntería actual la puerta (o una pared suelta). Devuelve la distancia o null. */
-export function tocarMarcar(esPuerta) {
-  if (!cal.activa) return null;
-  const d = marcar(aim.yaw, aim.pitch, OJO, esPuerta);
-  cal.aviso = d === null ? 'cal.masAbajo' : esPuerta ? 'cal.puertaLista' : '';
-  if (d !== null) { cal.marca = d; vibrar(18); }
-  pintar();
-  return d;
-}
+/** Ya se marcó la puerta: se avisa y se vuelve a pintar. */
+export function marcado(si) { if (si) vibrar(18); pintar(); }
 
 // ------------------------------------------------------------------ textos y botones
 function pintar() {

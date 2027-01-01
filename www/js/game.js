@@ -17,7 +17,7 @@ import { haptico, reiniciarHapticos } from './fx-haptics.js';
 import { linterna, bloquearLed } from './armas/destello.js';
 import * as Gp from './armas/golpe.js';
 import * as Esc from './escenarios.js';
-import { lente } from './cuarto/lente.js';
+import { lente } from './cuarto/contorno.js';
 import { cu } from './modos/guerra-cuarto.js';
 import * as Niv from './armas-niveles.js';
 import * as FJ from './fisica-juego.js';
