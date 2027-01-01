@@ -201,7 +201,7 @@ export function vestir(T, m, o, comun) {
       float hu = 0.0, hc = 0.0; if (uHer[0].w > 0.0) {${'' /* por capas: hueco casi negro, carne granate en el borde y la sangre que empapó alrededor; el borde, roto */}
         float ru = rn(vQuieto * 70.0) - 0.5, rf = rn(vQuieto * 190.0) - 0.5, hm = 0.0, hh = 0.0;
         for (int i = 0; i < 4; i++) { if (uHer[i].w <= 0.0) continue; vec3 q = vQuieto - uHer[i].xyz; q.z *= 0.22; q.y *= q.y < 0.0 ? 0.42 + 0.45 * abs(ru) : 1.0; float d = length(q) / uHer[i].w + ru * 0.95 + rf * 0.50; hm = max(hm, smoothstep(2.5, 1.5, d)); hc = max(hc, smoothstep(1.45, 1.10, d)); hh = max(hh, smoothstep(0.98, 0.66, d)); }
-        vec3 c0 = diffuseColor.rgb; diffuseColor.rgb = mix(c0, c0 * 0.20 + vec3(0.0075, 0.0005, 0.0007), 0.90 * hm); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.034, 0.0022, 0.0030) * (0.55 + 1.5 * (rf + 0.5)), hc); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0022, 0.0006, 0.0006), hh); hu = hm; hc = max(hc, hh); }`);
+        vec3 c0 = diffuseColor.rgb; diffuseColor.rgb = mix(c0, c0 * 0.34 + vec3(0.030, 0.0016, 0.0020), 0.90 * hm); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.060, 0.0034, 0.0042) * (0.55 + 1.5 * (rf + 0.5)), hc); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.0022, 0.0006, 0.0006), hh); hu = hm; hc = max(hc, hh); }`);
       cambia('float metalnessFactor', 'roughnessFactor = mix(mix(roughnessFactor, 0.55, hu * 0.7), 0.16, hc); float metalnessFactor');
     }
     if (o.remate) {
@@ -232,8 +232,8 @@ export function vestir(T, m, o, comun) {
       if (uPielZ.a > 0.0) {${'' /* la piel del zombi: gris verdosa y húmeda a parches; la sangre seca se queda granate; la ropa no brilla */}
         float pz = (1.0 - esTela) * (1.0 - metalnessFactor)${o.heridas ? ' * (1.0 - hc)' : ''}, lz = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)), ve = smoothstep(0.12, 0.24, roughnessFactor), ro = smoothstep(1.7, 3.2, diffuseColor.r / (diffuseColor.g + 0.004));
         float pc0 = pz * ve; pz *= max(max(smoothstep(0.24, 0.27, abs(vQuieto.x)), smoothstep(1.36, 1.44, vQuieto.y)), max(0.10, 0.45 * smoothstep(0.16, 0.10, vQuieto.y)));${'' /* solo lo destapado: las manchas de la ropa tienen la misma aspereza que la piel */}
-        diffuseColor.rgb *= mix(0.55, 1.0, max(ve, esTela)); pz *= ve;${'' /* el ojo: apagado, y su punto de luz lo pone la lámpara */}
-        vec3 pc = mix(vec3(lz), diffuseColor.rgb, 0.42) * uPielZ.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, mix(pc, diffuseColor.rgb * vec3(0.62, 0.45, 0.50), ro), pc0);
+        diffuseColor.rgb *= mix(0.75, 1.0, max(ve, esTela)); pz *= ve;${'' /* el ojo: apagado, y su punto de luz lo pone la lámpara */}
+        vec3 pc = mix(vec3(lz), diffuseColor.rgb, 0.60) * uPielZ.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, mix(pc, diffuseColor.rgb * vec3(0.78, 0.55, 0.60), ro), pc0);
         float hz = ${o.heridas ? 'pz < 0.05 ? 0.0 : smoothstep(0.34, 0.66, rn(vQuieto * vec3(26.0, 17.0, 26.0) + uMugre.x))' : '0.5'}; roughnessFactor = mix(roughnessFactor, mix(0.62, 0.36, max(hz, ro * 0.8)) + 0.10 * abs(dt.x), pz * uPielZ.a); roughnessFactor = max(roughnessFactor, 0.80 * esTela${o.heridas ? ' * (1.0 - hu)' : ''}); }${o.heridas ? `
       if (uMugre.y > 0.0) { float mu = rn(vQuieto * vec3(7.0, 4.5, 7.0) + uMugre.x + 0.6 * dt.x), ba = smoothstep(0.55, 0.05, vQuieto.y), su = smoothstep(0.50, 0.72, mu + 0.22 * ba) * uMugre.y * esTela;
         diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 + 0.55 * (mu - 0.5) * esTela), diffuseColor.rgb * 0.30 + vec3(0.016, 0.012, 0.008), su * 0.75); roughnessFactor = clamp(roughnessFactor + (0.5 - mu) * 0.30 * esTela, 0.35, 1.0); }` : ''}

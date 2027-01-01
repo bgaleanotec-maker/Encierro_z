@@ -130,9 +130,10 @@ function lugarCuadro() { CORRE = Lugar.corre();
 }
 function lugarFigura(u, x, z, rival) {
   const si = Lugar.figura(x, z, FL); for (const n in u.m) { const c = u.m[n].cap; if (!c || !c.uNiebla) continue; if (si) { c.uNiebla.value.set(FL.n[0], FL.n[1], FL.n[2], FL.a); c.uLuzF.value.set(FL.l[0], FL.l[1], FL.l[2]); } else { c.uNiebla.value.w = 0; c.uLuzF.value.set(1, 1, 1); } }
-  if (!rival) return; // el rival no se puede perder en lo oscuro: un filo de luz fría en el contorno, más fuerte cuanto más negro es lo que tiene detrás
+  // el rival no se puede perder en lo oscuro: un filo de luz fría en el contorno, más fuerte cuanto más negro es lo que tiene detrás
   const det = si ? 0.3 * FL.n[0] + 0.5 * FL.n[1] + 0.2 * FL.n[2] : 0.55 - 2 * I.luz.falta(), k = Math.max(0, Math.min(1, (0.62 - det) / 0.45)), d = Math.hypot(x, z);
-  const h = FILO * k * (0.12 + 0.88 * Math.min(1, d / 12)); for (const n in u.m) u.m[n].cap.uFilo.value.set(0.50 * h, 0.68 * h, 0.86 * h, 0.014 + 0.014 * k);
+  const h = FILO * k * (rival ? 0.12 + 0.88 * Math.min(1, d / 12) : 0.75 * Math.max(0, Math.min(1, (d - 2) / 7))); // al zombi, solo de lejos: de cerca manda la luz del sitio
+  for (const n in u.m) if (u.m[n].cap && u.m[n].cap.uFilo) u.m[n].cap.uFilo.value.set(0.50 * h, 0.68 * h, 0.86 * h, rival ? 0.014 + 0.014 * k : 0.008 * k);
 }
 const FILO = 0.40;
 // Por el cuello, el ruedo de la camisa, los rotos y el pelo se ve la tela o el cuero por dentro: se pinta, pero casi a oscuras.
@@ -172,8 +173,8 @@ function vestirZombi(t, u, e, lod) {
 }
 /** Cada uno con su tono: ropa más o menos lavada, tirando a tierra o a gris, piel más o menos pálida, y su propia mugre. */
 function tonos(u, e) {
-  if (u.tonoDe === e.seed) return; u.tonoDe = e.seed; const a = numero(e.seed + 21), b = numero(e.seed + 22), d = numero(e.seed + 23), l = 0.72 + 0.66 * a, p = 0.80 + 0.28 * b, v = numero(e.seed + 26); // v: piel de verdosa a amoratada
-  for (const n in u.m) { const m = u.m[n], q = m.cap; m.material.color.setRGB(p * (1.02 - 0.05 * d), p, p * (0.95 + 0.07 * d)); q.uPielZ.value.set(0.73 + 0.13 * v, 0.87 - 0.11 * v, 0.67 + 0.13 * v, 1); q.uTono.value.set(l * (1.13 - 0.25 * d), l, l * (0.84 + 0.30 * d)); q.uMugre.value.x = numero(e.seed + 24) * 40; } u.sucio = 0.55 + 0.45 * numero(e.seed + 25);
+  if (u.tonoDe === e.seed) return; u.tonoDe = e.seed; const a = numero(e.seed + 21), b = numero(e.seed + 22), d = numero(e.seed + 23), l = 0.92 + 0.56 * a, p = 0.88 + 0.20 * b, v = numero(e.seed + 26); // v: piel de verdosa a amoratada
+  for (const n in u.m) { const m = u.m[n], q = m.cap; m.material.color.setRGB(p * (1.02 - 0.05 * d), p, p * (0.95 + 0.07 * d)); q.uPielZ.value.set(1.18 + 0.14 * v, 1.32 - 0.12 * v, 1.06 + 0.15 * v, 1); q.uTono.value.set(l * (1.13 - 0.25 * d), l, l * (0.84 + 0.30 * d)); q.uMugre.value.x = numero(e.seed + 24) * 40; } u.sucio = 0.55 + 0.45 * numero(e.seed + 25);
 }
 const CUERPO = { walker: 1.78, runner: 1.70, brute: 1.83 }; // alto del modelo que corresponde al alto del juego
 // Al caer, el cuerpo sale de la postura que tenía en ese momento y sigue una de las caídas de coreografia.js.

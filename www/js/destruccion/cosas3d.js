@@ -169,7 +169,7 @@ function ambiente() {
     const P = [0, 0, 0]; for (const o of AM.v) for (let k = 0; k < 3; k++) P[k] += o[k] / 6 / m; for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) AM.v[i][k] = (Math.min(2.2, AM.v[i][k] / m) * 0.30 + P[k] * 0.12 + 0.58) * [0.50, 0.60, 1.0, 0.34, 0.56, 0.52][i];
     AM.e = Math.max(0.15, Math.pow((L.piso || 0.1) / 0.30, 0.8) * 1.25);
     // como un solo revelado para toda la foto: color del sitio, negros levantados y el mismo detalle que su imagen (14 px por grado: bajo techo, más suave)
-    const Q = P.map((v) => Math.pow(v, 0.45)), g = Q[0] * 0.3 + Q[1] * 0.59 + Q[2] * 0.11; AM.p = Q.map((v) => v / g); AM.s = [0.64, 0.84, L.f.claro > 2 ? 1.3 : 0.9, Math.min(1, 0.70 + 0.10 * (L.f.claro || 1))]; // bajo techo hay más luz de relleno que en la noche
+    const Q = P.map((v) => Math.pow(v, 0.45)), g = Q[0] * 0.3 + Q[1] * 0.59 + Q[2] * 0.11; AM.p = Q.map((v) => v / g); AM.s = [0.88, 0.97, 0.4, Math.min(1, 0.94 + 0.03 * (L.f.claro || 1))]; // bajo techo hay más luz de relleno que en la noche
   }
   R.som.uniforms.uTe.value = L && L.f.claro > 2 ? 0.66 : 0.42; R.comun.uTin.value.set(AM.p[0], AM.p[1], AM.p[2]); for (const t of ['caja', 'barril', 'muro']) R[t].mat.uniforms.uSit.value.set(t === 'barril' ? (1 + AM.s[0]) / 2 : AM.s[0], AM.s[1], AM.s[2], AM.s[3]); // el barril guarda más rojo: hay que reconocerlo de lejos
   R.comun.uAmb.value.forEach((v, i) => v.set(AM.v[i][0], AM.v[i][1], AM.v[i][2]));
