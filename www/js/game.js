@@ -239,7 +239,7 @@ function revisarFinOleada(dt) {
       H.hudBanner(t('juego.superada'), t(G.red.companeroListo() ? 'juego.siguienteEnCamino' : 'juego.esperandoCompanero'), 2600);
     } else {
       G.entreT = 3;
-      if (conMejoras() && Mej.ofrecer((id) => { mejorar(id); G.entreT = 1.6; }, G.hp < 45 || Cb.C.vidas < 2)) { G.entreT = Mej.ESPERA + 2; H.hudBanner(t('juego.superada'), '', 1500); } else H.hudBanner(t('juego.superada'), t('juego.bonoOleada', { n: 15 }), 2400);
+      if (conMejoras() && Mej.ofrecer((id) => { mejorar(id); G.entreT = 1.6; }, G.hp < 45 || Cb.C.vidas < 2)) G.entreT = Mej.ESPERA + 2; else H.hudBanner(t('juego.superada'), t('juego.bonoOleada', { n: 15 }), 2400);
     }
   }
   if (G.entreT > 0) {
@@ -248,6 +248,8 @@ function revisarFinOleada(dt) {
   }
 }
 
+/** Con teclado, 1, 2 y 3 escogen mientras están las tarjetas. */
+export function teclaMejora(i) { return !!(Mej && Mej.estado.abierta) && (Mej.escoger(i), true); }
 /** Escogió una mejora: lo que no se pide en el momento se pone aquí. */
 function mejorar(id) {
   const m = 100 + Mej.vidaMas(); if (m > G.max) G.hp = Math.min(m, G.hp + 40); G.max = m;

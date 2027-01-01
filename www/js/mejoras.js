@@ -5,7 +5,7 @@ import { t, onLang } from './i18n.js';
 import { sfxMecanica } from './audio.js';
 import { vibrar } from './settings.js';
 
-export const ESPERA = 9, QUIETO = 0.4; // s; los primeros no cuentan: un dedo que venía disparando no escoge por accidente
+export const ESPERA = 9, QUIETO = 0.5; // s; los primeros no cuentan: un dedo que venía disparando no escoge por accidente
 // max: cuántas veces se puede escoger. valor(n): lo que se lee en la tarjeta con ese nivel.
 export const LISTA = [
   { id: 'plomo', max: 4, ico: 'M12 3l4 5v9H8V8z M8 19h8v2H8z' },
@@ -67,13 +67,13 @@ export function cerrar() { estado.abierta = false; estado.al = null; if (caja) c
 function pintar() {
   if (typeof document === 'undefined') return;
   if (!caja) {
-    estilos(); caja = document.createElement('div'); caja.id = 'mejoras'; caja.setAttribute('role', 'dialog');
+    estilos(); caja = document.createElement('div'); caja.id = 'mejoras'; caja.setAttribute('role', 'group');
     const hud = document.getElementById('hud'); (hud || document.body).appendChild(caja);
     caja.addEventListener('pointerdown', (e) => { const b = e.target && e.target.closest ? e.target.closest('button') : null; if (b) { e.preventDefault(); escoger(+b.getAttribute('data-i')); } if (e.stopPropagation) e.stopPropagation(); });
     caja.addEventListener('click', (e) => { const b = e.target && e.target.closest ? e.target.closest('button') : null; if (b) escoger(+b.getAttribute('data-i')); }); // teclado y lector de pantalla
   }
   caja.setAttribute('aria-label', t('mej.titulo'));
-  caja.innerHTML = `<p style="--q:1"><b>${t('mej.titulo')}</b><i></i></p>` + estado.tres.map((id, i) => {
+  caja.innerHTML = `<p style="--q:1"><small>${t('juego.superada')}</small><b>${t('mej.titulo')}</b><i></i></p>` + estado.tres.map((id, i) => {
     const m = POR[id], n = nivel(id); let pips = ''; for (let k = 0; k < m.max; k++) pips += `<u class="${k < n ? 'ya' : k === n ? 'va' : ''}"></u>`;
     return `<button type="button" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${m.ico}"/></svg><span><b>${t('mej.' + id)}</b><small>${t('mej.' + id + '.x')}</small></span><em aria-hidden="true">${pips}</em></button>`;
   }).join('');
@@ -84,9 +84,10 @@ onLang(() => { if (estado.abierta) pintar(); });
 function estilos() {
   const s = document.createElement('style'); s.id = 'mejEstilos';
   s.textContent = `
-#mejoras{position:absolute;left:50%;top:44%;transform:translateX(-50%);width:min(88vw,380px);display:grid;gap:8px;z-index:6;pointer-events:auto;touch-action:none}
+#mejoras{position:absolute;left:50%;top:27%;transform:translateX(-50%);width:min(88vw,380px);display:grid;gap:8px;z-index:6;pointer-events:auto;touch-action:none}
 #mejoras[hidden]{display:none}
 #mejoras p{margin:0;text-align:center;font-size:15px;text-shadow:0 1px 4px #000}
+#mejoras p small{display:block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#ffb52e;font-weight:700}#mejoras p b{font-size:22px}
 #mejoras p i{display:block;height:3px;margin:6px auto 0;width:60%;background:linear-gradient(90deg,#ffb52e calc(var(--q)*100%),rgba(255,255,255,.18) 0)}
 #mejoras button{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;min-height:62px;padding:8px 14px;text-align:left;color:#f1ebdd;background:rgba(9,11,12,.86);border:1px solid rgba(255,255,255,.2);border-left:3px solid #ffb52e;border-radius:6px;font:inherit}
 #mejoras button:active{background:#3a2c12}
@@ -94,6 +95,6 @@ function estilos() {
 #mejoras b{font-size:17px;font-weight:800}#mejoras button span{display:grid;gap:1px}
 #mejoras small{font-size:14px;line-height:1.25;color:#d5d8d4}
 #mejoras em{display:grid;gap:3px}#mejoras u{display:block;width:12px;height:5px;background:rgba(255,255,255,.2)}#mejoras u.ya{background:#ffb52e}#mejoras u.va{background:#ffb52e;opacity:.5}
-@media (orientation:landscape) and (max-height:560px){#mejoras{top:26%;width:min(70vw,620px);grid-template-columns:repeat(3,1fr)}#mejoras p{grid-column:1/-1}#mejoras button{grid-template-columns:1fr;gap:4px;padding:8px}#mejoras em{display:flex}}`;
+@media (orientation:landscape) and (max-height:560px){#mejoras{top:22%;width:min(54vw,620px);grid-template-columns:repeat(3,1fr)}#mejoras p{grid-column:1/-1}#mejoras button{grid-template-columns:1fr;gap:3px;padding:7px 8px;min-height:0;align-content:start}#mejoras b{font-size:15px}#mejoras p b{font-size:18px}#mejoras small{font-size:12.5px}#mejoras svg{width:22px;height:22px}#mejoras em{display:flex}}`;
   (document.head || document.body).appendChild(s);
 }
