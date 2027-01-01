@@ -33,11 +33,14 @@ function tabla(m, c, A, a, B, b, C, t, fila, alto, luz = 1, rompe) {
   const r = rompe || [0, 0, 0, 0], P = (s, h, k) => suma(suma(suma(c, A, s), B, h), C, k), v0 = (fila + 1) / 512, v1 = (fila + alto - 1) / 512, U = (s) => (s + a) * Math.min(PX / 512, 0.5 / a);
   // el borde, de izquierda a derecha por abajo y de vuelta por arriba; las puntas rotas se abren en astillas
   const fu = Math.min(1, a / 0.22), az = azar(1 + Math.abs(Math.round((c[0] * 7 + c[1] * 91 + c[2] * 13) * 997))), dientes = (s, x0, x1) => { const o = []; const n = 10; for (let i = 1; i < n; i++) { const q = (i + 0.7 * (az() - 0.5)) / n, h = az(); o.push([x0 + (x1 - x0) * q + s * fu * (i % 2 ? 0.02 + 0.11 * h * h : -0.005 - 0.05 * h * h), q]); } return o; }; // astillas: unas cortas y pocas largas
-  const rd = r[2] || r[3], ri = r[0] || r[1], bo = [[-a + r[1], -b], [a - r[3], -b], ...(rd ? dientes(-1, a - r[3], a - r[2]).map(([x, q]) => [x, -b + 2 * b * q]) : []), [a - r[2], b], [-a + r[0], b], ...(ri ? dientes(1, -a + r[0], -a + r[1]).map(([x, q]) => [x, b - 2 * b * q]) : [])], pr = (q) => ((rd && q[0] > a - Math.max(r[2], r[3]) - 0.14) || (ri && q[0] < -a + Math.max(r[0], r[1]) + 0.14) ? 1 : 0); // pr: ¿es de la punta rota?
-  const V = (h) => v1 + (v0 - v1) * (h + b) / (2 * b), cen = [(-a + r[1] + a - r[3]) / 2, 0], n = bo.length;
+  const rd = r[2] || r[3], ri = r[0] || r[1], bo = [[-a + r[1], -b], [a - r[3], -b], ...(rd ? dientes(-1, a - r[3], a - r[2]).map(([x, q]) => [x, -b + 2 * b * q]) : []), [a - r[2], b], [-a + r[0], b], ...(ri ? dientes(1, -a + r[0], -a + r[1]).map(([x, q]) => [x, b - 2 * b * q]) : [])], pr = (q) => (q[2] ? 1 : 0); for (const q of rd ? bo.slice(1, 12) : []) q.push(1); for (const q of ri ? bo.slice(rd ? 12 : 3).concat([bo[0]]) : []) q.push(1); // pr: ¿es de la punta rota?
+  const V = (h) => v1 + (v0 - v1) * (h + b) / (2 * b), n = bo.length;
   const tri = (x, y, z, k, no, l) => { for (const q of k > 0 ? [x, y, z] : [x, z, y]) m.v(P(q[0], q[1], k), no, U(q[0]), V(q[1]), l, pr(q)); }, atras = uni([-C[0], -C[1], -C[2]]);
   if (n === 4) for (const [k, no, l] of [[t, C, luz], [-t, atras, luz * 0.3]]) { tri(bo[0], bo[1], bo[2], k, no, l); tri(bo[0], bo[2], bo[3], k, no, l); }
-  else for (let i = 0; i < n; i++) { tri(cen, bo[i], bo[(i + 1) % n], t, C, luz); tri(cen, bo[i], bo[(i + 1) % n], -t, atras, luz * 0.3); }
+  else { // el cuerpo entero hasta donde empiezan las astillas, y de ahí una tira hasta cada punta
+    const de = bo.slice(1, rd ? 12 : 3), iz = ri ? bo.slice(rd ? 12 : 3).concat([bo[0]]) : [bo[n - 1], bo[0]]; let xr = Math.min(...de.map((q) => q[0])) - 0.004, xl = Math.max(...iz.map((q) => q[0])) + 0.004; if (xl > xr) xl = xr = (xl + xr) / 2;
+    for (const [k, no, l] of [[t, C, luz], [-t, atras, luz * 0.3]]) { tri([xl, -b], [xr, -b], [xr, b], k, no, l); tri([xl, -b], [xr, b], [xl, b], k, no, l); for (const [L, x] of [[de, xr], [iz, xl]]) for (let i = 0; i < L.length - 1; i++) { const p = L[i], q = L[i + 1]; tri([x, p[1]], p, q, k, no, l); tri([x, p[1]], q, [x, q[1]], k, no, l); } }
+  }
   for (let i = 0; i < n; i++) { // los cantos: a lo largo, veta; en las puntas, el corte
     const p = bo[i], q = bo[(i + 1) % n], largo = Math.abs(p[1] - q[1]) < 1e-6, no = uni(cruz(suma([0, 0, 0], resta(P(q[0], q[1], 0), P(p[0], p[1], 0)), 1), C)), uv = largo ? [U(p[0]), V(p[1] * 0.9), U(q[0]), V(p[1] * 0.9) + 0.012] : [PUNTA[0] / 512, PUNTA[1] / 512, PUNTA[2] / 512, PUNTA[3] / 512];
     m.cara(P(p[0], p[1], -t), P(q[0], q[1], -t), P(q[0], q[1], t), P(p[0], p[1], t), no, uv, luz * (largo ? 0.62 : 0.85), !largo && pr(p) && pr(q) ? 1 : 0);
@@ -116,7 +119,7 @@ function recortar(C, n, d, roto) { // se queda con lo que cumple n · p <= d
 // salirse de las caras de afuera que toca: así dos caras vecinas siguen pegadas y el borde queda mordido, no cortado a tijera.
 const gr = Float32Array.from({ length: 4096 }, azar(613)), gi = (x, y, z) => gr[(x & 15) | (y & 15) << 4 | (z & 15) << 8], su = (t) => t * t * (3 - 2 * t);
 function ruido3(x, y, z) { const X = Math.floor(x), Y = Math.floor(y), Z0 = Math.floor(z), a = su(x - X), b = su(y - Y), c = su(z - Z0), f = (k) => { const p = gi(X, Y, k), q = gi(X, Y + 1, k), u = p + (gi(X + 1, Y, k) - p) * a; return u + (q + (gi(X + 1, Y + 1, k) - q) * a - u) * b; }, v = f(Z0); return v + (f(Z0 + 1) - v) * c - 0.5; }
-const TALADRO = [[9, 0.085], [27, 0.040]]; // [veces por metro, m]
+const TALADRO = [[9, 0.085], [27, 0.034]]; // [veces por metro, m]
 function correr(p, fuera) {
   let v = [0, 0, 0]; for (const [f, k] of TALADRO) for (let i = 0; i < 3; i++) v[i] += k * ruido3(p[0] * f + i * 17.3, p[1] * f + i * 5.1, p[2] * f + 40);
   for (let k = 0; k < 2; k++) for (const [n, d] of fuera) if (Math.abs(punto(n, p) - d) < 1e-5) v = suma(v, n, -punto(n, v)); return suma(p, v, 1);

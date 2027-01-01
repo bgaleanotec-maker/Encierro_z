@@ -176,7 +176,7 @@ export function deshacer(o, centro) {
   o.roto = true; o.foto = null; if (!Arte.listo()) return; const y = -OJO + o.T.alto * 0.5, de = o.tipo === 'barril' ? null : centro || o.de;
   o.ver++; const t3 = Tr.romper(o, de), k = t3 ? 0.6 : 1; // con pedazos de verdad hacen falta menos astillas sueltas
   if (o.tipo === 'barril') { Hu.pedazos(o.x, y, o.z, 0, 1, 0, 4.4, 7 * k, 'lata', 0.15 * (t3 ? 0.6 : 1), false, 1.8); return; }
-  const madera = o.tipo === 'caja', c = madera ? [158, 138, 112] : Hu.TONO.concreto, q = calidad(), n = [3, 5, 8][q], B = BASE[o.tipo], co = Math.cos(o.giro3), si = Math.sin(o.giro3);
+  const madera = o.tipo === 'caja', c = madera ? [158, 138, 112] : Hu.TONO.concreto, q = calidad(), n = [3, 4, 6][q], B = BASE[o.tipo], co = Math.cos(o.giro3), si = Math.sin(o.giro3);
   Hu.pedazos(o.x, y, o.z, 0, 0.8, 0, 3.2, (madera ? 15 : 12) * k, o.T.mat, (madera ? 0.17 : 0.13) * (t3 ? 0.6 : 1), false, 2); if (!madera && q) Hu.pedazos(o.x, y, o.z, 0, 0.8, 0, 2.2, 9, 'concreto', 0.035, false, 2); // gravilla
   // El polvo sale de donde se abre, a lo largo de toda la cosa: primero un chorro corto y tupido, y detrás la nube que se queda baja y se va abriendo
   for (let i = 0; i < n; i++) {

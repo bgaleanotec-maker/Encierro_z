@@ -56,7 +56,7 @@ void main() {
     for (int k = 0; k < 2; k++) for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { vec3 o = b + vec3(i, j, k), h = vec3(az(o), az(o + 19.0), az(o + 41.0)), w = g - o - 0.5 - 0.55 * (h - 0.5); w *= 1.0 + 0.9 * (h.zxy - 0.5); float d = length(w) / (h.y < 0.35 ? 0.06 : 0.20 + 0.40 * h.x * h.x); if (d < m) { m = d; q = w; id = h; } } // piedras de 1 a 3 cm
     float pi = 1.0 - smoothstep(0.86, 1.0, m + 0.45 * (fi - 0.5)), ju = smoothstep(1.35, 1.0, m) * (1.0 - pi);
     c = mix(vec3(0.27, 0.255, 0.235) * (0.62 + 0.45 * e + 0.35 * fi), mix(vec3(0.15, 0.145, 0.14), vec3(0.40, 0.36, 0.30), id.y) * (0.85 + 0.3 * fi), pi) * (1.0 - 0.45 * ju);
-    vec3 h = vec3(ru(p * 40.0) - 0.5, ru(p * 40.0 + 19.0) - 0.5, ru(p * 40.0 + 41.0) - 0.5); n = normalize(n + mat3(vEje0, vEje1, vEje2) * (h * 1.3 * (1.0 - pi) + normalize(q + 1e-4) * pi * 0.42) * fino); dh = vec2(0.0);
+    vec3 h = vec3(fi - 0.5, ru(p * 40.0 + 19.0) - 0.5, e - 0.5); n = normalize(n + mat3(vEje0, vEje1, vEje2) * (h * 1.3 * (1.0 - pi) + normalize(q + 1e-4) * pi * 0.42) * fino); dh = vec2(0.0);
   }
 #else
   for (int i = 0; i < ${DANOS}; i++) { if (i >= uNH) break; vec3 q = vL - uH[i].xyz; float r = uH[i].w, d, k;
@@ -196,7 +196,7 @@ export function fotografiar(lista, escala) {
     const g = c.n < 0 ? R[c.tipo].entera : R[c.tipo].trozos[c.n], f = c.foto || (c.foto = { celda: null, ok: false, album: null, x0: 0, y0: 0, w: 0, h: 0, pw: 0, ph: 0, yaw: 0, pitch: 0, dx: 0, dy: 0, dz: 0, b: 0, ver: -1, e: [0, 0, 0, 0, 0, 0, 0, 0, 0], luz: nuevaLuz(), nx: 0, ny: 0, nw: 0, nh: 0, err: 0 });
     if (f.album !== album) { f.celda = null; f.ok = false; f.album = album; }
     f.ve = marcoDe(c, g); if (!f.ve) continue;
-    f.nx = E.x0; f.ny = E.y0; f.nw = E.x1 - E.x0; f.nh = E.y1 - E.y0; const w = f.nw * k * grande, h = f.nh * k * grande;
+    f.nx = E.x0; f.ny = E.y0; f.nw = E.x1 - E.x0; f.nh = E.y1 - E.y0; const v = c.mueve && c.n >= 0 ? 0.72 : 1 /* volando no se alcanza a ver el detalle: la mitad de los puntos */, w = f.nw * k * grande * v, h = f.nh * k * grande * v;
     // ¿qué tanto cambió desde la foto? De cerca se nota antes: el límite deja un corrimiento de 1 o 2 px
     const d = Math.hypot(P0.x, P0.y + 0.4, P0.z), m = Sitio.marco, dx = (P0.x * m.c - P0.z * m.s) / d, dz = (-P0.z * m.c - P0.x * m.s) / d; const cerca = Math.min(1, Math.pow(d / 5, 1.3)), gira = gira0 * cerca; luzEn(P0.x, -P0.z, luz0);
     const giro = Math.max(Math.abs(Math.atan2(Math.sin(cam.yaw + om - f.yaw), Math.cos(cam.yaw + om - f.yaw))), Math.abs(cam.pitch - f.pitch)) / gira, lado = Math.hypot(dx - f.dx, dz - f.dz) / (gira * 0.45), lejos = Math.abs(d / (f.d || 1) - 1) / (0.03 * cerca), br = Math.abs(luz0.b - f.b) / (f.b + 0.02) / 0.07;
@@ -219,7 +219,7 @@ function tomar(k) {
   r.autoClear = false; r.setScissorTest(true);
   try {
     for (const c of pend) {
-      const f = c.foto, q = f.celda, e = Math.min(k * grande, (q.w - 2) / f.nw, (q.h - 2) / f.nh), g = c.n < 0 ? R[c.tipo].entera : R[c.tipo].trozos[c.n], m = R[c.tipo].mat, u = m.uniforms, pw = Math.max(1, Math.round(f.nw * e)), ph = Math.max(1, Math.round(f.nh * e));
+      const f = c.foto, q = f.celda, e = Math.min(k * grande * (c.mueve && c.n >= 0 ? 0.72 : 1), (q.w - 2) / f.nw, (q.h - 2) / f.nh), g = c.n < 0 ? R[c.tipo].entera : R[c.tipo].trozos[c.n], m = R[c.tipo].mat, u = m.uniforms, pw = Math.max(1, Math.round(f.nw * e)), ph = Math.max(1, Math.round(f.nh * e));
       Object.assign(f, { x0: f.nx, y0: f.ny, w: f.nw, h: f.nh, pw, ph, yaw: cam.yaw + giroMarco(), pitch: cam.pitch, dx: f.dxn, dz: f.dzn, d: f.dn, ver: c.ver, ok: true });
       matriz(c); const L = luzEn(P0.x, -P0.z, f.luz); f.b = L.b; u.uL.value.set(L.l[0], L.l[1], L.l[2]); u.uN.value.set(L.n[0], L.n[1], L.n[2], L.a); u.uFu.value.set(L.fu[0], L.fu[1], L.fu[2]); u.uFuP.value.set(L.fp[0], L.fp[1], L.fp[2]);
       u.uMu.value.copy(M0); R.cuerpo.matrix.copy(M0); R.cuerpo.matrixWorldNeedsUpdate = R.piso.matrixWorldNeedsUpdate = true; R.cuerpo.geometry = g.g; R.cuerpo.material = m; u.uQ.value = c.quema || 0; const D = c.danos; u.uNH.value = D ? Math.min(DANOS, D.length) : 0;

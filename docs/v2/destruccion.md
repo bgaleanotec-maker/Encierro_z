@@ -58,13 +58,22 @@ orden de dibujo y oleadas. `versus.js`: reparto de las cosas, mensaje `rz` y cha
 3,2 m. Caja: 85 de vida. Muro: el primer tiro lo descascara, el segundo en el mismo sitio lo atraviesa y por ahí pasa la bala.
 No hay cosas en el Polígono, en los retos ni en Guerra en el mismo cuarto.
 
-**Barril, caja y muro en 3D** (1 ene 2027). `hechuras.js` arma por código las mallas (44 a 630 triángulos) y las pinturas (512 × 512 con
+**Barril, caja y muro en 3D** (1 ene 2027). `hechuras.js` arma por código las mallas (72 a 640 triángulos enteras; los trozos, hasta 1.600) y las pinturas (512 × 512 con
 relieve; 256 en gama baja); `cosas3d.js` las pinta en el WebGL de las armas y guarda una foto de cada una en un solo lienzo. La foto se
 repite solo si cambió a la vista el ángulo, la distancia, la luz o un daño: quietos, cero fotos; al girar o caminar, a lo sumo 2 a 4 por
 cuadro según la calidad. La luz sale de `mundo3d/vista.js` (`figura`, `luzHacia`) y la sombra, de la huella de la base. En el muro los
 huecos se calculan en el sombreador, inclinados como iba la bala: se ve el grosor y por ahí mismo pasa el tiro. Con 3D la bala pega en el
 cuerpo que se ve, con su giro; sin 3D, en la lámina de siempre (con la luz del lugar). Al romperse, `trozos.js` suelta 2, 4 o 5 pedazos
 grandes que caen y se van a los 16 s, y un resto bajo que no tapa balas; `Ob.deshacer(o, { x, z })` recibe el centro de la explosión en la arena.
+
+**Acabado de las cosas** (1 ene 2027, segunda tanda). *Revelado del sitio*: `ambiente()` (`cosas3d.js`) saca de la foto del lugar su color medio y con él, al final
+del sombreador, baja la saturación (64 %; el barril, 82 %, para reconocerlo), el contraste (84 %) y el brillo, y lee la pintura un poco borrosa: la nitidez de la foto 360
+es de 14 px por grado y la caja traía el triple. Con la cámara casi no se toca. *Concreto*: cada corte plano se divide y se corre con ruido según el punto, sin salirse de las caras
+de afuera que toca (`correr`), así el borde queda mordido y dos caras vecinas siguen pegadas; por dentro, grava por celdas en el sombreador y varillas dobladas que no cuentan
+para apoyarse (`fin`). Es lo que Houdini llama Edge Detail e Interior Detail ([Concrete, documentación de SideFX](https://sidefx.com/docs/houdini/destruction/concrete.html)). *Madera*: puntas en astillas desiguales,
+con madera clara. *Barril*: cada punto sabe cuánto falta para el rasgón y el sombreador recorta el filo con ruido. *Apoyo*: cada pedazo guarda sus puntas más salidas
+(`pisa`) y descansa en ellas. *Polvo*: sale a lo largo de la rotura, y otro poco donde cae cada pedazo. Cada trozo se arma en su propio cuadro al cargar, y mientras vuela su
+foto se toma con la mitad de los puntos.
 
 **Explosión.** 16 cuadros de fuego hechos con `tools/destruccion/fuego.py` (cambia solo esos cuadros de la hoja; no pide Blender ni scipy), un
 resplandor que se suma 0,16 s, chispas y humo negro que aparece cuando el fuego se apaga. `granadas.js` pide UN permiso de destello y con él alumbran
