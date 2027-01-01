@@ -16,6 +16,7 @@ import { calidad } from '../armas/calidad.js';
 import * as Arte from './arte.js';
 import * as Tiro from './tiro.js';
 import * as Sitio from './sitio.js';
+import { color3d } from './lugar3d.js';
 import * as Hu from './huellas.js';
 import * as Ob from './objetos.js';
 import * as So from './sonidos.js';
@@ -29,13 +30,15 @@ export function enganchar() { Arte.traer(); capaTiro.m = Tiro; Des.m = capa; So.
 export function soltar() { capaTiro.m = null; Des.m = null; vaciar(); }
 export function vaciar() { Tiro.reiniciar(); Hu.vaciar(); Ob.vaciar(); Sitio.ponerMarco(0, 0, 0); enviar = null; }
 
+let centro = null;
 const avisa = {
   sonar(mat, o) { const q = Sitio.aqui(o.x, o.z); So.tocar(mat, panDe(q.x, q.z), o.d || 4); },
   romper(o, mia) {
     if (o.roto) return;
     const q = Sitio.aqui(o.x, o.z), x = q.x, z = q.z;
     if (mia && enviar) enviar(o.i);
-    Ob.deshacer(o);
+    // El centro de la explosión que lo rompió, en la arena (como o.x, o.z): los pedazos salen hacia afuera. Un barril es su propio centro. null: lo rompió una bala.
+    const c = o.tipo === 'barril' ? { x: o.x, z: o.z } : centro, antes = centro; Hu.soplar(c); Ob.deshacer(o, c); Hu.soplar(antes);
     if (o.tipo === 'barril') Gr.estallar(x, -OJO + 0.35, z, !mia); // la misma cuenta de daño que una granada
     else So.tocar(o.tipo === 'caja' ? 'astillas' : 'derrumbe', panDe(x, z), Math.hypot(x, z), 1, 0.35);
   },
@@ -63,7 +66,13 @@ export const capa = {
     Ob.golpear(k, def.dano, avisa); return true;
   },
   /** Granada o barril. Devuelve true si la pintó esta capa. */
-  explosion(x, y, z, k) { if (!listo()) return false; Hu.explosion(x, y, z, k || 1); Hu.empujar(x, y, z, 5, 7); Ob.onda(x, z, 2.6, avisa, !capa.ajena); return true; },
+  explosion(x, y, z, k) {
+    if (!listo()) return false;
+    Hu.explosion(x, y, z, k || 1, capa.fuerte); Hu.empujar(x, y, z, 4.5, 5.5);
+    const q = Sitio.alla(x, z), antes = centro; centro = { x: q.x, z: q.z }; Hu.soplar(centro);
+    try { Ob.onda(x, z, 2.6, avisa, !capa.ajena); } finally { centro = antes; Hu.soplar(antes); } return true;
+  },
+  fuerte: true, // ¿cabe otro destello grande en este segundo? Lo pone granadas.js
   ajena: false, // la explosión es de otro jugador: lo que rompa y el daño los decide su celular (granadas.js)
   sonidoExplosion(pan, dist) { return So.tocar('explosion', pan * 0.7, dist * 0.35, 1, 0.5); },
   /** Bala en un rival: polvo y fibra del chaleco (y chispa en el casco), sin sangre. (nx, nz): hacia dónde iba la bala. */
@@ -79,7 +88,7 @@ export const capa = {
   tiroAjeno(rumbo) {
     if (!listo() || Math.random() > 0.6) return;
     const a = cam.yaw + az(-0.5, 0.5), dy = az(-0.75, -0.16), h = Math.sqrt(1 - dy * dy), s = Sitio.superficie(Math.sin(a) * h, dy, Math.cos(a) * h); if (!s || s.d < 1.2) return;
-    const suena = Hu.impacto(s, 1, null); if (suena) So.tocar(suena, panDe(s.x, s.z), s.d, 0.75);
+    const suena = Hu.impacto(s, 1, color3d(Math.sin(a) * h, dy, Math.cos(a) * h)); if (suena) So.tocar(suena, panDe(s.x, s.z), s.d, 0.75);
   },
   dibujarSuelo(ctx, dt) { if (listo()) Hu.dibujarSuelo(ctx, dt); },
   /** Justo antes de los zombis: lo de esta capa se mezcla con ellos y con los rivales, por distancia. */
@@ -91,7 +100,7 @@ export const capa = {
   },
   despues(ctx) {
     if (Z.intercalar.pintar === pintarUno) { Z.intercalar.lista = capa.eran; Z.intercalar.pintar = capaP.antes; if (!Z.intercalar.hecho) for (const f of lista) if (f.pinta) f.pinta(ctx); if (!capa.eran) Z.intercalar.hecho = false; }
-    if (listo()) { Ob.llamas(ctx); Hu.dibujarAire(ctx); }
+    if (listo()) Ob.llamas(ctx);
   },
   eran: null,
   actualizar(dt) { Hu.actualizar(dt); Ob.actualizar(dt, avisa); },

@@ -50,7 +50,7 @@ export function casquillo(tipo, caer, lado = 1) {
   const x = rx * 0.12 + fx * 0.35, z = rz * 0.12 + fz * 0.35, y = -0.22;
   const v = caer ? 0.3 : 1.6 + Math.random() * 0.9;
   const b = mundo.cuerpo({
-    x, y, z, r: tipo === 'esc' ? 0.012 : 0.006, masa: 0.01, rest: tipo === 'esc' ? 0.25 : 0.5, fric: 0.6, rod: 1.6,
+    x, y, z, r: tipo === 'esc' ? 0.012 : 0.006, masa: 0.01, rest: tipo === 'esc' ? 0.25 : 0.5, fric: 0.6, rod: 0.9, desliza: 0.6,
     vx: rx * v - fx * 0.3 + (Math.random() - 0.5) * 0.3, vy: caer ? -0.5 : 1.2 + Math.random() * 0.8, vz: rz * v - fz * 0.3 + (Math.random() - 0.5) * 0.3,
     vgiro: (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 14), giro: Math.random() * 6.28,
     tipo: 'casquillo', datos: { tipo, sonidos: 0, L: tipo === 'esc' ? 0.07 : tipo === 'r556' ? 0.045 : tipo === 'm357' ? 0.033 : 0.019 },
@@ -59,7 +59,7 @@ export function casquillo(tipo, caer, lado = 1) {
   return b;
 }
 
-/** Escombros de una explosión en (x, y, z). */
+/** Escombros de una explosión en (x, y, z). Solo mientras bajan las imágenes de destruccion/: después, los pedazos los pone huellas.js. */
 export function escombros(x, y, z, n) {
   const k = Math.max(2, Math.round((n || 10) * factorParticulas()));
   let n0 = contar('escombro');
@@ -68,15 +68,22 @@ export function escombros(x, y, z, n) {
     const a = Math.random() * 6.2832, sp = 2.5 + Math.random() * 5;
     const b = mundo.cuerpo({
       x: x + Math.cos(a) * 0.1, y: Math.max(y, -OJO + 0.05) + 0.05, z: z + Math.sin(a) * 0.1,
-      vx: Math.cos(a) * sp, vy: 2.5 + Math.random() * 5, vz: Math.sin(a) * sp,
-      r: 0.015 + Math.random() * 0.03, masa: 0.2, rest: 0.3, fric: 0.7, rod: 2.2, aire: 0.15,
+      vx: Math.cos(a) * sp, vy: 1.2 + Math.random() * 3, vz: Math.sin(a) * sp,
+      r: 0.015 + Math.random() * 0.03, masa: 0.2, rest: 0.3, fric: 0.7, rod: 1.1, desliza: 0.55, aire: 0.15,
       vgiro: (Math.random() - 0.5) * 30, tipo: 'escombro', datos: { c: Math.random(), lados: 3 + ((Math.random() * 3) | 0) },
     });
   }
 }
 
 /** Empuje de explosión a todo lo suelto (casquillos, escombros y cuerpos que caen). */
-export function impulso(x, y, z, R, F) { mundo.impulso(x, y, z, R, F); }
+export function impulso(x, y, z, R, F) {
+  mundo.impulso(x, y, z, R, F);
+  // un casquillo pesa 10 gramos: sin tope, la onda lo sacaba del mapa. Sale rodando por el piso, no hacia el techo
+  for (const b of mundo.cuerpos) {
+    if (b.tipo !== 'casquillo' && b.tipo !== 'escombro') continue;
+    const v = Math.hypot(b.vx, b.vz); if (v > 5) { b.vx *= 5 / v; b.vz *= 5 / v; } if (b.vy > 2.4) b.vy = 2.4;
+  }
+}
 
 /**
  * Caída de un zombi abatido: (x, z) donde está, alto, (vx, vz) empuje en m/s.
@@ -118,10 +125,12 @@ export function dibujar(ctx) {
     } else {
       const r = Math.max(1.5, b.r * p.s), n = b.datos.lados;
       const g = 40 + b.datos.c * 40 | 0;
-      ctx.fillStyle = `rgb(${g + 12},${g + 6},${g})`;
-      ctx.beginPath();
-      for (let j = 0; j < n; j++) { const an = (j / n) * 6.2832; const rr = r * (0.7 + 0.3 * ((j * 7 + n) % 3) / 2); if (j) ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); else ctx.moveTo(Math.cos(an) * rr, Math.sin(an) * rr); }
-      ctx.closePath(); ctx.fill();
+      for (let m = 0; m < 2; m++) { // dos caras: la de sombra y, encima, la que mira a la luz
+        ctx.fillStyle = m ? `rgb(${g + 34},${g + 29},${g + 23})` : `rgb(${g * 0.6 | 0},${g * 0.56 | 0},${g * 0.52 | 0})`;
+        ctx.beginPath();
+        for (let j = 0; j < n + 2; j++) { const an = (j / (n + 2)) * 6.2832, rr = r * (0.7 + 0.3 * ((j * 7 + n) % 3) / 2) * (m ? 0.72 : 1), q = m ? r * 0.2 : 0; if (j) ctx.lineTo(Math.cos(an) * rr - q, Math.sin(an) * rr - q); else ctx.moveTo(Math.cos(an) * rr - q, Math.sin(an) * rr - q); }
+        ctx.closePath(); ctx.fill();
+      }
     }
     ctx.restore();
   }

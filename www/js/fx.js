@@ -255,6 +255,22 @@ export function chispas(x, y, z, n) {
   }
 }
 
+/** Esquirlas encendidas de una explosión: salen en abanico y caen. */
+export function esquirlas(x, y, z, n) {
+  for (let i = 0; i < n; i++) {
+    const p = nueva(CHISPA, x, y, z, 0.3 + Math.random() * 0.55, 0), a = Math.random() * 6.2832, v = 2.5 + Math.random() * 6.5;
+    p.vx = Math.cos(a) * v; p.vz = Math.sin(a) * v; p.vy = 1 + Math.random() * 5;
+  }
+}
+/** Tiro en el chaleco o el casco de una persona mientras llegan las imágenes de destruccion/: polvo gris. Nunca sangre. */
+export function polvoChaleco(x, y, z, nx, nz, cabeza) {
+  for (let i = 0; i < 3; i++) {
+    const p = nueva(POLVO, x, y, z, 0.35 + Math.random() * 0.3, 0.06 + Math.random() * 0.06);
+    p.vx = -nx * 0.5 + (Math.random() - 0.5) * 0.9; p.vz = -nz * 0.5 + (Math.random() - 0.5) * 0.9; p.vy = 0.3 + Math.random() * 0.5;
+  }
+  if (cabeza) chispas(x, y, z, 5);
+}
+
 // Marcas de quemado en el piso (se dibujan antes que los zombis).
 const MAXQ = 5;
 const Q = [];
@@ -286,12 +302,14 @@ export function dibujarSuelo(ctx, dt) {
 }
 
 // ------------------------------------------------------------------ capas de pantalla del combate
+/** La última explosión (marco del jugador) y cuándo fue: armas3d/luz.js alumbra con ella a las figuras cuando no hay lugar 3D. */
+export const estallo = { x: 0, y: 0, z: 0, k: 0, en: -1e9 };
 let destello = 0, sangrado = 0, escudo = 0;
-/** Destello de explosión en pantalla (0..1). */
+/** Destello de explosión en pantalla (0..1). Devuelve si fue uno grande: lo demás que alumbre la explosión sigue el mismo límite. */
 export function destelloPantalla(v) {
   // entra en el límite de 3 destellos por segundo; sin destellos fuertes, solo un velo leve
-  const k = pedirDestello() && destellosFuertes() ? v : v * 0.12;
-  destello = Math.min(1, Math.max(destello, k));
+  const fuerte = pedirDestello() && destellosFuertes();
+  destello = Math.min(1, Math.max(destello, fuerte ? v : v * 0.12)); return fuerte;
 }
 /** Intensidad del goteo de sangrado en los bordes (0 = nada). Llamar cada cuadro. */
 export function ponerSangrado(v) { sangrado = v; }

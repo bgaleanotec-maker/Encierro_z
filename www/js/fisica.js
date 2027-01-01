@@ -148,7 +148,7 @@ export class Mundo {
 }
 
 function nuevoCuerpo() {
-  return { vivo: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, r: 0.03, im: 1, rest: 0.4, fric: 0.5, rod: 0.3,
+  return { vivo: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, r: 0.03, im: 1, rest: 0.4, fric: 0.5, rod: 0.3, desliza: 0,
     grav: 1, aire: 0, choca: false, fijo: false, dormido: false, enPiso: false, quietoT: 0, t: 0, giro: 0, vgiro: 0,
     enlazado: false, grupo: 0, tipo: '', datos: null, alChocar: null, choques: 0 };
 }
@@ -162,6 +162,7 @@ function reiniciarCuerpo(b, p) {
   b.rest = p.rest === undefined ? 0.4 : p.rest;
   b.fric = p.fric === undefined ? 0.5 : p.fric;
   b.rod = p.rod === undefined ? 0.3 : p.rod;
+  b.desliza = p.desliza || 0; // parte de la velocidad de lado que conserva al menos en cada golpe. 0 = fricción pura: así siguen las granadas, que en Guerra caen igual en todos los celulares
   b.grav = p.grav === undefined ? 1 : p.grav;
   b.aire = p.aire || 0;
   b.choca = !!p.choca;
@@ -184,8 +185,10 @@ function rebotar(b, nx, ny, nz, rest, fric, tipo) {
   const dvn = -(1 + e) * vn;
   let k = 1;
   if (vt > 1e-6) k = Math.max(0, 1 - (fric * dvn) / vt);
+  if (b.desliza) k = Math.max(k, b.desliza); // un pedazo no se clava donde cae: resbala y rueda
   b.vx = tx * k + nx * (-e * vn); b.vy = ty * k + ny * (-e * vn); b.vz = tz * k + nz * (-e * vn);
   if (vt > 0.05) b.vgiro = vt * k / Math.max(0.005, b.r) * (b.vgiro >= 0 ? 1 : -1) * 0.5;
+  if (b.desliza) b.vgiro = Math.max(-20, Math.min(20, b.vgiro)); // tan chicos, girarían más rápido de lo que se alcanza a ver
   const fuerza = -vn;
   if (fuerza > 0.6) { b.choques++; if (b.alChocar) b.alChocar(b, fuerza, tipo); }
   return fuerza;

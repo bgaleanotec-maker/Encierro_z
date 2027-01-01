@@ -13,7 +13,7 @@ import { cam } from '../world.js';
 import * as Z from '../enemies.js';
 import * as H from '../hud.js';
 import * as S from '../audio.js';
-import { danoDesde, textoFlotante, marcaImpacto, sangre, Des } from '../fx.js';
+import { danoDesde, textoFlotante, marcaImpacto, sangre, polvoChaleco, Des } from '../fx.js';
 import { vibrar, settings } from '../settings.js';
 import * as Cb from '../combate.js';
 import * as Gr from '../granadas.js';
@@ -505,7 +505,7 @@ function disparo(px, py, def) {
   const pan = Math.sin(wrap(mejor.ca - cam.yaw));
   // contra una persona no hay sangre: salta el polvo del chaleco, y en la cabeza suena el casco
   const quien = !mejor.zombi && Des.m && Des.m.chaleco(mejor.wx * kk, hy, mejor.wz * kk, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza);
-  if (!quien) sangre(mejor.wx * kk, hy, mejor.wz * kk, cabeza ? 8 : 4, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza);
+  if (!quien) (mejor.zombi ? sangre(mejor.wx * kk, hy, mejor.wz * kk, cabeza ? 8 : 4, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza) : polvoChaleco(mejor.wx * kk, hy, mejor.wz * kk, mejor.wx / mejor.d, mejor.wz / mejor.d, cabeza));
   if (quien === 'casco') S.sfxCasco(pan, mejor.d); else { S.sfxImpacto(cabeza, pan); S.sfxDiste(); }
   return true;
 }
