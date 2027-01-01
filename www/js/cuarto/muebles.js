@@ -6,6 +6,7 @@
 import { cam, OJO, proyectar } from '../world.js';
 import { wrap } from '../aim.js';
 import { contorno } from '../calibracion.js';
+import { Mu } from './contorno.js';
 import { verCamara } from '../escenarios.js';
 import { G } from '../game.js';
 
@@ -97,3 +98,4 @@ export function golpe(dx, dy, dz, tope = Infinity) {
 }
 /** ¿Un mueble para esta bala antes de llegar a donde apunta? Da la profundidad en pantalla para compararla con un zombi. */
 export function tapa(dx, dy, dz) { const g = golpe(dx, dy, dz); return g ? { g, prof: g.x * cam.fx + g.y * cam.fy + g.z * cam.fz } : null; }
+Object.assign(Mu, { hay, juntar, acomodar, rodear, libre, golpe, tapa });

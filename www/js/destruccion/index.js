@@ -13,7 +13,7 @@ import * as S from '../audio.js';
 import { G } from '../game.js';
 import { limite, calibrado } from '../calibracion.js';
 import { calidad } from '../armas/calidad.js';
-import * as Mu from '../cuarto/muebles.js';
+import { Mu } from '../cuarto/contorno.js';
 import * as Arte from './arte.js';
 import * as Tiro from './tiro.js';
 import * as Sitio from './sitio.js';

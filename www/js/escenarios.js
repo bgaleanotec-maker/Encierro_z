@@ -10,7 +10,7 @@ import { aim } from './aim.js';
 import { cam, ponerOjo, OJO_ESCENA, horizonteY } from './world.js';
 import * as Z from './enemies.js';
 import * as Cal from './calibracion.js';
-import * as Mu from './cuarto/muebles.js';
+import { Mu } from './cuarto/contorno.js';
 import { salidaAmbiente } from './audio.js';
 import { luzDisparo, parpadeo } from './armas/destello.js';
 
