@@ -76,7 +76,7 @@ void main() {
   { vec3 a = cross(py, n), b = cross(n, px); float de = dot(px, a); n = normalize(abs(de) * n - sign(de) * (dh.x * a + dh.y * b)); } // relieve
   if (dot(n, v) < 0.0) n = normalize(n - v * dot(n, v) * 1.02);
   float nv = max(dot(n, v), 0.0), s = max(dot(n, uSol), 0.0); vec3 rf = reflect(-v, n), h = normalize(uSol + v);
-  vec3 luz = amb(n) * oc + uAmb[2] * 1.45 * s * (0.35 + 0.65 * oc) + (uAmb[0] + uAmb[1] + uAmb[4] + uAmb[5]) * 0.085 * nv * oc; luz *= uL;
+  vec3 luz = amb(n) * oc + uAmb[2] * 1.45 * s * (0.35 + 0.65 * oc) + (uAmb[0] + uAmb[1] + uAmb[4] + uAmb[5]) * 0.115 * nv * oc; luz *= uL;
   vec3 f = uFuP - vW; float df = length(f); luz += uFu * max(dot(n, f / df), 0.0) / (1.0 + df * df * 0.35);
   float fre = 0.030 + 0.5 * pow(1.0 - nv, 4.5), es = pow(max(dot(n, h), 0.0), 36.0) * 2.4 + pow(max(dot(n.xz, normalize(v.xz + uSol.xz)), 0.0), 60.0) * 0.9 * (1.0 - n.y * n.y);
   c = c * luz * uEsc + gl * rug * uL * (amb(rf) * fre + uAmb[2] * es * 0.085) * (0.4 + 0.6 * oc);
@@ -150,7 +150,7 @@ function ambiente() {
 function luzEn(x, z, L) {
   const si = Lugar.figura(x, z, FL); if (si) { for (let k = 0; k < 3; k++) { L.l[k] = (FL.l[k] * 0.28 + (FL.l[0] + FL.l[1] + FL.l[2]) * 0.24) * AM.e; /* el color del piso no es todo luz: se toma la mitad */ L.n[k] = FL.n[k]; } L.a = FL.a; } else { const k = Math.pow(0.25 + 0.75 * Sitio.luzCasa(), 2.2) * 1.2; L.l[0] = L.l[1] = L.l[2] = k; L.a = 0; }
   let f = luzDisparo() * (si ? 0.5 : 1.1); L.fp[0] = 0; L.fp[1] = -0.15; L.fp[2] = 0; L.c = f;
-  if (boom.t < 0.5) { const q = Sitio.aqui(boom.x, boom.z), d = Math.hypot(q.x - x, q.z - z), b = (1 - boom.t / 0.5) ** 2 * 9; if (b / (1 + d * d * 0.35) > f / (1 + (x * x + z * z) * 0.35)) { f = b; L.fp[0] = q.x; L.fp[1] = -OJO + 0.7; L.fp[2] = -q.z; } }
+  if (boom.t < 0.5) { const q = Sitio.aqui(boom.x, boom.z), d = Math.hypot(q.x - x, q.z - z), b = (1 - boom.t / 0.5) ** 2 * (si && Lugar.estallido ? 3.5 : 9); /* el lugar ya suma la explosión: aquí va lo que le falta, de qué lado viene */ if (b / (1 + d * d * 0.35) > f / (1 + (x * x + z * z) * 0.35)) { f = b; L.fp[0] = q.x; L.fp[1] = -OJO + 0.7; L.fp[2] = -q.z; } }
   L.fu[0] = f; L.fu[1] = f * 0.66; L.fu[2] = f * 0.34; const e = Math.hypot(L.fp[0] - x, L.fp[2] + z); L.b = (L.l[0] + L.l[1] + L.l[2]) / 3 + f * 0.6 / (1 + e * e * 0.35) + L.a * 0.5; return L;
 }
 const nuevaLuz = () => ({ l: [0, 0, 0], n: [0, 0, 0], a: 0, fu: [0, 0, 0], fp: [0, 0, 0], b: 0 });
