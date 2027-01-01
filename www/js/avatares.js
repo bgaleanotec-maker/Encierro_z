@@ -44,7 +44,9 @@ export function impacto(av, px, py) {
 // vez (cada uno con sus datos en av.o3); pintar(ctx, av) copia uno y dice si pudo; boca(av): punta del rifle en pantalla.
 const PISO = { T: { ancho: 0.55 }, wx: 0, wz: 0, a: 0 };
 // foto(ctx, av): lo que sale sin 3D (guerra/foto-rival.js); devuelve la boca del rifle, o null si no pudo.
-export const capaAvatar = { cuadro: null, pintar: null, boca: null, punto: null, apoyo: null, foto: null, n: 0 }; // n: cuántos se ven
+// seVen: en Guerra el lugar no tapa a nadie. Cada celular tiene el lugar girado a su manera: lo que a uno le escondía medio rival, al
+// otro no, y los tiros pasaban igual (a 20 m, entre la mitad y el 80 % de los rumbos quedaban tapados en Cuarentena y Hospital).
+export const capaAvatar = { seVen: false, cuadro: null, pintar: null, boca: null, punto: null, apoyo: null, foto: null, n: 0 }; // n: cuántos se ven
 /** Antes de dibujar los avatares de un cuadro. */
 export function preparar(ctx, lista) {
   capaAvatar.n = lista.length;

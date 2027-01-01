@@ -226,20 +226,20 @@ export function vestir(T, m, o, comun) {
         diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 + 0.55 * (mu - 0.5) * esTela), diffuseColor.rgb * 0.30 + vec3(0.016, 0.012, 0.008), su * 0.75); roughnessFactor = clamp(roughnessFactor + (0.5 - mu) * 0.30 * esTela, 0.35, 1.0); }` : ''}
       diffuseColor.rgb += uFilo.a * smoothstep(0.050, 0.004, dot(diffuseColor.rgb, vec3(0.333))); // solo lo casi negro: el pasamontañas deja de ser un hueco`);
     }
-    if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa, y la bruma y la luz de ese punto le caen encima
+    if (o.lugar) { // el lugar sin cámara: lo que está más cerca que la figura la tapa (en Guerra no: se ve a través, un poco más clara), y la bruma y la luz de ese punto le caen encima
       cambia('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-      if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) discard; }
+      float tras = 0.0; if (uTapa > 0.5) { vec3 dm = uGiro * vViewPosition; float df = length(vViewPosition); vec2 du = vec2(atan(-dm.x, dm.z) * 0.1591549, 0.5 - asin(clamp(-dm.y / df, -1.0, 1.0)) * 0.3183099); if (0.5 * pow(160.0, texture2D(uLejos, du).r) < df * 0.95 - 0.45) { if (uTapa < 1.5) discard; tras = 1.0; } }
       // la cara de adentro (cuello, ruedo, rotos, pelo): casi a oscuras y sin calcular luces, que sale antes: con todo el cálculo las figuras costaban un tercio más
       if (!gl_FrontFacing${o.remate ? ' && uRem.x + uRem.y + uRem.z + uRem.w <= 0.0' : ''}) { vec4 td = texture2D(map, vMapUv);
         if (uDentro < 0.0 && vQuieto.y > 1.50) discard;
         #ifdef USE_ALPHATEST
         if (td.a * opacity < alphaTest) discard;
         #endif
-        gl_FragColor = linearToOutputTexel(vec4((td.rgb * diffuse + 0.003) * uBorde * abs(uDentro) * uLuzF, 1.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a); return; }`);
+        gl_FragColor = linearToOutputTexel(vec4((td.rgb * diffuse + 0.003) * uBorde * abs(uDentro) * uLuzF, 1.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a * (1.0 - 0.6 * tras)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.60, 0.57, 0.50), 0.22 * tras); return; }`);
       cambia('#include <opaque_fragment>', `outgoingLight *= uLuzF;
       if (uFilo.g > 0.0 && gl_FrontFacing) { vec3 nl = normalize(vNormal); float fi = 1.0 - saturate(dot(nl, normalize(vViewPosition))); fi *= fi; fi *= fi; outgoingLight += uFilo.rgb * fi * (0.35 + 0.65 * saturate(nl.y * 0.8 + 0.4)) * oc; }
       #include <opaque_fragment>`);
-      cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a);');
+      cambia('#include <colorspace_fragment>', '#include <colorspace_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uNiebla.rgb, uNiebla.a * (1.0 - 0.6 * tras)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.60, 0.57, 0.50), 0.22 * tras);');
     }
   };
   const clave = 'encierro' + (o.capsulas ? 1 : 0) + (o.lugar ? 'L' : '') + (o.heridas ? 'H' : '') + (o.piel ? 'P' : '') + (o.remate ? 'R' : '') + (o.filo || ''); m.customProgramCacheKey = () => clave;

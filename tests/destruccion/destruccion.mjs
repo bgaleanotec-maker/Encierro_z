@@ -25,6 +25,16 @@ ok(capa.listo() === false && capa.fallo(W / 2, H * 0.8) === false && capa.tapa(W
 for (const h of ['efectos', 'cosas']) D.Arte.poner(h, await loadImage(`${WWW}modelos/destruccion/${h}.webp`));
 ok(capa.listo(), 'con las imágenes, se activa');
 
+// ---------------------------------------------------------------- vainas del revólver
+{ const T = D.Tiro, F0 = 600, vistas = []; let pos = null, op = 1;
+  const ctx = { set globalAlpha(v) { op = v; }, save() {}, restore() {}, rotate() {}, scale() {}, translate(x, y) { pos = [x, y]; }, drawImage() { vistas.push([...pos, op]); } };
+  Wd.ponerCamara(0, -0.3, W, H, 70 * Math.PI / 180); T.reiniciar(); for (let i = 0; i < 6; i++) T.expulsar('m357', true, W / 2, H * 0.4, F0, i, 0.5, 0.86);
+  for (let i = 0; i < 18; i++) { vistas.length = 0; T.delante(ctx, 1 / 60, F0); }
+  let cerca = 1e9; for (let i = 0; i < vistas.length; i++) for (let j = i + 1; j < vistas.length; j++) cerca = Math.min(cerca, Math.hypot(vistas[i][0] - vistas[j][0], vistas[i][1] - vistas[j][1]));
+  ok(vistas.length === 6 && vistas.every((v) => v[2] === 1), 'las seis vainas del revólver se ven, una sola vez cada una y opacas');
+  ok(cerca > F0 * 0.02, `y caen separadas: la pareja más junta queda a ${cerca.toFixed(0)} px`); ok(vistas.every((v) => v[1] > H * 0.4), 'todas hacia abajo');
+  for (let i = 0; i < 90; i++) { vistas.length = 0; T.delante(ctx, 1 / 60, F0); } ok(vistas.length === 0, 'y se van de la pantalla'); T.reiniciar(); }
+
 // ---------------------------------------------------------------- huellas
 Rend.ponerModo('alta'); Wd.ponerCamara(0, -0.3, W, H, 70 * Math.PI / 180); Z.limpiar(); G.porGenerar = 0; capa.vaciar();
 for (let i = 0; i < 200; i++) { capa.fallo(W * (0.1 + 0.8 * ((i * 37) % 100) / 100), H * (0.45 + 0.5 * ((i * 61) % 100) / 100), 1); capa.actualizar(1 / 60); }

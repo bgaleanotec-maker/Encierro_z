@@ -87,6 +87,7 @@ const OPCIONES = [
   { k: 'cubrirse', t: 'ajustes.cubrirse' },
   { k: 'temblor', t: 'ajustes.temblor' },
   { k: 'camaraLenta', t: 'ajustes.camaraLenta' },
+  { k: 'mejoras', t: 'ajustes.mejoras' },
   { k: 'desenfoque', t: 'ajustes.desenfoque' },
   { k: 'comodo', t: 'ajustes.comodo' },
   { k: 'numerosDano', t: 'ajustes.numerosDano' },
@@ -131,7 +132,7 @@ function pintarAjustes() {
     // Orientación y mano dominante (se aplican al instante)
     const selector = (clave, valor, opciones, alCambiar) => {
       const l = document.createElement('label');
-      l.className = 'opcion';
+      l.className = 'opcion con-lista';
       const tt = esc(t(clave));
       const ops = opciones.map(([v, k]) => `<option value="${v}"${v === valor ? ' selected' : ''}>${esc(t(k))}</option>`).join('');
       l.innerHTML = `<span>${tt}</span><select aria-label="${tt}">${ops}</select>`;
@@ -145,7 +146,7 @@ function pintarAjustes() {
     selector('ajustes.giro', settings.giro, [['90', 'ajustes.giro90'], ['120', 'ajustes.giro120'], ['180', 'ajustes.giro180'], ['360', 'ajustes.giro360']], (v) => { settings.giro = v; });
     // Idioma
     const li = document.createElement('label');
-    li.className = 'opcion';
+    li.className = 'opcion con-lista';
     const idT = esc(t('ajustes.idioma'));
     const ops = availableLangs.map((l) => `<option value="${esc(l.code)}"${l.code === getLang() ? ' selected' : ''}>${esc(l.nombre)}</option>`).join('');
     li.innerHTML = `<span>${idT}</span><select aria-label="${idT}">${ops}</select>`;
@@ -503,7 +504,7 @@ function pedirConfirmarSalida(on) {
 }
 function pintarPausa() {
   texto($('btnSalir'), practicando ? 'fin.volverSala' : 'pausa.salir');
-  $('pausaSiguen').hidden = !(Co.coop.enPartida && Co.conectado());
+  $('pausaSiguen').hidden = !(Co.coop.enPartida && Co.conectado()) || Co.esLocal();
   pintarInfo3d();
   pedirConfirmarSalida(false);
   if (btnMareo) { const ya = settings.giro === '90' && settings.temblor === false && settings.comodo !== false; texto(btnMareo, ya ? 'pausa.mareoListo' : 'pausa.meMareo'); btnMareo.disabled = ya; }
@@ -526,6 +527,17 @@ function mostrarReconectando(on) {
 /** El sello de victoria (modos/sello.js) se descarga la primera vez que hace falta; sin internet, no sale y ya. */
 function verSello(s) { import('./modos/sello.js').then((m) => m.mostrar(s)).catch(() => {}); }
 
+// Guerra contra la máquina (modos/maquina.js): se descarga al tocarla. maq: lo que pasó en el duelo que acaba de terminar.
+let Maq = null, maq = null;
+function jugarMaquina(otra) {
+  if (esperandoCamara) return;
+  prepararSensores(); // dentro del toque
+  const lista = import('./modos/maquina.js').then((m) => { Maq = m; }, () => { H.avisoGlobal(t('maq.sinBajar'), 5000); });
+  conTutorial(() => conCamaraLista(() => lista.then(() => {
+    if (!Maq || G.estado === 'juego' || G.estado === 'pausa') return;
+    Co.cerrar(); G.red = null; maq = null; Maq.jugar(settings.nombre || t('nombre.defecto'), otra === true);
+  })));
+}
 let retoUI = null; // la pantalla del duelo que espera (modos/reto-ui.js), cuando ya se descargó
 /** El duelo que espera: sin código se crea un reto; con él, se abre el que mandaron. Se descarga al usarlo. */
 function abrirReto(codigo) {
@@ -559,6 +571,8 @@ function alFin(st) {
     if (st.sello) verSello(st.sello);
     return;
   }
+  maq = Co.esLocal() && Maq ? Maq.alTerminar(st) : null;
+  if (maq) { st.maquina = maq; Co.cerrar(); } // la sala era de este celular: no queda nadie esperando
   $('btnOtraVez').disabled = false; $('btnOtraVez').hidden = false; texto($('btnOtraVez'), 'fin.otraVez'); // como los dejó la revancha anterior
   const titulo = Lobby.tituloFin(st); // modos multijugador: victoria, marcador, anfitrión salió…
   if (titulo) texto($('finTitulo'), () => Lobby.tituloFin(st));
@@ -585,6 +599,11 @@ function alFin(st) {
     import('./guerra/resultado.js').then((m) => { if (G.estado === 'fin') m.pintar(st, { oferta, ver: TiendaUI.verOferta, noGracias: TiendaUI.cerrarOferta }); }).catch(() => {});
   } else if (document.getElementById('fgResultado')) import('./guerra/resultado.js').then((m) => m.limpiar()).catch(() => {});
   revancha = !!st.versus && Co.alcanzan() && !Co.coop.anfitrionSalio;
+  if (maq) {
+    const m = maq; texto($('btnOtraVez'), () => (m.sigue ? t('maq.siguiente', { rival: Maq.nombre(m.sigue) }) : t('vs.revancha')));
+    texto($('btnInvitarFin'), 'maq.retar'); $('btnInvitarFin').hidden = false;
+    $('btnOtraVez').className = 'btn primario grande'; $('btnInvitarFin').className = 'btn secundario';
+  }
   pintarRevancha();
   setTimeout(() => { if (G.estado === 'fin') mostrar('pFin'); }, 900);
   if (st.sello) verSello(st.sello);
@@ -878,6 +897,7 @@ function abrirWhatsapp() {
 }
 
 function salirAlMenu() {
+  maq = null;
   mostrarReconectando(false);
   pausaPorRed = false;
   Co.cerrar();
@@ -955,7 +975,7 @@ export function iniciarPantallas() {
       // (las opciones se cambian en la sala misma) y queda a un toque de WhatsApp.
       if (o && settings.nombre && actual === 'pNombre') enviarNombre({ preventDefault() {} });
     },
-    retar: () => abrirReto(''),
+    retar: () => abrirReto(''), maquina: () => { if (INVITADO) { mostrar('pTitulo'); return; } jugarMaquina(); },
     prepararSensores, conTutorial, antesDeJugar: (fn) => EscUI.antesDeJugar(fn, ocultarPantallas),
     mostrar, ocultarPantallas, volverAlMenu: () => salirAlMenu(),
   });
@@ -991,10 +1011,11 @@ export function iniciarPantallas() {
   $('btnSalir').addEventListener('click', () => {
     if (practicando) { volverDePractica(); return; }
     // El anfitrión que sale termina la partida de todos: se pide confirmación (B2).
-    if (Co.coop.host && Co.coop.enPartida && Co.conectado()) { pedirConfirmarSalida(true); return; }
+    if (Co.coop.host && Co.coop.enPartida && Co.conectado() && !Co.esLocal()) { pedirConfirmarSalida(true); return; }
     salirAlMenu();
   });
   $('btnOtraVez').addEventListener('click', () => {
+    if (maq) { jugarMaquina(!maq.gano); return; }
     if (revancha && Co.conectado()) { pedirRevancha(); return; }
     if (Co.conectado()) { volverSala(); return; }
     if (INVITADO) { mostrar('pTitulo'); return; } // sin sala: descarga (el invitado no juega solo)
@@ -1004,6 +1025,7 @@ export function iniciarPantallas() {
     conCamaraLista(empezarSolo);
   });
   $('btnInvitarFin').addEventListener('click', () => {
+    if (maq) { maq = null; salirAlMenu(); ModosUI.jugar('guerra', 'remoto'); return; }
     if (Co.conectado()) { volverSala(); return; }
     if (INVITADO) { mostrar('pTitulo'); return; } // el invitado no crea salas
     salir();

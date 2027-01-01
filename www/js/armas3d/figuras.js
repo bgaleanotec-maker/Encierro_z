@@ -127,7 +127,7 @@ function comunDe(luz) {
 }
 const plano = (d, w, h) => { const t = new T.DataTexture(d, w, h, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t; };
 function lugarCuadro() { CORRE = Lugar.corre();
-  if (!COMUN.luz) return; const z = Lugar.distancias(); COMUN.tapa.value = z ? 1 : 0; if (!z || COMUN.de === z) return;
+  if (!COMUN.luz) return; const z = Lugar.distancias(); COMUN.tapa.value = z ? (capaAvatar.seVen ? 2 : 1) : 0; if (!z || COMUN.de === z) return;
   if (COMUN.lejos.value !== COMUN.vacia) COMUN.lejos.value.dispose();
   COMUN.lejos.value = plano(z.d, z.w, z.h); COMUN.de = z;
 }

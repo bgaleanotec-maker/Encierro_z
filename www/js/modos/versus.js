@@ -141,6 +141,8 @@ const modo = {
   disparo, finDisparo,
   /** Rivales y compañeros a la vista, para la retícula de la mira (mira.js). */
   blancos(f) { if (!v.cuarto) for (const j of coop.jugadores.values()) if (j.vis && j.vivo && j.conectado && !j.cub) f(j.hx, j.hy, j.hr, Math.min(j.bx0, j.hx - j.hr), j.hy - j.hr * 1.1, Math.max(j.bx1, j.hx + j.hr), j.by1, j.d, mismoEquipo(j.id)); },
+  /** ¿La mira está sobre un rival? (se pone roja) */
+  sobre(px, py) { if (v.cuarto || !v.yo.vivo) return false; for (const f of coop.jugadores.values()) if (f.vis && f.vivo && f.conectado && !mismoEquipo(f.id)) { const h = Av.impacto(f, px, py); if (h && h !== 'cubierta') return true; } return false; },
   morir() { // también al desangrarse: cuenta para quien te hirió hace poco
     const reciente = v.ultimoAtacante && (performance.now() - v.ultimoT < 12000 || (Cb.C.sangrado && !v.mixto)); // la herida que lo desangra también es suya
     v.ultimaZona = ''; // desangrado: no fue el último tiro
@@ -153,6 +155,7 @@ const modo = {
   // Si no, pausar estando caído servía para que nadie te pudiera eliminar.
   enPausa(dt) {
     const yo = v.yo;
+    if (maquina()) { detenido(false); return; }
     if (!yo.vivo && !yo.eliminado && !v.terminado) { yo.respawnT -= dt; if (yo.respawnT <= 0 && !v.sinDano) reaparecer(); }
     Gr.actualizar(dt); // mi granada en el aire explota a tiempo para los demás
   },
@@ -165,7 +168,7 @@ const modo = {
   alMezclar() { if (!v.cuarto) granadasEnSuSitio(); }, // los barriles y las granadas siguen en su sitio de la arena
   hud: pintarHud,
   fin() { return resumen(); },
-  alSalir() { if (T) T.terminar(); taparHud(false); enCuenta(false); if (typeof document !== 'undefined') document.body.classList.remove('en-guerra'); Inf.salir(); Z.intercalar.lista = null; Z.intercalar.hecho = false; controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); },
+  alSalir() { Av.capaAvatar.seVen = false; if (T) T.terminar(); taparHud(false); enCuenta(false); if (typeof document !== 'undefined') document.body.classList.remove('en-guerra'); Inf.salir(); Z.intercalar.lista = null; Z.intercalar.hecho = false; controles(false); Tarjeta.ocultar(); Cuarto.limpiar(); },
 };
 
 // Ganchos para infeccion.js.
@@ -207,7 +210,7 @@ function mismoEquipo(id) {
 
 // ------------------------------------------------------------ inicio
 export function empezar(m) {
-  v.partida = m.pt | 0; // 0: el anfitrión tiene una versión que no la numera
+  relojM = performance.now(); v.partida = m.pt | 0; // 0: el anfitrión tiene una versión que no la numera
   v.cuarto = m.modo === 'cuarto';
   v.modo = (v.cuarto ? m.reglas : m.modo) === 'equipos' ? 'equipos' : 'todos';
   v.infeccion = m.modo === 'infeccion'; v.turnoZ = 0;
@@ -250,7 +253,7 @@ export function empezar(m) {
   G.red = null;
   nuevaPartida(false);
   Cb.reiniciar(v.vidas); // 0 = sin límite de vidas
-  G.modo = modo; if (typeof document !== 'undefined') document.body.classList.add('en-guerra');
+  G.modo = modo; Av.capaAvatar.seVen = true; if (typeof document !== 'undefined') document.body.classList.add('en-guerra');
   armasPara('guerra'); // los niveles solo cambian el aspecto
   Object.assign(marco, { x: yo.x, z: yo.z, off: yo.off });
   G.oleada = 5; // armas disponibles desde el inicio (las de la app siguen pidiendo la app)
@@ -282,12 +285,12 @@ export function empezar(m) {
 function datosEntrada(tipo, rango) {
   const yo = { id: coop.myId, nombre: coop.nombre, color: colorDe(coop.myId), equipo: v.yo.equipo, yo: true, rango };
   const otros = Array.from(coop.jugadores.values(), (f) => ({ id: f.id, nombre: f.nombre, color: colorDe(f.id), equipo: f.equipo, yo: false, get rango() { return f.rango; } }));
-  const g = v.modo === 'equipos' ? null : Duelo.serieDe(coop.codigo) || Duelo.ganadasDe(coop.codigo);
+  const g = v.modo === 'equipos' ? null : Duelo.serieDe(coop.codigo) || Duelo.ganadasDe(coop.codigo), M = maquina(), pm = M && M.presentacion ? M.presentacion() : null;
   return {
     tipo, jugadores: [yo, ...otros], equipos: v.modo === 'equipos', yaw: aim.yaw,
-    titulo: t(v.infeccion ? 'modo.infeccion' : v.modo === 'equipos' ? 'vs.equipos' : otros.length === 1 ? 'gt.duelo' : 'vs.todos'),
+    titulo: pm ? pm.titulo : t(v.infeccion ? 'modo.infeccion' : v.modo === 'equipos' ? 'vs.equipos' : otros.length === 1 ? 'gt.duelo' : 'vs.todos'),
     apunta: blanco(),
-    sub: v.infeccion ? t('inf.objetivo') : v.vidas > 0 ? t(v.vidas === 1 ? 'gt.unaVida' : 'gt.vidas', { n: v.vidas }) : t('vs.objetivoTodos', { n: v.limite }),
+    sub: pm ? pm.sub : v.infeccion ? t('inf.objetivo') : v.vidas > 0 ? t(v.vidas === 1 ? 'gt.unaVida' : 'gt.vidas', { n: v.vidas }) : t('vs.objetivoTodos', { n: v.limite }),
     serie: g && otros.length === 1 ? t('gt.serie', { a: yo.nombre, x: g.get(yo.id) | 0, y: g.get(otros[0].id) | 0, b: otros[0].nombre }) : '',
   };
 }
@@ -370,8 +373,17 @@ function mirarAlCentro() {
 export function miRumbo() { return wrap(aim.yaw + v.yo.off); }
 
 // ------------------------------------------------------------ cada cuadro
+// Contra la máquina (modos/maquina.js) no hay nadie esperando: en pausa, o con otra app encima, la partida se detiene de verdad.
+const maquina = () => (coop.s && coop.s.local ? coop.s : null);
+let relojM = 0;
+function detenido(corre) {
+  const ya = performance.now(), paso = ya - relojM; relojM = ya;
+  if (corre ? paso < 500 : paso > 60000 * 60) return;
+  v.t0 += paso; if (v.entrada.tipo) v.entrada.hasta += paso; if (v.yo.invulT > 0) v.yo.invulHasta += paso;
+}
 function actualizar(dt) {
-  const yo = v.yo;
+  const yo = v.yo, M = maquina();
+  if (M) { detenido(true); if (!v.entrada.tipo) M.paso(dt); }
   if (v.cuarto) { Cuarto.actualizar(dt); if (Cuarto.enPreparacion()) v.t0 = performance.now(); }
   pasoEntrada();
   v.restante = Math.max(0, Math.min(v.tiempo, v.tiempo - (performance.now() - v.t0) / 1000));
@@ -620,6 +632,7 @@ function vigilarSenal() {
 
 export function latido() {
   const yo = v.yo;
+  if (maquina() && (G.estado !== 'juego' || performance.now() - relojM > 500)) return; // detenida
   // con otra app encima no hay cuadros: el regreso se cuenta con el reloj
   if (!yo.vivo && !yo.eliminado && !v.terminado && sinCuadros() && performance.now() >= yo.vuelveEn) reaparecer();
   // el anfitrión vigila el tiempo también aquí (sigue corriendo aunque tenga la partida en pausa)
@@ -1162,7 +1175,7 @@ function finalizar(razon, tabla, eq, serie) {
   v.marcador = Array.isArray(eq) && eq.length === 2 ? [eq[0] | 0, eq[1] | 0] : null; // sin él (versión anterior): se suma la tabla
   if (serie) Duelo.ponerSerie(coop.codigo, serie); else anotarSerie();
   if (T && ['ultimo', 'limite', 'tiempo'].includes(v.razon) && v.tabla.length > 1) { // el rango sube jugando, gane o pierda
-    const r = resumen(); v.rango = T.Rango.sumar({ gano: !!(r.sello && r.sello.mio), empate: !r.sello, bajas: v.yo.frags, cabezas: Duelo.hechos.cabezas });
+    const r = resumen(); v.rango = T.Rango.sumar({ gano: !!(r.sello && r.sello.mio), empate: !r.sello, bajas: v.yo.frags, cabezas: Duelo.hechos.cabezas, mitad: !!maquina() });
   }
   H.hudReaparicion(null);
   escenaFinal();

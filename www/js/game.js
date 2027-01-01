@@ -24,6 +24,7 @@ import * as Comodo from './comodo.js';
 import * as Suave from './suave.js';
 import * as Guia from './guia.js';
 import * as Cub from './cubrirse.js';
+import * as Ritmo from './ritmo.js';
 import { precalentar as precalentarArma } from './gun.js';
 import { precalentar as precalentarFx } from './fx.js';
 import { aspectoArma, onEntitlementChange } from './cuenta.js';
@@ -44,6 +45,12 @@ function traerDestruccion() {
 // Los remates de los zombis (remate-zombi.js) también llegan con la partida ya empezada.
 let Rz = null, rzPedida = false;
 function traerRemates() { if (rzPedida) return; rzPedida = true; import('./remate-zombi.js').then((m) => { Rz = m; }).catch(() => { rzPedida = false; }); }
+// Las mejoras entre oleadas (mejoras.js), igual: la primera se ofrece al pasar la oleada 1.
+let Mej = null, mejPedida = false;
+function traerMejoras() { if (mejPedida) return; mejPedida = true; import('./mejoras.js').then((m) => { Mej = m; }).catch(() => { mejPedida = false; }); }
+/** ¿Zombis en solitario? Solo ahí hay grupos, mejoras y final apurado. */
+const solitario = () => !G.modo && !G.coop && !G.red;
+const conMejoras = () => Mej && solitario() && settings.mejoras !== false;
 /** Cuánto se acerca lo que se ve ahora mismo (1 = nada): el arrastre con el dedo se frena igual. */
 export function acercado() { return Mira ? Mira.mira.aum : 1; }
 export function cambiarAumento() { const w = armaActual(); if (!Mira || !w || !Mira.tiene(w.def.id)) return 0; S.sfxMecanica('selector'); haptico('recarga'); return Mira.alternar(w.def.id); }
@@ -56,6 +63,7 @@ export const G = {
   oleadaActiva: false, entreT: -1, clearEnviado: false,
   inv: crearInventario(), cur: 0, cambioK: 1, recargaT: -1, recargaFase: 0, recargaV: 1, recargaPide: 0, // recargaPide: 0 sin intentar, 1 a tiempo, -1 falló
   sobre: false, // la mira está sobre un zombi (solo contra zombis)
+  rojo: false,  // … o sobre un rival: la retícula se pone roja
   fuegoCd: 0,
   gatillo: false, latch: false, pedido: 0, // pedido: s que se recuerda el último toque del gatillo
   apuntando: false, ads: 0,
@@ -113,6 +121,7 @@ export function nuevaPartida(coop) {
   G.coop = !!coop;
   if (G.modo && G.modo.alSalir) G.modo.alSalir();
   G.modo = null; G.sinFin = false; // el modo multijugador se vuelve a poner después, si aplica
+  G.max = 100; if (Mej) Mej.vaciar(); traerMejoras(); Ritmo.reiniciar(); Z.mundo.cabeza = 1; Z.mundo.frena = null;
   G.hp = G.max; G.oleada = 0; G.puntos = 0; G.bajas = 0;
   G.combo = 0; G.comboT = 0; G.mult = 1;
   armasPara('zombis');
@@ -152,7 +161,7 @@ export function iniciarOleada(n) {
   const prev = G.oleada;
   G.oleada = n;
   calmar();
-  prepararZombis(n, !!(G.modo && G.modo.sinFin));
+  prepararZombis(n, !!(G.modo && G.modo.sinFin)); if (solitario()) Ritmo.oleada(n);
   if (Des.m && !Guia.guia.activa) Des.m.oleada(n);
   if (n > 1) {
     reponerMunicion(G.inv);
@@ -203,16 +212,20 @@ function quedan() { return G.sinFin ? Z.vivos() : G.porGenerar + Z.vivos(); }
 
 function generarTick(dt) {
   if (!G.oleadaActiva || G.porGenerar <= 0) return;
-  G.genT -= dt;
-  const maxVivos = G.modo && G.modo.maxVivos ? G.modo.maxVivos : 6 + Math.min(8, G.oleada);
-  if (G.genT > 0 || Z.vivos() >= maxVivos) return;
+  const maxVivos = G.modo && G.modo.maxVivos ? G.modo.maxVivos : 6 + Math.min(8, G.oleada), grupos = solitario() && !G.sinFin && Ritmo.D.on;
+  if (grupos) { let cerca = 99; for (const e of Z.enemigos) if (!e.muerto && e.d < cerca) cerca = e.d; if (Z.vivos() >= maxVivos || !Ritmo.paso(dt, { vivos: Z.vivos(), cerca, faltan: G.porGenerar, calma: Z.mundo.calma })) return; } else {
+    G.genT -= dt;
+    if (G.genT > 0 || Z.vivos() >= maxVivos) return;
+  }
   const r = Math.random() * (G.gen.walker + G.gen.runner + G.gen.brute);
   let tipo = 'walker';
   if (r < G.gen.brute) tipo = 'brute';
   else if (r < G.gen.brute + G.gen.runner) tipo = 'runner';
   const rango = Math.min(Math.PI, 0.55 + (G.oleada - 1) * 0.42);
   if (Z.mundo.frente === null) Z.mundo.frente = aim.yaw; // donde mira al empezar: ahí queda el frente
-  if (Z.generar(tipo, aim.yaw, rango, 18, 28) && !G.sinFin) {
+  const [cerca0, lejos0] = grupos ? Ritmo.distancia(G.oleada) : [18, 28];
+  if (grupos && Ritmo.D.nuevo) G.rumboGrupo = Z.mundo.frente + (Math.random() * 2 - 1) * Math.min(rango, Z.mundo.arco) * 0.8; // vienen juntos, del mismo lado
+  if (Z.generar(tipo, grupos ? G.rumboGrupo : aim.yaw, grupos ? Math.min(rango, 0.5) : rango, cerca0, lejos0, grupos) && !G.sinFin) {
     G.gen[tipo]--; G.porGenerar--;
   }
   G.genT = Math.max(0.45, 2.1 - G.oleada * 0.13) * (0.7 + Math.random() * 0.6) / Z.mundo.calma;
@@ -226,14 +239,23 @@ function revisarFinOleada(dt) {
       if (!G.clearEnviado) { G.clearEnviado = true; G.red.onWaveClear(G.oleada); }
       H.hudBanner(t('juego.superada'), t(G.red.companeroListo() ? 'juego.siguienteEnCamino' : 'juego.esperandoCompanero'), 2600);
     } else {
-      H.hudBanner(t('juego.superada'), t('juego.bonoOleada', { n: 15 }), 2400);
       G.entreT = 3;
+      if (conMejoras() && Mej.ofrecer((id) => { mejorar(id); G.entreT = 1.6; }, G.hp < 45 || Cb.C.vidas < 2)) G.entreT = Mej.ESPERA + 2; else H.hudBanner(t('juego.superada'), t('juego.bonoOleada', { n: 15 }), 2400);
     }
   }
   if (G.entreT > 0) {
     G.entreT -= dt;
     if (G.entreT <= 0) { G.entreT = -1; iniciarOleada(G.oleada + 1); }
   }
+}
+
+/** Con teclado, 1, 2 y 3 escogen mientras están las tarjetas. */
+export function teclaMejora(i) { return !!(Mej && Mej.estado.abierta) && (Mej.escoger(i), true); }
+/** Escogió una mejora: lo que no se pide en el momento se pone aquí. */
+function mejorar(id) {
+  const m = 100 + Mej.vidaMas(); if (m > G.max) G.hp = Math.min(m, G.hp + 40); G.max = m;
+  Z.mundo.cabeza = Mej.cabeza(); Z.mundo.frena = Mej.nivel('barro') ? Mej.frena : null;
+  H.hudAviso(t('mej.' + id) + ' · ' + t('mej.' + id + '.x'), 1800); actualizarHud();
 }
 
 // Llamado por coop cuando la red se cae: seguimos solos.
@@ -265,7 +287,7 @@ export function seguir() {
 }
 
 export function salir() {
-  Guia.cancelar();
+  Guia.cancelar(); if (Mej) Mej.vaciar();
   if ((G.estado === 'juego' || G.estado === 'pausa') && !G.modo && !G.coop) { // salir de Zombis por la pausa no borra lo jugado
     if (G.puntos > record()) guardarRecord(G.puntos);
     if (G.ui && G.ui.salirSolo) G.ui.salirSolo();
@@ -318,7 +340,7 @@ export function danarJugador(dano, info) {
   if (G.estado !== 'juego' || G.caido || !(dano > 0)) return false;
   if (Cb.invulnerable() || (G.modo && G.modo.invulnerable && G.modo.invulnerable())) return false;
   const i = info || {};
-  G.hp -= dano;
+  G.hp -= dano; if (solitario()) Ritmo.golpe(dano);
   G.dolor = 1;
   G.shake = Math.min(24, G.shake + (i.fuente === 'granada' ? 4 : 8));
   S.sfxDano();
@@ -341,7 +363,7 @@ export function matarJugador() { if (G.estado === 'juego' && !G.caido) { G.hp = 
 
 export function finPartida() {
   if (G.estado === 'fin' || G.estado === 'titulo') return;
-  G.estado = 'fin'; if (Mira) Mira.cerrar();
+  G.estado = 'fin'; if (Mira) Mira.cerrar(); if (Mej) Mej.cerrar();
   G.gatillo = false; G.apuntando = false;
   H.hudVida(Math.max(0, G.hp), G.max); // al morir la vida se ve en 0 (el HUD se refresca cada 0,1 s y aquí se detiene)
   const best = record();
@@ -419,7 +441,7 @@ function disparar() {
   G.kick = 1;
   Guia.alDisparar();
   // retroceso con patrón propio de cada arma (sube y se va de lado; la empuñadura lo reduce fuera de Guerra)
-  const kR = Niv.factorRetroceso(def.id) * (1 - 0.5 * G.ads);
+  const mj = conMejoras() ? Mej : null, kR = Niv.factorRetroceso(def.id) * (1 - 0.5 * G.ads) * (mj ? mj.retroceso() : 1);
   if (G.t - (w.ultimoT || -9) > Math.max(0.35, def.cadencia * 2.5)) w.racha = 0;
   const pat = def.patron || [[0.012 * def.retroceso, 0]];
   const pp = pat[Math.min(w.racha, pat.length - 1)];
@@ -438,7 +460,7 @@ function disparar() {
     const px = cam.cx + G.retX + Cb.C.swayX + Math.tan(ax) * f, py = cam.cy + G.retY + Cb.C.swayY + Math.tan(ay) * f;
     if (Des.m && !(md && md.sinCapa) && Des.m.tapa(px, py, def)) continue; // lo paró un barril, una caja o un muro
     if (md && md.disparo(px, py, def)) continue; // el perdigón dio en otro jugador
-    Z.disparo(px, py, def.perfora, def.dano, def.empuje, cbImpacto);
+    Z.disparo(px, py, def.perfora + (mj ? mj.atraviesa() : 0), def.dano * (mj ? mj.dano() : 1), def.empuje, cbImpacto);
   }
   if (md && md.finDisparo) md.finDisparo(def);
   if (def.automatica) w.bloom = Math.min(def.dispersionMax || 0.05, w.bloom + (def.crece || 0));
@@ -465,7 +487,8 @@ export function impactoZombi(e, cabeza, murio, dano, zona) {
     G.mult = Math.min(4, 1 + Math.floor((G.combo - 1) / 2) * 0.5);
     const pts = Math.round(e.T.puntos * (cabeza ? 1.5 : 1) * G.mult);
     G.puntos += pts;
-    G.bajas++;
+    G.bajas++; if (solitario()) Ritmo.baja(e.d);
+    if (conMejoras()) { G.hp = Math.min(G.max, G.hp + Mej.curaBaja(e.d)); if (Mej.granadaPorBaja() && Gr.inv.granadas < 5) { Gr.inv.granadas++; H.hudAviso(t('mej.granada'), 1500); } }
     if (e.vis) textoFlotante(e.hx, Math.max(e.hy - e.hr * 1.6, G.H * 0.34), cabeza ? t('juego.cabeza', { n: pts }) : `+${pts}`, cabeza ? '#ffcf4a' : '#ffffff');
     S.sfxBaja();
     // un bruto abatido a veces deja un botiquín
@@ -640,6 +663,7 @@ function enPausaConOtros(dt) {
 
 function actualizar(dt) {
   const w = armaActual(); aim.fino = G.ads; G.sobre = !enGuerra() && !G.caido && Z.bajo(cam.cx + G.retX, cam.cy + G.retY);
+  G.rojo = G.sobre || !!(G.modo && G.modo.sobre && !G.caido && G.modo.sobre(cam.cx + G.retX + Cb.C.swayX, cam.cy + G.retY + Cb.C.swayY));
   Z.mundo.apura = !G.modo && !G.coop && G.oleadaActiva && G.porGenerar <= 0 && Z.vivos() <= 2 ? 1.7 : 1; // sin ratos muertos al final de la oleada
   // aim down sights
   const garras = sinArma();
@@ -696,7 +720,7 @@ function actualizar(dt) {
   else if (ev) { S.sfxCurado(); haptico('curado'); H.hudAviso(t(ev === 'curado:venda' ? 'equipo.vendado' : 'equipo.curado'), 1600); }
   if (Cb.C.respawnT > 0) H.hudReaparicion(t('vidas.caiste'), t('vidas.reapareces', { n: Math.ceil(Cb.C.respawnT) }), Cb.C.vidas, Cb.C.vidasMax);
 
-  generarTick(dt);
+  generarTick(dt); if (Mej) Mej.paso(dt);
   Gr.antesZombis();
   Z.actualizar(dt, G.t, cbZombi, G.caido);
   Gr.despuesZombis(dt);
@@ -749,7 +773,7 @@ export function actualizarHud() {
 }
 
 /** Tiempo de recarga del arma (la pierna herida lo alarga). */
-export function tiempoRecarga(w) { return w.def.recarga * Cb.factorRecarga(); }
+export function tiempoRecarga(w) { return w.def.recarga * Cb.factorRecarga() * (conMejoras() ? Mej.recarga() : 1); }
 
 // Pantalla de título: zombis lejanos que deambulan (no atacan).
 function atraer(dt) {
@@ -843,14 +867,19 @@ function dibujar(dt) {
     else if (!G.caido) {
       const w = armaActual();
       const baja = Math.max(Cub.cub.v, Cb.bajarArma(dt, Gr.mano.activo)); // curándose o con la granada: el arma baja
+      // Apuntando sin visor, el arma baja un poco: la punta de la mira queda justo debajo del blanco y se ve a quién se le dispara.
+      // Antes lo tapaba del cuello para abajo, y de lejos, entero. Con lente (punto rojo) se ve a través y no hace falta.
+      const asp = Niv.aspecto(w.def.id, skinTienda), bajo = porMira || asp.mira ? 0 : Hh * BAJO_MIRA * G.ads * G.ads * (3 - 2 * G.ads);
+      if (bajo) { ctx.save(); ctx.translate(0, bajo); }
       dibujarArma(ctx, {
-        id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: Niv.aspecto(w.def.id, skinTienda),
+        id: w.def.modelo, ads: G.ads, kick: G.kick, mejoras: asp,
         recarga: G.recargaT >= 0 ? G.recargaT / tiempoRecarga(w) : -1,
         cambio: Math.min(G.cambioK, 1 - 0.75 * baja), t: G.t,
         swayX: Math.max(-0.028, Math.min(0.028, -aim.deltaYaw * 0.75)) + Math.sin(G.t * 0.9) * 0.002 + (Cb.C.swayX + G.sacX) * 0.0006,
         swayY: Math.max(-0.026, Math.min(0.026, aim.deltaPitch * 0.75)) - (Cb.C.swayY + G.sacY) * 0.0006,
         flash: G.flashT > 0, oculta: porMira,
       });
+      if (bajo) ctx.restore();
       if (porMira) {
         if (G.kick > 0.95) Mira.sacudir(0.5 + 0.2 * w.def.retroceso);
         Mira.dibujar(ctx, w, { dt, dpr: G.dpr, x: W / 2 + G.retX + Cb.C.swayX, y: Hh / 2 + G.retY + Cb.C.swayY, hp: G.hp, lagX: -aim.deltaYaw, lagY: aim.deltaPitch, marca: G.marcaT, muerte: G.marcaMuerte, modo: G.modo, libre: G.municionLibre && !enGuerra(), quieto: false });
@@ -878,27 +907,29 @@ function retrocesoEnPantalla() {
   }
 }
 
+const BAJO_MIRA = 0.040; // parte del alto de la pantalla
 function dibujarMira(ctx, w) {
   const cx = G.W / 2 + G.retX + Cb.C.swayX, cy = G.H / 2 + G.retY + Cb.C.swayY;
   const spread = w.def.dispersion * (1 - 0.6 * G.ads) + w.bloom + Cb.dispersionExtra();
-  const r = Math.max(10, Math.tan(spread) * cam.focal + 8) * (1 - G.ads * 0.5);
+  const r = Math.max(10, Math.tan(spread) * cam.focal + 8) * (1 - G.ads * 0.5) * (G.rojo ? 1.3 : 1); // sobre alguien se abre, para no taparlo
   const a = 1 - G.ads * 0.75;
   ctx.lineWidth = 2;
   ctx.strokeStyle = `rgba(0,0,0,${0.45 * a})`;
   // cuatro arcos abiertos, el mismo signo de los botones y del visor
-  const arcos = () => { ctx.beginPath(); for (let i = 0; i < 4; i++) { const m = Math.PI / 4 + i * Math.PI / 2; ctx.moveTo(cx + Math.cos(m - 0.5) * r, cy + Math.sin(m - 0.5) * r); ctx.arc(cx, cy, r, m - 0.5, m + 0.5); } ctx.stroke(); };
-  ctx.lineWidth = 3.6; arcos();
-  ctx.strokeStyle = `rgba(255,255,255,${0.88 * a})`;
-  ctx.lineWidth = 1.7; arcos();
+  const ab = 0.4, arcos = () => { ctx.beginPath(); for (let i = 0; i < 4; i++) { const m = Math.PI / 4 + i * Math.PI / 2; ctx.moveTo(cx + Math.cos(m - ab) * r, cy + Math.sin(m - ab) * r); ctx.arc(cx, cy, r, m - ab, m + ab); } ctx.stroke(); };
+  const conLente = G.ads > 0.6 && Niv.aspecto(w.def.id, skinTienda).mira; // con punto rojo manda el de la lente: los arcos lo ensuciaban
+  if (!conLente) { ctx.lineWidth = 3; arcos(); }
+  ctx.strokeStyle = G.rojo ? `rgba(255,86,66,${Math.max(0.7, a)})` : `rgba(255,255,255,${0.88 * a})`;
+  ctx.lineWidth = G.rojo ? 1.9 : 1.5; if (!conLente) arcos();
   ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, 6.2832); ctx.fill();
-  ctx.fillStyle = G.marcaT > 0 && G.marcaMuerte ? '#ff3b30' : '#ffffff';
-  ctx.beginPath(); ctx.arc(cx, cy, 2.2, 0, 6.2832); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, 2.7, 0, 6.2832); ctx.fill(); // chico: a 20 m la cabeza del rival mide 10 puntos
+  ctx.fillStyle = (G.marcaT > 0 && G.marcaMuerte) || G.rojo ? '#ff5642' : '#ffffff';
+  ctx.beginPath(); ctx.arc(cx, cy, 1.7, 0, 6.2832); ctx.fill();
   // marca de impacto
   if (G.marcaT > 0) {
     ctx.strokeStyle = G.marcaMuerte ? '#ff3b30' : '#ffffff';
     ctx.lineWidth = 2.5;
-    const a1 = 9, a2 = 17;
+    const a1 = Math.max(9, r * 0.72 + 3), a2 = a1 + 8; // por fuera de la retícula: no tapa a quien se le dio
     ctx.beginPath();
     ctx.moveTo(cx - a1, cy - a1); ctx.lineTo(cx - a2, cy - a2);
     ctx.moveTo(cx + a1, cy - a1); ctx.lineTo(cx + a2, cy - a2);
