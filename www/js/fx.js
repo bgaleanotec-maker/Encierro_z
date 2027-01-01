@@ -199,7 +199,8 @@ export function dibujarFx(ctx) {
     if (!proyectar(p.x, p.y, p.z, tmp, 0.3)) continue;
     if (!proyectar(p.x - p.vx * 0.03, p.y - p.vy * 0.03, p.z - p.vz * 0.03, tmp2, 0.3)) continue;
     ctx.globalAlpha = 1 - p.t / p.vida;
-    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = Math.max(1, 0.012 * tmp.s);
+    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = Math.max(1, Math.min(3, 0.012 * tmp.s)); // pegada a los ojos no se vuelve una barra
+   
     ctx.beginPath(); ctx.moveTo(tmp2.x, tmp2.y); ctx.lineTo(tmp.x, tmp.y); ctx.stroke();
   }
   ctx.globalCompositeOperation = 'source-over';

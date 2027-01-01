@@ -282,7 +282,7 @@ function pintaBola(ctx) {
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.save(); ctx.rotate(this.a); ctx.scale(this.e, 1);
   if (calidad() > 0 && i > 1) { const v = w * 0.66; ctx.save(); ctx.translate(-w * 0.17, -w * 0.05); ctx.scale(-1, 1); ctx.rotate(this.a2 * 0.3); Arte.pieza(ctx, 'fuego' + Math.min(15, i + 1), v, v); ctx.restore(); }
   Arte.pieza(ctx, 'fuego' + i, w, w);
-  if (calidad() > 0 && i > 0 && i < 13) { const v = w * 0.55; ctx.translate(w * 0.13, w * 0.07); ctx.rotate(this.a2); Arte.pieza(ctx, 'fuego' + (i - 1), v, v); } // un segundo remolino encima: más detalle sin más imágenes
+  if (calidad() > 0 && i > 0 && i < 13) { const v = w * 0.55; ctx.globalAlpha = Math.min(1, (13 - i) / 6); ctx.translate(w * 0.13, w * 0.07); ctx.rotate(this.a2); Arte.pieza(ctx, 'fuego' + (i - 1), v, v); } // un segundo remolino encima: más detalle sin más imágenes
   ctx.restore();
   if (t < 0.16) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (this.fuerte ? 0.95 : 0.3) * (1 - t / 0.16); const r = w * 0.8; ctx.drawImage(brillo(), -r, -r, r * 2, r * 2); } // el primer instante deslumbra
   ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

@@ -58,7 +58,16 @@ orden de dibujo y oleadas. `versus.js`: reparto de las cosas, mensaje `rz` y cha
 3,2 m. Caja: 85 de vida. Muro: el primer tiro lo descascara, el segundo en el mismo sitio lo atraviesa y por ahí pasa la bala.
 No hay cosas en el Polígono, en los retos ni en Guerra en el mismo cuarto.
 
-**Costo.** 207 KB de imágenes, que bajan ya empezada la primera partida: el inicio no pesa más. `tests/destruccion/destruccion.mjs` mide el
+**Explosión.** 16 cuadros de fuego hechos con `tools/destruccion/fuego.py` (cambia solo esos cuadros de la hoja; no pide Blender ni scipy), un
+resplandor que se suma 0,16 s, chispas y humo negro que aparece cuando el fuego se apaga. `granadas.js` pide UN permiso de destello y con él alumbran
+pantalla, bola, lugar (`Lugar.estallido`) y, con la cámara, las figuras (`armas3d/luz.js`): máximo tres grandes por segundo.
+
+**Pedazos.** Salen del centro hacia afuera (`Hu.soplar`), dan vueltas con un segundo giro que los aplasta y oscurece de canto, ruedan, se acuestan de a
+poco y van ordenados por distancia con zombis y rivales. `desliza` (`fisica.js`) es solo para ellos y los casquillos: las granadas siguen con fricción pura,
+porque en Guerra deben caer igual en todos los celulares. `luzEn(x, z)` da la luz del sitio al polvo y a los pedazos.
+`Ob.deshacer(o, centro)`: centro {x, z} en la arena, como o.x y o.z; null si la rompió una bala.
+
+**Costo.** 202 KB de imágenes, que bajan ya empezada la primera partida: el inicio no pesa más. `tests/destruccion/destruccion.mjs` mide el
 cálculo por cuadro y cuántos píxeles se pintan, con calidad alta y mínima. En la mínima hay menos huellas, nubes y pedazos, y no
 hay desenfoque.
 
