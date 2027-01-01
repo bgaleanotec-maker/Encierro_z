@@ -95,6 +95,6 @@ function estilos() {
 #mejoras b{font-size:17px;font-weight:800}#mejoras button span{display:grid;gap:1px}
 #mejoras small{font-size:14px;line-height:1.25;color:#d5d8d4}
 #mejoras em{display:grid;gap:3px}#mejoras u{display:block;width:12px;height:5px;background:rgba(255,255,255,.2)}#mejoras u.ya{background:#ffb52e}#mejoras u.va{background:#ffb52e;opacity:.5}
-@media (orientation:landscape) and (max-height:560px){#mejoras{top:22%;width:min(54vw,620px);grid-template-columns:repeat(3,1fr)}#mejoras p{grid-column:1/-1}#mejoras button{grid-template-columns:1fr;gap:3px;padding:7px 8px;min-height:0;align-content:start}#mejoras b{font-size:15px}#mejoras p b{font-size:18px}#mejoras small{font-size:12.5px}#mejoras svg{width:22px;height:22px}#mejoras em{display:flex}}`;
+@media (orientation:landscape) and (max-height:560px){#mejoras{top:22%;width:min(54vw,620px);grid-template-columns:repeat(3,1fr)}#mejoras p{grid-column:1/-1}#mejoras button{grid-template-columns:1fr;gap:3px;padding:7px 8px;min-height:0;align-content:start}#mejoras b{font-size:15px}#mejoras p b{font-size:18px}#mejoras small{font-size:13px}#mejoras svg{width:22px;height:22px}#mejoras em{display:flex}}`;
   (document.head || document.body).appendChild(s);
 }

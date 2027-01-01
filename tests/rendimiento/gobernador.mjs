@@ -48,4 +48,13 @@ for (const hz of [60, 90, 120]) { nuevo(); r = correr(60, hz, () => 7); ok(r.cam
 nuevo();
 r = correr(20, 60, (e, d, t) => (Math.floor(t * 2) % 2 && t * 2 % 1 < 0.03 ? 60 : 8)); // tirones sueltos
 ok(r.cambios === 0, 'tirones sueltos de 60 ms no bajan la calidad');
+
+// Lo que se ve en Ajustes: promedio, peor 1 % y cuadros lentos (50 ms o más, como los cuenta Android).
+R.reiniciarMedida(); for (let i = 0; i < 200; i++) R.anotarCuadro(16.7);
+ok(R.medida() === null, 'con menos de 10 s jugados no dice nada');
+R.reiniciarMedida(); for (let i = 0; i < 1000; i++) R.anotarCuadro(i % 50 === 0 ? 66 : 16.7);
+R.anotarCuadro(4000); // otra app encima
+let q = R.medida(); ok(q.fps >= 55 && q.peor1 === 15 && q.lentos === 2, `60 por segundo con tirones: ${q.fps} de promedio, ${q.peor1} en el peor 1 %, ${q.lentos} % lentos`);
+R.reiniciarMedida(); for (let i = 0; i < 400; i++) R.anotarCuadro(i % 2 ? 60 : 40);
+q = R.medida(); ok(q.fps === 20 && q.lentos === 50, `un celular que va a 20: ${q.lentos} % lentos (Google cuenta la sesión como lenta desde 25 %)`);
 process.exit(process.exitCode || 0);

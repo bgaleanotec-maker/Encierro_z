@@ -21,6 +21,7 @@ import * as Niv from './armas-niveles.js';
 import * as FJ from './fisica-juego.js';
 import * as Rend from './rendimiento.js';
 import * as Comodo from './comodo.js';
+import * as Suave from './suave.js';
 import * as Guia from './guia.js';
 import * as Cub from './cubrirse.js';
 import * as Ritmo from './ritmo.js';
@@ -128,7 +129,7 @@ export function nuevaPartida(coop) {
   G.gatillo = false; G.latch = false; G.pedido = 0; G.apuntando = false; G.ads = 0; if (Mira) Mira.cerrar(); G.listaMira = traerMira(); G.listaDestruccion = traerDestruccion(); traerRemates(); if (Rz) Rz.vaciar();
   G.kick = 0; G.shake = 0; G.flashT = 0; G.dolor = 0; G.retroP = 0; G.retroY = 0;
   G.caido = false; G.oleadaActiva = false; G.entreT = -1; G.porGenerar = 0;
-  G.municionLibre = false;
+  G.municionLibre = false; Rend.reiniciarMedida();
   centrarArrastre();
   // Zombis al frente (contra el mareo): el frente se fija con el primer zombi de la partida.
   G.ayuda = false; Z.mundo.calma = 1;
@@ -585,10 +586,13 @@ export function avanzar(dtReal) {
   actualizarPunteria(Math.min(dt, 0.1)); // por cuadro dibujado: a 90 Hz la mira se mueve en todos los cuadros
   medirGiro(Math.min(dt, 0.1));
   let n = 0;
-  while (reloj.acumulado >= PASO_FIJO - 1e-9 && n < MAX_SUBPASOS) { simular(PASO_FIJO); reloj.acumulado -= PASO_FIJO; n++; }
+  while (reloj.acumulado >= PASO_FIJO - 1e-9 && n < MAX_SUBPASOS) { Suave.antesDelPaso(Z.enemigos, G.modo); simular(PASO_FIJO); reloj.acumulado -= PASO_FIJO; n++; }
   if (reloj.acumulado >= PASO_FIJO) { reloj.descartado += reloj.acumulado; reloj.acumulado = 0; }
   reloj.subpasos = n;
-  dibujar(Math.min(dt, 0.1));
+  // lo que camina se pinta en el punto que le toca entre dos pasos (suave.js); después vuelve a su valor exacto
+  Suave.mezclar(Math.max(0, Math.min(1, reloj.acumulado / PASO_FIJO)));
+  if (G.modo && G.modo.alMezclar) G.modo.alMezclar();
+  try { dibujar(Math.min(dt, 0.1)); } finally { Suave.soltar(); if (G.modo && G.modo.alMezclar) G.modo.alMezclar(); }
   medirFps(dt);
   return n;
 }
@@ -601,7 +605,7 @@ function cuadro(now) {
   if (now - ultimo >= 0 && now - ultimo < MIN_ENTRE_CUADROS) return;
   const dt = (now - ultimo) / 1000;
   ultimo = now;
-  Rend.medirCuadro(dt * 1000);
+  Rend.medirCuadro(dt * 1000); if (G.estado === 'juego') Rend.anotarCuadro(dt * 1000);
   avanzar(dt);
 }
 

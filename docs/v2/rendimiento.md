@@ -75,6 +75,28 @@ Ahora `game.js > avanzar()` simula en pasos fijos de 1/60 s con un acumulador, h
 una vez. A 60, 30 y 15 fps el juego avanza lo mismo por segundo de reloj (`tests/juego/v2-paso-fijo.mjs`). Por
 debajo de 15 fps se descarta el tiempo que no cabe en 4 pasos (a 10 fps va al 67 %) para no acumular atraso.
 
+### Movimiento parejo (1 ene 2027)
+
+Los pasos son 60 por segundo y la pantalla pide cuadros a su ritmo: a 90 Hz, uno de cada tres cuadros salía sin que nada se
+moviera. Ahora `www/js/suave.js` pinta lo que camina (zombis, rivales y, en Guerra, el lugar cuando uno se mueve de lado) en el
+punto que le toca entre el paso anterior y el último, y al terminar el dibujo devuelve cada valor exacto: las reglas y la red no
+cambian. Técnica: [Fix Your Timestep](https://gafferongames.com/post/fix_your_timestep/). Costo: unos 6 µs por cuadro con 14
+zombis en este servidor. Un modo nuevo con cosas que caminan las nombra en `moviles(anotar)`.
+
+| Cuadros sin movimiento (`tests/rendimiento/suavidad.mjs`) | Antes | Ahora |
+|---|---|---|
+| Zombis a 90 Hz | 33,2 % | 0 % |
+| Guerra a 90 Hz, caminando de lado | 33,3 % | 0 % |
+| Zombis a 60 Hz con el reloj temblando ± 0,3 ms | 25,1 % | 0 % |
+
+No pasan por ahí las granadas, los casquillos ni las partículas.
+
+### Medir en un celular de verdad
+
+Ajustes, al pie, dice cómo fue la última partida: cuadros por segundo en promedio, en el peor 1 % y qué parte fue lenta (50 ms o
+más, como los cuenta [Android vitals](https://developer.android.com/games/optimize/vitals/slow-session); desde 25 % la sesión es
+lenta). Hay que jugar 10 s o más. No sale del celular.
+
 ## Dibujo: lo que más costaba
 
 Medido con lienzo de verdad en este servidor (Skia en CPU, 720 × 1600, sin GPU; sirve para comparar, no son cifras

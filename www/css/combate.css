@@ -20,7 +20,7 @@
 .kill-feed li.yo { border-color: rgba(255,207,74,.7); }
 .kill-feed li.sale { opacity: 0; }
 .kill-feed li b { font-weight: 800; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kill-feed li small { opacity: .8; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.kill-feed li small { opacity: .8; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 @keyframes feed-entra { from { transform: translateX(-12px); opacity: 0; } }
 
 /* ------------------------------------------------ reaparición / eliminado (centro) */
