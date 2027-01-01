@@ -157,7 +157,7 @@ def tono(p, m, conv, oc, z):
         q = p[i]; w = np.clip(np.maximum(gasta(i, .15, .38, .25), rayas(q) * .55), 0, 1); gr = np.clip((fbm(q * v3(1, 1, .6), 55, 5) - .44) * 3.4, 0, 1); hu = np.clip((fbm(q * v3(1, .7, .5), 150, 3) - .48) * 4, 0, 1); ox = np.clip((fbm(q, 260, 3) - .63) * 9, 0, 1) * gr * (1 - w); pol = np.clip((.80 - oc[i]) * 2.2, 0, 1)
         col[i] = col[i] * (1 - .42 * gr - .22 * hu)[:, None] * (1 - .55 * pol)[:, None] * (1 - w[:, None]) + v3(.70, .69, .67) * w[:, None]; col[i] = col[i] * (1 - .5 * ox[:, None]) + v3(.120, .062, .030) * (.5 * ox)[:, None]
         rug[i] = .30 + .16 * gr + .14 * hu + .10 * (ray[i] - .5) - .08 * w + .2 * ox + .15 * pol; met[i] = 1 - .5 * ox
-    i = pon(MADERA, (.20, .080, .034), .42)
+    i = pon(MADERA, (.082, .044, .026), .46)
     if i.any():
         q = z.agarre.local(p[i])
         v = np.sin((q[:, 1] * 420 + q[:, 0] * 260 + fbm(q * v3(1, 1, .16), 210, 3) * 26))
