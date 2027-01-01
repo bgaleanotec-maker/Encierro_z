@@ -97,6 +97,7 @@ export default {
   'cal.asiEsta': 'Así está bien',
   'cal.alto': 'Poner el alto en la mira',
   'cal.noEs': 'No es un mueble',
+  'cal.siEs': 'Es un mueble',
   'cal.es.piso': 'Piso',
   'cal.es.pared': 'Pared',
   'cal.es.mueble': 'Mueble',

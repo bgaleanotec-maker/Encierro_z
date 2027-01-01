@@ -151,8 +151,8 @@ function pintarEste(forzar) {
   if (cal.fase === 'revisar' && aim.giro) { const m = K.muebleEn(contorno.c, aim.yaw); q = m ? 'mueble' : contorno.c.que[K.sectorDe(aim.yaw)] && distanciaPiso(aim.pitch, OJO) < RADIO_MAX ? 'pared' : ''; }
   if (q === este && !forzar) return; este = q;
   txt.Este.hidden = !q;
-  txt.Alto.hidden = txt.NoEs.hidden = q !== 'mueble'; txt.Puerta.hidden = q !== 'pared';
-  poner(txt.Alto, t('cal.alto')); poner(txt.NoEs, t('cal.noEs')); poner(txt.Puerta, t('cal.puerta'));
+  txt.Alto.hidden = q !== 'mueble'; txt.Puerta.hidden = q !== 'pared';
+  poner(txt.Alto, t('cal.alto')); poner(txt.NoEs, t(q === 'mueble' ? 'cal.noEs' : 'cal.siEs')); poner(txt.Puerta, t('cal.puerta'));
 }
 
 /** Abre la pantalla. fin(listo) se llama al cerrar. alAbrir() oculta lo que haya debajo. */
@@ -199,7 +199,7 @@ onLang(() => { if (cal.activa) pintar(); });
 // ------------------------------------------------------------------ el cuarto visto desde arriba
 function dibujarMapa() {
   const m = txt.Mapa, x = m && m.getContext ? m.getContext('2d') : null; if (!x) return;
-  const c = contorno.c, W = 184, R = W / 2; revisa = cal.fase === 'revisar'; let far = 2; for (let i = 0; i < K.SECTORES; i++) if (c.que[i] !== K.PASILLO) far = Math.max(far, c.d[i]);
+  const c = contorno.c, W = 184, R = W / 2, revisa = cal.fase === 'revisar'; let far = 2; for (let i = 0; i < K.SECTORES; i++) if (c.que[i] !== K.PASILLO) far = Math.max(far, c.d[i]);
   far = Math.min(far, 7); const k = (R - 14) / far, y0 = aim.yaw; // arriba del mapa = hacia donde se mira
   const P = (a, d) => [R + Math.sin(a - y0) * d * k, R - Math.cos(a - y0) * d * k];
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, W);

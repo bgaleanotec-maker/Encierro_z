@@ -95,6 +95,7 @@ export default {
   'cal.asiEsta': 'Looks right',
   'cal.alto': 'Set height to the aim',
   'cal.noEs': 'Not furniture',
+  'cal.siEs': 'It is furniture',
   'cal.es.piso': 'Floor',
   'cal.es.pared': 'Wall',
   'cal.es.mueble': 'Furniture',
