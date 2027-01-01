@@ -26,7 +26,7 @@ const panDe = (x, z) => Math.sin(wrap(Math.atan2(x, z) - cam.yaw)), az = (a, b) 
 const listo = () => Arte.listo();
 let enviar = null; // en Guerra: avisa a los demás que rompí la cosa número i
 
-export function enganchar() { Arte.traer(); capaTiro.m = Tiro; Des.m = capa; So.preparar(); }
+export function enganchar() { Arte.alLlegar.f = Hu.preparar; Arte.traer(); Hu.preparar(); capaTiro.m = Tiro; Des.m = capa; So.preparar(); }
 export function soltar() { capaTiro.m = null; Des.m = null; vaciar(); }
 export function vaciar() { Tiro.reiniciar(); Hu.vaciar(); Ob.vaciar(); Sitio.ponerMarco(0, 0, 0); enviar = null; }
 

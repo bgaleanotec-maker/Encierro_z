@@ -283,7 +283,7 @@ function explotar(o) {
   const dist = Math.hypot(o.x, o.y + OJO * 0.5, o.z);
   // un solo permiso para todo lo que alumbra: pantalla, bola de fuego, lugar y figuras (máximo 3 grandes por segundo)
   // destelloMayor (si está) deja que la explosión le gane el turno a los tiros, y cuenta una sola vez aunque el lugar también pregunte
-  const fuerte = destelloPantalla(0.12 + 0.6 * Math.max(0, 1 - dist / 12), Luz.destelloMayor ? Luz.destelloMayor() === 0 : undefined);
+  const fuerte = destelloPantalla(0.03 + 0.15 * Math.max(0, 1 - dist / 6) ** 2, Luz.destelloMayor ? Luz.destelloMayor() === 0 : undefined);
   Lugar.estallido?.(o.x, o.z, 1); estallo.x = o.x; estallo.y = o.y + 0.5; estallo.z = o.z; estallo.k = fuerte ? 1 : 0.3; estallo.en = performance.now();
   if (Des.m) { Des.m.ajena = !!o.remota; Des.m.fuerte = fuerte; }
   explosion(o.x, o.y, o.z, 1);

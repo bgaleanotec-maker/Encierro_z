@@ -11,7 +11,7 @@ import { pedirDestello, destellosFuertes } from './armas/destello.js';
 export const Des = { m: null };
 
 // ------------------------------------------------------------------ partículas del mundo
-const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4, FUEGO = 5, HUMO = 6;
+const GOTA = 0, NIEBLA = 1, POLVO = 2, CHISPA = 3, FRAG = 4, FUEGO = 5, HUMO = 6, BRASA = 7;
 const MAXP = 380;
 const P = [];
 for (let i = 0; i < MAXP; i++) P.push({ vivo: false, k: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, vida: 1, tam: 0.03, c: 0 });
@@ -94,9 +94,11 @@ export function actualizarFx(dt) {
       p.vx *= 0.92; p.vy *= 0.92; p.vz *= 0.92;
       continue;
     }
+    if (p.k === BRASA) { p.x += (p.vx + Math.sin(p.t * 5 + p.c * 9) * 0.25) * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy *= 1 - 0.5 * dt; continue; }
+    if (p.k === CHISPA && p.tam) { const fr = 1 - 1.6 * dt; p.vx *= fr; p.vz *= fr; }
     p.vy -= 9.8 * dt;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-    if (p.y < -OJO) { p.y = -OJO; p.vy *= -0.25; p.vx *= 0.4; p.vz *= 0.4; if (p.k === CHISPA) p.vivo = false; }
+    if (p.y < -OJO) { p.y = -OJO; p.vy *= -0.25; p.vx *= 0.4; p.vz *= 0.4; if (p.k === CHISPA && (!p.tam || p.t > 0.5)) p.vivo = false; }
   }
 }
 
@@ -153,7 +155,7 @@ export function dibujarFx(ctx) {
   if (!sprNiebla) sprites();
   for (let i = 0; i < MAXP; i++) {
     const p = P[i];
-    if (!p.vivo || p.k === CHISPA || p.k === FUEGO) continue;
+    if (!p.vivo || p.k === CHISPA || p.k === FUEGO || p.k === BRASA) continue;
     if (!proyectar(p.x, p.y, p.z, tmp, 0.3)) continue;
     const k = 1 - p.t / p.vida;
     if (p.k === HUMO) {
@@ -195,11 +197,13 @@ export function dibujarFx(ctx) {
   }
   for (let i = 0; i < MAXP; i++) {
     const p = P[i];
-    if (!p.vivo || p.k !== CHISPA) continue;
+    if (!p.vivo || (p.k !== CHISPA && p.k !== BRASA) || p.t < 0) continue;
     if (!proyectar(p.x, p.y, p.z, tmp, 0.3)) continue;
+    if (p.k === BRASA) { const r = Math.max(0.8, p.tam * tmp.s), k = p.t / p.vida; ctx.globalAlpha = (1 - k) * (0.7 + 0.3 * Math.sin(p.t * 9 + p.c * 20)); ctx.fillStyle = ENFRIA[k < 0.4 ? 2 : 3]; ctx.beginPath(); ctx.arc(tmp.x, tmp.y, r, 0, 6.2832); ctx.fill(); continue; }
     if (!proyectar(p.x - p.vx * 0.03, p.y - p.vy * 0.03, p.z - p.vz * 0.03, tmp2, 0.3)) continue;
     ctx.globalAlpha = 1 - p.t / p.vida;
-    ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = Math.max(1, Math.min(3, 0.012 * tmp.s)); // pegada a los ojos no se vuelve una barra
+    if (p.tam) { const k = p.t / p.vida; ctx.globalAlpha = Math.min(1, 1.5 * (1 - k)); ctx.strokeStyle = ENFRIA[k < 0.14 ? 0 : k < 0.4 ? 1 : k < 0.72 ? 2 : 3]; ctx.lineWidth = Math.max(0.6, Math.min(4, p.tam * (1 - 0.6 * k) * tmp.s)); } // adelgaza y se pone roja al enfriarse
+    else { ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = Math.max(1, Math.min(3, 0.012 * tmp.s)); } // pegada a los ojos no se vuelve una barra
    
     ctx.beginPath(); ctx.moveTo(tmp2.x, tmp2.y); ctx.lineTo(tmp.x, tmp.y); ctx.stroke();
   }
@@ -256,13 +260,19 @@ export function chispas(x, y, z, n) {
   }
 }
 
-/** Esquirlas encendidas de una explosión: salen en abanico y caen. */
-export function esquirlas(x, y, z, n) {
+/** Esquirlas encendidas de una explosión: unas gruesas y lentas, muchas finas y rápidas. brasas: las que se quedan flotando. */
+export function esquirlas(x, y, z, n, brasas) {
   for (let i = 0; i < n; i++) {
-    const p = nueva(CHISPA, x, y, z, 0.3 + Math.random() * 0.55, 0), a = Math.random() * 6.2832, v = 2.5 + Math.random() * 6.5;
-    p.vx = Math.cos(a) * v; p.vz = Math.sin(a) * v; p.vy = 1 + Math.random() * 5;
+    const g = Math.random() ** 3, p = nueva(CHISPA, x, y, z, 0.3 + Math.random() * 0.55 + g * 0.5, 0.004 + 0.015 * g), a = Math.random() * 6.2832, v = (3 + Math.random() * 8.5) * (1 - 0.4 * g);
+    p.vx = Math.cos(a) * v; p.vz = Math.sin(a) * v; p.vy = 0.8 + Math.random() * 6;
+  }
+  for (let i = 0; i < brasas; i++) {
+    const p = nueva(BRASA, x + (Math.random() - 0.5) * 1.4, y + Math.random() * 0.9, z + (Math.random() - 0.5) * 1.4, 1.1 + Math.random() * 1.7, 0.006 + 0.008 * Math.random());
+    p.t = -0.25 - Math.random() * 0.3; p.vx = (Math.random() - 0.5) * 1.1; p.vz = (Math.random() - 0.5) * 1.1; p.vy = 0.5 + Math.random() * 1.1;
   }
 }
+// Color de una chispa al enfriarse: blanco, amarillo, naranja, rojo.
+const ENFRIA = ['#fff3d2', '#ffd07a', '#ff9434', '#d8481a'];
 /** Tiro en el chaleco o el casco de una persona mientras llegan las imágenes de destruccion/: polvo gris. Nunca sangre. */
 export function polvoChaleco(x, y, z, nx, nz, cabeza) {
   for (let i = 0; i < 3; i++) {

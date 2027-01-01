@@ -17,12 +17,12 @@ await G.listaDestruccion;
 const D = await traer('destruccion/index.js'), { capa } = D;
 
 // ---------------------------------------------------------------- peso y arranque
-const kb = ['efectos', 'cosas'].reduce((s, h) => s + statSync(`${WWW}modelos/destruccion/${h}.webp`).size, 0) / 1024;
+const kb = ['efectos', 'cosas', 'fuego'].reduce((s, h) => s + statSync(`${WWW}modelos/destruccion/${h}.webp`).size, 0) / 1024;
 ok(kb < 240, `las imágenes pesan ${kb.toFixed(0)} KB`);
 ok(!readFileSync(WWW + 'index.html', 'utf8').includes('destruccion/'), 'no se pide al abrir la página: llega con la primera partida');
 ok(Fx.Des.m === capa && Gun.capaTiro.m === D.Tiro, 'queda enganchada al empezar a jugar');
 ok(capa.listo() === false && capa.fallo(W / 2, H * 0.8) === false && capa.tapa(W / 2, H / 2, { dano: 30 }) === false, 'mientras bajan las imágenes, el juego usa los efectos de siempre');
-for (const h of ['efectos', 'cosas']) D.Arte.poner(h, await loadImage(`${WWW}modelos/destruccion/${h}.webp`));
+for (const h of ['efectos', 'cosas', 'fuego']) D.Arte.poner(h, await loadImage(`${WWW}modelos/destruccion/${h}.webp`));
 ok(capa.listo(), 'con las imágenes, se activa');
 
 // ---------------------------------------------------------------- huellas
