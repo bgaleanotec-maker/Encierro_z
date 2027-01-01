@@ -63,6 +63,7 @@ console.log('Corregir');
   ok(K.cambiar(c, r) === K.MUEBLE && !!K.muebleEn(c, r), 'y se puede devolver');
   const m2 = K.muebleEn(c, r); K.ponerAlto(c, m2, 1.1); K.analizar(c); ok(Math.abs(K.muebleEn(c, r).alto - 1.1) < 1e-6, 'la altura que puso el jugador se queda');
   K.empezarTrazo(c); for (let a = 20; a < 40; a++) K.anotar(c, a * R, 1.5); K.analizar(c); ok(Math.abs(c.d[K.sectorDe(30 * R)] - 1.5) < 0.01, 'repasar otra vez una parte la reemplaza');
+  K.olvidar(c, [K.sectorDe(30 * R)]); K.analizar(c); ok(c.que[K.sectorDe(30 * R)] === 0, 'lo marcado por descuido se borra');
 }
 {
   const f = cuarto({ frente: 2.1, atras: 2, izq: 2.2, der: 2.2 }), c = K.nuevo(); trazar(c, f, -80, 80); K.analizar(c); // un sofá de lado a lado: no se ve la pared de atrás

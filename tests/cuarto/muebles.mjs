@@ -65,6 +65,11 @@ console.log('Tapar');
 }
 console.log('Corregir');
 Cal.abrir(() => {}); ok(Cal.cal.fase === 'revisar', 'al volver a abrir, muestra lo que ya reconoció');
+{
+  const m = Cal.contorno.c.muebles.find((q) => Math.abs(q.centro - sofa.centro) < 0.1);
+  aim.yaw = m.centro; aim.pitch = -0.1; Es.corregirAltura(); ok(Cal.cal.alto === m, '«Corregir altura» toma el mueble que está en la mira'); Es.actualizarCal(); const quiere = 1.35 + m.d * Math.tan(-0.1);
+  ok(Math.abs(Cal.contorno.c.muebles.find((q) => q.clave === m.clave).alto - quiere) < 0.01, `y el borde de arriba sigue a la mira (${quiere.toFixed(2)} m)`); Es.dejarAltura(); ok(!Cal.cal.alto && Cal.cal.activa, 'Listo la deja puesta y sigue en la revisión');
+}
 K.cambiar(c, com.centro); Cal.usarContorno(); ok(Cal.contorno.c.muebles.length === 1, '«No es un mueble» lo quita'); Cal.cerrar(true);
 Cal.borrar(); paso(1 / 60); ok(!Mu.hay() && Z.mundo.rodear === null, 'al borrar mis datos se va todo');
 ok(errores.length === 0, `sin errores (${errores.length})`); for (const x of errores.slice(0, 3)) console.log(x);

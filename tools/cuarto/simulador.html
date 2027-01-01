@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- El juego de verdad en un marco del tamaño de un celular, con una cámara simulada: la sala de muestra (sala.mjs), que
      gira con la mira. Para ver el reconocimiento del cuarto sin un teléfono.
-     ?paso=inicio|medio|arriba|revisar|mueble|juego  (dónde se detiene)   &mira=grados  &baja=grados  &ancho=412&alto=892  &pulso=0.7 -->
+     ?paso=inicio|medio|arriba|revisar|mueble|altura|juego  (dónde se detiene)   &mira=grados  &baja=grados  &ancho=412&alto=892  &pulso=0.7 -->
 <html lang="es"><meta charset="utf-8"><title>Simulador del cuarto</title>
 <style>body{margin:0;background:#222;color:#fff;font:13px system-ui;display:flex;gap:12px}iframe{border:0;background:#000;flex:none}pre{white-space:pre-wrap;margin:0;max-width:300px}</style>
 <iframe id="a"></iframe><pre id="r">…</pre>
@@ -44,6 +44,7 @@ try {
   else if (paso !== 'inicio') {
     Es.empezar(); await seguir(-78, paso === 'medio' ? 8 : 82); if (paso !== 'medio') { await espera(200); Es.soltar(); await ir(-8, -18, 12); await espera(300); }
     if (paso === 'mueble') { await ir(-15, -14, 6); }
+    if (paso === 'altura') { await ir(-12, -14, 6); await espera(300); d.getElementById('calAlto').click(); await ir(-12, -8, 6); }
     if (paso === 'juego') { // uno asoma detrás del sofá y otro entra por la puerta, quietos para mirarlos
       d.getElementById('calListo').click(); await espera(2500); Z.limpiar(); Z.mundo.frente = null; J.G.porGenerar = 0; const so = Cal.contorno.c.muebles.find((m) => Math.abs(m.centro) < 0.6);
       const pon = (t, a, dd) => { const e = Z.generar(t, 0, 0, 3, 3); e.a = a; e.d = dd; e.entra = 0; return e; }, fijos = [[pon('walker', so.centro + 0.05, so.d + 0.8), so.centro + 0.05, so.d + 0.8], [pon('walker', 0.345, 3.9), 0.345, 3.9], [pon('runner', 0.28, 1.9), 0.28, 1.9]];

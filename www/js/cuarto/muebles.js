@@ -37,7 +37,7 @@ function maquetar(o) {
 }
 /** Borra lo que ya se pintó detrás de este pedazo de mueble. El borde de arriba se desvanece: el alto es aproximado. */
 function borrar(ctx) {
-  const o = this, s = Math.max(4, Math.abs(o.ya - o.ta) * 0.09);
+  const o = this, s = Math.max(3, Math.abs(o.ya - o.ta) * 0.03);
   ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.globalAlpha = 1;
   const poli = (ta, tb, ba, bb) => { ctx.beginPath(); ctx.moveTo(o.xa - 0.6, ta); ctx.lineTo(o.xb + 0.6, tb); ctx.lineTo(o.x1 + 0.6, bb); ctx.lineTo(o.x0 - 0.6, ba); ctx.fill(); };
   ctx.fillStyle = '#000'; poli(o.ta + s, o.tb + s, o.ya, o.yb);

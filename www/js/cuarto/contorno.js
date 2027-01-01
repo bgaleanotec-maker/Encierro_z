@@ -36,6 +36,9 @@ export function anotar(c, yaw, d) {
   c.hecho = false;
 }
 
+/** Borra unos sectores: lo que se marcó ahí fue un descuido. */
+export function olvidar(c, I) { for (const i of I) { c.s[i].v.length = 0; c.fijo[i] = 0; } c.previo = null; c.hecho = false; }
+
 /** Cuánto del giro se ha repasado, en radianes. */
 export function repasado(c) { let n = 0; for (const s of c.s) if (s.v.length) n++; return n * PASO; }
 

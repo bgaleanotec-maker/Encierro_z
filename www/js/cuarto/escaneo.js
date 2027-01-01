@@ -18,8 +18,9 @@ const PISO_MIN = 0.6, CORTO = 220; // m; ms que separan un toque de mantener
 const COLOR = { piso: '#4be38a', pared: '#58b7ff', mueble: '#ff9d3c', puerta: '#ffe14d' };
 
 // fase: 'repasar' | 'revisar'. traza: el botón está apretado. aviso: clave del consejo que se ve.
-export const cal = { activa: false, fase: 'repasar', traza: false, marca: 0, aviso: '' };
+export const cal = { activa: false, fase: 'repasar', traza: false, marca: 0, aviso: '', alto: null };
 let capa = null, alTerminar = null, txt = {}, reloj = 0, abajo = 0, previa = { yaw: 0, t: 0 }, vel = 0, mapaT = 0, libre = null;
+const rastro = [];
 
 function estilos() {
   if (typeof document === 'undefined' || document.getElementById('calEstilos')) return;
@@ -36,17 +37,10 @@ function estilos() {
 .cal-texto.mal{color:#ffb3a7;font-weight:700}
 .cal-avance{height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}
 .cal-avance i{display:block;height:100%;width:0;background:${COLOR.piso};transition:width .15s linear}
-.cal-leyenda{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:0;padding:0;list-style:none}
-.cal-leyenda li{display:flex;align-items:center;gap:6px;font-size:13.5px;padding:4px 9px 4px 6px;border-radius:999px;border:1px solid rgba(255,255,255,.18);opacity:.5}
-.cal-leyenda li.si{opacity:1;border-color:var(--c);background:rgba(255,255,255,.07);font-weight:700}
-.cal-leyenda i{width:16px;height:16px;border-radius:4px;border:2px solid var(--c);flex:none;box-sizing:border-box}
-.cal-leyenda .l-piso i{background:radial-gradient(circle,var(--c) 1.4px,transparent 1.8px) 0 0/5px 5px}
-.cal-leyenda .l-pared i{background:repeating-linear-gradient(90deg,var(--c) 0 1.5px,transparent 1.5px 4px)}
-.cal-leyenda .l-mueble i{background:repeating-linear-gradient(45deg,var(--c) 0 2px,transparent 2px 5px)}
-.cal-leyenda .l-puerta i{border-bottom-color:transparent}
 .cal-fila{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .cal-fila .btn{flex:1 1 40%;min-height:48px}
 #calMarcar{min-height:64px;font-size:18px;touch-action:none}
+#calMarcar.baja{background:#ffb3a7;color:#3a0d06}
 #calMarcar.va{background:${COLOR.piso};color:#06210f;box-shadow:0 0 0 4px rgba(75,227,138,.35)}
 @media (max-height:520px){.cal-capa{flex-direction:row;align-items:flex-end;gap:10px}.cal-arriba{align-self:flex-start}.cal-arriba,.cal-abajo{width:min(360px,46vw);padding:9px;gap:7px}.cal-guia canvas{width:64px;height:64px}.cal-guia h2{font-size:16px}.cal-texto{font-size:14px}#calMarcar{min-height:54px}}`;
   document.head.appendChild(s);
@@ -59,23 +53,21 @@ function crearCapa() {
   capa.className = 'cal-capa';
   capa.id = 'calCapa';
   capa.hidden = true;
-  const li = (q) => `<li class="l-${q}" id="calL_${q}" style="--c:${COLOR[q]}"><i></i><span></span></li>`;
   capa.innerHTML = `<div class="cal-arriba"><div class="cal-guia"><canvas id="calMapa" width="184" height="184" aria-hidden="true"></canvas><div role="status" aria-live="polite"><h2 id="calPaso"></h2><p class="cal-texto" id="calTexto"></p></div></div>
-<div class="cal-avance" id="calAvance" aria-hidden="true"><i id="calBarra"></i></div>
-<ul class="cal-leyenda" id="calLeyenda">${li('piso')}${li('pared')}${li('mueble')}${li('puerta')}</ul></div>
+<div class="cal-avance" id="calAvance" aria-hidden="true"><i id="calBarra"></i></div></div>
 <div class="cal-abajo"><div class="cal-fila" id="calEste"><button type="button" class="btn secundario" id="calAlto"></button><button type="button" class="btn secundario" id="calNoEs"></button><button type="button" class="btn secundario" id="calPuerta"></button></div>
 <button type="button" class="btn primario grande" id="calMarcar"></button>
 <div class="cal-fila"><button type="button" class="btn texto" id="calSaltar"></button><button type="button" class="btn primario" id="calListo"></button></div></div>`;
   document.body.appendChild(capa);
   const el = (id) => (capa.querySelector ? capa.querySelector('#' + id) : null) || document.getElementById(id);
-  for (const k of ['Paso', 'Texto', 'Mapa', 'Avance', 'Barra', 'Leyenda', 'Este', 'Alto', 'NoEs', 'Puerta', 'Marcar', 'Saltar', 'Listo', 'L_piso', 'L_pared', 'L_mueble', 'L_puerta']) txt[k] = el('cal' + k);
+  for (const k of ['Paso', 'Texto', 'Mapa', 'Avance', 'Barra', 'Este', 'Alto', 'NoEs', 'Puerta', 'Marcar', 'Saltar', 'Listo']) txt[k] = el('cal' + k);
   const en = (b, ev, f) => { if (b && b.addEventListener) b.addEventListener(ev, f); };
   const clic = (b, f) => en(b, 'click', (e) => { if (e && e.stopPropagation) e.stopPropagation(); f(); });
   clic(txt.Puerta, () => tocarMarcar(true));
   clic(txt.NoEs, () => { K.cambiar(contorno.c, aim.yaw); usarContorno(); vibrar(18); pintar(); });
-  clic(txt.Alto, () => { const m = K.muebleEn(contorno.c, aim.yaw); if (m) { K.ponerAlto(contorno.c, m, OJO + m.d * Math.tan(aim.pitch)); usarContorno(); vibrar(18); pintar(); } });
+  clic(txt.Alto, corregirAltura);
   clic(txt.Saltar, () => { if (cal.fase === 'revisar') { limpiarContorno(); ponerFase('repasar'); } else cerrar(false); });
-  clic(txt.Listo, () => { if (cal.fase === 'repasar' && usarContorno()) ponerFase('revisar'); else cerrar(true); });
+  clic(txt.Listo, () => { if (cal.alto) dejarAltura(); else if (cal.fase === 'repasar' && usarContorno()) ponerFase('revisar'); else cerrar(true); });
   // mantener el botón (o la mitad de la pantalla) y mover el celular: se repasa la orilla
   en(txt.Marcar, 'pointerdown', (e) => { if (e.preventDefault) e.preventDefault(); try { txt.Marcar.setPointerCapture(e.pointerId); } catch (x) { /* nada */ } empezar(); });
   en(capa, 'pointerdown', (e) => { if (e && e.target === capa && cal.fase === 'repasar') empezar(); });
@@ -90,11 +82,11 @@ function vibrar(n) { try { if (navigator.vibrate) navigator.vibrate(n); } catch 
 const video = () => (typeof document !== 'undefined' ? document.getElementById('cam') : null);
 const hora = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-function ponerFase(f) { cal.fase = f; cal.traza = false; cal.aviso = ''; pintar(); }
+function ponerFase(f) { cal.fase = f; cal.traza = false; cal.aviso = ''; cal.alto = null; pintar(); }
 /** Empieza a repasar (también para las pruebas). */
 export function empezar() {
   if (!cal.activa || cal.fase !== 'repasar' || cal.traza || !aim.giro) return;
-  cal.traza = true; abajo = hora(); K.empezarTrazo(contorno.c); Lente.empezar(); previa = { yaw: aim.yaw, t: abajo }; vel = 0; vibrar(12); pintar();
+  cal.traza = true; abajo = hora(); K.empezarTrazo(contorno.c); rastro.length = 0; Lente.empezar(); previa = { yaw: aim.yaw, t: abajo }; vel = 0; vibrar(12); pintar();
 }
 /** Suelta el botón. Un toque corto no alcanza: se explica que hay que mantenerlo. */
 export function soltar() {
@@ -105,6 +97,10 @@ export function soltar() {
   if (r >= META && usarContorno()) { vibrar([20, 40, 20]); ponerFase('revisar'); return; }
   cal.aviso = r >= MINIMO ? '' : 'cal.sigue'; K.analizar(contorno.c); contorno.n++; pintar();
 }
+
+/** El borde de arriba del mueble que está en la mira la sigue, hasta que se toca Listo. */
+export function corregirAltura() { cal.alto = K.muebleEn(contorno.c, aim.yaw); cal.aviso = ''; pintar(); }
+export function dejarAltura() { cal.alto = null; usarContorno(); vibrar(18); pintar(); }
 
 /** Marca con la puntería actual la puerta (o una pared suelta). Devuelve la distancia o null. */
 export function tocarMarcar(esPuerta) {
@@ -124,20 +120,19 @@ function pintar() {
   const malo = !revisa && (cal.aviso === 'cal.masAbajo' || cal.aviso === 'cal.despacio');
   let s;
   if (sin) s = t('cal.sinGiro');
-  else if (revisa) s = cal.aviso ? t(cal.aviso, { d: fmt(cal.marca) }) : t('cal.revisa', { p: Math.max(1, c.lados.length), m: c.muebles.length });
+  else if (cal.alto) s = t('cal.altoComo');
+  else if (revisa) s = cal.aviso ? t(cal.aviso, { d: fmt(cal.marca) }) : t('cal.revisa');
   else if (cal.aviso) s = t(cal.aviso, { d: fmt(cal.marca) });
   else s = t(cal.traza ? 'cal.repasando' : r > 0 ? 'cal.sigue' : 'cal.instruccion');
   poner(txt.Texto, s); txt.Texto.className = 'cal-texto' + (malo ? ' mal' : '');
-  poner(txt.Marcar, t(cal.traza ? 'cal.moviendo' : r > 0 ? 'cal.seguir' : 'cal.marcar'));
-  txt.Marcar.className = 'btn primario grande' + (cal.traza ? ' va' : '');
+  poner(txt.Marcar, t(cal.traza && cal.aviso === 'cal.masAbajo' ? 'cal.baja' : cal.traza ? 'cal.moviendo' : r > 0 ? 'cal.seguir' : 'cal.marcar'));
+  txt.Marcar.className = 'btn primario grande' + (cal.traza ? (cal.aviso === 'cal.masAbajo' ? ' baja' : ' va') : '');
   txt.Marcar.disabled = sin; txt.Marcar.hidden = revisa;
   poner(txt.Saltar, t(revisa ? 'cal.otraVez' : calibrado() && !r ? 'cal.cancelar' : 'cal.saltar'));
-  poner(txt.Listo, t(revisa ? 'cal.asiEsta' : 'cal.listo'));
+  poner(txt.Listo, t(revisa && !cal.alto ? 'cal.asiEsta' : 'cal.listo')); txt.Saltar.hidden = !!cal.alto;
   txt.Listo.hidden = !revisa && (cal.traza || (r < MINIMO && !(calibrado() && !r)));
-  txt.Avance.hidden = revisa; txt.Leyenda.hidden = !revisa; // al repasar solo hay orilla: los nombres salen juntos, cuando ya son ciertos
+  txt.Avance.hidden = revisa || cal.alto; txt.Mapa.hidden = (!revisa && !r) || !!cal.alto; // vacío no dice nada
   if (txt.Barra && txt.Barra.style) txt.Barra.style.width = Math.min(100, Math.round(r / META * 100)) + '%';
-  const hay = { piso: r > 0, pared: c.que.includes(K.PARED), mueble: c.muebles.length > 0, puerta: cuarto.puerta !== null };
-  for (const q of Object.keys(hay)) { const e = txt['L_' + q]; if (!e) continue; e.className = `l-${q}${hay[q] ? ' si' : ''}`; const sp = e.querySelector && e.querySelector('span'); if (sp) poner(sp, t('cal.es.' + q)); }
   pintarEste(true);
   mapaT = 0; libre = null;
 }
@@ -148,7 +143,7 @@ let este = '';
 function pintarEste(forzar) {
   if (!capa) return;
   let q = '';
-  if (cal.fase === 'revisar' && aim.giro) { const m = K.muebleEn(contorno.c, aim.yaw); q = m ? 'mueble' : contorno.c.que[K.sectorDe(aim.yaw)] && distanciaPiso(aim.pitch, OJO) < RADIO_MAX ? 'pared' : ''; }
+  if (cal.fase === 'revisar' && aim.giro && !cal.alto) { const m = K.muebleEn(contorno.c, aim.yaw); q = m ? 'mueble' : contorno.c.que[K.sectorDe(aim.yaw)] && distanciaPiso(aim.pitch, OJO) < RADIO_MAX ? 'pared' : ''; }
   if (q === este && !forzar) return; este = q;
   txt.Este.hidden = !q;
   txt.Alto.hidden = q !== 'mueble'; txt.Puerta.hidden = q !== 'pared';
@@ -182,7 +177,8 @@ export function actualizarCal() {
     const d = distanciaPiso(aim.pitch, OJO), dt = Math.max(1, h - previa.t) / 1000;
     vel += (Math.abs(wrap(aim.yaw - previa.yaw)) / dt - vel) * 0.1; previa = { yaw: aim.yaw, t: h };
     const ok = d >= PISO_MIN && d <= RADIO_MAX;
-    if (ok && !cal.fuera) K.anotar(contorno.c, aim.yaw, d); else K.soltarTrazo(contorno.c);
+    if (ok && !cal.fuera) { K.anotar(contorno.c, aim.yaw, d); rastro.push({ i: K.sectorDe(aim.yaw), h }); while (h - rastro[0].h > 400) rastro.shift(); } else K.soltarTrazo(contorno.c);
+    if (!ok && !cal.fuera && d > RADIO_MAX) K.olvidar(contorno.c, rastro.splice(0).map((q) => q.i)); // venía subiendo por la pared: eso no era la orilla
     cal.fuera = !ok;
     Lente.mirar(video(), aim.yaw, aim.pitch, h);
     const av = !ok && d > RADIO_MAX ? 'cal.masAbajo' : vel > 100 * D2R ? 'cal.despacio' : '';
@@ -191,7 +187,10 @@ export function actualizarCal() {
       cal.aviso = av; pintar();
       if (K.repasado(contorno.c) >= 340 * D2R) { soltar(); return; } // ya dio la vuelta entera
     }
-  } else if (h - reloj > 140) { reloj = h; pintarEste(false); }
+  } else {
+    if (cal.alto) { const m = cal.alto = K.muebleEn(contorno.c, cal.alto.centro); if (m) K.ponerAlto(contorno.c, m, OJO + m.d * Math.tan(aim.pitch)); }
+    if (h - reloj > 140) { reloj = h; pintarEste(false); }
+  }
   if (h - mapaT > 60) { mapaT = h; dibujarMapa(); }
 }
 onLang(() => { if (cal.activa) pintar(); });
@@ -233,20 +232,26 @@ export function dibujarCalibracion(ctx) {
   const dist = (i) => c.d[i] || c.s[i].v[c.s[i].v.length - 1];
   const borde = (i, lado) => { const j = (i + lado + K.SECTORES) % K.SECTORES, d = dist(i); return c.s[j].v.length && c.que[j] === c.que[i] && Math.abs(dist(j) - d) < 0.5 ? (d + dist(j)) / 2 : d; };
   ctx.save(); ctx.lineJoin = 'round';
-  // piso: puntos cada medio metro, hasta la orilla
+  // piso: relleno suave y puntos cada medio metro, hasta la orilla
+  ctx.fillStyle = 'rgba(60,225,130,0.20)'; ctx.beginPath(); for (const i of ve) { const a = (i - 0.5) * P, b = (i + 0.5) * P, c0 = 0.5; if (en3(a, c0, 0, p0) && en3(b, c0, 0, p1) && en3(b, borde(i, 1), 0, p2) && en3(a, borde(i, -1), 0, p3)) { ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.closePath(); } } ctx.fill();
   ctx.fillStyle = COLOR.piso; ctx.globalAlpha = 0.85; ctx.beginPath();
-  for (const i of ve) { const d = dist(i), paso = i % 2 ? 0.25 : 0; for (let r = 0.75 + paso; r < d - 0.08; r += 0.5) { if (r > 2.4 && i % 2) break; if (en3(i * P, r, 0, p0)) { const s = Math.max(1.3, Math.min(5, p0.s * 0.014)); ctx.moveTo(p0.x + s, p0.y); ctx.ellipse(p0.x, p0.y, s, s * 0.6, 0, 0, 6.2832); } } }
+  for (const i of ve) { const d = dist(i), paso = i % 2 ? 0.25 : 0; for (let r = 0.75 + paso; r < d - 0.08; r += 0.5) { if (r > 2.4 && i % 2) break; if (en3(i * P, r, 0, p0)) { const s = Math.max(2, Math.min(7, p0.s * 0.02)); ctx.moveTo(p0.x + s, p0.y); ctx.ellipse(p0.x, p0.y, s, s * 0.6, 0, 0, 6.2832); } } }
   ctx.fill(); ctx.globalAlpha = 1;
   if (cal.fase === 'repasar') { orilla(ctx, ve, borde, P, COLOR.piso); ctx.restore(); return; } // todavía no se sabe qué es cada cosa
   // paredes: panel azul con líneas de pie y la orilla gruesa
   const P_ = ve.filter((i) => c.que[i] !== K.MUEBLE && c.que[i] !== K.PASILLO);
-  for (const [y0, y1, al] of [[0, 0.5, 0.34], [0.5, 1.3, 0.2], [1.3, 2.3, 0.1]]) { ctx.fillStyle = `rgba(60,150,255,${al})`; ctx.beginPath(); for (const i of P_) panel(ctx, (i - 0.5) * P, (i + 0.5) * P, borde(i, -1), borde(i, 1), y0, y1); ctx.fill(); }
+  for (const [y0, y1, al] of [[0, 0.5, 0.42], [0.5, 1.3, 0.3], [1.3, 2.4, 0.2]]) { ctx.fillStyle = `rgba(60,150,255,${al})`; ctx.beginPath(); for (const i of P_) panel(ctx, (i - 0.5) * P, (i + 0.5) * P, borde(i, -1), borde(i, 1), y0, y1); ctx.fill(); }
   ctx.strokeStyle = 'rgba(150,210,255,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (const i of P_) if (i % 2 === 0) linea(ctx, i * P, i * P, dist(i), dist(i), 0, 2.3); ctx.stroke();
   orilla(ctx, P_, borde, P, COLOR.pared);
+  // la pared que se ve por encima de un mueble también es pared
+  const alto = new Map(); for (const m of c.muebles) for (const i of ve) if (c.que[i] === K.MUEBLE && K.muebleEn(c, i * P, 0.001) === m) { const e = K.paredEn(c, i * P); if (e < 15) alto.set(i, { e0: K.paredEn(c, (i - 0.5) * P), e1: K.paredEn(c, (i + 0.5) * P), y: Math.max(0, OJO + (m.alto - OJO) * e / dist(i)) }); }
+  ctx.fillStyle = 'rgba(60,150,255,0.24)'; ctx.beginPath(); for (const [i, q] of alto) if (q.y < 2.3 && Math.max(q.e0, q.e1) < 15) panel(ctx, (i - 0.5) * P, (i + 0.5) * P, q.e0, q.e1, q.y, 2.4); ctx.fill();
+  ctx.strokeStyle = 'rgba(150,210,255,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); for (const [i, q] of alto) if (i % 2 === 0 && q.y < 2.3) { const e = K.paredEn(c, i * P); linea(ctx, i * P, i * P, e, e, q.y, 2.4); } ctx.stroke();
   // muebles: una caja rayada del alto que tiene
+  const bajo = K.muebleEn(c, aim.yaw);
   for (const m of c.muebles) {
     const I = ve.filter((i) => K.muebleEn(c, i * P, 0.001) === m && c.que[i] === K.MUEBLE); if (!I.length) continue;
-    ctx.fillStyle = 'rgba(255,140,40,0.30)'; ctx.beginPath(); for (const i of I) panel(ctx, (i - 0.5) * P, (i + 0.5) * P, borde(i, -1), borde(i, 1), 0, m.alto); ctx.fill();
+    ctx.fillStyle = m === bajo || !bajo ? 'rgba(255,140,40,0.36)' : 'rgba(255,140,40,0.16)'; ctx.beginPath(); for (const i of I) panel(ctx, (i - 0.5) * P, (i + 0.5) * P, borde(i, -1), borde(i, 1), 0, m.alto); ctx.fill();
     ctx.strokeStyle = 'rgba(255,190,120,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); for (const i of I) linea(ctx, (i - 0.5) * P, (i + 0.5) * P, borde(i, -1), borde(i, 1), 0, m.alto); ctx.stroke();
     ctx.strokeStyle = COLOR.mueble; ctx.lineWidth = 4; ctx.beginPath(); for (const i of I) { linea(ctx, (i - 0.5) * P, (i + 0.5) * P, borde(i, -1), borde(i, 1), m.alto, m.alto); linea(ctx, (i - 0.5) * P, (i + 0.5) * P, borde(i, -1), borde(i, 1), 0, 0); }
     const a = (I[0] - 0.5) * P, b = (I[I.length - 1] + 0.5) * P; linea(ctx, a, a, dist(I[0]), dist(I[0]), 0, m.alto); linea(ctx, b, b, dist(I[I.length - 1]), dist(I[I.length - 1]), 0, m.alto); ctx.stroke();
@@ -261,7 +266,7 @@ export function dibujarCalibracion(ctx) {
   for (const m of c.muebles) { const a = m.centro; if (Math.abs(wrap(a - cam.yaw)) < abre) rotulo(ctx, a, m.d, m.alto * 0.55, t('cal.es.mueble'), COLOR.mueble, puestos); }
   const lados = new Map();
   for (const i of P_) { if (!c.que[i]) continue; let L = -1, e = 1e9; c.lados.forEach((l, k) => { const w = Math.cos(wrap(i * P - l.normal)), v = w > 0.16 ? l.d / w : 1e9; if (v < e) { e = v; L = k; } }); const f = Math.abs(wrap(i * P - cam.yaw)), o = lados.get(L); if (!o || f < o.f) lados.set(L, { f, i }); }
-  for (const { i } of lados.values()) rotulo(ctx, i * P, dist(i), 1.1, `${t('cal.es.pared')} · ${fmt(dist(i))} m`, COLOR.pared, puestos);
+  for (const { i } of lados.values()) rotulo(ctx, i * P, dist(i), 1.1, t('cal.es.pared'), COLOR.pared, puestos);
   if (ve.length > 3) { // el piso: en el pedazo que los botones no tapan
     const i = ve.reduce((a, b) => (Math.abs(wrap(b * P - cam.yaw)) < Math.abs(wrap(a * P - cam.yaw)) ? b : a));
     for (let q = 0.6; q < 0.95; q += 0.1) if (rotulo(ctx, i * P, Math.max(0.9, dist(i) * q), 0, t('cal.es.piso'), COLOR.piso, puestos)) break;
