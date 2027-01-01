@@ -95,7 +95,7 @@ export default {
   'cal.moviendo': 'Gira despacio…',
   'cal.otraVez': 'Hacerlo otra vez',
   'cal.asiEsta': 'Así está bien',
-  'cal.alto': 'Llega hasta aquí de alto',
+  'cal.alto': 'Poner el alto en la mira',
   'cal.noEs': 'No es un mueble',
   'cal.es.piso': 'Piso',
   'cal.es.pared': 'Pared',

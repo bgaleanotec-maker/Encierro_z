@@ -93,7 +93,7 @@ export default {
   'cal.moviendo': 'Turn slowly…',
   'cal.otraVez': 'Do it again',
   'cal.asiEsta': 'Looks right',
-  'cal.alto': 'It is this tall',
+  'cal.alto': 'Set height to the aim',
   'cal.noEs': 'Not furniture',
   'cal.es.piso': 'Floor',
   'cal.es.pared': 'Wall',
