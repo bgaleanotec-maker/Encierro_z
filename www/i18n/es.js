@@ -75,7 +75,7 @@ export default {
   'esc.niebla.x': 'Afuera, en la niebla. Sin cámara.',
 
   // Calibrar piso (v2)
-  'cal.instruccion': 'Así los zombis salen de tus paredes y se esconden tras tus muebles. Apunta la raya donde el piso toca la pared. Mantén oprimido el botón y gira el cuerpo despacio.',
+  'cal.instruccion': 'Apunta la raya donde el piso toca la pared. Mantén oprimido el botón y gira el cuerpo despacio. Así los zombis se esconden tras tus muebles.',
   'cal.sinGiro': 'Tu celular no tiene giroscopio, así que no puede medir el cuarto. Toca «Jugar sin esto»: el juego funciona igual.',
   'cal.marcar': 'Mantén oprimido',
   'cal.puerta': 'Aquí está la puerta',

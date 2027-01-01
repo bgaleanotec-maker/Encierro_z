@@ -52,7 +52,7 @@ try {
     }
   }
   if (q.has('mira')) await ir(+q.get('mira'), +(q.get('baja') || -20), 10); await espera(600);
-  const t0 = w.performance.now(); for (let i = 0; i < 20; i++) await cuadro(); const ms = (w.performance.now() - t0) / 20;
+  const t0 = w.performance.now(); const nc = paso === 'juego' ? 120 : 20; if (q.has('sin')) Cal.limpiarContorno(); for (let i = 0; i < nc; i++) await cuadro(); const ms = (w.performance.now() - t0) / nc; // ?sin: sin los muebles, para comparar
   const c = Cal.contorno.c; window.listo = true; window.juego = { aim, Cal, K, J, Z, Es, ir, W, d, w };
   r.textContent = JSON.stringify({ listo: true, msCuadro: +ms.toFixed(1), fase: Cal.cal.fase, camara: Cam.camara.activa, ve: C.verCamara(), repasado: Math.round(K.repasado(c) / R), lados: c.lados.map((l) => [Math.round(l.normal / R), +l.d.toFixed(2)]), muebles: c.muebles.map((m) => [Math.round(m.centro / R), +m.d.toFixed(2), +m.ancho.toFixed(2)]), pasos: c.pasos.map((p) => [Math.round(p.centro / R), +p.ancho.toFixed(2)]), estado: J.G.estado }, null, 1);
 } catch (e) { r.textContent = 'ERROR ' + (e && e.stack || e); }

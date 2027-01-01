@@ -73,7 +73,7 @@ export default {
   'esc.niebla.x': 'Outside in the fog. No camera.',
 
   // Calibrate floor (v2)
-  'cal.instruccion': 'This way zombies come out of your walls and hide behind your furniture. Put the line where the floor meets the wall. Press and hold the button and turn your body slowly.',
+  'cal.instruccion': 'Put the line where the floor meets the wall. Press and hold the button and turn your body slowly. That way zombies hide behind your furniture.',
   'cal.sinGiro': 'Your phone has no gyroscope, so it can\'t measure the room. Tap “Play without this”: the game works the same.',
   'cal.marcar': 'Press and hold',
   'cal.puerta': 'The door is here',

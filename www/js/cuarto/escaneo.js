@@ -116,7 +116,7 @@ export function tocarMarcar(esPuerta) {
 function pintar() {
   if (!capa) return;
   const c = contorno.c, revisa = cal.fase === 'revisar', r = K.repasado(c), sin = !aim.giro;
-  txt.Paso.textContent = t(revisa ? 'cal.tituloRevisar' : 'cal.titulo');
+  txt.Paso.textContent = t(cal.alto ? 'cal.alto' : revisa ? 'cal.tituloRevisar' : 'cal.titulo');
   const malo = !revisa && (cal.aviso === 'cal.masAbajo' || cal.aviso === 'cal.despacio');
   let s;
   if (sin) s = t('cal.sinGiro');
